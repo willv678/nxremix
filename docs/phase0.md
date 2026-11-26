@@ -56,11 +56,14 @@ holds no game MSL.
 
 - v0 (run live): black point, a 30% S-curve, saturation x1.12, applied by mistake to linear
   values. Visible and working, but too dark: average brightness on the map 96 → 78.
-- v1 (built, previewed offline, not yet run live): the same idea in sRGB space, contrast pivoted
-  at 0.38 so brightness holds (map 96 → 93, a dark scene 34 → 27), contrast +10%, saturation x1.10.
+- v1 (run live, runs `grade3` and `reload1`): the same idea in sRGB space, contrast pivoted at
+  0.38 so brightness holds, contrast about +5%, saturation x1.10. Live on the map: mean luma
+  96.9 → 94.4, spread 50.3 → 52.9, as the offline model predicted (96 → 93).
 
-Screenshots (work folder, `report/`; game-derived, not committed): `map_side_by_side.jpg` (stock
-vs live v0), `map_v1_preview.jpg` (stock vs offline v1).
+Screenshots (work folder, `report/`; game-derived, not committed): `reload_trees_1to1.png` and
+`reload_centre_1to1.png` (stock over v1, unscaled, same run), `reload_split_full.png`,
+`flip_1_stock.png` / `flip_2_grade_v1.png` (full frames to flip between in Preview).
+Downscaled side-by-sides were too small to judge; use unscaled crops from now on.
 
 ## Commands
 ```sh
@@ -81,11 +84,35 @@ python3 tools/nxr.py start grade1 --msl <dir>          # <dir> also holds a copy
    and `nvn_replay` working, a shader edit could be checked against one fixed frame in seconds,
    bit-exact, with no game run: the ideal inner loop for the visual critic. Large change
    (GitHub issue #402 territory).
-2. **Shader reload from `DM_CTL`** (`reload` / `msldir <dir>`): drop the cached libraries and
-   pipelines for keys found in a new override folder. Gives a same-run, same-frame A/B.
-   Medium change in `nvn_mtl.m`.
+2. **Shader reload from `DM_CTL`: built and working** (worktree `~/dev/nxnative-reload`, branch
+   `nxremix/shader-reload`, uncommitted; see below).
 3. **Frame numbers on `DM_CTL` log lines** (press, shot). Small. Would let a hand-driven route be
    written down as frame-keyed `DM_KEYS`.
 
 Also seen: `waitfor --press A --every 5` sat on "Press any button" for 150 s, while a single A
-a moment later worked. Not explained.
+a moment later worked. Not explained. And run `grade2` crashed in the game's own code (SIGSEGV
+at `main+0xaa5a74`, right after `[movie] Stop`) when an A press landed while the title's attract
+movie was playing; not caused by the shader. Press only on a confirmed still screen.
+
+## Shader reload (`DM_CTL reload <key>`)
+`reload 1abcf3e67b889673` reads that shader's libraries again from `DM_MSL_DIR` (folder first,
+then the image) at the next frame. The DM_CTL thread queues the key; the submit thread, in
+`mtl_set_frame`, loads a new `NvShader`, puts it in the shader cache and in every live program
+(`own_each_locked` over the serial table), and marks pipeline state dirty. Pipelines follow on
+their own because their key holds the `NvShader` address, and the `_bx` / `_bf` side libraries
+live on the object. The old objects are kept for the run so no new object can reuse an address a
+pipeline key still holds. About 60 lines: `nvn_mtl.m`, the parser in `hle_hid.c`, a stub in
+`tests/t_hid.c`, the `DM_CTL` row of `env_switches.tsv`.
+
+The worktree is nxnative HEAD (`9e889a86`) plus the main checkout's uncommitted changes as they
+were (they carry chain `ac039319bdb1`, which the installed app was built with); the change alone
+is `<work>/nxnative-shader-reload.patch`. Host built with
+`make -C dm/host GAME=010055D009F78000 -j6 gen/010055D009F78000/dmhost` (21 s) and run with
+`nxr.py start <run> --host <worktree>/dm/host/gen/010055D009F78000/dmhost`.
+
+Test (run `reload1`, map view, `DM_MSL_DIR` = a folder with an empty `b-ac039319bdb1/` and a
+clone of the stock image): stock shot, copy the v1 libraries in + `reload`, shot, delete them +
+`reload`, shot, again v1. Each reload took 0.6 to 1.1 ms and swapped 3 programs. Same-shader shots
+match (mean difference 2.8, 65% of pixels identical: fire and water animation); stock vs v1 7.8.
+A malformed key gets a `[RED]` line; a key not loaded yet is noted and left to load normally. No
+crash, no `[RED]` lines from the swap.

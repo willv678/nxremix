@@ -8,7 +8,7 @@ under the game's work folder. The real save is never written: a run starts from 
 the seed save (itself a copy of the real one), and cloud saves are off.
 
   nxr.py seed                       copy the real save to the seed save (read-only on the source)
-  nxr.py start <run> [--msl DIR] [--keys STEPS|@file] [--shot F,..] [--window] [--env K=V ...]
+  nxr.py start <run> [--msl DIR] [--host DMHOST] [--keys STEPS|@file] [--shot F,..] [--window] [--env K=V ...]
   nxr.py ctl <run> <line> [...]     append lines to the run's DM_CTL file
   nxr.py shot <run> <name>          screenshot of the next frame → <run>/shots/<name>.png, waits for it
   nxr.py stop <run>                 stop the host
@@ -73,7 +73,9 @@ def cmd_start(a):
     for k in ('DM_SAVE', 'DM_ROOT', 'DM_TEMP', 'DM_SYSTEM_DIR', 'DM_ALBUM_DIR'): guard(Path(env[k]))
     (d / 'env.txt').write_text(''.join(f'{k}={v}\n' for k, v in sorted(env.items()) if k.startswith('DM_')))
     log = open(d / 'log.txt', 'w')
-    p = subprocess.Popen([str(APP / 'MacOS/dmhost'), str(RES / 'dm')], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT,
+    host = Path(a.host) if a.host else APP / 'MacOS/dmhost'   # another build of the host (an nxnative worktree), with the app's resources
+    (d / 'host.txt').write_text(f'{host}\n')
+    p = subprocess.Popen([str(host), str(RES / 'dm')], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT,
                          start_new_session=True)
     (d / 'pid').write_text(str(p.pid))
     print(f'{a.run}: pid {p.pid}, log {d}/log.txt')
@@ -170,7 +172,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
     s = sp.add_parser('seed'); s.add_argument('--force', action='store_true'); s.set_defaults(f=cmd_seed)
-    s = sp.add_parser('start'); s.add_argument('run'); s.add_argument('--msl'); s.add_argument('--keys'); s.add_argument('--shot')
+    s = sp.add_parser('start'); s.add_argument('run'); s.add_argument('--msl'); s.add_argument('--host'); s.add_argument('--keys'); s.add_argument('--shot')
     s.add_argument('--window', action='store_true'); s.add_argument('--wallclock', action='store_true'); s.add_argument('--new-save', action='store_true')
     s.add_argument('--env', action='append', default=[]); s.set_defaults(f=cmd_start)
     s = sp.add_parser('ctl'); s.add_argument('run'); s.add_argument('lines', nargs='+'); s.set_defaults(f=cmd_ctl)

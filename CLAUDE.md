@@ -11,12 +11,14 @@ milestone and the original rules). This file wins where they disagree.
 
 ## Status
 Phase 0 done (`docs/phase0.md`): FE3H's tonemap/composite is fragment shader
-`1abcf3e67b889673`; a grade recipe rebuilds it and runs live. Next: confirm grade v1 live, then
-decide on the proposed nxnative changes (capture for FE3H, shader reload over `DM_CTL`).
+`1abcf3e67b889673`; grade v1 rebuilds it and runs live. A `DM_CTL reload <key>` command for
+nxnative works in the worktree `~/dev/nxnative-reload` (branch `nxremix/shader-reload`,
+uncommitted, not pushed): same-run before/after. Open: Phase 1 direction (Will).
 
 ## Tools
 - `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:
-  `seed`, `start`, `ctl`, `step`, `shot`, `waitfor`, `stop`, `diff`.
+  `seed`, `start` (`--host` for a worktree's dmhost), `ctl`, `step`, `shot`, `waitfor`, `stop`,
+  `diff`. Press only on a confirmed still screen: an A during the attract movie crashed the game.
 - `tools/psrebuild.py`: one pixel shader's `_b`/`_bx`/`_bf` libraries from MSL, through
   nxnative's own build modules; `--stock` checks byte identity.
 - `tools/patch_msl.py`: applies a recipe's grade snippet to a shader's MSL.
