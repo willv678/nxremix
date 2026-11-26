@@ -1,0 +1,45 @@
+# Game-derived output never goes in git. It belongs in the game's work folder,
+# outside this repo; these patterns catch it if it lands here by mistake.
+work/
+out/
+dumps/
+captures/
+cache/
+remaster_cache/
+b-*/
+*.metallib
+*.air
+*.img
+*.nsp
+*.xci
+*.nca
+*.nso
+*.nro
+*.keys
+*.key
+prod.keys
+title.keys
+*.bin
+*.ktx2
+*.astc
+*.dds
+*.gputrace
+*.png
+*.jpg
+*.webp
+*.raw
+
+# Shareable images (diagrams we draw ourselves) go under docs/img/ and are allowed.
+!docs/img/*.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Local agent settings
+.claude/settings.local.json

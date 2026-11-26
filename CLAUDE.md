@@ -1,0 +1,77 @@
+# NXRemix: notes for agents
+
+NXRemix is an agent-driven remastering pipeline for Switch games running under nxnative
+on Apple Silicon. It does not run games itself: it drives nxnative (`~/dev/nxnative`),
+reads what nxnative outputs (screenshots, pass dumps, uniform dumps), and feeds it
+replacements (rewritten MSL shader libraries, RomFS overlay files). First target: Fire
+Emblem: Three Houses 1.2.0 (`010055D009F78000`).
+
+Background: `docs/vision.md` (the long-term what and why) and `docs/kickoff.md` (the first
+milestone and the original rules). This file wins where they disagree.
+
+## Status
+Phase 0 done (`docs/phase0.md`): FE3H's tonemap/composite is fragment shader
+`1abcf3e67b889673`; a grade recipe rebuilds it and runs live. Next: confirm grade v1 live, then
+decide on the proposed nxnative changes (capture for FE3H, shader reload over `DM_CTL`).
+
+## Tools
+- `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:
+  `seed`, `start`, `ctl`, `step`, `shot`, `waitfor`, `stop`, `diff`.
+- `tools/psrebuild.py`: one pixel shader's `_b`/`_bx`/`_bf` libraries from MSL, through
+  nxnative's own build modules; `--stock` checks byte identity.
+- `tools/patch_msl.py`: applies a recipe's grade snippet to a shader's MSL.
+- Image work uses the work folder's venv (`<work>/venv`, Pillow + numpy); run it with `-I`.
+
+## Layout
+- `recipes/<game>/`: shareable output. Rules, shader diffs, patches, prompts, scene scripts.
+  Never anything copied or derived from game files.
+- `tools/`: NXRemix's own code (Python 3.12+).
+- `docs/`: vision, kickoff, findings.
+- Game-derived output (built shader libraries, dumped MSL, screenshots of the game, textures)
+  lives outside this repo, in the game's work folder (below). `.gitignore` also blocks the
+  usual names in case something lands here by mistake.
+
+## Where things live
+- nxnative: `~/dev/nxnative`. Read its `AGENTS.md` before touching it. Key reading for this
+  project: `docs/agents/04-graphics.md`, `docs/reference/shaders.md`,
+  `docs/reference/rendering.md`, `docs/env_switches.tsv` (search it before assuming a hook is
+  missing), `dm/games/010055D009F78000/` (FE3H profile and note), `dm/gfx/tools/dmsh_build.py`.
+- FE3H app: `/Applications/Fire Emblem Three Houses.app`.
+- Game files: `~/games/FE3H-nxnative/` (Will's NSP folder; links to the XCI/NSPs in
+  `~/games/Switch1Roms/`). nxnative's build is `010055D009F78000_build/` beside them:
+  `extract/` (game files), `shader/cache/b-<chain>.img` (built shader libraries),
+  `tools/dmhost`. Don't modify the build folder; it backs the installed app.
+- NXRemix scratch: `~/games/FE3H-nxnative/010055D009F78000-work/nxremix/`. Never in this repo.
+- The Switch is not used. Its sys-botbase / sys-ftpd may help later (reference shots from
+  real hardware), but only after Will says so.
+
+## nxnative hooks we use (don't rebuild these)
+- `DM_CTL=<file>`: control file polled every 100 ms. Buttons, `shot <png>`, `texdump`,
+  `passdump <n>`, `memdump`, `peek`, `env KEY=VALUE`.
+- `DM_MSL_DIR`: parent of `b-<chain version>/` shader libraries. Layer 2 works by building
+  FE3H's libraries into a scratch folder, editing MSL for chosen keys, rebuilding, and
+  pointing `DM_MSL_DIR` there. Mind `DMSH_CHAIN` (`dm/gfx/nvn/dmsh_chain.h`) and the inputs
+  stamp `b-<V>/inputs.tsv`.
+- `DM_DETCLOCK=<step ns>` (+ `DM_DETCLOCK_PACE=1`): fixed clock per present and fixed random
+  seed, for repeatable frames.
+- `DM_NVN_PASSDUMP`, `DM_NVN_CBDUMP(_KEY)`, `DM_NVN_TEXDUMP`, `DM_NVN_HILITE`, `DM_GPU_CAPTURE`.
+- `DM_ROMFS_OVERLAY`: file-level replacement of RomFS files.
+- `DM_PRESENT_UPSCALE=metalfx`: spatial MetalFX at present.
+
+## Rules
+- The FE3H app: never save in the game. Never write to
+  `~/Library/Application Support/nxnative/` (real saves, synced to Will's Switch by
+  WarpPoint). Quit the app when done.
+- Ask Will before long all-core builds or GPU-heavy runs; other sessions run timed
+  benchmarks on this Mac.
+- Don't touch the Switch (192.168.86.26), the WarpPoint app, or `~/dev/nxnative-pr`.
+- nxnative changes: only when Phase 0 shows a hook is missing; a branch or worktree, its
+  commit rules, never push. Describe them as proposed PRs first.
+- Don't build anything in WarpPoint yet.
+- This repo: MIT. Plain commit messages with no co-author or "Generated with" trailer. Don't
+  push without Will. Commit only when asked.
+- Legal split from day one: recipes are shareable; anything game-derived is not and stays
+  out of git.
+- Never put keys, passwords, API keys or game files in the repo or in requests to outside
+  services. Don't print key values.
+- Plain, direct writing in docs. No emoji.
