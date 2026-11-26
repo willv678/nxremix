@@ -10,11 +10,11 @@
 </p>
 
 <p align="center">
-  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-native-0d0b1c?style=flat-square&logo=apple&logoColor=white">
-  <img alt="Metal" src="https://img.shields.io/badge/Metal-MSL%20rewrites-ff5e7e?style=flat-square">
-  <img alt="Runs on nxnative" src="https://img.shields.io/badge/runs%20on-nxnative-8b5cff?style=flat-square">
-  <img alt="Status" src="https://img.shields.io/badge/phase%200-done-ffba49?style=flat-square">
-  <img alt="MIT" src="https://img.shields.io/badge/license-MIT-78dcbe?style=flat-square">
+  <img alt="Apple Silicon: native" src="https://img.shields.io/badge/Apple%20Silicon-native-8b5cff?style=flat-square&labelColor=1b1730">
+  <img alt="Metal: MSL rewrites" src="https://img.shields.io/badge/Metal-MSL%20rewrites-ff5e7e?style=flat-square&labelColor=1b1730">
+  <img alt="Runs on nxnative" src="https://img.shields.io/badge/runs%20on-nxnative-ffba49?style=flat-square&labelColor=1b1730">
+  <img alt="Phase 0: done" src="https://img.shields.io/badge/phase%200-done-78dcbe?style=flat-square&labelColor=1b1730">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-9ea6bc?style=flat-square&labelColor=1b1730">
 </p>
 
 <p align="center">
@@ -31,11 +31,11 @@
 ## Sharper mud is still mud
 
 Run a 2019 Switch game on an M-series Mac (or any piece of tech in the past 5+ years) and you have far more GPU than it will ever ask for.
-4K, 60 fps, no problem. Yet it still looks like an xbox 360 game: milky tonemapping, soft shadow maps, no
+4K, 60 fps, no problem. Yet it still looks like an Xbox 360 game: milky tonemapping, soft shadow maps, no
 ambient occlusion, 512px textures on every wall. Upscalers, like what most emulators employ, can't fix that. DLSS and MetalFX
-reconstruct pixels; but they don't add light that was never rendered.
+reconstruct pixels, but they don't add light that was never rendered.
 
-NXRemix goes after the ingredients instead. Thanks to some people much smarter than I, we have access to the internals, and don't have to guess from the outside anymore.  
+NXRemix goes after the ingredients instead. Thanks to some people much smarter than me, we have access to the internals and don't have to guess from the outside anymore.
 
 [nxnative](https://github.com/seedds/nxnative) runs Switch games as native Apple Silicon apps,
 and it translates every one of the game's shaders into **readable Metal Shading Language**.
@@ -50,29 +50,30 @@ again and prove it got better.
 
 ## The target
 
-Three scenes, three different problems. Every pair below is the same frame: stock on the left,
-the look NXRemix is building toward on the right, with a 2x crop underneath.
+Three scenes, three different problems. Every pair is the same frame: stock on the left, what
+I'm going for on the right, plus a 2x crop so you can actually see the difference.
 
 <table>
 <tr><td>
-<b>Garreg Mach courtyard</b>: the ground has no idea anyone is standing on it. The target has a sun, a
-cast shadow, contact occlusion under the knees, and cobblestones with actual relief.
+<b>Garreg Mach courtyard.</b> Right now the ground has no idea anyone is standing on it. The target has an
+actual sun, a real cast shadow, contact shadows under the knees, and cobblestones with some depth to them.
 <img src="docs/showcase/compare-courtyard.jpg" width="100%" alt="Courtyard: stock vs target, with a 2x crop of Byleth kneeling, flat ground on the left and a hard cast shadow on lit cobblestone on the right">
 </td></tr>
 <tr><td>
-<b>Battle</b>: a flat green floor and a clear-blue skybox. The target has depth, haze, golden-hour light
-and ground cover. Same camera, same units, same UI.
+<b>Battle.</b> A flat green floor and a clear-blue skybox. The target has depth, haze, golden-hour light
+and grass you'd believe. Same camera, same units, same UI.
 <img src="docs/showcase/compare-battle.jpg" width="100%" alt="Battle view: stock vs target, with a 2x crop of the archer standing on flat ground on the left and dense lit grass on the right">
 </td></tr>
 <tr><td>
-<b>Classroom</b>: dim, even, grey. The target lets light through the window and gives wood, stone and
-cloth their own response. The dialogue box and the portrait don't change at all.
+<b>Classroom.</b> This one's my favorite. Look at the curtain: stock is dim, even and grey, and the target
+has sunlight pouring through it, dust in the air, and wood and stone that actually react to light.
+The dialogue box and the portrait don't change at all, which is the point.
 <img src="docs/showcase/compare-classroom.jpg" width="100%" alt="Classroom: stock vs target, with a 2x crop of the curtain and window, flat on the left and a sunbeam with dust on the right">
 </td></tr>
 </table>
 
-<sub>The right-hand frames are concept mockups made with an image model from the stock
-screenshots. They set the direction. Real NXRemix captures replace them as milestones land.</sub>
+<sub>Full honesty: the right-hand frames are mockups an image model made from the stock screenshots.
+They're the bar, not results. I'll swap in real NXRemix captures as milestones land.</sub>
 
 ## How it gets there
 
@@ -84,13 +85,13 @@ screenshots. They set the direction. Real NXRemix captures replace them as miles
 | **The critic** | Nothing, on purpose | Every change renders the same deterministic frame (`DM_DETCLOCK`) and gets diffed against stock: pixels for the UI, a vision model for "did faces survive". |
 | **Recipe** | What you share | Shader diffs, rules, prompts, scene scripts. Kilobytes. Apply it to your own copy of the game. |
 
-Why not a real-time AI filter over the frame? Because it boils between frames, mutates faces and
-melts UI text. NXRemix does the heavy AI work once, offline, and the game then runs on plain,
-deterministic Metal at full frame rate. 
+Why not just slap a real-time AI filter over the frame? Because it boils between frames, mutates
+faces and melts UI text. NXRemix does the heavy AI work once, offline, and then the game runs on
+plain, deterministic Metal at full frame rate.
 
 ## Where it is today
 
-Phase 0 is done for now. Hence why I'm starting this repo to publicly track everyhting.
+Phase 0 is done for now. That's why I'm starting this repo: to track everything in public.
 
 - [x] One pixel shader rebuilt from MSL through nxnative's own build steps, **byte-identical to
   stock** when unedited (`tools/psrebuild.py`).
@@ -113,11 +114,14 @@ is in [docs/phase0.md](docs/phase0.md).
 
 ## Beyond Fire Emblem
 
-FE3H is the first target because I want to play it again. But also it has gorgeous art and a great style that is held back by its renderer. Nothing about
-the approach is FE3H-specific. Each game gets a recipe; the tools, the shader rules and the
-playbooks for finding a frame graph are shared. Most Switch games sit on a handful of engines
-(Koei Tecmo's, Unreal 4, Unity, Monolith Soft's, Nintendo's own), so one engine adapter carries
-a whole shelf of games. I'm not sure what game is next. The next goal is to take on the NEW fire emblem game, fortune's weave. / exploring how to make newer ns2 games look even better once we've proven it can be done.
+FE3H is the first target because I want to play it again. It also has gorgeous art and a great
+style that's held back by its renderer. Nothing about the approach is FE3H-specific, though. Each
+game gets a recipe; the tools, the shader rules and the playbooks for finding a frame graph are
+shared. Most Switch games sit on a handful of engines (Koei Tecmo's, Unreal 4, Unity, Monolith
+Soft's, Nintendo's own), so one engine adapter carries a whole shelf of games.
+
+What's next isn't locked in. The big one I want is the new Fire Emblem, Fortune's Weave. After
+that: once this is proven on Switch 1, seeing how much better newer Switch 2 games can look too.
 
 ## Repo layout
 
@@ -130,7 +134,7 @@ docs/           vision, phase reports, findings
 ## The rules
 
 NXRemix contains no Nintendo code and no game assets, and never will. Recipes hold diffs, rules
-and prompts; you apply them to a game you LEGALLY OWN and dumped yourself. Built shader libraries, dumped
+and prompts; you apply them to a game you **legally own** and dumped yourself. Built shader libraries, dumped
 textures and captures stay on your machine. The only game imagery here is the handful of
 comparison frames in `docs/showcase/` for this page.
 
