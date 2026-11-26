@@ -32,6 +32,11 @@ title.keys
 # Shareable images (diagrams we draw ourselves) go under docs/img/ and are allowed.
 !docs/img/*.png
 
+# README showcase: a few hand-picked comparison frames (stock screenshots beside AI concept
+# mockups), composed for the README. Nothing else game-derived belongs in git.
+!docs/showcase/*.jpg
+!docs/showcase/*.webp
+
 # Python
 __pycache__/
 *.pyc
