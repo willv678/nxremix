@@ -75,7 +75,8 @@ def cmd_start(a):
     log = open(d / 'log.txt', 'w')
     host = Path(a.host) if a.host else APP / 'MacOS/dmhost'   # another build of the host (an nxnative worktree), with the app's resources
     (d / 'host.txt').write_text(f'{host}\n')
-    p = subprocess.Popen([str(host), str(RES / 'dm')], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT,
+    dm = Path(a.dm) if a.dm else RES / 'dm'   # another copy of the app's dm folder (patched game code)
+    p = subprocess.Popen([str(host), str(dm)], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT,
                          start_new_session=True)
     (d / 'pid').write_text(str(p.pid))
     print(f'{a.run}: pid {p.pid}, log {d}/log.txt')
@@ -172,7 +173,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
     s = sp.add_parser('seed'); s.add_argument('--force', action='store_true'); s.set_defaults(f=cmd_seed)
-    s = sp.add_parser('start'); s.add_argument('run'); s.add_argument('--msl'); s.add_argument('--host'); s.add_argument('--keys'); s.add_argument('--shot')
+    s = sp.add_parser('start'); s.add_argument('run'); s.add_argument('--msl'); s.add_argument('--host'); s.add_argument('--dm'); s.add_argument('--keys'); s.add_argument('--shot')
     s.add_argument('--window', action='store_true'); s.add_argument('--wallclock', action='store_true'); s.add_argument('--new-save', action='store_true')
     s.add_argument('--env', action='append', default=[]); s.set_defaults(f=cmd_start)
     s = sp.add_parser('ctl'); s.add_argument('run'); s.add_argument('lines', nargs='+'); s.set_defaults(f=cmd_ctl)
