@@ -1,10 +1,12 @@
 """Shared pieces of the asset factory: texture classes, dump naming, image I/O, color math, and the
 guard that keeps game-derived output out of this repo.
 
-The dump contract (Track 3, nvn_mtl `DM_TEX_DUMP_DIR`): one deswizzled, linear (not tiled) RGBA8 PNG
-per texture, named `{hash}.png`, where `hash` is the xxHash64 of the texture's pixel bytes as 16
-lowercase hex digits. The factory never recomputes or renames a hash: the runtime looks overrides up
-by the hash of the original texture, so every output file carries the source file's stem.
+The dump contract (Track 3, nxnative docs/nxremix_hooks_proposal.md, nvn_mtl `DM_TEX_DUMP_DIR`):
+one PNG per texture, `{hash}.png`, level 0 as 8-bit RGBA with straight alpha holding the stored
+values (an sRGB texture's sRGB-encoded bytes, a linear texture's values unchanged), plus a row per
+texture in `manifest.tsv`. `hash` is XXH64 (seed 0) of level 0, layer 0 in the texture's OWN format
+(deswizzled, compressed blocks as stored), as 16 lowercase hex digits. It is not a hash of the PNG,
+so the factory can never recompute it: it carries the file stem through to every output name.
 """
 from __future__ import annotations
 
@@ -66,10 +68,52 @@ def list_dumps(dump_dir: Path) -> list[tuple[str, Path]]:
 
 
 def pixel_hash(rgba: np.ndarray) -> str:
-    """xxHash64 (seed 0) of an RGBA8 array's bytes, row-major, as 16 lowercase hex digits. Used to
-    name synthetic fixtures the way the dumper names real textures."""
+    """xxHash64 (seed 0) of an RGBA8 array's bytes, row-major, as 16 lowercase hex digits. For an
+    RGBA8 texture this is exactly the dumper's hash; tests use it to name synthetic fixtures."""
     import xxhash
     return xxhash.xxh64(np.ascontiguousarray(rgba, dtype=np.uint8).tobytes()).hexdigest()
+
+
+# MTLPixelFormat values whose dump PNG does not hold the texture faithfully: one- and two-channel
+# formats (BC4 / BC5 dump as red and red-green; usually masks or normal maps, not color), signed
+# formats and float / HDR formats (clamped to 0..1). build_pbr_cache.py leaves these alone unless a
+# rule says `force: true`.
+DATA_METAL_FORMATS = {
+    10: 'R8Unorm', 11: 'R8Unorm_sRGB', 12: 'R8Snorm', 20: 'R16Unorm', 22: 'R16Snorm', 25: 'R16Float',
+    30: 'RG8Unorm', 31: 'RG8Unorm_sRGB', 32: 'RG8Snorm', 55: 'R32Float', 60: 'RG16Unorm', 62: 'RG16Snorm',
+    65: 'RG16Float', 105: 'RG32Float', 110: 'RGBA16Unorm', 112: 'RGBA16Snorm', 115: 'RGBA16Float',
+    125: 'RGBA32Float', 140: 'BC4_RUnorm', 141: 'BC4_RSnorm', 142: 'BC5_RGUnorm', 143: 'BC5_RGSnorm',
+    150: 'BC6H_RGBFloat', 151: 'BC6H_RGBUfloat', 92: 'RG11B10Float', 93: 'RGB9E5Float',
+}
+
+
+def read_dump_manifest(dump_dir: Path) -> dict[str, dict]:
+    """hash -> {width, height, levels, nvn_format, metal_format, srgb} from the dumper's manifest.tsv
+    (columns: hash width height levels nvn_format(hex) metal_format(decimal) srgb). Empty if there is
+    none. The file is appended across runs, so the last row for a hash wins; a repeated header row or
+    a malformed row is skipped."""
+    p = Path(dump_dir) / 'manifest.tsv'
+    out: dict[str, dict] = {}
+    if not p.is_file():
+        return out
+    for line in p.read_text(errors='replace').splitlines():
+        f = line.rstrip('\n').split('\t')
+        if len(f) < 7 or f[0] == 'hash':
+            continue
+        h = norm_hash(f[0])
+        try:
+            row = {'width': int(f[1]), 'height': int(f[2]), 'levels': int(f[3]), 'nvn_format': int(f[4], 16),
+                   'metal_format': int(f[5]), 'srgb': f[6].strip() == '1'}
+        except ValueError:
+            continue
+        if h:
+            out[h] = row
+    return out
+
+
+def data_format_name(row: dict | None) -> str | None:
+    """The Metal format name if a manifest row is a format the color pipeline should not touch."""
+    return DATA_METAL_FORMATS.get(row['metal_format']) if row else None
 
 
 def load_rgba(path: Path) -> np.ndarray:

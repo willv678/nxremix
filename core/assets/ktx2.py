@@ -8,10 +8,16 @@ supercompression, 2D textures only (one layer, one face). All three encoders are
 
 Profiles (what Track 3's loader maps vkFormat to a MTLPixelFormat for):
 
-  profile  albedo (sRGB)          normal (linear)         rough (linear, R channel)
+  profile  albedo (sRGB)          normal (linear)         rough (linear, value in R)
   astc     ASTC_4x4_SRGB (158)    ASTC_4x4_UNORM (157)    ASTC_4x4_UNORM (157), RRR1
   bc7      BC7_SRGB (146)         BC7_UNORM (145)         BC4_UNORM (139)
-  rgba8    R8G8B8A8_SRGB (43)     R8G8B8A8_UNORM (37)     R8_UNORM (9)
+  rgba8    R8G8B8A8_SRGB (43)     R8G8B8A8_UNORM (37)     R8G8B8A8_UNORM (37), RRR1
+
+Every vkFormat here is in the list nvn_mtl's override loader accepts (nvn_remix.inc nxr_vk_format:
+37, 43, 131-141, 145, 146, 157-184). R8_UNORM is not, so the raw profile stores roughness as RGBA8.
+An albedo whose source texture is not sRGB (manifest.tsv srgb=0) is written with the UNORM twin
+(37, 145, 157...) and mip-filtered in stored values; the loader picks sRGB decoding from the game's
+own view either way, so this only keeps the file honest and the mips right.
 
 ASTC block sizes 6x6 and 8x8 are available for albedo with `astc_block`; normal and roughness stay
 4x4 (larger blocks smear normals).
@@ -61,7 +67,6 @@ def _astc_formats():
 
 
 FORMATS = {
-    'r8': Fmt('R8_UNORM', 9, MODEL_RGBSDA, (1, 1), 1, False, 1),
     'rgba8': Fmt('R8G8B8A8_UNORM', 37, MODEL_RGBSDA, (1, 1), 4, False, 4),
     'rgba8_srgb': Fmt('R8G8B8A8_SRGB', 43, MODEL_RGBSDA, (1, 1), 4, True, 4),
     'bc4': Fmt('BC4_UNORM', 139, MODEL_BC4, (4, 4), 8, False, 1),
@@ -74,14 +79,16 @@ BY_VK = {f.vk: f for f in FORMATS.values()}
 PROFILES = ('astc', 'bc7', 'rgba8')
 
 
-def format_for(profile: str, role: str, astc_block: str = '4x4') -> Fmt:
-    """The format a role is stored in under a profile (table in the module docstring)."""
+def format_for(profile: str, role: str, astc_block: str = '4x4', srgb: bool = True) -> Fmt:
+    """The format a role is stored in under a profile (table in the module docstring). srgb=False
+    picks the UNORM albedo for a source texture that is not sRGB."""
+    s = '_srgb' if srgb else ''
     if profile == 'astc':
-        return FORMATS[f'astc{astc_block}_srgb' if role == 'albedo' else 'astc4x4']
+        return FORMATS[f'astc{astc_block}{s}' if role == 'albedo' else 'astc4x4']
     if profile == 'bc7':
-        return FORMATS[{'albedo': 'bc7_srgb', 'normal': 'bc7', 'rough': 'bc4'}[role]]
+        return FORMATS[{'albedo': 'bc7' + s, 'normal': 'bc7', 'rough': 'bc4'}[role]]
     if profile == 'rgba8':
-        return FORMATS[{'albedo': 'rgba8_srgb', 'normal': 'rgba8', 'rough': 'r8'}[role]]
+        return FORMATS[{'albedo': 'rgba8' + s, 'normal': 'rgba8', 'rough': 'rgba8'}[role]]
     raise ValueError(f'unknown profile {profile!r}; one of {PROFILES}')
 
 
@@ -280,22 +287,26 @@ def mip_chain(img: np.ndarray, kind: str) -> list[np.ndarray]:
     kind 'color': sRGB color plus straight alpha; averaged in linear light with premultiplied alpha
       so transparent texels do not bleed dark fringes into smaller levels.
     kind 'normal': tangent-space normals encoded n*0.5+0.5; averaged then renormalized.
+    kind 'color_linear': color plus straight alpha for a non-sRGB texture: premultiplied average
+      of the stored values.
     kind 'linear': plain average (roughness).
     Each level is box-filtered from the one above it.
     """
     h, w = img.shape[:2]
     levels = [img.astype(np.float32)]
-    if kind == 'color':
+    if kind in ('color', 'color_linear'):
         a = img[..., 3:4]
-        work = np.concatenate([srgb_to_linear(img[..., :3]) * a, a], axis=-1)
+        rgb0 = srgb_to_linear(img[..., :3]) if kind == 'color' else img[..., :3]
+        work = np.concatenate([rgb0 * a, a], axis=-1)
     else:
         work = img.astype(np.float32)
     for lw, lh in mip_dims(w, h)[1:]:
         work = box_down(work, lw, lh)
-        if kind == 'color':
+        if kind in ('color', 'color_linear'):
             a = np.clip(work[..., 3:4], 0, 1)
             rgb = np.where(a > 1e-6, work[..., :3] / np.maximum(a, 1e-6), 0.0)
-            levels.append(np.concatenate([linear_to_srgb(rgb), a], axis=-1))
+            rgb = linear_to_srgb(rgb) if kind == 'color' else np.clip(rgb, 0, 1)
+            levels.append(np.concatenate([rgb, a], axis=-1).astype(np.float32))
         elif kind == 'normal':
             n = work[..., :3] * 2 - 1
             ln = np.linalg.norm(n, axis=-1, keepdims=True)
@@ -366,16 +377,16 @@ def _as_rgba(x: np.ndarray) -> np.ndarray:
 
 
 def pack_texture(path: Path | None, img: np.ndarray, role: str, profile: str, astc_block: str = '4x4',
-                 quality: str = 'medium', threads: int = 4, kv: dict | None = None) -> bytes:
+                 quality: str = 'medium', threads: int = 4, kv: dict | None = None, srgb: bool = True) -> bytes:
     """Build the full mip chain for one role and write it as KTX2.
 
     img: float level 0 in [0, 1]. albedo: HxWx4 sRGB + alpha. normal: HxWx3 encoded normals.
     rough: HxW or HxWx1.
     """
-    f = format_for(profile, role, astc_block)
+    f = format_for(profile, role, astc_block, srgb)
     if role == 'rough' and img.ndim == 2:
         img = img[..., None]
-    kind = {'albedo': 'color', 'normal': 'normal', 'rough': 'linear'}[role]
+    kind = {'albedo': 'color' if srgb else 'color_linear', 'normal': 'normal', 'rough': 'linear'}[role]
     if role == 'normal' and img.shape[2] == 3:
         img = np.concatenate([img, np.ones_like(img[..., :1])], axis=-1)
     chain = mip_chain(img, kind)
