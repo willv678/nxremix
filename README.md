@@ -22,24 +22,24 @@
 </p>
 
 <p align="center"><sub>
-  Fire Emblem: Three Houses. <b>Left of the seam:</b> the game as it ships, running under nxnative.
-  <b>Right of the seam:</b> the target, an AI concept mockup of the same frame. Not NXRemix output yet. This is the bar.
+  Fire Emblem: Three Houses. <b>On the left:</b> the game untouched, running via nxnative.
+  <b>On the right:</b> our target, a mockup of what <i>should</i> be achievable with the same frame.
 </sub></p>
 
 ---
 
 ## Sharper mud is still mud
 
-Run a 2019 Switch game on an M-series Mac and you have far more GPU than it will ever ask for.
-4K, 60 fps, no problem. It still looks like 2019: milky tonemapping, soft shadow maps, no
-ambient occlusion, 512px textures on every wall. Upscalers can't fix that. DLSS and MetalFX
-reconstruct pixels; they don't add light that was never rendered.
+Run a 2019 Switch game on an M-series Mac (or any piece of tech in the past 5+ years) and you have far more GPU than it will ever ask for.
+4K, 60 fps, no problem. Yet it still looks like an xbox 360 game: milky tonemapping, soft shadow maps, no
+ambient occlusion, 512px textures on every wall. Upscalers, like what most emulators employ, can't fix that. DLSS and MetalFX
+reconstruct pixels; but they don't add light that was never rendered.
 
-NXRemix goes after the ingredients instead.
+NXRemix goes after the ingredients instead. Thanks to some people much smarter than I, we have access to the internals, and don't have to guess from the outside anymore.  
 
 [nxnative](https://github.com/seedds/nxnative) runs Switch games as native Apple Silicon apps,
 and it translates every one of the game's shaders into **readable Metal Shading Language**.
-That's the opening. The renderer stops being a black box and becomes source code an agent can
+That's our opening. The renderer stops being this black box and becomes source code an agent can
 read, reason about and rewrite: find the tonemap pass, swap in a filmic curve, inject contact
 shadows from the depth buffer, give the cel-shader a rim light. Then render the exact same frame
 again and prove it got better.
@@ -86,14 +86,12 @@ screenshots. They set the direction. Real NXRemix captures replace them as miles
 
 Why not a real-time AI filter over the frame? Because it boils between frames, mutates faces and
 melts UI text. NXRemix does the heavy AI work once, offline, and the game then runs on plain,
-deterministic Metal at full frame rate.
+deterministic Metal at full frame rate. 
 
 ## Where it is today
 
-Phase 0 is done: the plumbing works end to end on Fire Emblem: Three Houses 1.2.0.
+Phase 0 is done for now. Hence why I'm starting this repo to publicly track everyhting.
 
-- [x] A sandboxed runner that drives the installed app headless: buttons, screenshots, screen
-  gates (`tools/nxr.py`). It never touches real saves.
 - [x] One pixel shader rebuilt from MSL through nxnative's own build steps, **byte-identical to
   stock** when unedited (`tools/psrebuild.py`).
 - [x] FE3H's tonemap and composite pass found in the frame graph (fragment `1abcf3e67b889673`).
@@ -115,11 +113,11 @@ is in [docs/phase0.md](docs/phase0.md).
 
 ## Beyond Fire Emblem
 
-FE3H is the first target because it has gorgeous art held back by its renderer. Nothing about
+FE3H is the first target because I want to play it again. But also it has gorgeous art and a great style that is held back by its renderer. Nothing about
 the approach is FE3H-specific. Each game gets a recipe; the tools, the shader rules and the
 playbooks for finding a frame graph are shared. Most Switch games sit on a handful of engines
 (Koei Tecmo's, Unreal 4, Unity, Monolith Soft's, Nintendo's own), so one engine adapter carries
-a whole shelf of games. Xenoblade is the obvious next one.
+a whole shelf of games. I'm not sure what game is next. The next goal is to take on the NEW fire emblem game, fortune's weave. / exploring how to make newer ns2 games look even better once we've proven it can be done.
 
 ## Repo layout
 
@@ -132,11 +130,11 @@ docs/           vision, phase reports, findings
 ## The rules
 
 NXRemix contains no Nintendo code and no game assets, and never will. Recipes hold diffs, rules
-and prompts; you apply them to a game you dumped yourself. Built shader libraries, dumped
+and prompts; you apply them to a game you LEGALLY OWN and dumped yourself. Built shader libraries, dumped
 textures and captures stay on your machine. The only game imagery here is the handful of
 comparison frames in `docs/showcase/` for this page.
 
-Not affiliated with Nintendo, Intelligent Systems or Koei Tecmo. Use it with games you own.
+Not affiliated with Nintendo, Intelligent Systems or Koei Tecmo. Only use it with games you own.
 
 ## Also by me
 
