@@ -1,0 +1,8 @@
+{
+ "note": "Metal fragment texture slots the modules expect the host to fill. Proposed by the static-re track; nxnative's docs/nxremix_hooks_proposal.md (the hooks track) is the authority once it exists. The patchers take these as parameters, so a different index is a one-line recipe change. Translated shaders keep every game texture in the argument buffer at buffer(0) and use buffers 28-30 for blend / logic / alpha state, so no direct texture slot is taken by the chain.",
+ "textures": {
+  "scene_depth": {"slot": 30, "host_switch": "DM_EXPOSE_SCENE_DEPTH=1", "used_by": "gtao.metal (scene_ao patcher)", "when_unbound": "is_null_texture → AO off, frame unchanged"},
+  "override_normal": {"slot": 29, "host_switch": "DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2)", "used_by": "env_pbr_sample.metal (env_pbr patcher)", "when_unbound": "the game's own normal map sample"},
+  "override_rough": {"slot": 28, "host_switch": "DM_TEX_OVERRIDE_DIR ({hash}_rough.ktx2)", "used_by": "env_pbr_sample.metal (env_pbr patcher)", "when_unbound": "the game's own gloss sample"}
+ }
+}

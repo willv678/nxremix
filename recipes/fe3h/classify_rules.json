@@ -1,0 +1,63 @@
+{
+ "game": "Fire Emblem: Three Houses 1.2.0 (010055D009F78000)",
+ "engine": "KTGL (Koei Tecmo), deferred renderer: G-buffer materials, clustered deferred lighting, forward variants for transparent materials",
+ "how_to_read": "Rules are tried in order; the first whose `when` holds gives the role. `family` is the technique name up to its first '-'. `features_*` test the feature list in the technique's container header. `expect_pass_kinds` is only a cross-check against pass dumps.",
+ "default": "UNCLASSIFIED",
+ "roles": {
+  "SHADOW_DEPTH": {"description": "Depth-only rendering: shadow-map casters, the depth prepass, the depth copy, and the screen-space shadow resolve that reads the shadow map.", "expect_pass_kinds": ["depth_only", "color"]},
+  "ENV_WORLD": {"description": "World geometry with physically based materials: G-buffer and forward variants of buildings, terrain, trees, grass, water, decals, and the deferred lighting pass that shades them.", "expect_pass_kinds": ["gbuffer", "color"]},
+  "CHAR_CEL": {"description": "Ramp-shaded (cel) characters: materials generated with IndexedRamp / IndexedRim, their deferred lighting pass, outlines, silhouettes, skin scattering.", "expect_pass_kinds": ["gbuffer", "color"]},
+  "SKYBOX_FOG": {"description": "Sky plane, clouds and their generators, height fog.", "expect_pass_kinds": ["color"]},
+  "POST_PRE_UI": {"description": "Full-screen passes between the lit scene and the UI: ambient occlusion, luminance and auto exposure, bloom, light shafts, the tonemap composite, radial blur, FXAA.", "expect_pass_kinds": ["color", "final"]},
+  "UI_2D": {"description": "2D drawing after the composite: runtime-compiled primitives and text, layout shaders, the movie player.", "expect_pass_kinds": ["color", "final"]},
+  "EFFECT": {"description": "Particles and effect meshes (G1E), GPU particle simulation, unlit constant-shaded meshes. Drawn both into the HDR scene and over the composite."},
+  "LIGHT_CULL": {"description": "Compute passes that build the clustered light and decal lists."},
+  "UNCLASSIFIED": {"description": "No rule matched."}
+ },
+ "rules": [
+  {"role": "SHADOW_DEPTH", "sub": "shadow_map", "when": {"family": ["SM"]}, "why": "technique SM-*: shadow-map caster (Psm / CPsm with skinning, Scm)"},
+  {"role": "SHADOW_DEPTH", "sub": "shadow_resolve", "when": {"family": ["SDW"]}, "why": "samples sShadow + sDepth with the cascade matrices, writes the screen-space shadow buffer"},
+  {"role": "SHADOW_DEPTH", "sub": "depth_prepass", "when": {"family": ["DepthPrepass"]}},
+  {"role": "SHADOW_DEPTH", "sub": "depth_copy", "when": {"family": ["CSFLOAT"]}, "why": "writes gl_FragDepth from a screen texture"},
+
+  {"role": "CHAR_CEL", "sub": "deferred_light", "when": {"family": ["PBDS"], "technique_regex": "Ir[ai]"}, "why": "deferred shading generated with IndexedRamp / IndexedRim: reads the G-buffer and sRamp"},
+  {"role": "ENV_WORLD", "sub": "deferred_light", "when": {"family": ["PBDS"]}, "why": "deferred shading without a ramp"},
+  {"role": "CHAR_CEL", "sub": "outline", "when": {"family": ["OL"]}},
+  {"role": "CHAR_CEL", "sub": "silhouette", "when": {"family": ["IR17_SHILHOUETTE"]}, "why": "compares sDepthStage with sDepthChara"},
+  {"role": "CHAR_CEL", "sub": "skin_sss", "when": {"family": ["SSSSShader"]}},
+  {"role": "CHAR_CEL", "sub": "rim_trace", "when": {"family": ["Trace"]}, "why": "IndexedRim, skinned"},
+  {"role": "CHAR_CEL", "sub": "gbuffer", "when": {"family": ["PBB"], "features_any": ["IndexedRamp", "IndexedRim"], "features_all": ["GBuffer"]}},
+  {"role": "CHAR_CEL", "sub": "forward", "when": {"family": ["PBB"], "features_any": ["IndexedRamp", "IndexedRim"]}, "why": "ClusterLightList variant: lit in the material shader, samples sRamp itself"},
+  {"role": "CHAR_CEL", "sub": "gbuffer", "when": {"family": ["PBB"], "technique_regex": "Gb.*Ir[ai]"}, "why": "feature list cut short; ramp tag in the technique name"},
+  {"role": "CHAR_CEL", "sub": "forward", "when": {"family": ["PBB"], "technique_regex": "Ir[ai]"}},
+
+  {"role": "ENV_WORLD", "sub": "gbuffer", "when": {"family": ["PBB", "PBBTRFR", "PBBTRBR", "PBSTREE2", "PBSGRASS2", "PBKTF", "SRIVER"], "features_all": ["GBuffer"]}},
+  {"role": "ENV_WORLD", "sub": "gbuffer", "when": {"family": ["PBB", "PBBTRFR", "PBBTRBR", "PBSTREE2", "PBSGRASS2", "PBKTF", "SRIVER"], "technique_regex": "-([A-Z][a-z0-9]*)*Gb"}},
+  {"role": "ENV_WORLD", "sub": "forward", "when": {"family": ["PBB", "PBBTRFR", "PBBTRBR", "PBSTREE2", "PBSGRASS2", "PBKTF", "SRIVER"]}},
+  {"role": "ENV_WORLD", "sub": "decal", "when": {"family": ["PBDECAL"]}},
+  {"role": "ENV_WORLD", "sub": "water_sim", "when": {"source_regex": "^main#GLSLC", "names_any": ["fPhillipsConst", "nResolutionX"]}, "why": "FFT ocean simulation and its mesh"},
+
+  {"role": "SKYBOX_FOG", "sub": "sky", "when": {"family": ["SKYPLN"]}},
+  {"role": "SKYBOX_FOG", "sub": "cloud", "when": {"family": ["CLHEIGHT", "CLDPT", "CLCR", "CLPLN"]}},
+  {"role": "SKYBOX_FOG", "sub": "cloud_gen", "when": {"family": ["H2N", "NOISE"]}, "why": "height-to-normal and noise generators; taken as cloud texture generation, not seen in a dump yet"},
+  {"role": "SKYBOX_FOG", "sub": "height_fog", "when": {"family": ["HeightFog"]}},
+
+  {"role": "POST_PRE_UI", "sub": "ao", "when": {"family": ["HBAO"]}},
+  {"role": "POST_PRE_UI", "sub": "post", "when": {"source_regex": "^/DATA1\\.bin#549#"}, "why": "the _SPK4100 post-effect package: luminance, exposure, bloom, light shafts, tonemap composite"},
+  {"role": "POST_PRE_UI", "sub": "radial_blur", "when": {"source_regex": "^/DATA1\\.bin#550#"}},
+  {"role": "POST_PRE_UI", "sub": "fxaa", "when": {"source_regex": "^/DATA1\\.bin#311[78]#"}, "why": "FXAA and its plain blit"},
+
+  {"role": "LIGHT_CULL", "when": {"family": ["CLC", "CBC"]}},
+
+  {"role": "EFFECT", "sub": "g1e", "when": {"family": ["G1E"]}},
+  {"role": "EFFECT", "sub": "unlit", "when": {"family": ["CNS"]}},
+  {"role": "UI_2D", "sub": "movie", "when": {"names_any": ["u_textureY"]}, "why": "YUV planes of the movie player"},
+  {"role": "UI_2D", "sub": "movie", "when": {"keys": ["d7126dce623ae3b0"]}, "why": "the nameless vertex shader stored right before the movie pixel shader in main"},
+  {"role": "EFFECT", "sub": "particle_sim", "when": {"source_regex": "^main#GLSLC", "stage": ["cs", "gs"]}},
+  {"role": "EFFECT", "sub": "builtin_mesh", "when": {"source_regex": "^main#GLSLC"}, "why": "fogged textured mesh built into main (clFog, sStage0)"},
+
+  {"role": "UI_2D", "sub": "layout", "when": {"source_regex": "^main#BNSH"}},
+  {"role": "UI_2D", "sub": "layout_archive", "when": {"source_regex": "/bgsh/__ArchiveShader\\.bnsh"}},
+  {"role": "UI_2D", "sub": "primitive", "when": {"source_regex": "^/glslc_capture/"}, "why": "the 9 shaders KTGL compiles at boot: 2D primitives, text"}
+ ]
+}
