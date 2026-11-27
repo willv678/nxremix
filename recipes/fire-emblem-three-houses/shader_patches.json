@@ -100,13 +100,25 @@
     "normal_slot": 2,
     "rough_slot": 3,
     "pom_scale": 0.015,
-    "pom_steps": 16
+    "pom_steps": 16,
+    "viewport": [
+     3840,
+     2160
+    ],
+    "view_matrix": "mWV",
+    "light_world": [
+     0.433,
+     0.5,
+     0.75
+    ]
    },
    "defines": {
-    "NXR_ENV_NORMAL_STRENGTH": "0.7"
+    "NXR_ENV_NORMAL_STRENGTH": "0.7",
+    "NXR_POM_TAN_HALF_FOV_Y": "0.36397"
    },
    "needs_host": "nxnative hooks host started with DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2 / {hash}_rough.ktx2). On a host started with none of the hook switches slots 2 and 3 do not exist: do not load this patch there.",
-   "status": "compiles offline. gloss_channel x is verified from the reading side: the world deferred lighting shader uses G-buffer target 1 z (fed by sSpMap.x) as gloss (specular exponent exp2(10 * z + c), reflection mip falling as z rises), so the module's default gloss = 1 - roughness is right. sSpMap.y (target 0 alpha) is metalness and is left alone. Parallax: pom_scale is the relief depth in units of the texture's width (0 switches it off), pom_steps the most layers a ray takes (at a grazing view; half of it facing the surface). 96 of the 119 shaders get it; 19 have no sStage0 sample and 4 take their albedo uv from a texture (the game's own parallax). All 119 compile. Run live at 4K on the Stable (docs/phase2.md): the defaults (pom_scale 0.035, normal strength 1.0) turned the dirt ground into coarse woolly relief, so pom_scale is 0.015 and NXR_ENV_NORMAL_STRENGTH 0.5"
+   "status": "compiles offline. gloss_channel x is verified from the reading side: the world deferred lighting shader uses G-buffer target 1 z (fed by sSpMap.x) as gloss (specular exponent exp2(10 * z + c), reflection mip falling as z rises), so the module's default gloss = 1 - roughness is right. sSpMap.y (target 0 alpha) is metalness and is left alone. Parallax: pom_scale is the relief depth in units of the texture's width (0 switches it off), pom_steps the most layers a ray takes (at a grazing view; half of it facing the surface). 96 of the 119 shaders get it; 19 have no sStage0 sample and 4 take their albedo uv from a texture (the game's own parallax). All 119 compile. Run live at 4K on the Stable (docs/phase2.md): the defaults (pom_scale 0.035, normal strength 1.0) turned the dirt ground into coarse woolly relief, so pom_scale is 0.015 and NXR_ENV_NORMAL_STRENGTH 0.5",
+   "camera": "Parallax view ray: rebuilt per pixel from gl_FragCoord, gl_FragCoord.w (1 / view depth) and the camera. tan(fov_y / 2) = 0.36397 (40.0 degrees): the exploration camera's projection, P = mW2P * inverse(mWV) from the G-buffer draw's vertex and pixel uniform blocks in three DM_NVN_CBDUMP captures (P00 1.5455, P11 2.7475, clip w = view depth), and the same from the deferred lighting pass's mP2W. viewport is the G-buffer's size: tools/nxremix.py sets it to the binary's render size when it builds a set. Self-shadow light: litDir[0] of the deferred lighting pass in the same captures, negated (world direction towards the sun, 30 degrees up), carried to view space through each shader's own mWV (world to view, c3 rows 0 to 2 in most world G-buffer shaders; its inverse is the lighting pass's mV2W). The captures are one daylight Monastery camera; another time of day or a cutscene camera with another field of view makes these approximate, not wrong-way-round."
   },
   {
    "id": "bloom_warm",
@@ -156,13 +168,25 @@
     "rough_slot": 3,
     "pom_scale": 0.015,
     "pom_steps": 16,
+    "viewport": [
+     3840,
+     2160
+    ],
+    "view_matrix": "mWV",
+    "light_world": [
+     0.433,
+     0.5,
+     0.75
+    ],
     "grass": true
    },
    "defines": {
-    "NXR_ENV_NORMAL_STRENGTH": "0.7"
+    "NXR_ENV_NORMAL_STRENGTH": "0.7",
+    "NXR_POM_TAN_HALF_FOV_Y": "0.36397"
    },
    "needs_host": "nxnative branch nxremix-overnight (or nxremix-grass) host with a hook switch: it binds the grass constants at fragment buffer 27 for every draw. On any other host buffer 27 is unbound: do not load this patch there.",
-   "status": "compiles offline; live test in docs/phase3.md"
+   "status": "compiles offline; live test in docs/phase3.md",
+   "camera": "As env_pbr."
   }
  ]
 }

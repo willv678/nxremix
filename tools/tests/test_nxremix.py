@@ -191,6 +191,25 @@ class Shaders(Case):
         self.assertTrue((g.msl_dir('phase1') / f'b-{CFG["chain"]}').is_dir())
         with self.assertRaises(nxremix.RemixError): g.apply_shaders('nope')
 
+    def test_parallax_viewport_follows_the_render_size(self):
+        """env_pbr rebuilds the parallax view ray from gl_FragCoord, so its viewport is the binary's render size: the set
+        records what it was built for, and a later --res without rebuilding the set is a problem for run."""
+        g = self.game()
+        self.assertEqual(self.env_pbr(g.patches_for_viewport())['params']['viewport'], [1920, 1080])   # the stock binary
+        g.apply_binary('4k'); g.apply_shaders('phase2')
+        self.assertEqual(g.set_viewport('phase2'), (3840, 2160))
+        self.assertEqual(self.env_pbr(g.patches)['params']['viewport'], [3840, 2160])                 # the recipe itself is untouched
+        self.assertFalse([p for p in g.run_plan()['problems'] if 'G-buffer' in p])
+        g.apply_binary('1440p')
+        self.assertEqual(self.env_pbr(g.patches_for_viewport())['params']['viewport'], [2560, 1440])
+        self.assertTrue([p for p in g.run_plan()['problems'] if 'built for a 3840x2160 G-buffer' in p])
+        g.apply_shaders('phase2')
+        self.assertEqual(g.set_viewport('phase2'), (2560, 1440))
+        g.apply_shaders('phase1'); self.assertIsNone(g.set_viewport('phase1'))                       # no parallax in the set
+
+    @staticmethod
+    def env_pbr(patches): return next(p for p in patches['patches'] if p['id'] == 'env_pbr')
+
     def test_a_shader_dropped_from_the_set_goes_back_to_stock(self):
         g = self.game(); g.apply_shaders('phase1')
         patch = g.patch_shaders

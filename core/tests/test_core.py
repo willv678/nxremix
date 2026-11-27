@@ -135,6 +135,26 @@ class Patchers(unittest.TestCase):
         self.assertIn('dm_body_main0(in, spvDescriptorSet0, dm_blend, gl_FragCoord, nxr_normal, nxr_rough);', text)
         with self.assertRaises(PatchError): patchers.apply(text, 'env', 'env_pbr', **self.POM)
 
+    def test_env_pbr_pom_sun_through_the_view_matrix(self):
+        """With the engine's world-to-view uniform and a world sun direction, the sun reaches nxr_env_pom in view space. The
+        rows are taken only where the shader itself reads them from that buffer; otherwise the fixed light stays."""
+        kw = dict(self.POM, view_matrix='mWV', light_world=[0.433, 0.5, 0.75], viewport=[2560, 1440])
+        c3 = '(*spvDescriptorSet0.fp_c3)._m0'
+        fx = fixtures.env_gbuffer().replace('    float _55 = in.m_39.x;',
+                                            f'    float _55 = in.m_39.x;\n    float _901 = {c3}[2].x + {c3}[3].y + {c3}[4].z;')
+        text, rep = patchers.apply(fx, 'env', 'env_pbr', uniforms={'mWV': (0, 32, 39, 3)}, **kw)
+        self.assertEqual(rep['pom_light'], 'world')
+        self.assertIn(f'    float3 nxr_lv = nxr_pom_light_view(float3(0.433, 0.5, 0.75), {c3}[2], {c3}[3], {c3}[4]);\n'
+                      '    float4 nxr_pom = nxr_env_pom(nxr_normal, nxr_auv, gl_FragCoord, nxr_lv);\n', text)
+        self.assertIn('#define NXR_POM_VIEWPORT float2(2560.0, 1440.0)\n', text)
+        for uniforms, why in (({'mWV': (0, 0, 39, 3)}, 'no mWV rows read from the uniform buffer'),        # rows the shader never reads
+                              ({'mWV': (1, 32, 39, 3)}, 'no mWV rows read from the uniform buffer'),        # another block
+                              ({}, 'no mWV rows read from the uniform buffer'), (None, 'no mWV rows read from the uniform buffer')):
+            text, rep = patchers.apply(fx, 'env', 'env_pbr', uniforms=uniforms, **kw)
+            self.assertEqual(rep['pom_light'], 'fixed: ' + why)
+            self.assertIn('nxr_env_pom(nxr_normal, nxr_auv, gl_FragCoord);', text); self.assertNotIn('nxr_lv', text)
+        self.assertNotIn('pom_light', patchers.apply(fx, 'env', 'env_pbr', uniforms={'mWV': (0, 32, 39, 3)}, **self.POM)[1])
+
     def test_env_pbr_pom_needs_the_albedo_uv_up_front(self):
         """The normal map sampled first is fine (the uv is rewritten from the inputs); a uv that comes out of a texture, or no
         albedo at all, leaves the shader patched as before, with the reason in the report."""
@@ -217,7 +237,10 @@ class Compiles(unittest.TestCase):
                '    float2 uv = p.xy * 0.01;\n    float4 pom = nxr_env_pom(n, uv, p);\n    float2 gx = dfdx(uv), gy = dfdy(uv);\n'
                '    float2 at = nxr_pom_shift(uv, gx, gy, pom);\n'
                '    return float4(nxr_env_normal(float2(0.5), n, at, gx, gy), nxr_env_gloss(0.5, r, at, gx, gy), pom.z);\n}\n')
-        for defines in ({}, {'NXR_POM_SCALE': '0.0'}, {'NXR_POM_SHADOW_STRENGTH': '0.0', 'NXR_POM_REFINE': '0'}, {'NXR_POM_STEPS': '32', 'NXR_POM_SHADOW_STEPS': '8'},
+        lit = use.replace('nxr_env_pom(n, uv, p)', 'nxr_env_pom(n, uv, p, nxr_pom_light_view(float3(0.4, 0.5, 0.75), p, p.yzwx, p.zwxy))')
+        for defines in ({}, {'NXR_POM_VIEW_EXACT': '0'}, {'NXR_POM_VIEWPORT': 'float2(1920.0, 1080.0)', 'NXR_POM_TAN_HALF_FOV_Y': '0.364'}):
+            self.check('#include <metal_stdlib>\nusing namespace metal;\n' + patchers.module_text('env_pbr_sample.metal', defines) + lit)
+        for defines in ({}, {'NXR_POM_SCALE': '0.0'}, {'NXR_POM_VIEW_EXACT': '0'}, {'NXR_POM_SHADOW_STRENGTH': '0.0', 'NXR_POM_REFINE': '0'}, {'NXR_POM_STEPS': '32', 'NXR_POM_SHADOW_STEPS': '8'},
                         {'NXR_POM_STEPS': '2', 'NXR_POM_MIN_COS': '0.3', 'NXR_POM_LIGHT_TS': 'float3(0.5, 0.2, 0.84)', 'NXR_ENV_NORMAL_FLIP_Y': '1'}):
             self.check('#include <metal_stdlib>\nusing namespace metal;\n' + patchers.module_text('env_pbr_sample.metal', defines) + use)
 
@@ -313,6 +336,81 @@ class PomMath(unittest.TestCase):
         self.assertIsNone(reference.pom_view((0.01, 0.0), (0.02, 0.0), (0.0, 0.0)))          # degenerate footprint
         self.assertEqual(reference.pom_view((0.01, 0.0), (0.0, 0.02), (0.0, 0.0))[:2], (0.0, 0.0))   # no depth gradient (orthographic): no offset
 
+    def exact(self, at, x, y, fov=45.0, size=(1920, 1080), **kw):
+        """pom_view_exact for pixel (x, y) of plane `at` → (its result, the true uv span over the full depth, dx, dy)."""
+        (uv, w, true), (ux, wx, _), (uy, wy, _) = at(x, y), at(x + 1, y), at(x, y + 1)
+        dx, dy = (ux[0] - uv[0], ux[1] - uv[1]), (uy[0] - uv[0], uy[1] - uv[1])
+        got = reference.pom_view_exact((x, y, w), (wx - w, wy - w), dx, dy, viewport=size,
+                                       tan_half_fov_y=math.tan(math.radians(fov) / 2), min_cos=0.0, max_reach=1e9, **kw)
+        return got, (-true[0] / true[2] * 0.035, -true[1] / true[2] * 0.035), true, dx, dy
+
+    def test_exact_view_matches_the_true_ray_everywhere(self):
+        """With the camera known, the ray rebuilt from gl_FragCoord is the pixel's own: right across the frame, for floors,
+        tilted planes and a wall that faces the camera, where the footprint alone reads head-on at the corner (34 degrees off)."""
+        for tilt in (0, 20, 45, 60, 70):
+            for spin in (0, 37, 200):
+                at = self.plane(tilt, spin)
+                for px in ((960, 540), (100, 60), (1800, 300), (100, 1000), (1810, 1020), (500, 540)):
+                    if at(*px)[1] <= 0.0: continue                                             # above a floor's horizon
+                    got, true_span, true, _, _ = self.exact(at, *px)
+                    self.assertAlmostEqual(got['cos'], true[2], delta=2e-3, msg=(tilt, spin, px))
+                    tol = 0.01 * max(math.hypot(*true_span), 0.035)
+                    self.assertLess(math.dist(got['span'], true_span), tol, (tilt, spin, px, got['span'], true_span))
+        got, true_span, _, _, _ = self.exact(self.plane(0, 0), 1800, 300)
+        legacy = self.view(self.plane(0, 0), 1800, 300, min_cos=0.0)[0]
+        self.assertAlmostEqual(legacy[2], 1.0, places=4)                                      # the footprint alone: no parallax there
+        self.assertGreater(math.hypot(*got['span']), 0.5 * 0.035)                            # the pixel's ray: about 0.6 x scale of it
+
+    def test_exact_view_follows_the_field_of_view(self):
+        """A wrong field of view costs only the error in the ray's angle: 40 degrees taken as 45 stays within a fifth of the
+        offset at the frame's corner, where leaving the camera out (the footprint estimate) misses all of it."""
+        at = self.plane(0, 0, fov=40.0)
+        right, true_span, _, _, _ = self.exact(at, 1800, 300, fov=40.0)
+        wrong, _, _, _, _ = self.exact(at, 1800, 300, fov=45.0)
+        self.assertLess(math.dist(right['span'], true_span), 1e-4)
+        self.assertLess(math.dist(wrong['span'], true_span), 0.2 * math.hypot(*true_span))
+
+    def test_exact_light_in_view_space(self):
+        """The sun in view space becomes the uv the light ray travels per unit of depth: its side of the surface and its slope.
+        Behind the surface it gives no self-shadow."""
+        at = self.plane(60, 25)
+        def gl(v): return (v[0], v[1], -v[2])                                                  # the test camera looks down +z, GL's down -z
+        n = (0.0, math.sin(math.radians(60)), -math.cos(math.radians(60)))                     # the plane's normal, towards the camera
+        for light in ((0.3, 0.8, -0.52), (-0.6, 0.6, -0.53), n):
+            ln = math.sqrt(sum(c * c for c in light)); l = tuple(c / ln for c in light)
+            got, _, _, _, _ = self.exact(at, 700, 400, light=gl(l))
+            lz = sum(a * b for a, b in zip(l, n))
+            self.assertAlmostEqual(got['lz'], lz, places=3)
+            # the true light span: its tangential part over its height, in uv (tile 2, axes tu / tv as plane() builds them)
+            t, sp = math.radians(60), math.radians(25)
+            t0 = (1.0, 0.0, 0.0); b0 = (n[1] * t0[2] - n[2] * t0[1], n[2] * t0[0] - n[0] * t0[2], n[0] * t0[1] - n[1] * t0[0])
+            tu = tuple(math.cos(sp) * a + math.sin(sp) * b for a, b in zip(t0, b0))
+            tv = (n[1] * tu[2] - n[2] * tu[1], n[2] * tu[0] - n[0] * tu[2], n[0] * tu[1] - n[1] * tu[0])
+            want = (sum(a * b for a, b in zip(l, tu)) / max(lz, 0.2) * 0.035, sum(a * b for a, b in zip(l, tv)) / max(lz, 0.2) * 0.035)
+            self.assertLess(math.dist(got['lspan'], want), 1e-3 * 0.035 + 1e-3 * math.hypot(*want), (light, got['lspan'], want))
+        got, _, _, _, _ = self.exact(at, 700, 400, light=gl(tuple(-c for c in n)))
+        self.assertLess(got['lz'], 0.0)
+        def groove(u, v): return 0.0 if 0.40 <= u % 1.0 < 0.50 else 1.0
+        self.assertEqual(reference.pom_trace(groove, (0.41, 0.2), None, scale=0.035, exact=got)['shadow'], 1.0)
+
+    def test_grazing_and_distant_relief_fades_out(self):
+        """The sideways reach is capped at NXR_POM_MAX_REACH per unit of depth (no smears along the view), the relief fades
+        between NXR_POM_FADE_COS, and with the height map's mip level between NXR_POM_FADE_LOD: far floors get none."""
+        at = self.plane(80, 0)
+        (uv, w, true), (ux, wx, _), (uy, wy, _) = at(960, 540), at(961, 540), at(960, 541)
+        dx, dy = (ux[0] - uv[0], ux[1] - uv[1]), (uy[0] - uv[0], uy[1] - uv[1])
+        capped = reference.pom_view_exact((960, 540, w), (wx - w, wy - w), dx, dy, viewport=(1920, 1080), tan_half_fov_y=math.tan(math.radians(22.5)))
+        self.assertAlmostEqual(math.hypot(*capped['span']) / (1.5 * 0.035), 1.0, delta=0.01)   # (a one-pixel difference at 80 degrees)
+        self.assertAlmostEqual(capped['cos'], true[2], places=3)
+        self.assertEqual(reference.pom_fade(0.1, dx, dy, (16, 16)), 0.0)                       # grazing: none
+        self.assertEqual(reference.pom_fade(0.6, (1 / 64, 0.0), (0.0, 1 / 64), (64, 64)), 1.0)    # facing, one texel a pixel: all
+        self.assertAlmostEqual(reference.pom_fade(0.3, (1 / 64, 0.0), (0.0, 1 / 64), (64, 64)), 0.5, places=6)
+        self.assertAlmostEqual(reference.pom_fade(1.0, (8 / 64, 0.0), (0.0, 1 / 64), (64, 64)), 0.5, places=6)   # 8 texels a pixel: mip 3
+        self.assertEqual(reference.pom_fade(1.0, (16 / 64, 0.0), (0.0, 1 / 64), (64, 64)), 0.0)
+        half = reference.pom_trace(lambda u, v: 0.0, (0.5, 0.5), None, exact=capped, fade=0.5)
+        full = reference.pom_trace(lambda u, v: 0.0, (0.5, 0.5), None, exact=capped)
+        self.assertAlmostEqual(math.hypot(*half['duv']), 0.5 * math.hypot(*full['duv']), places=9)
+
     def test_layers_adapt_to_the_view_angle(self):
         self.assertEqual((reference.pom_layers(1.0), reference.pom_layers(0.18), reference.pom_layers(0.5)), (8, 15, 12))
         self.assertEqual((reference.pom_layers(1.0, 8), reference.pom_layers(0.0, 8)), (4, 8))
@@ -397,6 +495,7 @@ class PomMath(unittest.TestCase):
         self.assertEqual((sig['scale'].default, sig['steps'].default, sig['refine'].default, sig['shadow_strength'].default), (0.035, 16, 2, 0.35))
         text, _ = patchers.apply(fixtures.env_gbuffer(), 'env_pbr', patch['patcher'], normal='fp_t_tcb_C', spec='fp_t_tcb_A', albedo='fp_t_tcb_8', **patch['params'])
         self.assertIn('#define NXR_POM_SCALE 0.015\n#define NXR_POM_STEPS 16\n', text)
+        self.assertEqual((patch['params']['viewport'], patch['params']['view_matrix'], patch['defines']['NXR_POM_TAN_HALF_FOV_Y']), ([3840, 2160], 'mWV', '0.36397'))
 
 
 class Classifier(unittest.TestCase):
@@ -610,7 +709,14 @@ class Fe3hOffline(unittest.TestCase):
         self.assertEqual(r['env_pbr']['selected'], r['env_pbr']['patched']); self.assertGreater(r['env_pbr']['hooks']['normal_hooks'], 90)
         # parallax: every world material that samples sStage0 with a uv taken straight from its inputs
         self.assertEqual((r['env_pbr']['patched'], r['env_pbr']['hooks']['pom']), (119, 96)); self.assertGreater(r['env_pbr']['hooks']['pom_samples'], 240)
-        self.assertEqual(dict(r['env_pbr']['notes']), {'pom_off: no albedo sample': 19, 'pom_off: the albedo coordinate is not a plain function of the shader inputs': 4})
+        # every shader that gets parallax reads its world-to-view matrix (mWV) from fp_c3 at the reflected rows: the sun is carried to view space
+        self.assertEqual(dict(r['env_pbr']['notes']), {'pom_off: no albedo sample': 19, 'pom_off: the albedo coordinate is not a plain function of the shader inputs': 4,
+                                                      'pom_light: world': 96})
+        pom = [k for k in r['env_pbr']['keys'] if ' = nxr_env_pom(' in self.texts[k]]
+        self.assertEqual(len(pom), 96)
+        for k in pom:
+            self.assertIn('#define NXR_POM_VIEWPORT float2(3840.0, 2160.0)\n', self.texts[k])
+            self.assertIn('float3 nxr_lv = nxr_pom_light_view(float3(0.433, 0.5, 0.75), (*spvDescriptorSet0.fp_c3)._m0[', self.texts[k])
         # bloom: the two composite permutations that have a bloom texture (the sepia one has none)
         self.assertEqual(sorted(r['bloom_warm']['keys']), ['1abcf3e67b889673', 'd173c968bf96d599'])
         for rep in r.values(): self.assertEqual(sum(rep['skipped'].values()), 0, rep['skipped'])

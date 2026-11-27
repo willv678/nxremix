@@ -79,14 +79,15 @@ def run(title, extract, library, roles, patches, main_bin=None, only=None, compi
         for key, role in roles['shaders'].items():
             sel = patch['select']
             if not selected({k: v for k, v in sel.items() if 'samplers' not in k}, key, role, {}): continue
-            samplers = src.describe(smap[key]['source'])['samplers']
+            desc = src.describe(smap[key]['source'])
+            samplers = desc['samplers']
             if not selected(sel, key, role, samplers) or not lib.has_msl(key): continue
             stock = lib.msl(key)
             if sel.get('has_filmic_curve') and not _has_filmic(stock): continue
             rep['selected'] += 1
             try:
                 text, r = patchers.apply(texts.get(key) or stock, patch['id'], patch['patcher'],
-                                         defines=patch.get('defines'), **resolve(patch.get('members'), samplers), **patch.get('params', {}))
+                                         defines=patch.get('defines'), uniforms=desc['uniforms'], **resolve(patch.get('members'), samplers), **patch.get('params', {}))
             except PatchError as e:
                 rep['skipped'][str(e)] += 1; continue
             texts[key] = text; rep['patched'] += 1; rep['keys'].append(key)

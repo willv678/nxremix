@@ -227,13 +227,29 @@ class Game:
     def _tool_env(self):
         return dict(os.environ, NXNATIVE=str(Path(self.cfg['nxnative']).expanduser()), DM_GAME=self.title)
 
+    def patches_for_viewport(self, res=None) -> dict:
+        """The recipe's patches with every `viewport` parameter (the G-buffer size a parallax view ray is rebuilt for) set to
+        the render size `res` (default: what the binary renders at, when it reads as one resolution)."""
+        res = res or self.binary_state()['res']
+        if not res: return self.patches
+        out = json.loads(json.dumps(self.patches))
+        for p in out['patches']:
+            if 'viewport' in p.get('params', {}): p['params']['viewport'] = [int(res[0]), int(res[1])]
+        return out
+
+    def set_viewport(self, name):
+        """The render size a built set's parallax was made for (its viewport.json), or None."""
+        f = self.set_dir(name) / 'viewport.json'
+        try: return tuple(json.loads(f.read_text()))
+        except (OSError, ValueError): return None
+
     def _patch_shaders(self, ids, out: Path) -> dict:
         """Apply the recipe's patches `ids` to the stock MSL → {key: patched text}, written to `out` as <key>_b.metal."""
         os.environ.setdefault('NXNATIVE', str(Path(self.cfg['nxnative']).expanduser())); os.environ.setdefault('DM_GAME', self.title)
         from core.shader_patcher import apply as shader_apply
         roles = json.loads((self.dir / self.cfg['shaders']['roles']).read_text())
         report, texts = shader_apply.run(self.title, self.build / self.cfg['extract'], self.build / f'shader/cache/b-{self.chain}',
-                                         roles, self.patches, only=list(ids), out=out)
+                                         roles, self.patches_for_viewport(), only=list(ids), out=out)
         for pid, r in report.items():
             print(f'  {pid}: {r["patched"]} of {r["selected"]} shader(s)' + ''.join(f'; {n} with {why}' for why, n in r['notes'].most_common()))
             if r['skipped']: raise RemixError(f'patch `{pid}` skipped shaders: {dict(r["skipped"])}')
@@ -269,6 +285,9 @@ class Game:
             done[key] = digest; built += 1
             write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
         write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
+        vp = next((p['params']['viewport'] for p in self.patches_for_viewport()['patches'] if p['id'] in ids and 'viewport' in p.get('params', {})), None)
+        if vp: write_atomic(d / 'viewport.json', (json.dumps(vp) + '\n').encode())
+        elif (d / 'viewport.json').exists(): (d / 'viewport.json').unlink()
         # The host reads each library from the folder first and the rest from the stock image beside it.
         img, stock_img = d / 'msl' / f'b-{self.chain}.img', self.res / 'msl' / f'b-{self.chain}.img'
         if not img.exists() and not img.is_symlink(): img.symlink_to(stock_img.resolve())
@@ -299,6 +318,10 @@ class Game:
         msl = self.msl_dir(shaders)
         if self.sets.get(shaders) and not (msl / f'b-{self.chain}').is_dir():
             problems.append(f'shader set `{shaders}` is active but {msl} has no b-{self.chain} folder: run apply --shaders {shaders} again')
+        vp = self.set_viewport(shaders) if self.sets.get(shaders) else None
+        if vp and b['res'] and tuple(vp) != tuple(b['res']):
+            problems.append(f'shader set `{shaders}` was built for a {vp[0]}x{vp[1]} G-buffer (parallax view ray) but the binary renders '
+                            f'{b["res"][0]}x{b["res"][1]}: run apply --shaders {shaders} again')
         cache, hooks = self.cache_state(), self.needs_hooks(shaders)
         wants_hooks = bool(hooks or b['app_pool_mb'] or cache['exists'])
         host = self.host
