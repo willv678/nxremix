@@ -1,0 +1,8 @@
+{
+ "note": "Metal fragment texture slots the modules read. This mirrors nxnative's docs/nxremix_hooks_proposal.md (worktree nxremix-hooks), which is the authority. Any one of the three host switches makes the fragment argument table four slots wide and fills slots 1 to 3 with stand-ins; a shader that declares these slots must only run on a host started with at least one switch. No sampler slot is reserved: modules declare a constexpr sampler. A real texture is told from a stand-in by get_width() > 1.",
+ "textures": {
+  "scene_depth": {"slot": 1, "declaration": "depth2d<float> nxr_scene_depth [[texture(1)]]", "stand_in": "1x1 Depth32Float, 1.0", "host_switch": "DM_EXPOSE_SCENE_DEPTH=1", "used_by": "gtao.metal (scene_ao patcher)", "with_stand_in": "AO off, frame unchanged"},
+  "override_normal": {"slot": 2, "declaration": "texture2d<float> nxr_normal [[texture(2)]]", "stand_in": "1x1 RGBA8 (128, 128, 255, 0)", "host_switch": "DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2)", "used_by": "env_pbr_sample.metal (env_pbr patcher)", "with_stand_in": "the game's own normal map sample"},
+  "override_rough": {"slot": 3, "declaration": "texture2d<float> nxr_rough [[texture(3)]]", "stand_in": "1x1 RGBA8 (255, 255, 255, 0)", "host_switch": "DM_TEX_OVERRIDE_DIR ({hash}_rough.ktx2, roughness in R)", "used_by": "env_pbr_sample.metal (env_pbr patcher)", "with_stand_in": "the game's own gloss sample"}
+ }
+}

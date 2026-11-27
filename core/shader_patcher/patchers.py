@@ -1,0 +1,146 @@
+"""The patchers: each injects one core/shaders module at a hook it finds by structure.
+
+A patcher takes an `Msl`, the argument-buffer members it should hook (resolved by the caller from
+the engine's sampler names), and parameters. It raises `PatchError` when the shader lacks the hook,
+and reports what it did. Applying the same patch twice is refused by its mark.
+
+    filmic_to_agx   composite pass: the Hable curve's result is replaced by AgX of the same input
+    scene_ao        composite pass: the HDR scene sample is multiplied by GTAO from the host's scene depth (texture slot 1)
+    char_npr        character lighting: warm ramp, silhouette rim, metal specular
+    env_pbr         environment G-buffer materials: replacement normal / roughness maps (texture slots 2 / 3) when bound
+"""
+import re
+from pathlib import Path
+
+from .msl import Msl, PatchError, SET
+
+SHADERS = Path(__file__).resolve().parent.parent / 'shaders'
+_C = re.compile  # noqa: N816
+_FLOAT = r'(?P<v>_\d+)'
+
+
+def module_text(name, defines=None):
+    head = ''.join(f'#define {k} {v}\n' for k, v in sorted((defines or {}).items()))
+    return head + (SHADERS / name).read_text()
+
+
+def comps(sample_type, swizzle, var, letters):
+    """`var`'s components that hold texture channels `letters` (None when the fetch did not take them all)."""
+    if any(c not in swizzle for c in letters): return None
+    if sample_type == 'float': return var
+    return var + '.' + ''.join('xyzw'[swizzle.index(c)] for c in letters)
+
+
+# ---- filmic curve ---------------------------------------------------------------------------
+# Hable's curve as the translator leaves it, per channel X:
+#   s = fma(X, A, B)        B = 0.30 (or 0.50): the shoulder term A*x + B
+#   t = fma(X, A, C*B)      C*B = 0.03 (or 0.05)
+#   den = fma(X, s, D*F)    inv = 1.0 / den
+#   num = fma(X, t, D*E)    res = fma(num, inv, -E/F)
+# then usually res * white.
+HABLE_CONSTANTS = [('0.300000011920928955078125', '0.02999999932944774627685546875'),
+                   ('0.5', '0.0500000007450580596923828125')]
+
+
+def find_filmic(msl):
+    """→ {'hdr': [3 vars], 'result': [3 vars], 'white': expr or None, 'line': last result line, 'ind': indent} or None."""
+    body = msl.body()
+    for b_const, cb_const in HABLE_CONSTANTS:
+        shoulder = [(i, m['v'], m['x']) for i, l in body
+                    if (m := re.match(r'^\s*float ' + _FLOAT + r' = fma\((?P<x>_\d+), .+, ' + re.escape(b_const) + r'\);$', l))]
+        if len(shoulder) != 3 or len({x for _, _, x in shoulder}) != 3: continue
+        res, last = [], 0
+        for _, s, x in shoulder:
+            den = next((m['v'] for _, l in body if (m := re.match(rf'^\s*float {_FLOAT} = fma\({x}, {s}, .+\);$', l))), None)
+            inv = den and next((m['v'] for _, l in body if (m := re.match(rf'^\s*float {_FLOAT} = 1\.0 / {den};$', l))), None)
+            hit = inv and next(((i, m['v']) for i, l in body if (m := re.match(rf'^\s*float {_FLOAT} = fma\(_\d+, {inv}, .+\);$', l))), None)
+            if not hit: break
+            res.append(hit[1]); last = max(last, hit[0])
+        if len(res) != 3: continue
+        if not all(re.search(rf'fma\({x}, .+, {re.escape(cb_const)}\)', '\n'.join(l for _, l in body)) for _, _, x in shoulder): continue
+        whites = {m['w'] for _, l in body for r in res if (m := re.match(rf'^\s*float _\d+ = {r} \* (?P<w>.+);$', l))}
+        return {'hdr': [x for _, _, x in shoulder], 'result': res, 'white': whites.pop() if len(whites) == 1 else None,
+                'line': last, 'ind': re.match(r'\s*', msl.lines[last])[0]}
+    return None
+
+
+def filmic_to_agx(msl, defines=None, **_):
+    f = find_filmic(msl)
+    if not f: raise PatchError('no filmic (Hable) curve found')
+    msl.add_module('agx_hdr', module_text('agx_hdr.metal', defines))
+    i, (r, g, b) = f['ind'], f['result']
+    msl.insert_after(f['line'], [
+        f'{i}float3 nxr_tm = nxr_agx_for_curve(float3({", ".join(f["hdr"])}), float3({r}, {g}, {b}), {f["white"] or "1.0"});',
+        f'{i}{r} = nxr_tm.x;', f'{i}{g} = nxr_tm.y;', f'{i}{b} = nxr_tm.z;'])
+    return {'hooks': 1, 'white_scale': bool(f['white'])}
+
+
+# ---- scene AO -------------------------------------------------------------------------------
+def scene_ao(msl, scene, depth_slot=1, defines=None, max_hooks=4, **_):
+    """scene: the argument-buffer member of the HDR scene colour texture."""
+    hooks = [(s, comps(s.type, s.swizzle, s.var, 'xyz')) for s in msl.samples(scene)]
+    hooks = [(s, c) for s, c in hooks if c and msl.members[scene][0] == 'texture2d<float>']
+    if not hooks: raise PatchError(f'no rgb sample of the scene texture `{scene}`')
+    if len(hooks) > max_hooks: raise PatchError(f'{len(hooks)} scene samples: more than {max_hooks} AO evaluations a pixel')
+    msl.add_module('gtao', module_text('gtao.metal', defines))
+    msl.add_entry_param('depth2d<float> nxr_scene_depth', f'[[texture({depth_slot})]]')
+    msl.insert_after(msl.body_first, ['    float nxr_vis = -1.0;'])   # one AO evaluation a pixel, shared by every scene sample
+    for s, c in hooks:
+        msl.insert_after(s.line, [f'{s.ind}nxr_vis = nxr_gtao_once(nxr_vis, nxr_scene_depth, {s.coord});',
+                                  f'{s.ind}{c} = nxr_gtao_shade({c}, nxr_vis);'])
+    return {'hooks': len(hooks)}
+
+
+# ---- character NPR --------------------------------------------------------------------------
+def char_npr(msl, ramp, depth=None, spec_mask=None, defines=None, **_):
+    """ramp / depth: argument-buffer members; spec_mask: (member, channel) of a G-buffer fetch, or None."""
+    ramps = [(s, comps(s.type, s.swizzle, s.var, 'xyz')) for s in msl.samples(ramp)]
+    ramps = [(s, c) for s, c in ramps if c]
+    if not ramps: raise PatchError(f'no rgb sample of the ramp texture `{ramp}`')
+    msl.add_module('char_npr_upgrade', module_text('char_npr_upgrade.metal', defines))
+    for s, c in ramps:
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_npr_warm_ramp({c});'])
+    report = {'ramp_hooks': len(ramps), 'rim': False, 'spec_mask': None}
+    if depth and depth in msl.members and msl.members[depth][0] == 'texture2d<float>' and 0 in msl.outputs:
+        if not msl.has_fragcoord:
+            msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
+        mask = '0.0'
+        if spec_mask:
+            member, ch = spec_mask
+            got = next((comps(t, sw, var, ch) for _, var, t, sw in msl.reads(member) if ch in sw), None) \
+                or next((comps(s.type, s.swizzle, s.var, ch) for s in msl.samples(member) if ch in s.swizzle), None)
+            if got: mask = got; report['spec_mask'] = f'{member}.{ch}'
+        o = f'out.{msl.outputs[0][1]}'
+        msl.insert_before_return([f'    {o}.xyz = nxr_npr_finish({o}.xyz, {SET}.{depth}, gl_FragCoord.xy, {mask});'])
+        report['rim'] = True
+    return report
+
+
+# ---- environment PBR ------------------------------------------------------------------------
+def env_pbr(msl, normal=None, spec=None, gloss_channel=None, normal_slot=2, rough_slot=3, defines=None, **_):
+    """normal / spec: argument-buffer members of the game's normal map and specular map (either may be absent)."""
+    nh = [(s, comps(s.type, s.swizzle, s.var, 'xy')) for s in msl.samples(normal)] if normal and normal in msl.members else []
+    nh = [(s, c) for s, c in nh if c and msl.members[normal][0] == 'texture2d<float>']
+    gh = [(s, comps(s.type, s.swizzle, s.var, gloss_channel)) for s in msl.samples(spec)] if spec and gloss_channel and spec in msl.members else []
+    gh = [(s, c) for s, c in gh if c and msl.members[spec][0] == 'texture2d<float>']
+    if not nh and not gh: raise PatchError('no normal map or gloss sample to hook')
+    msl.add_module('env_pbr_sample', module_text('env_pbr_sample.metal', defines))
+    if nh: msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
+    if gh: msl.add_entry_param('texture2d<float> nxr_rough', f'[[texture({rough_slot})]]')
+    for s, c in nh:
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal({c}, nxr_normal, {s.coord});'])
+    for s, c in gh:
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_gloss({c}, nxr_rough, {s.coord});'])
+    return {'normal_hooks': len(nh), 'gloss_hooks': len(gh)}
+
+
+PATCHERS = {'filmic_to_agx': filmic_to_agx, 'scene_ao': scene_ao, 'char_npr': char_npr, 'env_pbr': env_pbr}
+
+
+def apply(text, patch_id, patcher, **params):
+    """Patch one shader's MSL → (new text, report). Raises PatchError when the hook is missing or the patch is already in."""
+    msl = Msl(text)
+    if patch_id in msl.patched: raise PatchError(f'already patched with `{patch_id}`')
+    report = PATCHERS[patcher](msl, **params)
+    msl.mark(patch_id)
+    return msl.text(), report
