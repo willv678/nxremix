@@ -1,0 +1,733 @@
+#!/usr/bin/env python3
+"""Hero PBR sets: higher-craft albedo / normal+height / roughness for a game's few dominant surfaces,
+written as candidate override folders beside the main cache.
+
+  hero.py fetch   <recipe yaml> <cc0 dir>                       download the recipe's CC0 materials
+  hero.py build   <dump dir> <recipe yaml> <out root> --variant crafted|cc0 [--hash H ...]
+                  [--cc0-dir D] [--rules texture_rules.yaml] [--profile astc|bc7|rgba8]
+  hero.py preview <dump dir> <out root> <report dir> [--cache <pbr-cache>] [--hash H ...]
+
+Each variant folder `<out root>/<variant>/` is a complete override dir for its hashes only, with the
+same file contract as build_pbr_cache.py: `{hash}_albedo.ktx2`, `{hash}_normal.ktx2` (tangent
+space, OpenGL +Y, height in alpha, 1 = top, 0..0.97), `{hash}_rough.ktx2` (roughness in R), full mip
+chains, same size as the cache would build (source x scale, capped at --max-size), plus
+`hero_manifest.json`. Merge the chosen files into a copy of the cache to A/B them live.
+
+Variants
+
+  crafted  The game's own texture, better processed. Albedo: Real-ESRGAN x4 locked to the source
+           (upscale.Upscaler, as the cache), colour speckle smoothed (luminance detail kept), then a
+           light ambient-occlusion bake in the crevices and,
+           for muddy sources, a subtle luminance-only micro grain (keeps the palette). Height:
+           Depth Anything V2 at the model's own size (stone bodies) plus a second pass at about twice
+           that (shapes at the albedo's scale), plus the albedo's luminance detail and a
+           high-frequency band; every band wraps, and the model bands are made exactly periodic.
+           Roughness with real contrast: tops of stones (high and locally convex) smooth, crevices
+           and mortar rough, stretched into [rough_lo, rough_hi].
+  cc0      A CC0 material (Poly Haven) in place of the game's pixels for generic surfaces: tiled
+           an integer number of times to the game texture's feature size (so it still tiles),
+           colour histogram-matched to the game albedo, each detail octave's strength matched to
+           the game's upscaled albedo (so photo grit is never stronger than the painted original),
+           and the game's own low frequencies put back, so its layout of light and dark patches
+           survives. Normal, height and roughness come from the CC0 maps.
+
+The recipe (YAML) holds hashes, settings and CC0 source names/URLs/licences only, never pixels:
+
+  cc0:
+    polyhaven/dirt: {source: polyhaven, id: dirt, licence: CC0-1.0, url: https://polyhaven.com/a/dirt}
+  hero:
+    "010d82eaf8758958": {name: dirt ground, micro: 1.0, cc0: polyhaven/dirt}
+
+Per-hash keys: name, chroma (crafted: colour smoothing radius in source texels, 0 = off), micro (0..1+, grain amount), ao (bake strength), rough_lo, rough_hi,
+grain_dir (crafted, wood: h or v, smear fine relief along the grain by grain_len source texels),
+height_hp (crafted: drop relief broader than this many source texels, default 16), normal_strength,
+relief (as in texture_rules), cc0, cc0_repeat (override the estimate), cc0_rotate
+(0/90/180/270), cc0_normal (CC0 normal strength), cc0_detail (gain on the matched detail),
+variants (which variants to build; default crafted, plus cc0 when a cc0 source is named).
+Missing normal_strength / relief / rough_base fall back to the hash's texture_rules entry.
+
+Game-derived output (override files, stage files, previews) must be outside this repo; the tools
+refuse repo paths. CC0 downloads go to the cc0 dir given, never the repo.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import ktx2  # noqa: E402
+import pbr  # noqa: E402
+import pbr_learned  # noqa: E402
+from common import (atomic_write, guard_outside_repo, linear_to_srgb, load_rgba, log,  # noqa: E402
+                    luminance, read_dump_manifest, save_png, srgb_to_linear, to_f32)
+from pbr import gaussian_wrap  # noqa: E402
+from upscale import hist_match, wrap_resize  # noqa: E402
+
+HERO_VERSION = 1
+VARIANTS = ('crafted', 'cc0')
+MANIFEST = 'hero_manifest.json'
+CC0_MAPS = {'diff': 'Diffuse', 'nor_gl': 'nor_gl', 'rough': 'Rough', 'disp': 'Displacement'}
+
+
+# ---------------------------------------------------------------- small wrap-safe helpers
+
+def unit(x: np.ndarray) -> np.ndarray:
+    """Zero mean, unit standard deviation (zeros stay zeros)."""
+    x = x - float(x.mean())
+    sd = float(x.std())
+    return (x / sd if sd > 1e-8 else x * 0).astype(np.float32)
+
+
+def band(x: np.ndarray, s_fine: float, s_coarse: float) -> np.ndarray:
+    """Difference of two wrap-around Gaussians: the detail between the two scales."""
+    return gaussian_wrap(x, s_fine) - gaussian_wrap(x, s_coarse)
+
+
+def seam_ratio(img: np.ndarray) -> float:
+    """How much bigger the jump across the wrap edges is than a typical neighbour step (worst of the
+    two axes). About 1 for a texture that tiles; much more than 1 shows a seam."""
+    x = np.asarray(img, np.float32)
+    x = x if x.ndim == 3 else x[..., None]
+    out = 0.0
+    for ax in (0, 1):
+        inner = float(np.abs(np.diff(x, axis=ax)).mean()) + 1e-6
+        a = np.take(x, 0, axis=ax)
+        b = np.take(x, -1, axis=ax)
+        out = max(out, float(np.abs(a - b).mean()) / inner)
+    return out
+
+
+def periodic_noise(shape, sigma_fine: float, sigma_coarse: float, seed: int) -> np.ndarray:
+    """Band-limited noise that tiles exactly (filtered in the Fourier domain), unit spread."""
+    rng = np.random.default_rng(seed)
+    return unit(band(rng.standard_normal(shape).astype(np.float32), sigma_fine, sigma_coarse))
+
+
+def tile_to(img: np.ndarray, reps: int, W: int, H: int) -> np.ndarray:
+    """Repeat a seamless image reps x reps times, resampled to W x H with wrap, so the result tiles."""
+    x = img if img.ndim == 3 else img[..., None]
+    big = np.tile(x, (reps, reps, 1)) if reps > 1 else x
+    # Downsizing a lot in one Lanczos step aliases; halve first with exact box steps.
+    from ktx2 import box_down
+    while big.shape[1] >= 2 * W and big.shape[0] >= 2 * H and big.shape[0] % 2 == 0 and big.shape[1] % 2 == 0:
+        big = box_down(big, big.shape[1] // 2, big.shape[0] // 2)
+    out = wrap_resize(np.ascontiguousarray(big, np.float32), W, H) if big.shape[:2] != (H, W) else big
+    return out if img.ndim == 3 else out[..., 0]
+
+
+def feature_size(lum: np.ndarray, size: int = 512) -> float:
+    """A texture's characteristic feature size in tile widths: where the autocorrelation of its
+    detail (lighting gradients removed) first drops below zero, taking the shorter axis (stone
+    courses, plank widths). A rough starting point for the CC0 repeat; the recipe can override it."""
+    from ktx2 import box_down
+    x = lum.astype(np.float32)
+    if x.shape != (size, size):
+        x = (box_down(x[..., None], size, size) if x.shape[0] >= size else wrap_resize(x[..., None], size, size))[..., 0]
+    x = x - gaussian_wrap(x, size / 8)
+    x = x - x.mean()
+    ac = np.real(np.fft.ifft2(np.abs(np.fft.fft2(x)) ** 2))
+    ac /= max(float(ac[0, 0]), 1e-12)
+    zs = []
+    for line in (ac[:size // 2, 0], ac[0, :size // 2]):
+        neg = np.nonzero(line < 0)[0]
+        if neg.size:
+            zs.append(int(neg[0]))
+    return (min(zs) if zs else size // 2) / size
+
+
+# ---------------------------------------------------------------- crafted
+
+def cavity(h: np.ndarray, px: float, radii=(1.5, 4.0, 10.0)) -> np.ndarray:
+    """How far each texel sits below its surroundings, averaged over a few radii (in source texels
+    times px). 0 on tops, larger in crevices."""
+    occ = np.zeros_like(h)
+    for r in radii:
+        occ += np.maximum(gaussian_wrap(h, r * px) - h, 0)
+    return (occ / len(radii)).astype(np.float32)
+
+
+def ao_from_height(h: np.ndarray, px: float) -> np.ndarray:
+    """Ambient occlusion in 0..1 (1 = open) from a unit-spread height field."""
+    c = cavity(h, px)
+    hi = float(np.percentile(c, 99.5)) + 1e-6
+    return (1 - np.clip(c / hi, 0, 1)).astype(np.float32)
+
+
+def bake_ao(albedo_srgb: np.ndarray, ao: np.ndarray, strength: float) -> np.ndarray:
+    lin = srgb_to_linear(albedo_srgb[..., :3])
+    lin = lin * (1 - strength * (1 - ao))[..., None]
+    return linear_to_srgb(lin)
+
+
+def micro_grain(albedo_srgb: np.ndarray, px: float, amount: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Subtle luminance-only grain finer than a source texel, strongest where the upscale is flat.
+    Multiplies all channels alike, so hue and the palette stay. -> (albedo, grain field)."""
+    rgb = albedo_srgb[..., :3]
+    lum = luminance(rgb)
+    hh, ww = lum.shape
+    g = 0.65 * periodic_noise((hh, ww), 0.5, 0.6 * px, seed) + 0.35 * periodic_noise((hh, ww), 0.6 * px, 1.8 * px, seed + 1)
+    g = unit(g)
+    local_sd = np.sqrt(np.maximum(gaussian_wrap(lum * lum, 2 * px) - gaussian_wrap(lum, 2 * px) ** 2, 0))
+    flat = np.exp(-local_sd / (float(local_sd.mean()) + 1e-4))          # 1 where muddy, ~0.37 at average detail
+    amp = 0.035 * amount * flat
+    out = np.clip(rgb * (1 + amp * g)[..., None], 0, 1)
+    return out.astype(np.float32), (g * flat).astype(np.float32)
+
+
+def smooth_chroma(albedo_srgb: np.ndarray, sigma: float) -> np.ndarray:
+    """Blur colour ratios (rgb / luminance) by sigma pixels while keeping luminance detail: removes
+    the upscaler's coloured speckle so surfaces read as clean painted colour, not sensor noise."""
+    rgb = albedo_srgb[..., :3]
+    lum = luminance(rgb)[..., None]
+    ratio = rgb / np.maximum(lum, 1e-3)
+    ratio = np.stack([gaussian_wrap(ratio[..., c], sigma) for c in range(3)], -1)
+    return np.clip(ratio * lum, 0, 1).astype(np.float32)
+
+
+def blur_axis(x: np.ndarray, sigma: float, axis: int) -> np.ndarray:
+    """Gaussian blur along one axis only, wrapping (axis 1 = along rows, i.e. horizontal)."""
+    n = x.shape[axis]
+    f = np.fft.fftfreq(n)
+    g = np.exp(-2 * (np.pi * sigma * f) ** 2)
+    shape = [1, 1]
+    shape[axis] = n
+    return np.real(np.fft.ifft(np.fft.fft(x, axis=axis) * g.reshape(shape), axis=axis)).astype(np.float32)
+
+
+def remove_poly(d: np.ndarray, degree: int = 3) -> np.ndarray:
+    """Subtract the least-squares 2D polynomial of the given degree. A depth model shown a flat
+    texture imagines a bowl or a tilt over the whole view; a plane alone leaves the bowl, which the
+    periodic step then turns into a ridge along the tile border (a visible seam)."""
+    h, w = d.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    x = (xx.ravel() / w - 0.5) * 2
+    y = (yy.ravel() / h - 0.5) * 2
+    cols = [x ** i * y ** j for i in range(degree + 1) for j in range(degree + 1 - i)]
+    A = np.stack(cols, 1)
+    step = max(1, (h * w) // 65536)               # fit on a subsample; the fit is smooth anyway
+    coef, *_ = np.linalg.lstsq(A[::step], d.ravel()[::step].astype(np.float64), rcond=None)
+    return (d - (A @ coef).reshape(h, w)).astype(np.float32)
+
+
+def learned_band(rgb: np.ndarray, depth_fn, model_px: int = 518, sigma_frac: float = 1 / 8) -> np.ndarray:
+    """Unit-spread periodic height from a depth model. A model shown a flat texture imagines a bowl
+    or a tilt centred on its view, so one pass gives a ridge or blobs tied to the tile. Here it sees
+    the texture wrap-padded four times, shifted by half a tile in x, y and both; each pass loses a
+    cubic and is used only around its own centre (sin^2 / cos^2 weights per axis, which sum to 1,
+    so the blend is seamless). The low frequencies are then removed."""
+    h, w = rgb.shape[:2]
+    p = max(4, min(h, w) // 4)
+    ax = np.sin(np.pi * (np.arange(w) + 0.5) / w) ** 2
+    ay = np.sin(np.pi * (np.arange(h) + 0.5) / h) ** 2
+    out = np.zeros((h, w), np.float32)
+    from PIL import Image
+    for sy in (0, h // 2):
+        for sx in (0, w // 2):
+            src = np.pad(np.roll(rgb, (sy, sx), (0, 1)), ((p, p), (p, p), (0, 0)), mode='wrap')
+            ph, pw = src.shape[:2]
+            sc = model_px / max(ph, pw)
+            feed = pbr_learned.rgb_resize(src, max(14, round(pw * sc)), max(14, round(ph * sc)))
+            d = np.asarray(depth_fn(feed), np.float32)
+            d = np.asarray(Image.fromarray(d).resize((pw, ph), Image.BICUBIC), np.float32)[p:p + h, p:p + w]
+            d = unit(remove_poly(d))
+            wgt = (ay[:, None] * ax[None, :]).astype(np.float32)   # this pass's centre is the view's centre
+            out += np.roll(wgt * d, (-sy, -sx), (0, 1))
+    out = out - gaussian_wrap(out, max(2.0, sigma_frac * min(h, w)))
+    return unit(out)
+
+
+def crafted_height(albedo_srgb: np.ndarray, px: float, depth_fn=None, depth_fn_hi=None,
+                   grain: np.ndarray | None = None, hp_texels: float = 16.0) -> np.ndarray:
+    """Multi-scale unit-spread height: learned bands (when a depth model is given), the luminance
+    detail of pbr.height_from_albedo, and a fine band at about one source texel. All periodic."""
+    rgb = albedo_srgb[..., :3]
+    lum = luminance(srgb_to_linear(rgb)) ** (1 / 2.2)
+    parts = []
+    if depth_fn is not None:
+        parts.append((0.45, learned_band(rgb, depth_fn)))
+        if depth_fn_hi is not None:
+            hi = learned_band(rgb, depth_fn_hi, model_px=1036, sigma_frac=1 / 16)
+            parts.append((0.25, hi))
+    parts.append((0.20 if depth_fn is not None else 0.6, pbr.height_from_albedo(rgb)))
+    parts.append((0.10 if depth_fn is not None else 0.3, unit(band(lum, 0.35 * px, 1.5 * px))))
+    hgt = sum(w * unit(p) for w, p in parts)
+    if grain is not None:
+        hgt = hgt + 0.08 * unit(grain)
+    # Parallax should show stones and planks, not the painted blotches: drop relief broader than
+    # hp_texels source texels (0 keeps everything).
+    if hp_texels > 0:
+        hgt = hgt - gaussian_wrap(hgt, hp_texels * px)
+    return unit(hgt)
+
+
+def crafted_roughness(h: np.ndarray, albedo_srgb: np.ndarray, px: float, lo: float = 0.38,
+                      hi: float = 0.95) -> np.ndarray:
+    """Tops of stones (high, locally convex, bright) smooth; crevices, mortar and dark grime rough.
+    The result is stretched so its 2nd..98th percentiles fill [lo, hi]: real contrast."""
+    lum = luminance(albedo_srgb[..., :3])
+    top = unit(h - gaussian_wrap(h, 8 * px))                # above the local neighbourhood
+    convex = unit(gaussian_wrap(h, 1.0 * px) - gaussian_wrap(h, 3 * px))
+    cav = unit(cavity(h, px))
+    dark = unit(gaussian_wrap(float(lum.mean()) - lum, 0.75 * px))
+    r = 0.45 * cav - 0.35 * top - 0.20 * convex + 0.25 * dark
+    r = gaussian_wrap(r, 0.5 * px)
+    a, b = (float(v) for v in np.percentile(r, (2, 98)))
+    return (lo + (hi - lo) * np.clip((r - a) / max(b - a, 1e-6), 0, 1)).astype(np.float32)
+
+
+# ---------------------------------------------------------------- cc0
+
+def band_stack(x: np.ndarray, sigmas) -> tuple[list[np.ndarray], np.ndarray]:
+    """Laplacian-style bands of a 2D field: x = sum(bands) + base, wrap-around Gaussians."""
+    bands, prev = [], x
+    for s in sigmas:
+        g = gaussian_wrap(x, s)
+        bands.append(prev - g)
+        prev = g
+    return bands, prev
+
+
+def match_detail(cc0_srgb: np.ndarray, ref_srgb: np.ndarray, base_sigma: float, gain: float = 1.0,
+                 n_bands: int = 6, max_gain: float = 1.6) -> np.ndarray:
+    """Rebuild cc0's albedo on the game's base: every channel = ref's low frequencies (below
+    base_sigma, the game's layout of light and dark patches) + cc0's detail octaves, each octave
+    scaled so its luminance spread equals the game reference's (never stronger than max_gain x)."""
+    sig = [base_sigma / 2 ** k for k in range(n_bands - 1, -1, -1)]   # fine .. coarse
+    sig = [s for s in sig if s >= 0.5] or [base_sigma]
+    lb, _ = band_stack(luminance(cc0_srgb), sig)
+    rb, _ = band_stack(luminance(ref_srgb), sig)
+    gains = [min(float(r.std()) / max(float(c.std()), 1e-6), max_gain) * gain for c, r in zip(lb, rb)]
+    out = np.empty_like(cc0_srgb[..., :3])
+    for ch in range(3):
+        cb, _ = band_stack(cc0_srgb[..., ch], sig)
+        _, rbase = band_stack(ref_srgb[..., ch], sig)
+        out[..., ch] = rbase + sum(g * b for g, b in zip(gains, cb))
+    return np.clip(out, 0, 1).astype(np.float32)
+
+
+def load_cc0(folder: Path) -> dict[str, np.ndarray]:
+    """{diff HxWx3 sRGB, nor_gl HxWx3 encoded, rough HxW, disp HxW} in [0, 1] from a fetched folder."""
+    from PIL import Image
+    out = {}
+    for key in CC0_MAPS:
+        files = sorted(Path(folder).glob(f'*_{key}_*.png')) or sorted(Path(folder).glob(f'*_{key}_*.jpg'))
+        if not files:
+            continue
+        with Image.open(files[0]) as im:
+            a = np.asarray(im)
+        a = a.astype(np.float32) / (65535.0 if a.dtype == np.uint16 or a.max() > 255 else 255.0)
+        if key in ('rough', 'disp'):
+            a = a[..., 0] if a.ndim == 3 else a
+        else:
+            a = a[..., :3] if a.ndim == 3 else np.repeat(a[..., None], 3, -1)
+        out[key] = a.astype(np.float32)
+    if 'diff' not in out:
+        raise SystemExit(f'no *_diff_* map in {folder}; run hero.py fetch')
+    return out
+
+
+def rotate_maps(m: dict[str, np.ndarray], deg: int) -> dict[str, np.ndarray]:
+    """Rotate every map counter-clockwise by deg (multiple of 90). Normals' xy turn with it."""
+    k = (int(deg) // 90) % 4
+    if not k:
+        return m
+    out = {key: np.ascontiguousarray(np.rot90(v, k)) for key, v in m.items()}
+    if 'nor_gl' in out:
+        n = out['nor_gl'] * 2 - 1
+        x, y = n[..., 0].copy(), n[..., 1].copy()
+        for _ in range(k):                      # (x, y) -> (-y, x) per quarter turn (+y up)
+            x, y = -y, x
+        n[..., 0], n[..., 1] = x, y
+        out['nor_gl'] = n * 0.5 + 0.5
+    return out
+
+
+def cc0_maps(mat: dict[str, np.ndarray], ref_srgb: np.ndarray, src_srgb: np.ndarray, px: float,
+             repeat: int | None = None, detail: float = 1.0, normal_strength: float = 1.0,
+             base_frac: float = 1 / 32):
+    """-> (albedo HxWx3, normal unit HxWx3, height unit-spread HxW, rough HxW, info dict)."""
+    H, W = ref_srgb.shape[:2]
+    if repeat is None:
+        s_game = feature_size(luminance(src_srgb))
+        s_cc0 = feature_size(luminance(mat['diff']))
+        repeat = max(1, int(round(s_cc0 / max(s_game, 1e-6))))
+        info = {'size_game': round(s_game, 4), 'size_cc0': round(s_cc0, 4)}
+    else:
+        info = {}
+    info['repeat'] = int(repeat)
+    diff = np.clip(tile_to(mat['diff'], repeat, W, H), 0, 1)
+    diff = hist_match(diff, ref_srgb[..., :3])
+    base_sigma = max(W, H) * base_frac
+    albedo = match_detail(diff, ref_srgb[..., :3], base_sigma, gain=detail)
+    if 'disp' in mat:
+        hgt = unit(tile_to(mat['disp'], repeat, W, H))
+    else:
+        hgt = unit(luminance(diff))
+    if 'nor_gl' in mat:
+        n = tile_to(mat['nor_gl'], repeat, W, H) * 2 - 1
+        # Keep the map's own detail but follow the chosen strength (tiling repeat times makes slopes
+        # repeat x steeper per texel; the strength knob is relative to the CC0 author's map).
+        n[..., :2] *= normal_strength
+        n[..., 2] = np.maximum(n[..., 2], 1e-3)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    else:
+        n = pbr.normal_from_height(hgt, 2.0 * normal_strength, px_scale=px)
+    if 'rough' in mat:
+        rough = np.clip(tile_to(mat['rough'], repeat, W, H), 0, 1)
+    else:
+        rough = crafted_roughness(hgt, albedo, px)
+    return albedo, n.astype(np.float32), hgt, rough.astype(np.float32), info
+
+
+# ---------------------------------------------------------------- recipe and sources
+
+def load_recipe(path: Path) -> dict:
+    import yaml
+    data = yaml.safe_load(Path(path).read_text()) or {}
+    hero = {str(k).lower(): (v or {}) for k, v in (data.get('hero') or {}).items()}
+    return {'cc0': data.get('cc0') or {}, 'hero': hero}
+
+
+def variants_for(entry: dict) -> list[str]:
+    v = entry.get('variants')
+    if v:
+        return [x for x in v if x in VARIANTS]
+    return ['crafted'] + (['cc0'] if entry.get('cc0') else [])
+
+
+def cc0_folder(cc0_dir: Path, key: str) -> Path:
+    return Path(cc0_dir) / key.replace('/', '__')
+
+
+def fetch(recipe: Path, cc0_dir: Path, res: str = '2k', timeout: int = 60) -> list[Path]:
+    """Download each CC0 source the recipe names (Poly Haven API) into <cc0_dir>/<source>__<id>/,
+    checking the API's md5 sums, plus a source.json with the licence and URL."""
+    import urllib.request
+    guard_outside_repo(cc0_dir, 'CC0 downloads')
+    rec = load_recipe(recipe)
+    done = []
+    ua = {'User-Agent': 'nxremix-hero/1'}
+    for key, src in rec['cc0'].items():
+        if src.get('source') != 'polyhaven':
+            log(f'{key}: source {src.get("source")!r} not supported by fetch; place its maps by hand')
+            continue
+        folder = cc0_folder(cc0_dir, key)
+        folder.mkdir(parents=True, exist_ok=True)
+        req = urllib.request.Request(f'https://api.polyhaven.com/files/{src["id"]}', headers=ua)
+        files = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+        for short, api_key in CC0_MAPS.items():
+            ent = files.get(api_key, {}).get(res, {}).get('png')
+            if not ent:
+                continue
+            dst = folder / f'{src["id"]}_{short}_{res}.png'
+            if dst.exists() and hashlib.md5(dst.read_bytes()).hexdigest() == ent.get('md5'):
+                continue
+            data = urllib.request.urlopen(urllib.request.Request(ent['url'], headers=ua), timeout=timeout).read()
+            if ent.get('md5') and hashlib.md5(data).hexdigest() != ent['md5']:
+                raise SystemExit(f'{dst.name}: md5 mismatch')
+            atomic_write(dst, data)
+            log(f'{key}: {dst.name} ({len(data) // 1024} KB)')
+        atomic_write(folder / 'source.json', (json.dumps({'key': key, **src, 'res': res}, indent=1) + '\n').encode())
+        done.append(folder)
+    return done
+
+
+# ---------------------------------------------------------------- build
+
+def pick_scale(w: int, h: int, want: int, max_size: int) -> int:
+    s = max(1, int(want))
+    while s > 1 and max(w, h) * s > max_size:
+        s -= 1
+    return s
+
+
+class Stage:
+    """ESRGAN albedo cached per source (it is the slow, GPU part and both variants need it)."""
+
+    def __init__(self, root: Path, upscaler):
+        self.root = Path(root) / '_stage'
+        self.up = upscaler
+
+    def albedo(self, h: str, src: np.ndarray, s: int, src_sha: str) -> np.ndarray:
+        p = self.root / f'{h}_x{s}_{src_sha[:12]}.npy'
+        if p.exists():
+            return np.load(p)
+        a = self.up.run('ENV_PBR', src, s)
+        self.root.mkdir(parents=True, exist_ok=True)
+        np.save(p, a.astype(np.float32))
+        return a
+
+
+class DepthNative:
+    """Depth Anything at the size it is handed (rounded to a multiple of 14). The stock processor
+    always resizes to 518; this lets a second pass see the texture at about twice that."""
+
+    def __init__(self, base):
+        self.base = base
+
+    def __call__(self, rgb: np.ndarray) -> np.ndarray:
+        from PIL import Image
+        h, w = rgb.shape[:2]
+        H, W = max(14, round(h / 14) * 14), max(14, round(w / 14) * 14)
+        if (H, W) != (h, w):
+            rgb = pbr_learned.rgb_resize(rgb, W, H)
+        b = self.base
+        im = Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGB')
+        inputs = b.processor(images=im, do_resize=False, return_tensors='pt').to(b.device)
+        with b.torch.no_grad():
+            d = b.model(**inputs).predicted_depth
+        return d[0].float().cpu().numpy()
+
+
+def finish(normal_unit: np.ndarray, hgt: np.ndarray, px: float, relief: float):
+    """Encoded normal with the stored height in alpha (relief < 1 flattens the stored range)."""
+    h01 = pbr.height_unorm(hgt, px)
+    if relief != 1.0 and float(h01.max()) < pbr.HEIGHT_FLAT:
+        h01 = np.clip(1.0 - max(relief, 0.0) * (1.0 - h01), 0.0, pbr.HEIGHT_MAX)
+    return pbr.with_height(normal_unit * 0.5 + 0.5, h01)
+
+
+def make_crafted(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, depth_fn=None, depth_fn_hi=None,
+                 seed: int = 0):
+    """-> (albedo HxWx4, normal HxWx4 with height, rough HxW, info)."""
+    px = float(s)
+    rgb = albedo0[..., :3]
+    chroma = float(entry.get('chroma', 1.0))
+    if chroma > 0:
+        rgb = smooth_chroma(rgb, chroma * px)
+    micro = float(entry.get('micro', 0.4))
+    grain = None
+    if micro > 0:
+        rgb, grain = micro_grain(rgb, px, micro, seed)
+    hgt = crafted_height(rgb, px, depth_fn, depth_fn_hi, grain, float(entry.get('height_hp', 16.0)))
+    if entry.get('grain_dir') in ('h', 'v'):
+        # Wood: smear the fine relief along the grain, so the surface reads as fibres, not pebbles.
+        ax = 1 if entry['grain_dir'] == 'h' else 0
+        coarse = gaussian_wrap(hgt, 1.5 * px)
+        hgt = unit(coarse + blur_axis(hgt - coarse, float(entry.get('grain_len', 6.0)) * px, ax))
+    ao_s = float(entry.get('ao', 0.2))
+    if ao_s > 0:
+        rgb = bake_ao(rgb, ao_from_height(hgt, px), ao_s)
+    rough = crafted_roughness(hgt, rgb, px, float(entry.get('rough_lo', 0.38)), float(entry.get('rough_hi', 0.95)))
+    n = pbr.normal_from_height(hgt, float(entry.get('normal_strength', 2.0)), px_scale=px)
+    normal = finish(n, hgt, px, float(entry.get('relief', 1.0)))
+    albedo = np.concatenate([rgb, albedo0[..., 3:4]], -1).astype(np.float32)
+    info = {'chroma': chroma, 'micro': micro, 'ao': ao_s, 'learned': depth_fn is not None, 'learned_hi': depth_fn_hi is not None}
+    return albedo, normal, rough, info
+
+
+def make_cc0(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, mat: dict[str, np.ndarray]):
+    px = float(s)
+    mat = rotate_maps(mat, int(entry.get('cc0_rotate', 0)))
+    rep = entry.get('cc0_repeat')
+    alb, n, hgt, rough, info = cc0_maps(mat, albedo0[..., :3], src[..., :3], px, int(rep) if rep else None,
+                                        float(entry.get('cc0_detail', 1.0)), float(entry.get('cc0_normal', 1.0)),
+                                        float(entry.get('cc0_base', 1 / 32)))
+    ao_s = float(entry.get('ao', 0.2))
+    if ao_s > 0:
+        alb = bake_ao(alb, ao_from_height(hgt, px), ao_s)
+    if 'rough_lo' in entry or 'rough_hi' in entry:
+        lo, hi = float(entry.get('rough_lo', 0.38)), float(entry.get('rough_hi', 0.95))
+        a, b = (float(v) for v in np.percentile(rough, (2, 98)))
+        rough = (lo + (hi - lo) * np.clip((rough - a) / max(b - a, 1e-6), 0, 1)).astype(np.float32)
+    normal = finish(n, hgt, px, float(entry.get('relief', 1.0)))
+    albedo = np.concatenate([alb, albedo0[..., 3:4]], -1).astype(np.float32)
+    return albedo, normal, rough, info
+
+
+def entry_with_rules(entry: dict, rule: dict | None) -> dict:
+    e = dict(entry)
+    for k in ('normal_strength', 'relief', 'rough_base'):
+        if k not in e and rule and k in rule:
+            e[k] = rule[k]
+    return e
+
+
+def build(dump_dir: Path, recipe: Path, out_root: Path, variant: str, hashes: list[str] | None = None,
+          cc0_dir: Path | None = None, rules_path: Path | None = None, profile: str = 'astc', scale: int = 4,
+          max_size: int = 4096, upscaler: str = 'auto', device: str = 'auto', learned: bool = True,
+          quality: str = 'medium', threads: int = 8, depth_fn=None, depth_fn_hi=None, upscaler_obj=None,
+          allow_repo: bool = False) -> dict:
+    if variant not in VARIANTS:
+        raise ValueError(f'variant {variant!r}; one of {VARIANTS}')
+    guard_outside_repo(out_root, 'hero candidates', allow_repo)
+    rec = load_recipe(recipe)
+    rules = {}
+    if rules_path and Path(rules_path).exists():
+        from classify_mlx import load_rules
+        rules = load_rules(rules_path)
+    todo = [h for h in (hashes or rec['hero']) if variant in variants_for(rec['hero'].get(h, {}))]
+    out_dir = Path(out_root) / variant
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dman = read_dump_manifest(dump_dir)
+    if upscaler_obj is None:
+        from upscale import Upscaler
+        upscaler_obj = Upscaler(upscaler, device)
+    stage = Stage(out_root, upscaler_obj)
+    if variant == 'crafted' and learned and depth_fn is None:
+        try:
+            base = pbr_learned.DepthAnything(pbr_learned.MODEL_ID, device)
+            depth_fn, depth_fn_hi = base, DepthNative(base)
+            log(f'crafted: {pbr_learned.MODEL_ID} on {base.device}')
+        except Exception as e:
+            log(f'crafted: depth model unavailable ({type(e).__name__}); luminance height only')
+    mpath = out_dir / MANIFEST
+    man = json.loads(mpath.read_text()) if mpath.exists() else {'version': HERO_VERSION, 'variant': variant, 'textures': {}}
+    for h in todo:
+        t0 = time.time()
+        entry = entry_with_rules(rec['hero'].get(h, {}), rules.get(h))
+        src_path = Path(dump_dir) / f'{h}.png'
+        if not src_path.exists():
+            log(f'{h}: no dump PNG, skipped')
+            continue
+        src_sha = hashlib.sha256(src_path.read_bytes()).hexdigest()
+        src = to_f32(load_rgba(src_path))
+        sh, sw = src.shape[:2]
+        s = pick_scale(sw, sh, int(entry.get('scale', scale)), max_size)
+        row = dman.get(h)
+        srgb = row['srgb'] if row else True
+        albedo0 = stage.albedo(h, src, s, src_sha)
+        if variant == 'crafted':
+            albedo, normal, rough, info = make_crafted(src, albedo0, s, entry, depth_fn, depth_fn_hi,
+                                                       seed=int(h[:8], 16))
+        else:
+            key = entry.get('cc0')
+            if not key or cc0_dir is None:
+                log(f'{h}: no cc0 source or --cc0-dir, skipped')
+                continue
+            src_info = rec['cc0'].get(key, {})
+            info_mat = load_cc0(cc0_folder(cc0_dir, key))
+            albedo, normal, rough, info = make_cc0(src, albedo0, s, entry, info_mat)
+            info.update({'cc0': key, 'url': src_info.get('url'), 'licence': src_info.get('licence')})
+        kv = {'NXRemix.source': h, 'NXRemix.class': 'ENV_PBR', 'NXRemix.hero': variant}
+        files = [f'{h}_{r}.ktx2' for r in ('albedo', 'normal', 'rough')]
+        ktx2.pack_texture(out_dir / files[0], albedo, 'albedo', profile, '4x4', quality, threads,
+                          {**kv, 'NXRemix.role': 'albedo'}, srgb=srgb)
+        ktx2.pack_texture(out_dir / files[1], normal, 'normal', profile, '4x4', quality, threads,
+                          {**kv, 'NXRemix.role': 'normal', 'NXRemix.normal': 'tangent,opengl+y',
+                           'NXRemix.pbr': f'hero-{variant}', 'NXRemix.height': 'alpha'})
+        ktx2.pack_texture(out_dir / files[2], rough, 'rough', profile, '4x4', quality, threads,
+                          {**kv, 'NXRemix.role': 'rough', 'NXRemix.pbr': f'hero-{variant}'})
+        seams = {'albedo': round(seam_ratio(albedo[..., :3]), 3), 'normal': round(seam_ratio(normal[..., :3]), 3),
+                 'height': round(seam_ratio(normal[..., 3]), 3), 'rough': round(seam_ratio(rough), 3)}
+        seams['source_albedo'] = round(seam_ratio(src[..., :3]), 3)    # the game's own edge jump, for scale
+        man['textures'][h] = {'name': entry.get('name', ''), 'src_sha256': src_sha, 'src_size': [sw, sh],
+                              'out_size': [sw * s, sh * s], 'scale': s, 'srgb': srgb, 'profile': profile,
+                              'files': files, 'seam_ratio': seams, **info}
+        log(f'{h} {variant} {sw}x{sh} -> {sw * s}x{sh * s} seams {seams} {info} ({time.time() - t0:.1f}s)')
+    man['textures'] = dict(sorted(man['textures'].items()))
+    atomic_write(mpath, (json.dumps(man, indent=1) + '\n').encode())
+    return man
+
+
+# ---------------------------------------------------------------- preview sheets
+
+def _label(img: np.ndarray, text: str, h: int = 18) -> np.ndarray:
+    from PIL import Image, ImageDraw
+    bar = Image.new('RGB', (img.shape[1], h), (0, 0, 0))
+    ImageDraw.Draw(bar).text((4, 3), text, fill=(235, 235, 235))
+    return np.concatenate([np.asarray(bar, np.float32) / 255, img[..., :3].astype(np.float32)], 0)
+
+
+def _pad_to(img: np.ndarray, w: int) -> np.ndarray:
+    if img.shape[1] >= w:
+        return img[:, :w]
+    return np.pad(img, ((0, 0), (0, w - img.shape[1]), (0, 0)))
+
+
+def preview(dump_dir: Path, out_root: Path, report_dir: Path, cache_dir: Path | None = None,
+            hashes: list[str] | None = None, variants=VARIANTS, col_w: int = 480) -> list[Path]:
+    """Per hash, a sheet with one column per candidate (game source lit flat, current cache, each
+    variant) and rows: slanted 2x2 view, top-down 2x2, a 1:1 crop where four tiles meet, and the
+    maps (albedo | normal | height | roughness). Also an overview of every hash's slanted views."""
+    import lit_preview as lp
+    guard_outside_repo(report_dir, 'hero previews')
+    report_dir = Path(report_dir)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    mans = {v: json.loads((Path(out_root) / v / MANIFEST).read_text()) for v in variants
+            if (Path(out_root) / v / MANIFEST).exists()}
+    todo = hashes or sorted({h for m in mans.values() for h in m['textures']})
+    sheets, overview = [], []
+    for h in todo:
+        cols = [('game source (flat)', lp.Material.flat(to_f32(load_rgba(Path(dump_dir) / f'{h}.png'))))]
+        if cache_dir and (Path(cache_dir) / f'{h}_normal.ktx2').exists():
+            cols.append(('current cache', lp.Material.from_ktx2(cache_dir, h)))
+        for v in variants:
+            if v in mans and h in mans[v]['textures']:
+                cols.append((v, lp.Material.from_ktx2(Path(out_root) / v, h)))
+        ref_px = max(m.albedo.shape[1] for _, m in cols)
+        rendered = []
+        for name, mat in cols:
+            sc = lp.Scene(mat)
+            slant = lp.render_slant(sc, col_w, round(col_w * 0.62))
+            top = lp.render_top(sc, col_w)
+            crop = lp.render_crop(sc, col_w, ref_px)
+            strip = _pad_to(lp.map_strip(mat, col_w // 4), col_w)
+            col = np.concatenate([_label(slant, f'{h[:8]} {name}'), _label(top, 'top 2x2'),
+                                  _label(crop, '1:1 at the tile corner (seams cross the centre)'),
+                                  _label(strip, 'albedo | normal | height | rough')], 0)
+            rendered.append(col)
+        sheet = np.concatenate([np.pad(c, ((0, 0), (0, 6), (0, 0))) for c in rendered], 1)
+        p = report_dir / f'{h}.png'
+        save_png(p, sheet)
+        sheets.append(p)
+        overview.append(np.concatenate([np.pad(c[:round(col_w * 0.62) + 18], ((0, 0), (0, 6), (0, 0)))
+                                        for c in rendered], 1))
+        log(f'preview {p}')
+    if overview:
+        w = max(o.shape[1] for o in overview)
+        save_png(report_dir / 'overview.png', np.concatenate([_pad_to(o, w) for o in overview], 0))
+        sheets.append(report_dir / 'overview.png')
+    return sheets
+
+
+# ---------------------------------------------------------------- CLI
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    f = sub.add_parser('fetch')
+    f.add_argument('recipe', type=Path)
+    f.add_argument('cc0_dir', type=Path)
+    f.add_argument('--res', default='2k')
+    b = sub.add_parser('build')
+    b.add_argument('dump_dir', type=Path)
+    b.add_argument('recipe', type=Path)
+    b.add_argument('out_root', type=Path)
+    b.add_argument('--variant', choices=VARIANTS, required=True)
+    b.add_argument('--hash', nargs='*')
+    b.add_argument('--cc0-dir', type=Path)
+    b.add_argument('--rules', type=Path)
+    b.add_argument('--profile', choices=ktx2.PROFILES, default='astc')
+    b.add_argument('--scale', type=int, default=4)
+    b.add_argument('--max-size', type=int, default=4096)
+    b.add_argument('--upscaler', choices=('auto', 'esrgan', 'lanczos'), default='auto')
+    b.add_argument('--no-learned', action='store_true', help='crafted: luminance height only, no depth model')
+    b.add_argument('--device', default='auto')
+    b.add_argument('--quality', default='medium')
+    p = sub.add_parser('preview')
+    p.add_argument('dump_dir', type=Path)
+    p.add_argument('out_root', type=Path)
+    p.add_argument('report_dir', type=Path)
+    p.add_argument('--cache', type=Path)
+    p.add_argument('--hash', nargs='*')
+    p.add_argument('--width', type=int, default=480)
+    a = ap.parse_args(argv)
+    if a.cmd == 'fetch':
+        fetch(a.recipe, a.cc0_dir, a.res)
+    elif a.cmd == 'build':
+        build(a.dump_dir, a.recipe, a.out_root, a.variant, a.hash, a.cc0_dir, a.rules, a.profile, a.scale,
+              a.max_size, a.upscaler, a.device, not a.no_learned, a.quality)
+    else:
+        preview(a.dump_dir, a.out_root, a.report_dir, a.cache, a.hash, col_w=a.width)
+
+
+if __name__ == '__main__':
+    main()
