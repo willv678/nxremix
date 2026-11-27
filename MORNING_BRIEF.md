@@ -63,7 +63,9 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
   eye; no tint of the HUD anywhere.
 - Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
   clipped); Marketplace p50 123 → 113.
-- No crash in any of about 40 live runs; the same four stock "reflection conversion" red lines as
+- Both presets verified live through `nxremix.py run` itself: 1440p (2560x1440, 56 fps) and 4K
+  (3840x2160, 29 fps on the Stable), 90 of 191 overrides bound, clean stop, no host left behind.
+- No crash in any of about 45 live runs; the same four stock "reflection conversion" red lines as
   the stock game, nothing new.
 - Offline suites green: core and CLI (89), res_scaler (32), critic (41), assets (133), showcase (4);
   nxnative host tests and the grass and KTX2 GPU tests green on `nxremix-grass2`.
