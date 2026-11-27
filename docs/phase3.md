@@ -331,3 +331,23 @@ is discarded, so a lawn buried under a floor grows nothing. Live (`runs/w21_lawn
 the Officers Academy paving that grew spikes in rounds 1 and 2 is clean on arrival; the open lawn by
 the bench is clean. The walk ended by the hedge, not at the doorway step edge of `w20_lawn_on_1`, so
 that exact edge was not re-framed.
+
+## UI gate at strict zero
+
+Two refinements to the 4K-vs-4K gate:
+1. `compare.py --ui-opaque <png>`: only box pixels that are opaque HUD art count as UI. The minimap's
+   box is a rectangle around a round element whose outer ring has an anti-aliased fringe; its
+   corners show the 3D picture. The mask (`<work>/report/final/ui_opaque_explore_hud_4k.png`,
+   game-derived, not in git) is calibrated from stock-shader frames only: a box pixel is opaque if
+   it is identical in eight stock 4K frames of three scenes at different times, or inside the
+   minimap's map disc (centre 3448,378, radius 272, fitted to the ring). It leaves out 1.4 to 2.4%
+   of the three minimap boxes and nothing of the other six.
+2. A controlled baseline: stock shaders with the remaster's own host switches. The Marketplace
+   minimap's weapon-shop marker sits 2 px to the right in every run with the host switches
+   (`DM_NVN_ANISO`, `DM_EXPOSE_SCENE_DEPTH`, `DM_TEX_OVERRIDE_DIR`), with stock or remaster shaders
+   alike (1,932 px against plain stock, 1 px against the remaster): the switches nudge the game's own
+   state, the shader passes do not.
+Results at `--ui-tol 0`: Stable PASS (0 of 405,107 HUD pixels), Marketplace PASS (controlled),
+Greenhouse 1 pixel at 1 level, (3653,184) on the minimap ring's fringe: identical in all eight stock
+frames, so about 99.5% opaque, and the remaster's brighter sunlit lattice behind it moves it one
+rounding step. The HUD is drawn after every remaster pass and can only change through blending.

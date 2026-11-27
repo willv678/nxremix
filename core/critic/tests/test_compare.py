@@ -355,3 +355,24 @@ class Cli(Base):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OpaqueMask(unittest.TestCase):
+    """--ui-opaque: box pixels that are not opaque HUD art (a fringe, the 3D picture in a round element's corner) leave the UI."""
+
+    def test_fringe_pixel_leaves_the_ui(self):
+        stock = np.full((40, 60, 3), 100, np.uint8)
+        cand = stock.copy()
+        cand[5, 5] = 101                       # in the box's corner: the 3D picture behind a round element
+        boxes = [{'name': 'disc', 'rect': [0, 0, 20, 20]}]
+        m, _, _ = compare.compute(stock, cand, boxes)
+        self.assertEqual(m['ui']['changed_pixels'], 1)
+        opaque = np.zeros((40, 60), bool)
+        opaque[8:20, 8:20] = True              # the art itself
+        m, _, ui = compare.compute(stock, cand, boxes, opaque)
+        self.assertEqual(m['ui']['changed_pixels'], 0)
+        self.assertEqual(m['ui']['boxes'][0]['changed_pixels'], 0)
+        self.assertFalse(ui[5, 5])
+        cand[10, 10] = 0                       # a change on the art is still caught
+        m, _, _ = compare.compute(stock, cand, boxes, opaque)
+        self.assertEqual(m['ui']['changed_pixels'], 1)

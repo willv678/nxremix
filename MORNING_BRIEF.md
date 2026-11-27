@@ -55,12 +55,12 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
 
 ## Checks
 
-- Strict UI gate, 4K stock shaders against the final 4K frames, same binary, burst pairs matched to
-  the exact minimap animation phase (16 consecutive frames each side): every static HUD box 0
-  changed pixels on the Stable, Greenhouse and Marketplace. Minimap: Stable 1 pixel, Greenhouse 7,
-  every one exactly 1 level, all at the minimap rectangle's corners and translucent outer ring where
-  the 3D scene shows through; the opaque HUD art is byte-identical. At `--ui-tol 1` both pass; at a
-  strict 0 they fail on those pixels only (`report/final/ui_*_exact_tol0.png`).
+- Strict UI gate at zero tolerance, 4K vs 4K, with an opaque-HUD mask calibrated from stock frames
+  only (`compare.py --ui-opaque`; docs/phase3.md): **Stable PASS** (0 of 405,107 HUD pixels),
+  **Marketplace PASS** (against stock shaders with the same host switches; the host switches move
+  one NPC map marker 2 px whatever the shaders), **Greenhouse: 1 pixel at 1 level** on the
+  minimap ring's anti-aliased edge, where the brighter sunlit scene behind it shifts a ~99.5% opaque
+  pixel by one rounding step. Every static HUD box is 0 on all three. No tint anywhere.
 - Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
   clipped); Marketplace p50 123 → 113.
 - Both presets verified live through `nxremix.py run` itself: 1440p (2560x1440, 56 fps) and 4K

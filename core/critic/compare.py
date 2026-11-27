@@ -183,12 +183,16 @@ def ui_mask_array(boxes: list[dict], h: int, w: int) -> np.ndarray:
     return m
 
 
-def compute(stock: np.ndarray, cand: np.ndarray, boxes: list[dict]) -> tuple[dict, np.ndarray, np.ndarray]:
-    """Core metrics on two same-size frames. Returns (metrics, per-pixel max-channel diff, UI mask)."""
+def compute(stock: np.ndarray, cand: np.ndarray, boxes: list[dict],
+            opaque: np.ndarray | None = None) -> tuple[dict, np.ndarray, np.ndarray]:
+    """Core metrics on two same-size frames. Returns (metrics, per-pixel max-channel diff, UI mask).
+    opaque: optional HxW bool, the pixels of the boxes that are opaque HUD art (see --ui-opaque). Box pixels outside it
+    (anti-aliased fringes, the 3D picture through a round element's corners) are left out of the UI and of the 3D region."""
     h, w = stock.shape[:2]
     d = np.abs(stock.astype(np.int16) - cand.astype(np.int16)).max(axis=2).astype(np.uint8)
-    ui = ui_mask_array(boxes, h, w)
-    world = ~ui
+    boxed = ui_mask_array(boxes, h, w)
+    ui = boxed & opaque if opaque is not None else boxed
+    world = ~boxed
 
     def region_diff(m: np.ndarray) -> dict:
         n = int(m.sum())
@@ -207,6 +211,7 @@ def compute(stock: np.ndarray, cand: np.ndarray, boxes: list[dict]) -> tuple[dic
         x0, y0, x1, y1 = b['rect']
         bm = np.zeros_like(ui)
         bm[y0:y1, x0:x1] = True
+        if opaque is not None: bm &= opaque
         e = region_diff(bm)
         ui_m['boxes'].append({'name': b['name'], 'rect': b['rect'], 'max_diff': e['max_diff'],
                               'mean_diff': e['mean_diff'], 'changed_pixels': e['changed_pixels']})
@@ -497,7 +502,13 @@ def run(a: argparse.Namespace) -> tuple[dict, Image.Image | None]:
 
     mask = load_mask(Path(a.mask), a.scene, (wc, hc)) if a.mask else None
     boxes = mask['boxes'] if mask else []
-    m, d, ui = compute(s_cmp, c_cmp, boxes)
+    opaque = None
+    if getattr(a, 'ui_opaque', None):
+        om = Image.open(a.ui_opaque).convert('L')
+        if om.size != (s_cmp.shape[1], s_cmp.shape[0]): raise InputError(f'--ui-opaque {om.size} does not match the frames')
+        opaque = np.asarray(om) > 127
+    m, d, ui = compute(s_cmp, c_cmp, boxes, opaque)
+    if opaque is not None: m['ui']['opaque_mask'] = {'file': Path(a.ui_opaque).name, 'excluded_box_pixels': int((ui_mask_array(boxes, *s_cmp.shape[:2]) & ~opaque).sum())}
     if resampled and a.strict_ui and a.ui_tol == 0:
         m.setdefault('notes', []).append('frames differ in size; a 0-level UI gate cannot pass after '
                                          'resampling, set --ui-tol for resolution changes')
@@ -539,6 +550,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument('stock')
     ap.add_argument('candidate')
     ap.add_argument('--mask', help='UI mask JSON (e.g. recipes/fire-emblem-three-houses/ui_masks.json)')
+    ap.add_argument('--ui-opaque', help='PNG the size of the frames, white where the boxes hold opaque HUD art: only those pixels '
+                                         'count as UI (calibrate it from stock frames only, e.g. pixels identical across scenes)')
     ap.add_argument('--scene', help='scene name inside the mask file')
     ap.add_argument('--strict-ui', action='store_true', help='FAIL if any UI pixel differs by more than --ui-tol')
     ap.add_argument('--ui-tol', type=int, default=0, help='largest allowed UI channel difference (default 0)')
