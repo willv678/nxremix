@@ -1,0 +1,193 @@
+"""Resolution patcher: a game profile's sites, encoded for any 16:9 target, applied to one file.
+
+A profile (see `games/`) lists sites. Each site knows its stock word and how to encode itself for a
+target. Applying is all-or-nothing and idempotent; reverting restores the stock words byte for byte.
+A site that holds neither its stock word nor a word this module could have written stops the run
+before anything is changed.
+
+Site kinds
+  u32      a 32-bit int in a data table                         arg: 'w' | 'h'
+  mov32    mov wD, #value (movz)                                arg: (rd, 'w' | 'h')
+  pair_lo  first half of xD = w | h << 32 (orr, else movz)      arg: (rd, 'w')
+  pair_hi  movk xD, #value, lsl #32                             arg: (rd, 'h')
+  size32   mov wD, #bytes (movz ..., lsl #16)                   arg: (rd, size name)
+  u64      a 64-bit byte count in a data table                  arg: size name
+  fixed    one replacement word, the same at every resolution   arg: the word
+"""
+import struct
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import arm64
+from .tiers import MemoryModel, MemoryPlan, memory_plan, validate
+
+PROTECTED = ('/Applications/', '_build/')     # the installed app and nxnative's build folder: patch a clone
+
+
+@dataclass(frozen=True)
+class Site:
+    group: str
+    offset: int
+    kind: str
+    stock: int
+    arg: object
+    note: str
+
+    @property
+    def width(self) -> int: return 8 if self.kind == 'u64' else 4
+
+
+@dataclass(frozen=True)
+class Profile:
+    name: str
+    file_size: int                   # the binary this profile was written against
+    memory: MemoryModel
+    sites: tuple
+    groups: dict                     # group → one line on what it does
+    default_groups: tuple
+    fixed_groups: frozenset = field(default_factory=frozenset)   # groups whose words do not depend on the target
+
+
+@dataclass(frozen=True)
+class Target:
+    w: int
+    h: int
+    memory: MemoryPlan
+
+    def dim(self, key: str) -> int: return self.w if key == 'w' else self.h
+
+
+def target_for(profile: Profile, w: int, h: int) -> Target:
+    validate(w, h, profile.memory.base)
+    return Target(w, h, memory_plan(profile.memory, w, h))
+
+
+def read(data, site: Site) -> int:
+    return struct.unpack_from('<Q' if site.width == 8 else '<I', data, site.offset)[0]
+
+
+def encode(site: Site, target: Target, stock_res: bool) -> int:
+    """The word a site holds for a target. At the stock resolution every site holds its stock word."""
+    if stock_res: return site.stock
+    k, a = site.kind, site.arg
+    if k == 'u32': return target.dim(a)
+    if k == 'mov32': return arm64.movz(a[0], target.dim(a[1]))
+    if k == 'pair_lo': return arm64.pair_lo(a[0], target.dim(a[1]))
+    if k == 'pair_hi': return arm64.pair_hi(a[0], target.dim(a[1]))
+    if k == 'size32': return arm64.size_movz(a[0], target.memory.sizes[a[1]])
+    if k == 'u64': return target.memory.sizes[a]
+    if k == 'fixed': return a
+    raise ValueError(f'unknown site kind `{k}`')
+
+
+def _plausible_dim(v: int, key: str, base) -> bool:
+    return (v % 64 == 0 and v >= base[0]) if key == 'w' else (v % 36 == 0 and v >= base[1])
+
+
+def decode(site: Site, word: int, base) -> str | None:
+    """'stock', a short description of a value this module writes, or None for anything else."""
+    if word == site.stock: return 'stock'
+    k, a = site.kind, site.arg
+    if k == 'u32':
+        return str(word) if word <= 0xffff and _plausible_dim(word, a, base) else None
+    if k == 'mov32':
+        m = arm64.decode_mov_wide(word)
+        return str(m[3]) if m and m[:3] == ('movz', 0, a[0]) and m[4] == 0 and _plausible_dim(m[3], a[1], base) else None
+    if k == 'pair_lo':
+        d = arm64.decode_pair_lo(word)
+        return str(d[1]) if d and d[0] == a[0] and _plausible_dim(d[1], a[1], base) and arm64.pair_lo(a[0], d[1]) == word else None
+    if k == 'pair_hi':
+        m = arm64.decode_mov_wide(word)
+        return str(m[3]) if m and m[:3] == ('movk', 1, a[0]) and m[4] == 2 and _plausible_dim(m[3], a[1], base) else None
+    if k == 'size32':
+        m = arm64.decode_mov_wide(word)
+        if not (m and m[:3] == ('movz', 0, a[0]) and m[4] == 1): return None
+        return f'{m[3] << 16:#x}' if m[3] > arm64.decode_mov_wide(site.stock)[3] else None   # pools only grow
+    if k == 'u64':
+        return f'{word:#x}' if site.stock < word <= 0xffff0000 and word & 0xffff == 0 else None
+    if k == 'fixed':
+        return 'patched' if word == a else None
+    return None
+
+
+def states(profile: Profile, data) -> list:
+    """[(site, current word, 'stock' | value text | None)] for every site."""
+    return [(s, read(data, s), decode(s, read(data, s), profile.memory.base)) for s in profile.sites]
+
+
+def plan(profile: Profile, data, target: Target | None, groups) -> tuple[list, list]:
+    """→ ([(site, new word)], [problems]). target None = stock. Nothing is written here."""
+    writes, problems = [], []
+    if len(data) != profile.file_size:
+        problems.append(f'file is {len(data)} bytes, expected {profile.file_size}: not the binary `{profile.name}` was written for')
+        return writes, problems
+    unknown = [g for g in groups if g not in profile.groups]
+    if unknown: return writes, [f'no group `{g}` in {profile.name} (have: {", ".join(profile.groups)})' for g in unknown]
+    stock_res = target is None or (target.w, target.h) == profile.memory.base
+    for site, cur, st in states(profile, data):
+        if site.group not in groups: continue
+        if st is None:
+            problems.append(f'{site.offset:#x} ({site.note}): unknown bytes {cur:#0{2 + 2 * site.width}x}, stock is {site.stock:#x}')
+            continue
+        new = encode(site, target, stock_res)
+        if new != cur: writes.append((site, new))
+    return writes, problems
+
+
+def apply_to(data: bytearray, writes) -> None:
+    for site, new in writes: struct.pack_into('<Q' if site.width == 8 else '<I', data, site.offset, new)
+
+
+def describe(profile: Profile, data) -> list[str]:
+    lines = []
+    for site, cur, st in states(profile, data):
+        lines.append(f'{site.group:7s} {site.offset:#09x}  {cur:#0{2 + 2 * site.width}x}  {st or "UNKNOWN":8s} {site.note}')
+    return lines
+
+
+def summary(profile: Profile, data) -> dict:
+    """group → 'stock' | 'patched' | '<w>x<h>' | 'mixed' | 'unknown', from what the sites hold."""
+    out = {}
+    for g in profile.groups:
+        sts = [(s, st) for s, _, st in states(profile, data) if s.group == g]
+        if any(st is None for _, st in sts): out[g] = 'unknown'; continue
+        if all(st == 'stock' for _, st in sts): out[g] = 'stock'; continue
+        if any(st == 'stock' for _, st in sts): out[g] = 'mixed'; continue
+        dims = {}
+        for s, st in sts:
+            key = s.arg if s.kind == 'u32' else s.arg[1] if s.kind in ('mov32', 'pair_lo', 'pair_hi') else None
+            if key in ('w', 'h'): dims.setdefault(key, set()).add(st)
+        if dims and all(len(v) == 1 for v in dims.values()) and set(dims) == {'w', 'h'}:
+            out[g] = f'{next(iter(dims["w"]))}x{next(iter(dims["h"]))}'
+        else:
+            out[g] = 'mixed' if dims else 'patched'
+    return out
+
+
+def table(profile: Profile, target: Target, groups, title: str = '') -> str:
+    """The same patch as a tab-separated table: offset, kind, was, now, note. Rows that do not change are left out."""
+    stock_res = (target.w, target.h) == profile.memory.base
+    lines = [f'# {profile.name}: {title or f"{target.w}x{target.h}"}. Offsets are in main.patched.bin.',
+             '# kind: u32 = one little-endian 32-bit word (an instruction or an int), u64 = one 64-bit word.',
+             f'# Groups: {", ".join(groups)}. Generated by core/res_scaler (python3 -m core.res_scaler --table); do not edit by hand.',
+             'offset\tkind\twas\tnow\tnote']
+    for site in profile.sites:
+        if site.group not in groups: continue
+        new = encode(site, target, stock_res)
+        if new == site.stock: continue
+        lines.append(f'{site.offset:#x}\t{"u64" if site.width == 8 else "u32"}\t{site.stock:#x}\t{new:#x}\t{site.group}: {site.note}')
+    return '\n'.join(lines) + '\n'
+
+
+def patch_file(profile: Profile, path: Path, target: Target | None, groups, dry_run: bool = False) -> tuple[int, list]:
+    """Apply (or with target None, revert) to a file. → (words written, problems)."""
+    p = Path(path).expanduser().resolve()
+    if any(s in str(p) for s in PROTECTED):
+        return 0, [f'refusing to modify {p}: patch a work-folder clone of the dm folder, not the app or the build']
+    data = bytearray(p.read_bytes())
+    writes, problems = plan(profile, data, target, groups)
+    if problems: return 0, problems
+    if writes and not dry_run:
+        apply_to(data, writes)
+        p.write_bytes(data)
+    return len(writes), []
