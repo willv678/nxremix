@@ -19,6 +19,9 @@ An albedo whose source texture is not sRGB (manifest.tsv srgb=0) is written with
 (37, 145, 157...) and mip-filtered in stored values; the loader picks sRGB decoding from the game's
 own view either way, so this only keeps the file honest and the mips right.
 
+A normal map's alpha is its height (1 = top of the surface; 1.0 everywhere = no height). All three
+normal formats store four channels, so it is kept under every profile.
+
 ASTC block sizes 6x6 and 8x8 are available for albedo with `astc_block`; normal and roughness stay
 4x4 (larger blocks smear normals).
 """
@@ -380,8 +383,9 @@ def pack_texture(path: Path | None, img: np.ndarray, role: str, profile: str, as
                  quality: str = 'medium', threads: int = 4, kv: dict | None = None, srgb: bool = True) -> bytes:
     """Build the full mip chain for one role and write it as KTX2.
 
-    img: float level 0 in [0, 1]. albedo: HxWx4 sRGB + alpha. normal: HxWx3 encoded normals.
-    rough: HxW or HxWx1.
+    img: float level 0 in [0, 1]. albedo: HxWx4 sRGB + alpha. normal: HxWx3 encoded normals, or
+    HxWx4 with the height in alpha (pbr.height_unorm; three channels get alpha 1.0 = no height).
+    Each smaller level's height is the average of the level above. rough: HxW or HxWx1.
     """
     f = format_for(profile, role, astc_block, srgb)
     if role == 'rough' and img.ndim == 2:

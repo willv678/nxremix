@@ -54,9 +54,10 @@ def call_args(text, open_paren):
 class Sample:
     """One `T _n = <tex>.sample(<sampler>, <coord>, ...).<swizzle>;` statement of the body."""
 
-    def __init__(self, line, ind, type_, var, texture, sampler, coord, extra, swizzle):
+    def __init__(self, line, ind, type_, var, texture, sampler, coord, extra, swizzle, expr=''):
         self.line, self.ind, self.type, self.var = line, ind, type_, var
         self.texture, self.sampler, self.coord, self.extra, self.swizzle = texture, sampler, coord, extra, swizzle
+        self.expr = expr     # the whole right-hand side, so a patcher can take the same sample again at another coordinate
 
 
 class Msl:
@@ -117,7 +118,7 @@ class Msl:
                 tail = m['expr'][e2:]
             sw = re.fullmatch(r'\.([xyzw]{1,4})', tail)
             if len(a) < 2 or not sw: continue
-            out.append(Sample(i, m['ind'], m['type'], m['var'], member, a[0], a[1], a[2:], sw[1]))
+            out.append(Sample(i, m['ind'], m['type'], m['var'], member, a[0], a[1], a[2:], sw[1], m['expr']))
         return out
 
     def reads(self, member):
@@ -195,6 +196,29 @@ class Msl:
             if not re.fullmatch(r'_\d+', e) or one.get(e) is None: return None
             e = one[e]
         return None
+
+    def pure_expr(self, expr, limit=1500):
+        """`expr` with every body local replaced by its definition, down to shader inputs, uniforms and literals, so it
+        can be evaluated at the top of the body. None when a local is assigned more than once, comes from a texture, or
+        the result grows past `limit` characters."""
+        defs, many = {}, set()
+        for _, l in self.body():
+            m = re.match(r'^\s*(?:[\w<>]+ )?(_\d+) = (.*);$', l)
+            if not m: continue
+            if m[1] in defs: many.add(m[1])
+            defs[m[1]] = m[2]
+
+        def expand(e, depth):
+            if depth > 32 or len(e) > limit: raise PatchError('expression too deep')
+
+            def one(m):
+                d = defs.get(m[0])
+                if d is None or m[0] in many or '.sample(' in d or '.read(' in d or 'dfd' in d: raise PatchError('not a pure local')
+                return '(' + expand(d, depth + 1) + ')'
+            return _VAR.sub(one, e)
+        try: out = expand(expr, 0)
+        except PatchError: return None
+        return out if len(out) <= limit else None
 
     # ---- edits -----------------------------------------------------------------------------
     def insert_after(self, line, new_lines): self._inserts.setdefault(line, []).extend(new_lines)

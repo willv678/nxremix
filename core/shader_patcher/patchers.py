@@ -7,7 +7,8 @@ and reports what it did. Applying the same patch twice is refused by its mark.
     filmic_to_agx   composite pass: the Hable curve's result is replaced by AgX of the same input
     scene_ao        composite pass: the HDR scene sample is multiplied by GTAO from the host's scene depth (texture slot 1)
     char_npr        character lighting: warm ramp, silhouette rim, metal specular
-    env_pbr         environment G-buffer materials: replacement normal / roughness maps (texture slots 2 / 3) when bound
+    env_pbr         environment G-buffer materials: replacement normal / roughness maps (texture slots 2 / 3) when bound,
+                    and parallax occlusion mapping from the height in the normal map's alpha
 """
 import re
 from pathlib import Path
@@ -117,21 +118,73 @@ def char_npr(msl, ramp, depth=None, spec_mask=None, defines=None, **_):
 
 
 # ---- environment PBR ------------------------------------------------------------------------
-def env_pbr(msl, normal=None, spec=None, gloss_channel=None, normal_slot=2, rough_slot=3, defines=None, **_):
-    """normal / spec: argument-buffer members of the game's normal map and specular map (either may be absent)."""
-    nh = [(s, comps(s.type, s.swizzle, s.var, 'xy')) for s in msl.samples(normal)] if normal and normal in msl.members else []
-    nh = [(s, c) for s, c in nh if c and msl.members[normal][0] == 'texture2d<float>']
-    gh = [(s, comps(s.type, s.swizzle, s.var, gloss_channel)) for s in msl.samples(spec)] if spec and gloss_channel and spec in msl.members else []
-    gh = [(s, c) for s, c in gh if c and msl.members[spec][0] == 'texture2d<float>']
+POM = 'nxr_pom'
+
+
+def _resample(s):
+    """The lines that take sample `s` again at its coordinate moved by the parallax offset → (lines, moved coordinate
+    arguments), or None when the statement is not the plain shape (the coordinate once, or twice inside the dm_bs
+    border wrapper). The stock statement stays; the new one only runs when parallax did (nxr_pom.w > 0)."""
+    at = re.compile(r'(?<![\w.])' + re.escape(s.coord) + r'(?![\w(])')
+    if len(at.findall(s.expr)) not in (1, 2): return None
+    gx, gy, uv = f'nxr_gx{s.var}', f'nxr_gy{s.var}', f'nxr_uv{s.var}'
+    args = uv if s.extra else f'{uv}, gradient2d({gx}, {gy})'            # explicit gradients: no mip seams where the offset jumps
+    return ([f'{s.ind}float2 {gx} = dfdx({s.coord}), {gy} = dfdy({s.coord});',
+             f'{s.ind}float2 {uv} = nxr_pom_shift({s.coord}, {gx}, {gy}, {POM});',
+             f'{s.ind}if ({POM}.w > 0.0) {s.var} = {at.sub(lambda _: args, s.expr)};'], f'{uv}, {gx}, {gy}')
+
+
+def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal_slot=2, rough_slot=3,
+            pom_scale=None, pom_steps=None, defines=None, **_):
+    """normal / spec / albedo: argument-buffer members of the game's normal map, specular map and albedo (any may be absent).
+
+    pom_scale > 0 adds parallax occlusion mapping (the height is the replacement normal map's alpha): the ray is
+    marched once, at the top of the body, in the albedo sample's uv, and the albedo, normal and specular samples are
+    taken again at the uv it hits. That needs the albedo's coordinate before any of those samples: it is rewritten in
+    terms of the shader's inputs and uniforms (Msl.pure_expr). A shader with no albedo sample, or whose albedo
+    coordinate depends on a texture, is patched as without parallax and the report says why (`pom_off`)."""
+    def tex2d(m): return bool(m) and m in msl.members and msl.members[m][0] == 'texture2d<float>'
+    nh = [(s, comps(s.type, s.swizzle, s.var, 'xy')) for s in msl.samples(normal)] if tex2d(normal) else []
+    nh = [(s, c) for s, c in nh if c]
+    gh = [(s, comps(s.type, s.swizzle, s.var, gloss_channel)) for s in msl.samples(spec)] if gloss_channel and tex2d(spec) else []
+    gh = [(s, c) for s, c in gh if c]
     if not nh and not gh: raise PatchError('no normal map or gloss sample to hook')
+    defines = dict(defines or {})
+    report = {'normal_hooks': len(nh), 'gloss_hooks': len(gh)}
+    moved = {}                                                            # sample line → coordinate arguments after parallax
+    if pom_scale is not None:
+        defines.setdefault('NXR_POM_SCALE', str(float(pom_scale)))
+        if pom_steps is not None: defines.setdefault('NXR_POM_STEPS', str(int(pom_steps)))
+        report.update(pom=False, pom_samples=0)
+    if pom_scale is not None and float(pom_scale) > 0.0:
+        base = msl.samples(albedo) if tex2d(albedo) else []
+        others = [s for m in (normal, spec) if tex2d(m) for s in msl.samples(m)]
+        uv = msl.pure_expr(base[0].coord) if base else None
+        if not base: report['pom_off'] = 'no albedo sample'
+        elif uv is None: report['pom_off'] = 'the albedo coordinate is not a plain function of the shader inputs'
+        else:
+            if not msl.has_fragcoord:
+                msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
+            msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
+            msl.insert_after(msl.body_first, [f'    float4 {POM} = nxr_env_pom(nxr_normal, {uv}, gl_FragCoord);'])
+            seen = set()
+            for s in base + others:
+                if s.line in seen: continue
+                seen.add(s.line)
+                r = _resample(s)
+                if not r: continue
+                msl.insert_after(s.line, r[0]); moved[s.line] = r[1]
+                if s in base and (rgb := comps(s.type, s.swizzle, s.var, 'xyz')):
+                    msl.insert_after(s.line, [f'{s.ind}if ({POM}.w > 0.0) {rgb} = {rgb} * {POM}.z;'])
+            report.update(pom=True, pom_samples=len(moved))
     msl.add_module('env_pbr_sample', module_text('env_pbr_sample.metal', defines))
     if nh: msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
     if gh: msl.add_entry_param('texture2d<float> nxr_rough', f'[[texture({rough_slot})]]')
     for s, c in nh:
-        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal({c}, nxr_normal, {s.coord});'])
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal({c}, nxr_normal, {moved.get(s.line, s.coord)});'])
     for s, c in gh:
-        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_gloss({c}, nxr_rough, {s.coord});'])
-    return {'normal_hooks': len(nh), 'gloss_hooks': len(gh)}
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_gloss({c}, nxr_rough, {moved.get(s.line, s.coord)});'])
+    return report
 
 
 PATCHERS = {'filmic_to_agx': filmic_to_agx, 'scene_ao': scene_ao, 'char_npr': char_npr, 'env_pbr': env_pbr}

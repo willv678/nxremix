@@ -22,6 +22,9 @@ overrides (host fix), frame-counted `DM_CTL` holds for a repeatable camera turn,
 - `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:
   `seed`, `start` (`--host` for a worktree's dmhost), `ctl`, `step`, `shot`, `waitfor`, `stop`,
   `diff`. Press only on a confirmed still screen: an A during the attract movie crashed the game.
+- `tools/nxremix.py`: front end for a recipe (`recipes/<game>/game.json`): `apply` (`--res`, `--shadows`,
+  `--shaders`) on a work-folder copy of the app's `dm` (`<work>/cli/`), `run` (`--dry-run` prints the
+  command and environment), `status`, `revert`, `stop`. It never writes to the app or the build folder.
 - `tools/psrebuild.py`: one pixel shader's `_b`/`_bx`/`_bf` libraries from MSL, through
   nxnative's own build modules; `--stock` checks byte identity.
 - `tools/patch_msl.py`: applies a recipe's grade snippet to a shader's MSL.

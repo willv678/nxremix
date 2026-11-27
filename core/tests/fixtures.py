@@ -113,12 +113,17 @@ def char_light():
     return shader([tex(1), tex(3), tex(4)], 1, b, fragcoord=True)
 
 
-def env_gbuffer():
-    """Albedo (slot 0), spec map (slot 1), normal map (slot 2, fetched as .xyw) into three targets."""
-    b = ['    float2 _421 = float2(in.m_39.x, in.m_39.y);',
-         sample('_60', 0, '_421', 'xyzw', 'float4'), sample('_88', 2, '_421', 'xyw', 'float3'), sample('_106', 1, '_421', 'xyz', 'float3'),
-         '    float _110 = _88.x;', '    float _112 = _88.y;', '    float _114 = _106.x;', '    float _116 = _106.y;',
-         '    out.m_40.x = _60.x;', '    out.m_40.y = _60.y;', '    out.m_40.z = _60.z;', '    out.m_40.w = _116;',
-         '    out.m_42.x = _110;', '    out.m_42.y = _112;', '    out.m_42.z = _114;', '    out.m_42.w = 0.0;',
-         '    out.m_44.x = 0.0;', '    out.m_44.y = 0.0;', '    out.m_44.z = 0.0;', '    out.m_44.w = 0.0;']
+def env_gbuffer(normal_first=False, warped=False):
+    """Albedo (slot 0), spec map (slot 1), normal map (slot 2, fetched as .xyw, on its own uv set) into three targets.
+    normal_first: the normal map is sampled ahead of the albedo. warped: the albedo's uv is offset by a texture fetch."""
+    albedo, normal = sample('_60', 0, '_421', 'xyzw', 'float4'), sample('_88', 2, '_423', 'xyw', 'float3')
+    b = ['    float _55 = in.m_39.x;', '    float _57 = in.m_39.y;', '    float2 _423 = float2(_57, _55);']
+    if warped: b += [sample('_58', 1, '_423', 'xy', 'float2'), '    float2 _421 = float2(_55 + _58.x, _57 + _58.y);']
+    else: b += ['    float2 _421 = float2(_55, _57);']
+    b += [normal, albedo] if normal_first else [albedo, normal]
+    b += [sample('_106', 1, '_421', 'xyz', 'float3'),
+          '    float _110 = _88.x;', '    float _112 = _88.y;', '    float _114 = _106.x;', '    float _116 = _106.y;',
+          '    out.m_40.x = _60.x;', '    out.m_40.y = _60.y;', '    out.m_40.z = _60.z;', '    out.m_40.w = _116;',
+          '    out.m_42.x = _110;', '    out.m_42.y = _112;', '    out.m_42.z = _114;', '    out.m_42.w = 0.0;',
+          '    out.m_44.x = 0.0;', '    out.m_44.y = 0.0;', '    out.m_44.z = 0.0;', '    out.m_44.w = 0.0;']
     return shader([tex(0), tex(1), tex(2)], 3, b)
