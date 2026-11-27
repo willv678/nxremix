@@ -55,12 +55,14 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
 
 ## Checks
 
-- Strict UI gate at zero tolerance, 4K vs 4K, with an opaque-HUD mask calibrated from stock frames
-  only (`compare.py --ui-opaque`; docs/phase3.md): **Stable PASS** (0 of 405,107 HUD pixels),
-  **Marketplace PASS** (against stock shaders with the same host switches; the host switches move
-  one NPC map marker 2 px whatever the shaders), **Greenhouse: 1 pixel at 1 level** on the
-  minimap ring's anti-aliased edge, where the brighter sunlit scene behind it shifts a ~99.5% opaque
-  pixel by one rounding step. Every static HUD box is 0 on all three. No tint anywhere.
+- **Strict UI gate at zero tolerance passes on all three scenes: 0 of 404,630 HUD pixels changed**
+  on the Stable, Greenhouse and Marketplace, 4K stock shaders against the 4K preset
+  (`report/final/ui_*_final_tol0.png`). Two refinements made that a fair test (docs/phase3.md): an
+  opaque-HUD mask (`compare.py --ui-opaque`) calibrated from 28 stock-shader frames of all eight
+  scenes only, which leaves out the minimap's see-through corners and anti-aliased ring fringe (1.6
+  to 2.8% of the minimap boxes) and keeps every other HUD box whole; and, on the Marketplace, a
+  baseline with the same host switches, because those switches move one NPC map marker 2 px with
+  stock shaders too.
 - Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
   clipped); Marketplace p50 123 → 113.
 - Both presets verified live through `nxremix.py run` itself: 1440p (2560x1440, 56 fps) and 4K

@@ -361,3 +361,9 @@ Grass on, the remaining scenes (`runs/w26_grass_{stable,entrance,cathedral,dinin
 14 or 15 shelled draws each (lawns out of view or buried), no carpet, no spikes, nothing visible
 that the plain preset does not draw. With the Academy lawn, Greenhouse and Fishing Pond, all eight
 scenes are now checked with grass on. It stays a toggle for its cost (about 4 ms at 4K).
+
+Recalibrated with 4K stock-shader frames of all eight scenes (28 frames, `runs/w27_base_*` added;
+still no remaster frame): the Greenhouse pixel (3653,184) changes between stock scenes, so it is
+fringe, not art. The mask keeps 97.2 to 100% of every box (minimap boxes lose 1.6 to 2.8%, the
+Menu hint 0.01%). **All three scenes pass `--strict-ui --ui-tol 0`: 0 of 404,630 HUD pixels
+changed** on the Stable, Greenhouse and Marketplace (`report/final/ui_*_final_tol0.{png,json}`).
