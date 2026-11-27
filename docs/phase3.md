@@ -37,3 +37,75 @@ paving keep their relief. Compared with Phase 1 (`report/wave0/P1_vs_P2b`): p50 
 p95 146 → 149, clipping 0. Strict UI gate: 0 changed pixels in all seven static HUD boxes; the
 minimap's pulsing speech-bubble markers differ (9,865 px), the same animation-phase difference as
 Phase 2, to be settled with a frame-counted capture.
+
+## Wave 1: eight Monastery scenes
+
+`scenes/tour.py` drives one boot to any fast-travel destination by its map cursor path from the
+File 3 spawn (the cursor opens on the player). A scouting run (`--scout`) screenshotted the label
+under the cursor after each key: from the spawn, Down goes Dormitory 1F, Dining Hall, Fishing Pond,
+Greenhouse, Marketplace; Up from the Marketplace goes Entrance Hall, Stable, Knights' Hall,
+Reception Hall, Officers Academy, Cathedral. Routes used (keys from the spawn):
+
+| scene | keys | what it shows |
+|---|---|---|
+| stable | Right,Down,Down | sunlit dirt, rubble wall, kerb, paving, cast shadow |
+| greenhouse | Down x4 | mossy flagstones, planters, foliage, sunlight through lattice |
+| marketplace | Down x5 | cobbles, gate wall, stalls |
+| entrance | Down x5, Up | marble checker floor, stairs (interior) |
+| academy | Right | paving and brick by the bulletin board |
+| cathedral | Down x5, Up x6 | pews, stone floor, nave (interior) |
+| dining | Down x2 | wood tables, carpet, candles (interior) |
+| fishing | Down x3 | pier, cobbles, stone wall, water |
+
+With the frame-counted host (below), `--fpress` sends the map keys as frame-counted presses, waits
+for a still field before the map key, and retries it until the map fills the screen: a wall-clock
+route lost its keys when a GPU-heavy job ran beside the game (15 fps instead of 49).
+
+Texture dumps of all seven new scenes (stock 1080p, `DM_TEX_DUMP_SCENE=1`, 512 and up): 461 unique
+textures with the Stable's. The VLM classified the 334 new ones; then by hand: 64 data maps (the
+game's own normal maps, two-channel masks; detected by colour statistics, four false hits kept),
+25 cutouts and masks skipped, 44 character textures (faces, hair cards, clothing atlases the VLM
+called world surfaces) moved to `ANIME_CHAR`, 27 prop atlases at `relief: 0.25`, 13 ground and
+plaster textures at `normal_strength: 0.6, relief: 0.3`. 191 world textures in all.
+
+## Hero materials and the tile-border ridge
+
+`core/assets/hero.py` (crafted and CC0 variants, a lit offline preview). Judged on the preview
+sheets: crafted (the game's own texture, multi-scale learned height, light AO bake, roughness with
+worn-top contrast, grain-aligned relief for wood) is better than the plain cache on the rubble
+wall, paving, square paving, cobbles, two plank sets and a stone wall. CC0 (Poly Haven, palette and
+layout matched) clashes on stone: crisp photographic stones and near-black gaps next to painted
+characters. It is only close on the dirt, and the dirt stays on the default path. The seven are
+`hero: crafted` in texture_rules.yaml and build through the normal cache build.
+
+The same work found a bug in every learned height map so far: Depth Anything sees a bowl over each
+texture and the tiling step turned it into a raised ridge along the tile border (cobbles: 0.82 at
+the border against a 0.34 mean), a line at every tile edge in normals and parallax.
+`pbr_learned.learned_height` now runs the model on four half-tile-shifted copies, removes a cubic
+trend from each and blends them; build version 4 rebuilds everything (`<work>/pbr-cache-v4`).
+
+## Bloom: no effect in daylight
+
+`bloom_warm` widens and warms the composite's own bloom sample, still multiplied by the game's bloom
+strength. Live on the Stable it changed nothing measurable (p99.5 213 vs 214): the game's bloom term
+is off or black in these daylight scenes. A sun bloom would need its own blur source (a host-side
+downsample of the scene). The patch is kept in `phase3` as harmless; it is not a feature yet.
+
+## Shell grass: not shippable, off by default
+
+The host side (nxnative `nxremix-grass`, merged into `nxremix-overnight`) repeats every G-buffer
+draw that binds a grass-tagged texture as 10 shells moved up the screen; `env_pbr_grass` (set
+`phase3g`) adds the fragment side, which turns shell fragments into blades or discards them. Live
+on the Officers Academy: the paving by the bulletin board binds a grass texture as one blend layer
+of its material, so the whole floor got shells, and the blades came out as a black carpet. Two
+things to fix before it can be judged as grass: honour the material's blend mask (only shell where
+the grass layer shows), and find why the shell fragments read as black in lighting. Until then it
+is `nxremix.py run --experimental-grass` only.
+
+## Frame-counted DM_CTL, override coverage (nxnative `nxremix-ctl`)
+
+`mark`, `<keys>~f<n>`, `waitframes <n>`, `untilframe <F>`, `shotf <path>`, `shotat <F> <path>`;
+`ovrstats [path]` and an exit line with the overrides bound. At 4K the ctl thread sometimes starts a
+count 1 to 3 frames late (it logs a red line); bursts of `shotf` with a pair picked by the minimap
+region absorb that. Stable, Phase 2 cache: 21 of 65 overrides bound in the arrival frame (albedo
+21, normal 20, roughness 20), all 65 matched a game texture during the run.
