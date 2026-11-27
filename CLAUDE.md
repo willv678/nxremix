@@ -19,6 +19,9 @@ to `ac039319bdb1`). Phase 2 done (`docs/phase2.md`): the sunlit scene is the Sta
 `env_pbr` with parallax. Open: frame-counted `DM_CTL` holds (the strict UI gate caught the minimap's
 pulsing markers 13 frames apart), a data-map class in the classifier, dirt relief strength, GTAO
 field of view.
+Phase 4 done (`docs/phase4.md`): `env_light` (world deferred light: warm sun, cooler deeper shade, GGX sun
+specular), `sun_post` + `sun_relay` (pre-UI sun bloom, depth haze, shafts from the game's sun), parallax distance
+LOD, 2K `hybrid2k` hero sets in `<work>/pbr-cache-p4`; sets `phase4` (4K, 23-30 fps) and `phase4_1440p` (54-60 fps).
 
 ## Tools
 - `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:

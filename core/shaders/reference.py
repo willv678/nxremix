@@ -143,9 +143,23 @@ def pom_fade(cos_v, dx, dy, size, fade_cos=(0.15, 0.45), fade_lod=(2.0, 4.0)):
     return _smoothstep(*fade_cos, cos_v) * (1.0 - _smoothstep(*fade_lod, lod))
 
 
-def pom_layers(cos_t, steps=16):
+def pom_lod(frag_w, lod=(6.0, 12.0, 18.0), units_per_m=100.0, shadow_end=None):
+    """The distance LOD of nxr_env_pom for gl_FragCoord.w (1 / view depth in world units; FE3H: centimetres).
+    → None past the far distance (no parallax at all), else {'dist': metres, 't': 0..1 from near to mid (layers fall to
+    NXR_POM_LOD_LAYERS), 'relief': the fade from mid to far, 'shadow': self-shadow's factor (near to shadow_end, default mid)}."""
+    near, mid, far = lod
+    dist = 1.0 / (frag_w * units_per_m) if frag_w > 0.0 else 0.0
+    if far > 0.0 and dist >= far: return None
+    if not far > 0.0: return {'dist': dist, 't': 0.0, 'relief': 1.0, 'shadow': 1.0}
+    end = mid if shadow_end is None else shadow_end
+    return {'dist': dist, 't': min(max((dist - near) / max(mid - near, 1e-4), 0.0), 1.0),
+            'relief': 1.0 - _smoothstep(mid, max(far, mid + 1e-4), dist), 'shadow': 1.0 - _smoothstep(near, max(end, near + 1e-4), dist)}
+
+
+def pom_layers(cos_t, steps=16, lod_t=0.0, lod_layers=4):
     most = min(max(float(steps), 2.0), 32.0)
-    return math.ceil(most + (max(most * 0.5, 2.0) - most) * cos_t)
+    n = math.ceil(most + (max(most * 0.5, 2.0) - most) * cos_t)
+    return max(math.floor(n + (min(n, lod_layers) - n) * lod_t + 0.5), 2)
 
 
 def pom_trace(height, uv, view, scale=0.035, steps=16, refine=2, aspect=1.0,

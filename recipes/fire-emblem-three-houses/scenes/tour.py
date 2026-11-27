@@ -98,6 +98,14 @@ def main():
     if not at_list: sys.exit('never reached the save list')
     print(f'save list after {time.time() - t0:.0f}s', flush=True)
     press('A~0.3', wait=16); look('spawn')
+    # a slow load (new shader libraries, a busy GPU) still shows the loading card, which is a still field: wait for the
+    # spawn room itself (its reference), so the map key is not sent into the load
+    sp, t3 = refs / 'slot3_spawn.png', time.time()
+    if sp.exists():
+        while dist_to(sp, 'spawn') > a.arrive_thresh and time.time() - t3 < 180:
+            if not alive(): sys.exit('the host stopped while loading')
+            time.sleep(1.0)
+        time.sleep(2.0)
 
     for spec in a.dest:
         name, _, keys = spec.partition('=')

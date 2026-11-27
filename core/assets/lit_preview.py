@@ -34,6 +34,10 @@ EXPOSURE = 1.3
 SUN = 3.0
 SKY = 0.35
 BACKGROUND = np.array([0.10, 0.10, 0.11], np.float32)
+# A warm low late-afternoon sun and a cool sky, the FE3H Monastery daylight the hero sets must sit in
+# (Scene(..., sun_rgb=WARM_SUN, sky_rgb=COOL_SKY)). Both keep about the white sun's brightness.
+WARM_SUN = np.array([1.12, 0.96, 0.74], np.float32)
+COOL_SKY = np.array([0.82, 0.95, 1.18], np.float32)
 
 
 @dataclass
@@ -171,7 +175,8 @@ def height_ao(height: np.ndarray | None, radii_frac=(0.004, 0.012, 0.035)) -> np
     return np.clip(1 - occ * 4.0, 0.35, 1).astype(np.float32)
 
 
-def ggx_shade(alb_srgb, n, rough, vis, ao, L, V, sun: float = SUN, sky: float = SKY) -> np.ndarray:
+def ggx_shade(alb_srgb, n, rough, vis, ao, L, V, sun: float = SUN, sky: float = SKY, sun_rgb=None,
+              sky_rgb=None) -> np.ndarray:
     alb = srgb_to_linear(np.clip(alb_srgb, 0, 1))
     ndl = np.clip((n * L).sum(-1), 0, 1)
     ndv = np.clip((n * V).sum(-1), 1e-3, 1)
@@ -190,7 +195,10 @@ def ggx_shade(alb_srgb, n, rough, vis, ao, L, V, sun: float = SUN, sky: float = 
     ao = 1.0 if ao is None else ao
     direct = sun * ndl * vis
     sky_term = sky * ao * (0.6 + 0.4 * np.clip(n[..., 2], 0, 1))
-    return alb * (direct / np.pi + sky_term)[..., None] + (spec * direct)[..., None] * np.ones(3, np.float32)
+    sun_c = np.ones(3, np.float32) if sun_rgb is None else np.asarray(sun_rgb, np.float32)
+    sky_c = np.ones(3, np.float32) if sky_rgb is None else np.asarray(sky_rgb, np.float32)
+    return (alb * ((direct / np.pi)[..., None] * sun_c + sky_term[..., None] * sky_c)
+            + (spec * direct)[..., None] * sun_c)
 
 
 def tonemap(x: np.ndarray, exposure: float = EXPOSURE) -> np.ndarray:
@@ -202,8 +210,10 @@ def tonemap(x: np.ndarray, exposure: float = EXPOSURE) -> np.ndarray:
 class Scene:
     """A material prepared for rendering: mip chains of every map plus sun visibility and AO."""
 
-    def __init__(self, mat: Material, L: np.ndarray | None = None, depth: float = DEPTH, work_px: int = 768):
+    def __init__(self, mat: Material, L: np.ndarray | None = None, depth: float = DEPTH, work_px: int = 768,
+                 sun_rgb=None, sky_rgb=None):
         self.L = sun_dir() if L is None else L
+        self.sun_rgb, self.sky_rgb = sun_rgb, sky_rgb
         self.mat = mat
         hgt = mat.height
         vis = ao = None
@@ -225,7 +235,7 @@ class Scene:
         r = sample_lod(self.lv['rough'], u, v, lod)
         vis = None if self.vis is None else sample_wrap(self.vis, u, v)
         ao = None if self.ao is None else sample_wrap(self.ao, u, v)
-        return ggx_shade(alb, n, r, vis, ao, self.L, V)
+        return ggx_shade(alb, n, r, vis, ao, self.L, V, sun_rgb=self.sun_rgb, sky_rgb=self.sky_rgb)
 
 
 def render_top(scene: Scene, size: int = 512, tiles: int = 2) -> np.ndarray:

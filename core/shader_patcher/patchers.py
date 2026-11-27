@@ -180,7 +180,7 @@ def _view_rows(msl, uniforms, name, buf='fp_c3'):
 
 def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal_slot=2, rough_slot=3,
             pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, grass=False, grass_buffer=27, grass_light=None, grass_dark=None,
-            viewport=None, view_matrix=None, light_world=None, uniforms=None, **_):
+            viewport=None, view_matrix=None, light_world=None, uniforms=None, pom_lod=None, **_):
     """normal / spec / albedo: argument-buffer members of the game's normal map, specular map and albedo (any may be absent).
 
     pom_scale > 0 adds parallax occlusion mapping (the height is the replacement normal map's alpha): the ray is
@@ -192,7 +192,11 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
     viewport (w, h): the G-buffer's size, for the view ray the march rebuilds from gl_FragCoord (NXR_POM_VIEWPORT).
     view_matrix + light_world: the engine's world-to-view uniform (looked up in `uniforms`, the shader's reflection) and a
     world direction towards the sun; with both, self-shadow follows that sun (`pom_light: world`), else a fixed
-    tangent-space light (`pom_light: fixed`, with the reason)."""
+    tangent-space light (`pom_light: fixed`, with the reason).
+
+    pom_lod [near, mid, far] (metres of view depth, optional 4th: where self-shadow ends, default mid): full layers up to
+    near, falling to NXR_POM_LOD_LAYERS by mid, the relief fading out from mid to far and no parallax past far. Absent:
+    the module's defaults (6, 12, 18). False / 0 / []: no distance LOD."""
     def tex2d(m): return bool(m) and m in msl.members and msl.members[m][0] == 'texture2d<float>'
     nh = [(s, comps(s.type, s.swizzle, s.var, 'xy')) for s in msl.samples(normal)] if tex2d(normal) else []
     nh = [(s, c) for s, c in nh if c]
@@ -206,6 +210,13 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
         defines.setdefault('NXR_POM_SCALE', str(float(pom_scale)))
         if pom_steps is not None: defines.setdefault('NXR_POM_STEPS', str(int(pom_steps)))
         if viewport: defines.setdefault('NXR_POM_VIEWPORT', f'float2({float(viewport[0])}, {float(viewport[1])})')
+        if pom_lod is not None:
+            if not pom_lod: defines.setdefault('NXR_POM_LOD_FAR', '0.0')
+            else:
+                lod = [float(x) for x in pom_lod]
+                if len(lod) not in (3, 4) or not 0.0 <= lod[0] <= lod[1] <= lod[2] or (len(lod) == 4 and lod[3] < lod[0]):
+                    raise PatchError(f'pom_lod must be [near, mid, far] (+ shadow end) in metres, near <= mid <= far: {pom_lod!r}')
+                for k, v in zip(('NEAR', 'MID', 'FAR', 'SHADOW'), lod): defines.setdefault(f'NXR_POM_LOD_{k}', str(v))
         report.update(pom=False, pom_samples=0)
     base = msl.samples(albedo) if tex2d(albedo) else []
     uv = msl.pure_expr(base[0].coord) if base else None
@@ -315,6 +326,12 @@ def bloom_warm(msl, bloom=None, defines=None, **_):
 
 
 PATCHERS = {'filmic_to_agx': filmic_to_agx, 'scene_ao': scene_ao, 'char_npr': char_npr, 'env_pbr': env_pbr, 'bloom_warm': bloom_warm}
+
+
+from .env_light import env_light  # noqa: E402
+PATCHERS['env_light'] = env_light
+from .sun_post import sun_post, sun_relay  # noqa: E402
+PATCHERS.update(sun_post=sun_post, sun_relay=sun_relay)
 
 
 def apply(text, patch_id, patcher, **params):

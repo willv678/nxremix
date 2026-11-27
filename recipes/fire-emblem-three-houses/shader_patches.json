@@ -110,6 +110,11 @@
      0.433,
      0.5,
      0.75
+    ],
+    "pom_lod": [
+     3.0,
+     7.0,
+     12.0
     ]
    },
    "defines": {
@@ -183,7 +188,12 @@
      2,
      "y"
     ],
-    "grass_dark": 0.06
+    "grass_dark": 0.06,
+    "pom_lod": [
+     6.0,
+     12.0,
+     18.0
+    ]
    },
    "defines": {
     "NXR_ENV_NORMAL_STRENGTH": "0.7",
@@ -226,6 +236,11 @@
      0.433,
      0.5,
      0.75
+    ],
+    "pom_lod": [
+     6.0,
+     12.0,
+     18.0
     ]
    },
    "defines": {
@@ -314,6 +329,11 @@
      0.433,
      0.5,
      0.75
+    ],
+    "pom_lod": [
+     6.0,
+     12.0,
+     18.0
     ]
    },
    "defines": {
@@ -323,6 +343,92 @@
    "needs_host": "nxnative hooks host started with DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2 / {hash}_rough.ktx2). On a host started with none of the hook switches slots 2 and 3 do not exist: do not load this patch there.",
    "status": "perf variant, docs/phase3.md",
    "camera": "Parallax view ray: rebuilt per pixel from gl_FragCoord, gl_FragCoord.w (1 / view depth) and the camera. tan(fov_y / 2) = 0.36397 (40.0 degrees): the exploration camera's projection, P = mW2P * inverse(mWV) from the G-buffer draw's vertex and pixel uniform blocks in three DM_NVN_CBDUMP captures (P00 1.5455, P11 2.7475, clip w = view depth), and the same from the deferred lighting pass's mP2W. viewport is the G-buffer's size: tools/nxremix.py sets it to the binary's render size when it builds a set. Self-shadow light: litDir[0] of the deferred lighting pass in the same captures, negated (world direction towards the sun, 30 degrees up), carried to view space through each shader's own mWV (world to view, c3 rows 0 to 2 in most world G-buffer shaders; its inverse is the lighting pass's mV2W). The captures are one daylight Monastery camera; another time of day or a cutscene camera with another field of view makes these approximate, not wrong-way-round."
+  },
+  {
+   "id": "env_light",
+   "patcher": "env_light",
+   "what": "World deferred lighting pass (core/shaders/env_light.metal): the sun colour uniform (litCol[0]) x NXR_SUN_K (gain and a golden tint), the two flat fill lights x NXR_FILL_K, the ambient irradiance probe x NXR_AMB_K (lower, slightly cool), the reflection probe and the light propagation volume scaled down; and a GGX sun specular (Smith correlated, Schlick, roughness 1 - G-buffer gloss floored at NXR_GGX_ROUGH_MIN) added where the shader's sun N.L, view vector, G-buffer gloss / albedo / baked visibility and shadow buffer are found. Character lighting is its own pass (CHAR_CEL deferred_light) and is not selected.",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "deferred_light",
+    "stage": "ps",
+    "has_samplers": [
+     "sGBuf0",
+     "sGBuf1",
+     "sAmbDif"
+    ]
+   },
+   "members": {
+    "amb_dif": "sAmbDif",
+    "amb_spec": "sAmbSpc0",
+    "lpv": "sLPVBuffer",
+    "gbuf0": "sGBuf0",
+    "gbuf1": "sGBuf1",
+    "gbuf2": "sGBuf2",
+    "shadow": "sShadowBuffer",
+    "shadow_map": "sShadow"
+   },
+   "defines": {
+    "NXR_SUN_GAIN": "1.7",
+    "NXR_AMB_GAIN": "0.62",
+    "NXR_FILL_GAIN": "0.65",
+    "NXR_GGX_STRENGTH": "0.9",
+    "NXR_LPV_GAIN": "0.75"
+   },
+   "status": "compiles offline across all 8 permutations; GGX in 3 (the Stable's f54830a75e07e14a among them); live test in docs/phase4.md"
+  },
+  {
+   "id": "sun_post",
+   "patcher": "sun_post",
+   "what": "Pre-UI sun bloom (thresholded scene, two golden-angle disks), sun shafts marched over the game's light-shaft buffer towards the relayed sun (sky-only by scene depth), and warm aerial haze past 15 m, added to the composite's HDR before the tonemap (core/shaders/sun_post.metal).",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene",
+    "adapted": "smplAdaptedLumLast",
+    "shaft": "smplLightShaftLinWork2"
+   },
+   "params": {
+    "depth_slot": 1
+   },
+   "defines": {
+    "NXR_SUN_BLOOM_STRENGTH": "0.35",
+    "NXR_SUN_BLOOM_THRESHOLD": "0.7",
+    "NXR_SUN_BLOOM_RADIUS": "0.06",
+    "NXR_SUN_SHAFT_STRENGTH": "0.4",
+    "NXR_SUN_HAZE_STRENGTH": "0.16",
+    "NXR_SUN_HAZE_START": "1200.0",
+    "NXR_SUN_HAZE_END": "6000.0"
+   },
+   "needs_host": "As gtao: a hook host started with DM_EXPOSE_SCENE_DEPTH=1. With only the 1x1 stand-in, haze and shafts are off and only the bloom is added. Shafts also need the sun_relay patch in the same set.",
+   "status": "compiles offline on all three composite permutations (shafts on the two with the shaft buffer); live test in docs/phase4.md"
+  },
+  {
+   "id": "sun_relay",
+   "patcher": "sun_relay",
+   "what": "The game's last light-shaft radial pass writes its vLightShaftLightPos (sun NDC x, y, depth gate) and a marker into the alpha of texels (0..3, 0) of smplLightShaftLinWork2; the composite reads only rgb of that buffer, so nothing visible changes. sun_post reads it back.",
+   "select": {
+    "keys": [
+     "774575fd75877dca"
+    ],
+    "role": "POST_PRE_UI",
+    "stage": "ps",
+    "has_samplers": [
+     "smplLightShaftLinWork1"
+    ]
+   },
+   "params": {
+    "light_pos": "vLightShaftLightPos"
+   },
+   "status": "compiles offline; live test in docs/phase4.md"
   }
  ]
 }

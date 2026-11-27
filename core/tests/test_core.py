@@ -247,6 +247,24 @@ class Patchers(unittest.TestCase):
         text, _ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', defines={'NXR_POM_SCALE': '0.05'}, **self.POM)
         self.assertIn('// nxr:module env_pbr_sample\n#define NXR_POM_SCALE 0.05\n#define NXR_POM_STEPS 16\n', text)
 
+    def test_env_pbr_pom_lod(self):
+        """pom_lod [near, mid, far] (+ shadow end) reaches the module as NXR_POM_LOD_* defines; absent, the module's defaults
+        (on); false, NXR_POM_LOD_FAR 0 (off). The far test returns before the module's first texture sample in the march."""
+        text, _ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', pom_lod=[5, 10, 15], **self.POM)
+        self.assertIn('#define NXR_POM_LOD_FAR 15.0\n#define NXR_POM_LOD_MID 10.0\n#define NXR_POM_LOD_NEAR 5.0\n', text)
+        self.assertNotIn('#define NXR_POM_LOD_SHADOW 1', text)
+        self.assertIn('#define NXR_POM_LOD_SHADOW 8.0\n', patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', pom_lod=[5, 10, 15, 8], **self.POM)[0])
+        self.assertIn('#define NXR_POM_LOD_FAR 0.0\n', patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', pom_lod=False, **self.POM)[0])
+        plain = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **self.POM)[0]
+        self.assertNotIn('// nxr:module env_pbr_sample\n#define NXR_POM_LOD_', plain); self.assertNotIn('#define NXR_POM_LOD_FAR 0.0', plain)
+        for bad in ([10, 5, 15], [5, 10], [5, 10, 15, 2], [-1, 10, 15]):
+            with self.assertRaises(patchers.PatchError): patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', pom_lod=bad, **self.POM)
+        module = (REPO / 'core/shaders/env_pbr_sample.metal').read_text()
+        for k, v in (('NEAR', '6.0'), ('MID', '12.0'), ('FAR', '18.0'), ('LAYERS', '4')):
+            self.assertRegex(module, rf'#ifndef NXR_POM_LOD_{k}\n#define NXR_POM_LOD_{k} {re.escape(v)} ')
+        fn = module[module.index('static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 frag, float3 light)'):]
+        self.assertLess(fn.index('dist >= float(NXR_POM_LOD_FAR)) return off;'), fn.index('.sample('))
+
     @staticmethod
     def body_of(text):
         """Everything from the body's signature on: the part of a patched shader that is not the module."""
@@ -301,7 +319,8 @@ class Compiles(unittest.TestCase):
         for defines in ({}, {'NXR_POM_VIEW_EXACT': '0'}, {'NXR_POM_VIEWPORT': 'float2(1920.0, 1080.0)', 'NXR_POM_TAN_HALF_FOV_Y': '0.364'}):
             self.check('#include <metal_stdlib>\nusing namespace metal;\n' + patchers.module_text('env_pbr_sample.metal', defines) + lit)
         for defines in ({}, {'NXR_POM_SCALE': '0.0'}, {'NXR_POM_VIEW_EXACT': '0'}, {'NXR_POM_SHADOW_STRENGTH': '0.0', 'NXR_POM_REFINE': '0'}, {'NXR_POM_STEPS': '32', 'NXR_POM_SHADOW_STEPS': '8'},
-                        {'NXR_POM_STEPS': '2', 'NXR_POM_MIN_COS': '0.3', 'NXR_POM_LIGHT_TS': 'float3(0.5, 0.2, 0.84)', 'NXR_ENV_NORMAL_FLIP_Y': '1'}):
+                        {'NXR_POM_STEPS': '2', 'NXR_POM_MIN_COS': '0.3', 'NXR_POM_LIGHT_TS': 'float3(0.5, 0.2, 0.84)', 'NXR_ENV_NORMAL_FLIP_Y': '1'},
+                        {'NXR_POM_LOD_FAR': '0.0'}, {'NXR_POM_LOD_NEAR': '8.0', 'NXR_POM_LOD_MID': '8.0', 'NXR_POM_LOD_FAR': '8.0', 'NXR_POM_LOD_SHADOW': '8.0', 'NXR_POM_LOD_LAYERS': '2'}):
             self.check('#include <metal_stdlib>\nusing namespace metal;\n' + patchers.module_text('env_pbr_sample.metal', defines) + use)
 
     def test_modules_alone_and_switched_off(self):
@@ -470,6 +489,27 @@ class PomMath(unittest.TestCase):
         half = reference.pom_trace(lambda u, v: 0.0, (0.5, 0.5), None, exact=capped, fade=0.5)
         full = reference.pom_trace(lambda u, v: 0.0, (0.5, 0.5), None, exact=capped)
         self.assertAlmostEqual(math.hypot(*half['duv']), 0.5 * math.hypot(*full['duv']), places=9)
+
+    def test_distance_lod(self):
+        """Up to near nothing changes; layers fall linearly to 4 by mid; the relief fades out from mid to far with no step;
+        past far there is no parallax. gl_FragCoord.w is 1 / view depth in centimetres (FE3H)."""
+        w = lambda m: 1.0 / (m * 100.0)
+        near = reference.pom_lod(w(3.0))
+        self.assertAlmostEqual(near.pop('dist'), 3.0, places=9); self.assertEqual(near, {'t': 0.0, 'relief': 1.0, 'shadow': 1.0})
+        self.assertEqual([reference.pom_layers(c, 16, reference.pom_lod(w(5.9))['t']) for c in (1.0, 0.5, 0.18)], [8, 12, 15])
+        self.assertEqual([reference.pom_layers(c, 16, reference.pom_lod(w(9.0))['t']) for c in (1.0, 0.18)], [6, 10])
+        self.assertEqual([reference.pom_layers(c, 16, reference.pom_lod(w(m))['t']) for c in (1.0, 0.18) for m in (12.0, 16.0)], [4, 4, 4, 4])
+        self.assertEqual(reference.pom_layers(1.0, 4, 1.0, 8), 2)                                  # never more than the view angle asks for
+        mid = reference.pom_lod(w(12.0))
+        self.assertEqual((mid['relief'], mid['shadow']), (1.0, 0.0))
+        self.assertAlmostEqual(reference.pom_lod(w(15.0))['relief'], 0.5, places=6)
+        prev = 1.0
+        for i in range(1, 600):                                                                     # smooth to zero: no pop line
+            r = reference.pom_lod(w(12.0 + i * 0.01))
+            self.assertLessEqual(r['relief'], prev); self.assertLess(prev - r['relief'], 0.005); prev = r['relief']
+        self.assertLess(prev, 1e-4)
+        self.assertIsNone(reference.pom_lod(w(18.0))); self.assertIsNone(reference.pom_lod(w(40.0)))
+        self.assertEqual(reference.pom_lod(w(40.0), lod=(6.0, 12.0, 0.0))['relief'], 1.0)          # far 0: no LOD
 
     def test_layers_adapt_to_the_view_angle(self):
         self.assertEqual((reference.pom_layers(1.0), reference.pom_layers(0.18), reference.pom_layers(0.5)), (8, 15, 12))
@@ -801,7 +841,8 @@ class Fe3hOffline(unittest.TestCase):
         for rep in r.values(): self.assertEqual(sum(rep['skipped'].values()), 0, rep['skipped'])
 
     def test_roles_of_patched_shaders(self):
-        want = {'agx_hdr': 'POST_PRE_UI', 'gtao': 'POST_PRE_UI', 'char_npr': 'CHAR_CEL', 'env_pbr': 'ENV_WORLD', 'bloom_warm': 'POST_PRE_UI'}
+        want = {'agx_hdr': 'POST_PRE_UI', 'gtao': 'POST_PRE_UI', 'char_npr': 'CHAR_CEL', 'env_pbr': 'ENV_WORLD', 'bloom_warm': 'POST_PRE_UI',
+                'env_light': 'ENV_WORLD', 'sun_post': 'POST_PRE_UI', 'sun_relay': 'POST_PRE_UI'}
         for pid, rep in self.report.items():
             for k in rep['keys']: self.assertEqual(self.roles['shaders'][k]['role'], want[pid])
 

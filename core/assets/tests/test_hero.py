@@ -214,12 +214,15 @@ class BuildAndPreview(unittest.TestCase):
             Image.fromarray(disp).save(mat / 'stone_disp_1k.png')
             recipe = td / 'hero.yaml'
             recipe.write_text(f'cc0:\n  test/stone: {{source: local, licence: CC0-1.0}}\n'
-                              f'hero:\n  "{h}": {{name: test stone, cc0: test/stone, cc0_repeat: 2}}\n')
+                              f'hero:\n  "{h}": {{name: test stone, cc0: test/stone, cc0_repeat: 2,'
+                              f' hybrid: {{cc0: test/stone, repeat: 1}}}}\n')
             from upscale import Upscaler
             out = td / 'hero'
+            mans = {}
             for v in hero.VARIANTS:
-                man = hero.build(dump, recipe, out, v, cc0_dir=cc0_dir, profile='rgba8', learned=False,
-                                 upscaler_obj=Upscaler('lanczos'), depth_fn=stand_in_depth if v == 'crafted' else None)
+                man = mans[v] = hero.build(dump, recipe, out, v, cc0_dir=cc0_dir, profile='rgba8', learned=False,
+                                           upscaler_obj=Upscaler('lanczos'),
+                                           depth_fn=stand_in_depth if v in ('crafted', 'hybrid2k') else None)
                 t = man['textures'][h]
                 self.assertEqual(t['out_size'], [128, 128])
                 for f in t['files']:
@@ -235,11 +238,21 @@ class BuildAndPreview(unittest.TestCase):
                 # A variant folder holds its hashes' override files and the manifest, nothing else.
                 self.assertEqual(sorted(p.name for p in (out / v).iterdir()),
                                  sorted([*t['files'], hero.MANIFEST]))
-            self.assertEqual(man['textures'][h]['repeat'], 2)
+            self.assertEqual(mans['cc0']['textures'][h]['repeat'], 2)
+            self.assertEqual(mans['hybrid2k']['textures'][h]['cc0'], 'test/stone')
+            self.assertEqual(mans['hybrid2k']['textures'][h]['licence'], 'CC0-1.0')
             sheets = hero.preview(dump, out, td / 'report', hashes=[h], col_w=96)
             self.assertTrue(all(p.exists() for p in sheets))
             sheet = np.asarray(Image.open(sheets[0]))
-            self.assertGreater(sheet.shape[1], 3 * 96)          # source + two variants
+            self.assertGreater(sheet.shape[1], 4 * 96)          # source + three variants
+            # A/B sheet at the warm low light, and a merged cache made from the crafted folder as the base.
+            ab = hero.preview_ab(dump, out / 'crafted', out / 'hybrid2k', td / 'ab', [h], col_w=64)
+            self.assertTrue(all(p.exists() for p in ab))
+            self.assertEqual(np.asarray(Image.open(ab[0])).shape[1], 2 * (64 + 8))
+            merged = td / 'merged'
+            hero.merge(out / 'crafted', merged, {h: out / 'hybrid2k'})
+            for r in ('albedo', 'normal', 'rough'):
+                self.assertEqual((merged / f'{h}_{r}.ktx2').read_bytes(), (out / 'hybrid2k' / f'{h}_{r}.ktx2').read_bytes())
 
 
 class CacheBuilder(unittest.TestCase):
@@ -344,3 +357,148 @@ class SourceChroma(unittest.TestCase):
         self.assertGreater(float(np.abs(hero.luminance(out) - hero.luminance(up)).max()), -1)
         np.testing.assert_allclose(hero.luminance(out), hero.luminance(up), atol=0.02)
 
+
+
+class Hybrid(unittest.TestCase):
+    """hybrid2k: the crafted set plus a CC0 material's micro-surface, chips, shallow joints, dry roughness."""
+
+    def setUp(self):
+        self.src = to_f32(cobble(64, seed=3))
+        from upscale import Upscaler
+        self.albedo0 = Upscaler('lanczos').run('ENV_PBR', self.src, 4)
+        # A stand-in CC0 material: another cobble layout (it must not show) with fine grit and maps.
+        rng = np.random.default_rng(4)
+        diff = to_f32(cobble(256, seed=21))[..., :3]
+        diff = np.clip(diff * (1 + 0.15 * hero.periodic_noise((256, 256), 0.5, 1.5, 5))[..., None], 0, 1)
+        disp = hero.unit(diff.mean(-1) + 0.3 * rng.standard_normal((256, 256)).astype(np.float32))
+        self.mat = {'diff': diff.astype(np.float32), 'disp': (disp - disp.min()) / (disp.max() - disp.min()),
+                    'nor_gl': pbr.normal_from_height(disp, 2.0) * 0.5 + 0.5,
+                    'rough': np.clip(0.7 + 0.1 * hero.periodic_noise((256, 256), 0.5, 2.0, 6), 0, 1)}
+
+    def run_hybrid(self, **hy):
+        return hero.make_hybrid(self.src, self.albedo0, 4, {'hybrid': {'cc0': 'x', **hy}}, self.mat,
+                                stand_in_depth, None, seed=1)
+
+    def test_contract_tiling_and_palette(self):
+        alb, nrm, rough, info = self.run_hybrid()
+        self.assertEqual(alb.shape, (256, 256, 4))
+        self.assertEqual(nrm.shape, (256, 256, 4))
+        h = nrm[..., 3]
+        self.assertLessEqual(float(h.max()), pbr.HEIGHT_MAX + 1e-6)
+        self.assertGreaterEqual(float(h.min()), 0.0)
+        n = nrm[..., :3] * 2 - 1
+        self.assertLess(float(np.abs(np.linalg.norm(n, axis=-1) - 1).max()), 1e-3)
+        for name, x in (('albedo', alb[..., :3]), ('normal', nrm[..., :3]), ('height', h), ('rough', rough)):
+            self.assertLess(hero.seam_ratio(x), 1.8, name)
+        # The game's palette: mean colour within a few levels of the crafted set's, same hue.
+        c_alb, _, _, _ = hero.make_crafted(self.src, self.albedo0, 4, {}, stand_in_depth, None, seed=1)
+        m_h, m_c = alb[..., :3].reshape(-1, 3).mean(0), c_alb[..., :3].reshape(-1, 3).mean(0)
+        self.assertLess(float(np.abs(m_h - m_c).max()), 0.03)
+        self.assertLess(float(np.abs(m_h / m_h.sum() - m_c / m_c.sum()).max()), 0.005)
+        self.assertIn('hybrid', info)
+
+    def test_cc0_layout_never_shows_only_its_fine_detail(self):
+        alb, nrm, _, _ = self.run_hybrid()
+        c_alb, c_nrm, _, _ = hero.make_crafted(self.src, self.albedo0, 4, {}, stand_in_depth, None, seed=1)
+        lo = lambda x: pbr.gaussian_wrap(x, 12.0)  # noqa: E731   about 3 source texels and up
+        lum = lambda a: a[..., :3].mean(-1)  # noqa: E731
+        cc0_lum = hero.tile_to(self.mat['diff'], 1, 256, 256).mean(-1)
+        self.assertGreater(np.corrcoef(lo(lum(alb)).ravel(), lo(lum(c_alb)).ravel())[0, 1], 0.98)
+        self.assertLess(abs(np.corrcoef(lo(lum(alb)).ravel(), lo(cc0_lum).ravel())[0, 1]), 0.2)
+        # Finer than a source texel the normals gain detail.
+        fine = lambda x: x - pbr.gaussian_wrap(x, 2.0)  # noqa: E731
+        self.assertGreater(float(fine(nrm[..., 0]).std()), 1.2 * float(fine(c_nrm[..., 0]).std()))
+
+    def test_joints_shallow_not_black_and_roughness_dry(self):
+        alb, nrm, rough, _ = self.run_hybrid()
+        c_alb, _, c_rough, _ = hero.make_crafted(self.src, self.albedo0, 4, {}, stand_in_depth, None, seed=1)
+        lum = alb[..., :3].mean(-1)
+        c_lum = c_alb[..., :3].mean(-1)
+        # Darkest texels: no darker than the crafted set's (the AO floor keeps joints coloured).
+        self.assertGreaterEqual(float(np.percentile(lum, 1)), float(np.percentile(c_lum, 1)) - 0.01)
+        # Dry roughness: nothing glossier than the hybrid's floor, and the bulk well above the crafted floor.
+        self.assertGreater(float(np.percentile(rough, 2)), hero.HYBRID_DEFAULTS['rough_lo'] - 0.05)
+        self.assertGreater(float(np.percentile(rough, 2)), float(np.percentile(c_rough, 2)) + 0.05)
+        self.assertGreater(float(np.median(rough)), float(np.median(c_rough)))
+        hgt = nrm[..., 3]
+        top, low = hgt > np.percentile(hgt, 80), hgt < np.percentile(hgt, 20)
+        self.assertLess(float(rough[top].mean()), float(rough[low].mean()))
+
+    def test_chips_sit_on_face_rims(self):
+        _, hgt, _ = hero.crafted_parts(self.src, self.albedo0, 4, {}, stand_in_depth, None, 1)
+        face = hero.face_mask(hgt, 4.0, 30.0)
+        chips = hero.edge_chips(face, 4.0, 0.5, 3)
+        self.assertGreater(float(chips.max()), 0.5)
+        on = chips > 0.5
+        ramp = ((face > 0.05) & (face < 0.97)).astype(np.float32)
+        near_rim = pbr.gaussian_wrap(ramp, 4.0) > 0.05                     # within about a source texel of a rim
+        self.assertGreater(float(near_rim[on].mean()), 0.9)
+        self.assertLess(float(on.mean()), 0.5 * float(near_rim.mean()))   # only part of the rim is chipped
+        self.assertEqual(float(hero.edge_chips(face, 4.0, 0.0, 3).max()), 0.0)
+        self.assertLess(hero.seam_ratio(chips), 1.8)
+
+    def test_soft_floor_squeezes_only_the_deepest(self):
+        x = np.linspace(-3, 3, 1001, dtype=np.float32)[None, :]
+        y = hero.soft_floor(x, 10.0, 0.4)
+        lo = float(np.percentile(x, 10))
+        keep = x >= lo
+        np.testing.assert_allclose(y[keep], x[keep])
+        self.assertAlmostEqual(float(y.min()), lo + 0.4 * (float(x.min()) - lo), places=4)
+
+    def test_wood_rotation_follows_grain(self):
+        # Vertical-grain CC0 turned 90 degrees lays its fine relief along horizontal planks.
+        yy, xx = np.mgrid[0:256, 0:256].astype(np.float32)
+        grain = np.sin(2 * np.pi * xx / 256 * 40).astype(np.float32)          # vertical streaks
+        mat = {'diff': np.repeat((0.5 + 0.1 * grain)[..., None], 3, -1), 'disp': 0.5 + 0.5 * grain}
+        cc = hero.hybrid_cc0(hero.rotate_maps(mat, 90), 256, 256, 1, 8.0)
+        along = float(np.abs(np.diff(cc['hgt'], axis=1)).mean())
+        across = float(np.abs(np.diff(cc['hgt'], axis=0)).mean())
+        self.assertLess(along, 0.2 * across)
+
+    def test_variants_for_names_hybrid_only_with_a_source(self):
+        self.assertEqual(hero.variants_for({}), ['crafted'])
+        self.assertIn('hybrid2k', hero.variants_for({'hybrid': {'cc0': 'polyhaven/x'}}))
+        self.assertNotIn('hybrid2k', hero.variants_for({'hybrid': {}}))
+
+
+class Merge(unittest.TestCase):
+    def test_links_ktx2_copies_the_rest_and_never_touches_the_base(self):
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            base, alt, out = td / 'base', td / 'alt', td / 'out'
+            base.mkdir()
+            alt.mkdir()
+            for h in ('a' * 16, 'b' * 16):
+                for r in ('albedo', 'normal', 'rough'):
+                    (base / f'{h}_{r}.ktx2').write_bytes(f'base {h} {r}'.encode())
+                    (alt / f'{h}_{r}.ktx2').write_bytes(f'alt {h} {r}'.encode())
+            (base / 'grass.tsv').write_text('g\n')
+            (base / 'cache_manifest.json').write_text(json.dumps({'textures': {'a' * 16: {'pbr': 'x'}, 'b' * 16: {'pbr': 'y'}}}))
+            (alt / hero.MANIFEST).write_text(json.dumps({'variant': 'hybrid2k', 'textures': {}}))
+            before = {p.name: p.read_bytes() for p in base.iterdir()}
+            res = hero.merge(base, out, {'a' * 16: alt})
+            self.assertEqual(len(res['replaced']), 3)
+            self.assertEqual((out / f'{"a" * 16}_albedo.ktx2').read_bytes(), b'alt ' + b'a' * 16 + b' albedo')
+            kept = out / f'{"b" * 16}_normal.ktx2'
+            self.assertEqual(os.stat(kept).st_ino, os.stat(base / kept.name).st_ino)      # hard link
+            for name in ('grass.tsv', 'cache_manifest.json'):
+                self.assertNotEqual(os.stat(out / name).st_ino, os.stat(base / name).st_ino)   # copies
+            (out / 'grass.tsv').write_text('changed\n')            # a tool rewriting it in place
+            man = json.loads((out / 'cache_manifest.json').read_text())
+            self.assertEqual(man['textures']['a' * 16]['pbr'], 'hero-hybrid2k')
+            self.assertEqual(man['textures']['b' * 16]['pbr'], 'y')
+            self.assertEqual({p.name: p.read_bytes() for p in base.iterdir()}, before)
+            with self.assertRaises(SystemExit):
+                hero.merge(base, base, {'a' * 16: alt})
+
+
+class WarmLight(unittest.TestCase):
+    def test_white_default_unchanged_and_warm_sun_is_warm(self):
+        alb = np.full((32, 32, 3), 0.4, np.float32)
+        mat = lp.Material.flat(alb)
+        plain = lp.render_top(lp.Scene(mat), 16)
+        white = lp.render_top(lp.Scene(mat, sun_rgb=np.ones(3), sky_rgb=np.ones(3)), 16)
+        np.testing.assert_allclose(plain, white, atol=1e-6)
+        warm = lp.render_top(lp.Scene(mat, sun_rgb=lp.WARM_SUN, sky_rgb=lp.COOL_SKY), 16)
+        self.assertGreater(float(warm[..., 0].mean()), float(warm[..., 2].mean()) + 0.03)

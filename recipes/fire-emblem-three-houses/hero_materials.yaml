@@ -18,15 +18,36 @@ cc0:
      url: https://polyhaven.com/a/broken_wall}
   polyhaven/weathered_brown_planks:
     {source: polyhaven, id: weathered_brown_planks, licence: CC0-1.0,
-     author: Dimitrios Savva (photography), Rico Cilliers (processing),
+     author: "Dimitrios Savva (photography), Rico Cilliers (processing)",
      url: https://polyhaven.com/a/weathered_brown_planks}
+  polyhaven/rock_boulder_dry:
+    {source: polyhaven, id: rock_boulder_dry, licence: CC0-1.0,
+     author: "Dimitrios Savva (photography), Rico Cilliers (processing)",
+     url: https://polyhaven.com/a/rock_boulder_dry}
+  polyhaven/rock_surface:
+    {source: polyhaven, id: rock_surface, licence: CC0-1.0, author: Amal Kumar,
+     url: https://polyhaven.com/a/rock_surface}
+  polyhaven/rough_wood:
+    {source: polyhaven, id: rough_wood, licence: CC0-1.0, author: Rob Tuytel,
+     url: https://polyhaven.com/a/rough_wood}
 
+# hybrid2k (hero.py, p4): judged on `hero.py ab` sheets against pbr-cache-v4 at a warm low sun.
+# Accepted (in <work>/pbr-cache-p4): 429e52d5b770946b cobbles, 2ed3eb22368d20f0 paving, 6d8fb9634be0fee4 planks.
+# Rejected, not clearly better than v4 crafted: 0b1fa689c33f550d (marginal), dfb61fb5d826aa63 (lost the stones'
+# rounded bodies, darker mottling), 56021a4b68e46294 (mottled, hatching), 7abe3fb532b8965d (v4's flat painted
+# tops read better), d71b22b0d0a56a32 (about the same). Their hybrid settings are kept as the last ones tried.
 hero:
   "010d82eaf8758958": {name: dirt ground, micro: 1.0, ao: 0.2, rough_lo: 0.6, rough_hi: 0.97, cc0: polyhaven/dirt, cc0_repeat: 1}
-  "0b1fa689c33f550d": {name: rubble stone wall, cc0: polyhaven/broken_wall, cc0_repeat: 2}
-  "2ed3eb22368d20f0": {name: paving stones}
-  "429e52d5b770946b": {name: cobbles, cc0: polyhaven/cobblestone_02, cc0_repeat: 2}
-  "56021a4b68e46294": {name: square paving, micro: 0.6}
+  "0b1fa689c33f550d": {name: rubble stone wall, cc0: polyhaven/broken_wall, cc0_repeat: 2,
+                       hybrid: {cc0: polyhaven/rock_boulder_dry, repeat: 2}}
+  "2ed3eb22368d20f0": {name: paving stones, hybrid: {cc0: polyhaven/rock_boulder_dry, repeat: 2}}
+  "429e52d5b770946b": {name: cobbles, cc0: polyhaven/cobblestone_02, cc0_repeat: 2,
+                       hybrid: {cc0: polyhaven/rock_boulder_dry, repeat: 2}}
+  "56021a4b68e46294": {name: square paving, micro: 0.6, hybrid: {cc0: polyhaven/rock_boulder_dry, repeat: 1, flat_tops: 0.85, normal_detail: 0.7}}
   "1eb60a7cd0f55eee": {name: wooden door planks, rough_lo: 0.45, micro: 0, grain_dir: v}
-  "6d8fb9634be0fee4": {name: planks, rough_lo: 0.45, micro: 0, grain_dir: h, cc0: polyhaven/weathered_brown_planks, cc0_repeat: 1}
-  "dfb61fb5d826aa63": {name: stone wall}
+  "6d8fb9634be0fee4": {name: planks, rough_lo: 0.45, micro: 0, grain_dir: h, cc0: polyhaven/weathered_brown_planks, cc0_repeat: 1,
+                       hybrid: {cc0: polyhaven/rough_wood, repeat: 3, rotate: 90, chips: 0, joint_pct: 15,
+                                rough_lo: 0.55, rough_hi: 0.9}}
+  "dfb61fb5d826aa63": {name: stone wall, hybrid: {cc0: polyhaven/rock_boulder_dry, repeat: 2}}
+  "7abe3fb532b8965d": {name: greenhouse flagstones, hybrid: {cc0: polyhaven/rock_surface, repeat: 1, normal_detail: 0.25, height_detail: 0.4, joint_detail: 1.0}}
+  "d71b22b0d0a56a32": {name: mossy brick wall, hybrid: {cc0: polyhaven/rock_surface, repeat: 2, normal_detail: 0.6}}

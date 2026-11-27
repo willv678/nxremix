@@ -3,9 +3,13 @@
 written as candidate override folders beside the main cache.
 
   hero.py fetch   <recipe yaml> <cc0 dir>                       download the recipe's CC0 materials
-  hero.py build   <dump dir> <recipe yaml> <out root> --variant crafted|cc0 [--hash H ...]
+  hero.py build   <dump dir> <recipe yaml> <out root> --variant crafted|cc0|hybrid2k [--hash H ...]
                   [--cc0-dir D] [--rules texture_rules.yaml] [--profile astc|bc7|rgba8]
   hero.py preview <dump dir> <out root> <report dir> [--cache <pbr-cache>] [--hash H ...]
+  hero.py ab      <dump dir> <folder A> <folder B> <report dir> --hash H ... [--labels A B]
+                  two override folders side by side at a warm low sun: mid, near, grazing, 1:1, maps
+  hero.py merge   <base cache> <new folder> --set HASH FOLDER [--set ...]
+                  a new override folder: the cache's KTX2 hard-linked, the given hashes from their sets
 
 Each variant folder `<out root>/<variant>/` is a complete override dir for its hashes only, with the
 same file contract as build_pbr_cache.py: `{hash}_albedo.ktx2`, `{hash}_normal.ktx2` (tangent
@@ -30,6 +34,20 @@ Variants
            the game's upscaled albedo (so photo grit is never stronger than the painted original),
            and the game's own low frequencies put back, so its layout of light and dark patches
            survives. Normal, height and roughness come from the CC0 maps.
+  hybrid2k The crafted set kept for the game's layout and painted colour, with genuine micro-surface from a
+           CC0 material of the same kind (`hybrid: {cc0: key}`): the crafted height's finest band (the
+           upscaler's speckle, which lights as pits, 'orange peel') is replaced by the CC0 height's
+           detail finer than `detail_texels` source texels, and the CC0 normal map's fine slopes are
+           laid on, full on stone faces and plank tops, less in the joints. Chipped rims (noise along
+           the face edges), joints squeezed to shallow beds (no black slots), a luminance-only CC0 grain
+           of a few percent (hue never moves), a gentle AO bake with a floor, and dry roughness
+           (0.52..0.92: worn tops get a broad soft sheen at grazing light, not a wet highlight). The CC0
+           layout never shows: only detail finer than about two source texels is taken. Same sizes as
+           crafted. Keys under `hybrid:` (see HYBRID_DEFAULTS): repeat, rotate (wood grain), detail_texels,
+           fine_texels, height_detail, normal_detail, albedo_detail, joint_detail, joint_pct, chips,
+           chip_depth, joint_floor, floor_pct, ao, ao_floor, rough_lo, rough_hi, rough_detail, micro,
+           plus crafted keys (flat_tops, grain_dir, ...) that override the rule's for this variant.
+           The rule's crafted keys (texture_rules.yaml) are the base, so it builds on what ships.
 
 The recipe (YAML) holds hashes, settings and CC0 source names/URLs/licences only, never pixels:
 
@@ -45,7 +63,8 @@ grain_dir (crafted, wood: h or v, smear fine relief along the grain by grain_len
 height_hp (crafted: drop relief broader than this many source texels, default 16), normal_strength,
 relief (as in texture_rules), cc0, cc0_repeat (override the estimate), cc0_rotate
 (0/90/180/270), cc0_normal (CC0 normal strength), cc0_detail (gain on the matched detail),
-variants (which variants to build; default crafted, plus cc0 when a cc0 source is named).
+variants (which variants to build; default crafted, plus cc0 when a cc0 source is named, plus hybrid2k
+when `hybrid: {cc0: ...}` is), hybrid (hybrid2k settings, above).
 Missing normal_strength / relief / rough_base fall back to the hash's texture_rules entry.
 
 Game-derived output (override files, stage files, previews) must be outside this repo; the tools
@@ -73,7 +92,7 @@ from pbr import gaussian_wrap  # noqa: E402
 from upscale import hist_match, wrap_resize  # noqa: E402
 
 HERO_VERSION = 1
-VARIANTS = ('crafted', 'cc0')
+VARIANTS = ('crafted', 'cc0', 'hybrid2k')
 MANIFEST = 'hero_manifest.json'
 CC0_MAPS = {'diff': 'Diffuse', 'nor_gl': 'nor_gl', 'rough': 'Rough', 'disp': 'Displacement'}
 
@@ -398,7 +417,13 @@ def variants_for(entry: dict) -> list[str]:
     v = entry.get('variants')
     if v:
         return [x for x in v if x in VARIANTS]
-    return ['crafted'] + (['cc0'] if entry.get('cc0') else [])
+    return ['crafted'] + (['cc0'] if entry.get('cc0') else []) + (['hybrid2k'] if hybrid_source(entry) else [])
+
+
+def hybrid_source(entry: dict) -> str | None:
+    """The CC0 key a hybrid2k entry takes its micro-surface from (`hybrid: {cc0: key, ...}`)."""
+    hy = entry.get('hybrid')
+    return hy.get('cc0') if isinstance(hy, dict) else None
 
 
 def cc0_folder(cc0_dir: Path, key: str) -> Path:
@@ -493,9 +518,10 @@ def finish(normal_unit: np.ndarray, hgt: np.ndarray, px: float, relief: float):
     return pbr.with_height(normal_unit * 0.5 + 0.5, h01)
 
 
-def make_crafted(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, depth_fn=None, depth_fn_hi=None,
-                 seed: int = 0):
-    """-> (albedo HxWx4, normal HxWx4 with height, rough HxW, info)."""
+def crafted_parts(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, depth_fn=None, depth_fn_hi=None,
+                  seed: int = 0):
+    """The crafted albedo before its AO bake and the unit-spread height (tops flattened, wood relief
+    smeared along the grain): what make_crafted and make_hybrid share. -> (rgb HxWx3, height HxW, info)."""
     px = float(s)
     rgb = albedo0[..., :3]
     chroma = float(entry.get('chroma', 1.0))
@@ -514,6 +540,15 @@ def make_crafted(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, dept
         ax = 1 if entry['grain_dir'] == 'h' else 0
         coarse = gaussian_wrap(hgt, 1.5 * px)
         hgt = unit(coarse + blur_axis(hgt - coarse, float(entry.get('grain_len', 6.0)) * px, ax))
+    info = {'chroma': chroma, 'micro': micro, 'learned': depth_fn is not None, 'learned_hi': depth_fn_hi is not None}
+    return rgb, hgt, info
+
+
+def make_crafted(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, depth_fn=None, depth_fn_hi=None,
+                 seed: int = 0):
+    """-> (albedo HxWx4, normal HxWx4 with height, rough HxW, info)."""
+    px = float(s)
+    rgb, hgt, info = crafted_parts(src, albedo0, s, entry, depth_fn, depth_fn_hi, seed)
     ao_s = float(entry.get('ao', 0.2))
     if ao_s > 0:
         rgb = bake_ao(rgb, ao_from_height(hgt, px), ao_s)
@@ -521,7 +556,8 @@ def make_crafted(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, dept
     n = pbr.normal_from_height(hgt, float(entry.get('normal_strength', 2.0)), px_scale=px)
     normal = finish(n, hgt, px, float(entry.get('relief', 1.0)))
     albedo = np.concatenate([rgb, albedo0[..., 3:4]], -1).astype(np.float32)
-    info = {'chroma': chroma, 'micro': micro, 'ao': ao_s, 'learned': depth_fn is not None, 'learned_hi': depth_fn_hi is not None}
+    info = {'chroma': info['chroma'], 'micro': info['micro'], 'ao': ao_s, 'learned': info['learned'],
+            'learned_hi': info['learned_hi']}
     return albedo, normal, rough, info
 
 
@@ -544,9 +580,142 @@ def make_cc0(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, mat: dic
     return albedo, normal, rough, info
 
 
-def entry_with_rules(entry: dict, rule: dict | None) -> dict:
+# ---------------------------------------------------------------- hybrid2k
+
+# Crafted keys a texture's rule carries (texture_rules.yaml) that the hybrid builds on.
+CRAFTED_KEYS = ('chroma', 'chroma_src', 'micro', 'ao', 'rough_lo', 'rough_hi', 'flat_tops', 'grain_dir', 'grain_len',
+                'height_hp', 'normal_strength', 'relief', 'rough_base')
+# Hybrid defaults (stone; wood sets chips 0 in the recipe). Every one can be set per hash under `hybrid:`.
+HYBRID_DEFAULTS = {
+    'repeat': 1,            # CC0 tiles per game tile (integer, so the result still tiles)
+    'rotate': 0,            # CC0 turn (0/90/180/270), e.g. to lay wood grain along the planks
+    'detail_texels': 2.0,   # transfer CC0 detail finer than this many source texels (what the upscaler cannot invent)
+    'fine_texels': 0.75,    # the crafted height's relief finer than this (source texels) is the upscaler's speckle
+                            # read as pits ('orange peel'); it is replaced by the CC0 material's real micro relief
+    'height_detail': 1.6,   # CC0 micro relief, relative to the spread of the fine relief it replaces
+    'micro': 0.0,           # the crafted luminance grain (replaced by the CC0 grain)
+    'normal_detail': 1.2,   # CC0 normal map's fine slopes laid over the height's normal (on faces)
+    'albedo_detail': 0.06,  # luminance-only CC0 grain, as a fraction of brightness (log std); hue never moves
+    'joint_detail': 0.5,    # how much of the CC0 detail the joints and gaps keep (0 = smooth mortar beds)
+    'joint_pct': 30.0,      # height percentile under which a texel counts as joint / gap
+    'chips': 0.5,           # chipped stone edges: share of a face's rim that is chipped (0 = none)
+    'chip_depth': 0.6,      # how deep a chip cuts (unit-spread height)
+    'joint_floor': 0.45,    # joints: depth below the floor percentile is squeezed to this fraction (shallow beds)
+    'floor_pct': 10.0,
+    'ao': 0.16,             # AO bake strength
+    'ao_floor': 0.72,       # the bake never darkens a texel below this share of its colour: joints stay colour, not black
+    'rough_lo': 0.52,       # dry stone: worn tops get a broad soft sheen at grazing light, never a wet highlight
+    'rough_hi': 0.92,
+    'rough_detail': 0.04,   # CC0 roughness's fine variation (+-) on faces
+}
+
+
+def face_mask(hgt: np.ndarray, px: float, pct: float) -> np.ndarray:
+    """0 in joints and gaps, 1 on stone faces and plank tops, a soft ramp between (from the height's body,
+    smoothed by 1.5 source texels)."""
+    body = gaussian_wrap(hgt, 1.5 * px)
+    t = float(np.percentile(body, pct))
+    x = np.clip((body - t) / (0.5 * float(body.std()) + 1e-6) + 0.5, 0, 1)
+    return (x * x * (3 - 2 * x)).astype(np.float32)
+
+
+def edge_chips(face: np.ndarray, px: float, amount: float, seed: int) -> np.ndarray:
+    """Chips along the rims of faces, 0..1: where a face meets its joint (the ramp of the face mask) and a
+    blobby periodic noise is high. `amount` is roughly the share of the rim that is chipped."""
+    if amount <= 0:
+        return np.zeros_like(face)
+    f = gaussian_wrap(face, 0.75 * px)
+    rim = np.clip(4 * f * (1 - f), 0, 1) * np.clip(2 * f, 0, 1)        # the rim, biased onto the face side
+    nz = 0.7 * periodic_noise(face.shape, 0.6 * px, 2.5 * px, seed) + 0.3 * periodic_noise(face.shape, 0.3 * px, 0.8 * px, seed + 1)
+    t = float(np.percentile(nz, 100 * (1 - min(max(amount, 0.0), 1.0))))
+    c = np.clip((nz - t) / 0.35, 0, 1) * rim
+    return gaussian_wrap(c, 0.35 * px).clip(0, 1).astype(np.float32)
+
+
+def soft_floor(hgt: np.ndarray, pct: float, keep: float) -> np.ndarray:
+    """Depth below the pct percentile is squeezed to `keep` of itself (smoothly): joints become shallow
+    beds instead of slots, so parallax and AO never read them as black cracks."""
+    lo = float(np.percentile(hgt, pct))
+    d = np.minimum(hgt - lo, 0)
+    return (hgt - d + keep * d).astype(np.float32)
+
+
+def hybrid_cc0(mat: dict[str, np.ndarray], W: int, H: int, repeat: int, sc: float) -> dict[str, np.ndarray]:
+    """The CC0 material's detail finer than sc output pixels, tiled `repeat` times to W x H: unit-spread
+    height and log-luminance bands, normal xy high-pass, roughness band. Missing maps give zeros."""
+    out = {}
+    z = np.zeros((H, W), np.float32)
+    lum = luminance(np.clip(tile_to(mat['diff'], repeat, W, H), 0, 1))
+    out['alb'] = unit(band(np.log(lum + 0.02), 0.0, sc))
+    out['hgt'] = unit(band(tile_to(mat['disp'], repeat, W, H), 0.0, sc)) if 'disp' in mat else out['alb'] * 0.5
+    if 'nor_gl' in mat:
+        n = tile_to(mat['nor_gl'], repeat, W, H) * 2 - 1
+        out['nxy'] = np.stack([band(n[..., c], 0.0, sc) for c in (0, 1)], -1).astype(np.float32)
+    else:
+        out['nxy'] = np.stack([z, z], -1)
+    out['rough'] = unit(band(tile_to(mat['rough'], repeat, W, H), 0.0, sc)) if 'rough' in mat else z
+    return out
+
+
+def make_hybrid(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, mat: dict[str, np.ndarray],
+                depth_fn=None, depth_fn_hi=None, seed: int = 0):
+    """hybrid2k: the crafted set (the game's layout and painted colour, learned multi-scale height) with
+    genuine micro-surface from a CC0 material of the same kind laid into it at the right scale, chipped
+    rims, shallow joints and dry-stone roughness. -> (albedo HxWx4, normal HxWx4 with height, rough HxW, info).
+
+    Only detail finer than `detail_texels` source texels comes from the CC0 maps (what the upscale cannot
+    invent), so the CC0 layout never shows: no photographic stones, no near-black gaps. Its albedo part is
+    luminance only and small; most of it goes into the normal, height and roughness."""
+    px = float(s)
+    own = entry.get('hybrid') if isinstance(entry.get('hybrid'), dict) else {}
+    hy = {**HYBRID_DEFAULTS, **own}
+    # Crafted keys under `hybrid:` (flat_tops, grain_dir, normal_strength, relief, ...) override the rule's for
+    # this variant only; the crafted luminance grain is off unless asked for (the CC0 grain replaces it).
+    entry = {**entry, **{k: v for k, v in own.items() if k in CRAFTED_KEYS}, 'micro': hy['micro']}
+    rgb, hgt, info = crafted_parts(src, albedo0, s, entry, depth_fn, depth_fn_hi, seed)
+    H, W = hgt.shape
+    mat = rotate_maps(mat, int(hy['rotate']))
+    sc = float(hy['detail_texels']) * px
+    cc = hybrid_cc0(mat, W, H, max(1, int(hy['repeat'])), sc)
+    face = face_mask(hgt, px, float(hy['joint_pct']))
+    jw = float(hy['joint_detail'])
+    m = (jw + (1 - jw) * face).astype(np.float32)
+    chips = edge_chips(face, px, float(hy['chips']), seed + 101)
+    # Height: the crafted body without its speckle pits + CC0 micro relief (faces full, joints less) - chips,
+    # joints squeezed to shallow beds.
+    body = gaussian_wrap(hgt, float(hy['fine_texels']) * px) if float(hy['fine_texels']) > 0 else hgt
+    fine_sd = float((hgt - body).std()) or 0.05
+    h2 = body + float(hy['height_detail']) * fine_sd * cc['hgt'] * m - float(hy['chip_depth']) * chips
+    h2 = unit(soft_floor(h2, float(hy['floor_pct']), float(hy['joint_floor'])))
+    # Albedo: luminance-only CC0 grain (hue kept), a chip shows a touch of fresher, lighter stone, then a
+    # gentle AO bake with a floor.
+    g = float(hy['albedo_detail']) * cc['alb'] * m + 0.05 * chips
+    rgb = np.clip(rgb * np.exp(g)[..., None], 0, 1).astype(np.float32)
+    ao_s = float(hy['ao'])
+    if ao_s > 0:
+        ao = np.maximum(ao_from_height(h2, px), float(hy['ao_floor']))
+        rgb = bake_ao(rgb, ao, ao_s)
+    # Roughness: dry, high base; worn tops a little smoother (soft grazing sheen); CC0 variation on faces.
+    lo, hi = float(hy['rough_lo']), float(hy['rough_hi'])
+    rough = crafted_roughness(h2, rgb, px, lo, hi)
+    rough = np.clip(rough + float(hy['rough_detail']) * cc['rough'] * m + 0.04 * chips, 0, 1).astype(np.float32)
+    # Normal: the height's own normal plus the CC0 normal map's fine slopes on faces.
+    n = pbr.normal_from_height(h2, float(entry.get('normal_strength', 2.0)), px_scale=px)
+    nd = float(hy['normal_detail'])
+    if nd > 0:
+        n = n.copy()
+        n[..., :2] += nd * cc['nxy'] * m[..., None] * n[..., 2:3]
+        n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    normal = finish(n, h2, px, float(entry.get('relief', 1.0)))
+    albedo = np.concatenate([rgb, albedo0[..., 3:4]], -1).astype(np.float32)
+    info.update({'ao': ao_s, 'hybrid': {k: hy[k] for k in HYBRID_DEFAULTS},
+                 'chipped_share': round(float((chips > 0.25).mean()), 4)})
+    return albedo, normal, rough, info
+
+
+def entry_with_rules(entry: dict, rule: dict | None, keys=('normal_strength', 'relief', 'rough_base')) -> dict:
     e = dict(entry)
-    for k in ('normal_strength', 'relief', 'rough_base'):
+    for k in keys:
         if k not in e and rule and k in rule:
             e[k] = rule[k]
     return e
@@ -573,7 +742,7 @@ def build(dump_dir: Path, recipe: Path, out_root: Path, variant: str, hashes: li
         from upscale import Upscaler
         upscaler_obj = Upscaler(upscaler, device)
     stage = Stage(out_root, upscaler_obj)
-    if variant == 'crafted' and learned and depth_fn is None:
+    if variant in ('crafted', 'hybrid2k') and learned and depth_fn is None:
         try:
             base = pbr_learned.DepthAnything(pbr_learned.MODEL_ID, device)
             depth_fn, depth_fn_hi = base, DepthNative(base)
@@ -584,7 +753,9 @@ def build(dump_dir: Path, recipe: Path, out_root: Path, variant: str, hashes: li
     man = json.loads(mpath.read_text()) if mpath.exists() else {'version': HERO_VERSION, 'variant': variant, 'textures': {}}
     for h in todo:
         t0 = time.time()
-        entry = entry_with_rules(rec['hero'].get(h, {}), rules.get(h))
+        # hybrid2k builds on what ships: the rule's crafted keys (flat_tops, grain_dir, relief, ...).
+        entry = entry_with_rules(rec['hero'].get(h, {}), rules.get(h),
+                                 CRAFTED_KEYS if variant == 'hybrid2k' else ('normal_strength', 'relief', 'rough_base'))
         src_path = Path(dump_dir) / f'{h}.png'
         if not src_path.exists():
             log(f'{h}: no dump PNG, skipped')
@@ -599,6 +770,16 @@ def build(dump_dir: Path, recipe: Path, out_root: Path, variant: str, hashes: li
         if variant == 'crafted':
             albedo, normal, rough, info = make_crafted(src, albedo0, s, entry, depth_fn, depth_fn_hi,
                                                        seed=int(h[:8], 16))
+        elif variant == 'hybrid2k':
+            key = hybrid_source(entry)
+            if not key or cc0_dir is None:
+                log(f'{h}: no hybrid cc0 source or --cc0-dir, skipped')
+                continue
+            src_info = rec['cc0'].get(key, {})
+            albedo, normal, rough, info = make_hybrid(src, albedo0, s, entry, load_cc0(cc0_folder(cc0_dir, key)),
+                                                      depth_fn, depth_fn_hi, seed=int(h[:8], 16))
+            info.update({'cc0': key, 'url': src_info.get('url'), 'licence': src_info.get('licence'),
+                         'author': src_info.get('author')})
         else:
             key = entry.get('cc0')
             if not key or cc0_dir is None:
@@ -690,6 +871,111 @@ def preview(dump_dir: Path, out_root: Path, report_dir: Path, cache_dir: Path | 
     return sheets
 
 
+# Views of preview_ab: (row label, sun elevation, sun azimuth, camera pitch, camera distance). Azimuth 135
+# is a sun from the upper left (across the view); 90 is behind the patch, facing the camera, where a wet
+# or plastic roughness shows as a bright sheet and dry stone as a soft broad sheen.
+AB_VIEWS = (('mid: warm sun 22 deg, camera 36 deg', 22.0, 135.0, 36.0, 1.25),
+            ('near: warm sun 22 deg, camera 30 deg', 22.0, 135.0, 30.0, 0.45),
+            ('grazing: low sun 10 deg against the view', 10.0, 90.0, 18.0, 0.9))
+
+
+def preview_ab(dump_dir: Path, a_dir: Path, b_dir: Path, report_dir: Path, hashes: list[str],
+               labels=('current', 'candidate'), col_w: int = 560, tag: str = '') -> list[Path]:
+    """A/B sheets for override sets at the same warm low light: per hash, two columns (a_dir's set and
+    b_dir's, both override folders) with rows mid slant, near slant, grazing against the sun, a 1:1 crop
+    where four tiles meet, and the maps. Also an overview of the mid and near rows of every hash."""
+    import lit_preview as lp
+    guard_outside_repo(report_dir, 'hero previews')
+    report_dir = Path(report_dir)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    sheets, overview = [], []
+    for h in hashes:
+        cols = []
+        for name, folder in zip(labels, (a_dir, b_dir)):
+            if (Path(folder) / f'{h}_normal.ktx2').exists():
+                cols.append((name, lp.Material.from_ktx2(folder, h)))
+        if not cols:
+            continue
+        ref_px = max(m.albedo.shape[1] for _, m in cols)
+        rendered = []
+        for name, mat in cols:
+            parts, scenes = [], {}
+            for i, (label, elev, azim, pitch, dist) in enumerate(AB_VIEWS):
+                key = (elev, azim)
+                if key not in scenes:
+                    scenes[key] = lp.Scene(mat, L=lp.sun_dir(elev, azim), sun_rgb=lp.WARM_SUN, sky_rgb=lp.COOL_SKY)
+                img = lp.render_slant(scenes[key], col_w, round(col_w * 0.6), pitch=pitch, dist=dist)
+                parts.append(_label(img, (f'{h[:8]} {name} | ' if i == 0 else '') + label))
+            crop = lp.render_crop(scenes[(22.0, 135.0)], col_w, ref_px)
+            parts.append(_label(crop, '1:1 at the tile corner, warm sun 22 deg'))
+            parts.append(_label(_pad_to(lp.map_strip(mat, col_w // 4), col_w), 'albedo | normal | height | rough'))
+            rendered.append(np.concatenate(parts, 0))
+        sheet = np.concatenate([np.pad(c, ((0, 0), (0, 8), (0, 0))) for c in rendered], 1)
+        p = report_dir / f'{h}{tag}.png'
+        save_png(p, sheet)
+        sheets.append(p)
+        rows = 2 * (round(col_w * 0.6) + 18)
+        overview.append(np.concatenate([np.pad(c[:rows], ((0, 4), (0, 8), (0, 0))) for c in rendered], 1))
+        log(f'preview {p}')
+    if overview:
+        w = max(o.shape[1] for o in overview)
+        save_png(report_dir / f'overview{tag}.png', np.concatenate([_pad_to(o, w) for o in overview], 0))
+        sheets.append(report_dir / f'overview{tag}.png')
+    return sheets
+
+
+def merge(base_dir: Path, out_dir: Path, sets: dict[str, Path], link: bool = True) -> dict:
+    """A new override folder: everything in base_dir (a cache), with the given hashes' three files taken
+    from their set folders instead. {hash: set folder}. KTX2 files are hard-linked when link (the factory
+    writes atomically, so a later rebuild of either folder replaces a file and never edits the shared
+    one); every other file (cache_manifest.json, grass.tsv, which tools rewrite in place) is copied. The
+    copied manifest records each replaced hash's set. Never writes into base_dir."""
+    import os
+    import shutil
+    base_dir, out_dir = Path(base_dir), Path(out_dir)
+    guard_outside_repo(out_dir, 'merged override folder')
+    if out_dir.resolve() == base_dir.resolve():
+        raise SystemExit('merge: the output folder must not be the base cache')
+    out_dir.mkdir(parents=True, exist_ok=True)
+    replaced = {f'{h}_{r}.ktx2': Path(d) / f'{h}_{r}.ktx2' for h, d in sets.items() for r in ('albedo', 'normal', 'rough')}
+    for f, p in replaced.items():
+        if not p.exists():
+            raise SystemExit(f'merge: {p} missing')
+    n_link = n_copy = 0
+    for p in sorted(base_dir.iterdir()):
+        if not p.is_file() or p.name in replaced or p.name.endswith('.tmp'):
+            continue
+        dst = out_dir / p.name
+        if dst.exists() or dst.is_symlink():
+            dst.unlink()
+        if link and p.suffix == '.ktx2':
+            os.link(p, dst)
+            n_link += 1
+        else:
+            shutil.copyfile(p, dst)
+            n_copy += 1
+    for f, p in replaced.items():
+        dst = out_dir / f
+        if dst.exists():
+            dst.unlink()
+        shutil.copyfile(p, dst)
+    mpath = out_dir / 'cache_manifest.json'
+    if mpath.exists():
+        man = json.loads(mpath.read_text())
+        for h, d in sets.items():
+            t = man.get('textures', {}).get(h)
+            hm = Path(d) / MANIFEST
+            variant = json.loads(hm.read_text()).get('variant', Path(d).name) if hm.exists() else Path(d).name
+            if t is not None:
+                t['pbr'] = f'hero-{variant}'
+                t['merged_from'] = str(d)
+                t['digest'] = 'merged'      # build_pbr_cache would rebuild it as the rule says; that is intended
+        man['merged'] = {'base': str(base_dir), 'sets': {h: str(d) for h, d in sets.items()}}
+        atomic_write(mpath, (json.dumps(man, indent=1) + '\n').encode())
+    log(f'merge: {out_dir}: {n_link} linked, {n_copy} copied, {len(replaced)} replaced from {len(sets)} sets')
+    return {'linked': n_link, 'copied': n_copy, 'replaced': sorted(replaced)}
+
+
 # ---------------------------------------------------------------- CLI
 
 def main(argv=None):
@@ -721,12 +1007,30 @@ def main(argv=None):
     p.add_argument('--cache', type=Path)
     p.add_argument('--hash', nargs='*')
     p.add_argument('--width', type=int, default=480)
+    c = sub.add_parser('ab', help='A/B sheets of two override folders at the same warm low light')
+    c.add_argument('dump_dir', type=Path)
+    c.add_argument('a_dir', type=Path)
+    c.add_argument('b_dir', type=Path)
+    c.add_argument('report_dir', type=Path)
+    c.add_argument('--hash', nargs='+', required=True)
+    c.add_argument('--labels', nargs=2, default=('current', 'candidate'))
+    c.add_argument('--width', type=int, default=560)
+    c.add_argument('--tag', default='')
+    m = sub.add_parser('merge', help='a copy of a cache (KTX2 hard-linked) with some hashes from set folders')
+    m.add_argument('base_dir', type=Path)
+    m.add_argument('out_dir', type=Path)
+    m.add_argument('--set', nargs=2, action='append', metavar=('HASH', 'FOLDER'), required=True)
+    m.add_argument('--copy', action='store_true', help='copy KTX2 files instead of hard-linking them')
     a = ap.parse_args(argv)
     if a.cmd == 'fetch':
         fetch(a.recipe, a.cc0_dir, a.res)
     elif a.cmd == 'build':
         build(a.dump_dir, a.recipe, a.out_root, a.variant, a.hash, a.cc0_dir, a.rules, a.profile, a.scale,
               a.max_size, a.upscaler, a.device, not a.no_learned, a.quality)
+    elif a.cmd == 'ab':
+        preview_ab(a.dump_dir, a.a_dir, a.b_dir, a.report_dir, a.hash, tuple(a.labels), a.width, a.tag)
+    elif a.cmd == 'merge':
+        merge(a.base_dir, a.out_dir, {h.lower(): Path(d) for h, d in a.set}, link=not a.copy)
     else:
         preview(a.dump_dir, a.out_root, a.report_dir, a.cache, a.hash, col_w=a.width)
 

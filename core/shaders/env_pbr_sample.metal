@@ -58,6 +58,14 @@
 //   map): a distant floor would otherwise step its layers through texels a pixel cannot resolve (round
 //   cobbles turn to lumps, and it shimmers as the camera moves). Fully faded → w = 0: far and grazing
 //   surfaces keep the replacement normal map only, and skip the march.
+// * Distance LOD (NXR_POM_LOD_NEAR / MID / FAR, in metres of view depth): 1 / gl_FragCoord.w is the view depth in
+//   world units, and FE3H's are centimetres (NXR_POM_UNITS_PER_M 100: the exploration camera's projection has its
+//   near plane at 25 to 50 units and its far plane at about 150,000, and the camera sits about 32,000 units from the
+//   world origin). Up to NEAR the march is exactly as without the LOD. From NEAR to MID the most layers a ray takes
+//   fall linearly to NXR_POM_LOD_LAYERS; from MID to FAR the relief fades smoothly to nothing (no pop line), and at
+//   or past FAR the function returns w = 0 before its first sample: the caller keeps the stock samples and takes no
+//   resample, so a far pixel costs what it costs without parallax. Self-shadow fades from NEAR to
+//   NXR_POM_LOD_SHADOW (default MID), and past that its march is skipped. NXR_POM_LOD_FAR <= 0 turns the LOD off.
 // * Self-shadow: a second, short march from the hit point towards the light. With the light argument
 //   (a view-space direction towards the light, length > 0) it is that light, carried into the
 //   surface's tangent frame; a surface facing away from it gets none (the deferred pass already has it
@@ -111,6 +119,24 @@
 #endif
 #ifndef NXR_POM_LIGHT_TS
 #define NXR_POM_LIGHT_TS float3(-0.42, -0.42, 0.80)
+#endif
+#ifndef NXR_POM_UNITS_PER_M
+#define NXR_POM_UNITS_PER_M 100.0     // world (view depth) units per metre: FE3H's are centimetres
+#endif
+#ifndef NXR_POM_LOD_NEAR
+#define NXR_POM_LOD_NEAR 6.0          // metres: full layers up to here
+#endif
+#ifndef NXR_POM_LOD_MID
+#define NXR_POM_LOD_MID 12.0          // metres: NXR_POM_LOD_LAYERS layers from here; the relief starts to fade
+#endif
+#ifndef NXR_POM_LOD_FAR
+#define NXR_POM_LOD_FAR 18.0          // metres: no parallax from here (no march, no resample). <= 0 = no distance LOD
+#endif
+#ifndef NXR_POM_LOD_LAYERS
+#define NXR_POM_LOD_LAYERS 4          // most layers a ray takes at and past NXR_POM_LOD_MID
+#endif
+#ifndef NXR_POM_LOD_SHADOW
+#define NXR_POM_LOD_SHADOW NXR_POM_LOD_MID   // metres: self-shadow fades from NXR_POM_LOD_NEAR to here, no march past it
 #endif
 #ifndef NXR_ENV_NORMAL_STRENGTH
 #define NXR_ENV_NORMAL_STRENGTH 1.0   // 0 = keep the game's normal, 1 = the replacement
@@ -241,6 +267,10 @@ static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 
     float2 dx = dfdx(uv), dy = dfdy(uv);
     float2 gw = float2(dfdx(frag.w), dfdy(frag.w));
     if (float(NXR_POM_SCALE) <= 0.0 || normal_map.get_width() <= 1) return off;
+    // Distance LOD: the view depth in metres; past the far distance, no parallax before any sample is taken.
+    const bool lod_on = float(NXR_POM_LOD_FAR) > 0.0;
+    float dist = frag.w > 0.0 ? 1.0 / (frag.w * float(NXR_POM_UNITS_PER_M)) : 0.0;
+    if (lod_on && dist >= float(NXR_POM_LOD_FAR)) return off;
     float last = float(normal_map.get_num_mip_levels() - 1);
     if (normal_map.sample(nxr_env_smp, uv, level(last)).w >= float(NXR_POM_FLAT)) return off;
     float2 asp = float2(1.0, float(normal_map.get_height()) / float(normal_map.get_width()));
@@ -306,13 +336,23 @@ static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 
     float lod = 0.5 * log2(max(max(dot(tx, tx), dot(ty, ty)), 1e-12));
     float fade = smoothstep(float(NXR_POM_FADE_COS.x), float(NXR_POM_FADE_COS.y), cos_v)
                * (1.0 - smoothstep(float(NXR_POM_FADE_LOD.x), float(NXR_POM_FADE_LOD.y), lod));
+    float lod_t = 0.0, lod_shadow = 1.0;                                       // 0..1 from NEAR to MID; self-shadow's distance factor
+    if (lod_on)
+    {
+        fade *= 1.0 - smoothstep(float(NXR_POM_LOD_MID), max(float(NXR_POM_LOD_FAR), float(NXR_POM_LOD_MID) + 1e-4), dist);
+        lod_t = saturate((dist - float(NXR_POM_LOD_NEAR)) / max(float(NXR_POM_LOD_MID) - float(NXR_POM_LOD_NEAR), 1e-4));
+        lod_shadow = 1.0 - smoothstep(float(NXR_POM_LOD_NEAR), max(float(NXR_POM_LOD_SHADOW), float(NXR_POM_LOD_NEAR) + 1e-4), dist);
+    }
     if (!(fade > 0.0)) return off;
     span *= fade;
     float cos_l = clamp(cos_v, float(NXR_POM_MIN_COS), 1.0);
 
-    // Steep parallax: step the ray down through the layers until it is under the surface.
+    // Steep parallax: step the ray down through the layers until it is under the surface. With distance the most
+    // layers fall linearly to NXR_POM_LOD_LAYERS (never more than the view angle asks for).
     float most = clamp(float(NXR_POM_STEPS), 2.0, 32.0);
-    float layer = 1.0 / ceil(mix(most, max(most * 0.5, 2.0), cos_l));
+    float layers = ceil(mix(most, max(most * 0.5, 2.0), cos_l));
+    layers = max(floor(mix(layers, min(layers, float(NXR_POM_LOD_LAYERS)), lod_t) + 0.5), 2.0);
+    float layer = 1.0 / layers;
     float t = 0.0, d = 1.0 - nxr_pom_height(normal_map, uv, dx, dy), t0 = 0.0, d0 = d;
     for (int i = 0; i < 32 && t < d && t < 1.0; ++i)
     {
@@ -334,7 +374,7 @@ static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 
 
     // Soft self-shadow: from the hit point up towards the light; the higher the surface stands over the ray, the darker.
     float shadow = 1.0;
-    if (float(NXR_POM_SHADOW_STRENGTH) > 0.0 && hit > 0.0 && lz > 0.0)
+    if (float(NXR_POM_SHADOW_STRENGTH) > 0.0 && hit > 0.0 && lz > 0.0 && lod_shadow > 0.0)
     {
         lspan *= fade;
         float occ = 0.0;
@@ -345,7 +385,7 @@ static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 
             float sd = 1.0 - nxr_pom_height(normal_map, uv + duv + lspan * (hit - rd), dx, dy);
             occ = max(occ, (rd - sd) * (1.0 - 0.5 * f));                        // near blockers count more
         }
-        shadow = 1.0 - fade * float(NXR_POM_SHADOW_STRENGTH) * saturate(occ / float(NXR_POM_SHADOW_SOFT));
+        shadow = 1.0 - fade * lod_shadow * float(NXR_POM_SHADOW_STRENGTH) * saturate(occ / float(NXR_POM_SHADOW_SOFT));
     }
     // uv offset → pixels (the inverse of [dx dy]), so another uv set of the same surface can follow.
     float2 px = float2(dy.y * duv.x - dy.x * duv.y, dx.x * duv.y - dx.y * duv.x) / det;

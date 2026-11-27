@@ -179,6 +179,19 @@ $PY core/assets/hero.py preview $W/texdump_scene $W/pbr-hero $W/report/hero --ca
   put back. The recipe names the source, author, URL and licence; no pixels.
 - `lit_preview.py`: sun at 35 degrees, GGX, height-field shadows and AO, 2x2 tiles slanted and top
   down, a 1:1 crop where four tiles meet, and the maps. Same exposure for every column.
+- `hybrid2k`: the crafted set with a CC0 material's real micro-surface laid into it (`hybrid: {cc0: key}`
+  in hero_materials.yaml). Only detail finer than about two source texels comes from the CC0 maps, so
+  its layout never shows; it replaces the crafted height's finest band (the upscaler's speckle, which
+  lights as pits) and adds the CC0 normal map's fine slopes, full on faces, less in joints. Plus chipped
+  rims, joints squeezed to shallow beds, a luminance-only grain of a few percent, an AO bake with a
+  floor (joints keep their colour) and dry roughness (0.52..0.92). Built from the rule's crafted keys.
+- `hero.py ab A B report --hash ...`: two override folders side by side under a warm low sun (`WARM_SUN`,
+  `COOL_SKY`): mid and near slants at 22 degrees, a grazing view with a 10 degree sun against the
+  camera (wet or plastic roughness shows as a bright sheet there), the 1:1 tile corner, the maps.
+- `hero.py merge <cache> <new> --set HASH FOLDER ...`: a new override folder for a live A/B: the cache's
+  KTX2 files hard-linked (the factory writes atomically, so neither folder's rebuild can edit the
+  other), `cache_manifest.json` and `grass.tsv` copied (tools rewrite those in place), the chosen
+  hashes' three files copied from their set. The base cache is never written.
 
 ## Legal split
 
