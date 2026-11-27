@@ -7,19 +7,19 @@ cd ~/dev/nx-remix
 python3 tools/nxremix.py run --game fire-emblem-three-houses
 ```
 
-That starts FE3H windowed, with audio, on the **1440p play preset**: the full remaster look at
-about 56 fps. It loads a sandbox copy of the seed save (File 3), never your real save; nothing you
-do in it is kept. Stop it with `python3 tools/nxremix.py stop --game fire-emblem-three-houses`.
+That starts FE3H windowed, with audio, on the **4K preset** (the default, applied now): native
+3840x2160, the full remaster look, 22 to 30 fps. It loads a sandbox copy of the seed save (File 3),
+never your real save; nothing you do in it is kept. Stop it with
+`python3 tools/nxremix.py stop --game fire-emblem-three-houses`.
 
-For the **4K quality preset** (the look in the showcase, 22 to 30 fps), switch first (no rebuild,
-a few seconds), then run:
+For **smooth play** (the same look at 1440p, about 56 fps), switch first (no rebuild, a few
+seconds), then run the same command:
 
 ```
-python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 4k --shaders phase3
-python3 tools/nxremix.py run --game fire-emblem-three-houses
+python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1440p --shaders phase3_1440p
 ```
 
-Back to 1440p: `apply --res 1440p --shaders phase3_1440p`. `status` shows what is applied.
+Back to 4K: `apply --res 4k --shaders phase3`. `status` shows what is applied.
 
 ## The showcase
 
@@ -55,12 +55,12 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
 
 ## Checks
 
-- Strict UI gate, 4K stock shaders against the final 4K frames, same binary: 0 changed pixels in
-  every static HUD box on the Stable, Greenhouse and Marketplace. (One earlier Greenhouse pair showed
-  1 pixel, 1 level, at the corner of the Menu button, where its anti-aliased edge blends over the
-  3D scene behind it; the final pair has none.) The minimap
-  differs by its own animation (pulsing speech bubbles, a map icon 2 to 3 pixels away), checked by
-  eye; no tint of the HUD anywhere.
+- Strict UI gate, 4K stock shaders against the final 4K frames, same binary, burst pairs matched to
+  the exact minimap animation phase (16 consecutive frames each side): every static HUD box 0
+  changed pixels on the Stable, Greenhouse and Marketplace. Minimap: Stable 1 pixel, Greenhouse 7,
+  every one exactly 1 level, all at the minimap rectangle's corners and translucent outer ring where
+  the 3D scene shows through; the opaque HUD art is byte-identical. At `--ui-tol 1` both pass; at a
+  strict 0 they fail on those pixels only (`report/final/ui_*_exact_tol0.png`).
 - Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
   clipped); Marketplace p50 123 → 113.
 - Both presets verified live through `nxremix.py run` itself: 1440p (2560x1440, 56 fps) and 4K
@@ -87,9 +87,10 @@ Parallax is the biggest single cost (about 10 ms at 4K).
 
 ## Tried and left out, honestly
 
-- **Shell grass**: not shippable. The first test grew a black carpet: a lawn mesh runs under the
-  Academy paving and its shells drew through the floor. The depth-bias fix removed the carpet but
-  sparse black spikes still come through, and no visible lawn has been judged yet. Off by default,
+- **Shell grass**: prototyped and judged on the real courtyard lawn (`tour.py --walk`): it fails the
+  visual gate. The blades are vertical smears of the ground texture with stair-step banding at mid
+  distance. Earlier, a lawn mesh under the Academy paving drew a black carpet through the floor (fixed
+  with a depth bias). Off by default,
   `run --experimental-grass` with `apply --shaders phase3g`.
 - **Bloom**: the module widens the game's own bloom, and these daylight scenes have none to widen.
   It changes nothing yet; a real sun bloom needs a host-side blur pass.
