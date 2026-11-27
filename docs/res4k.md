@@ -54,7 +54,7 @@ Cause, traced with `DM_PROBE` (no host change):
   +256 MB (main heap full), A +256 MB with B -256 MB (B full at boot), region 1 and main heap
   +256 MB on the installed host (the 3.22 GB OS heap has no room).
 
-Fix: four linked rows in `recipes/fe3h/res4k_patches.tsv`, and a host that offers more memory.
+Fix: four linked rows in `recipes/fire-emblem-three-houses/res4k_patches.tsv`, and a host that offers more memory.
 | offset | was | now |
 |---|---|---|
 | 0x4c880c | mov w8,#0x13600000 | mov w8,#0x23600000 (pool A +256 MB) |
@@ -63,9 +63,10 @@ Fix: four linked rows in `recipes/fe3h/res4k_patches.tsv`, and a host that offer
 | 0x1a38fb8 | 0x8ce00000 | 0xdce00000 (region 1 +1280 MB) |
 
 Apply to a copy of the app's `Resources/dm` (never the app itself):
-`python3 core/patch_table.py recipes/fe3h/res4k_patches.tsv <work>/dm-4k-pool/main.patched.bin`
+`python3 core/patch_table.py recipes/fire-emblem-three-houses/res4k_patches.tsv <work>/dm-4k-pool/main.patched.bin`
 (`--check` lists each row's state, `--revert` restores stock; the result was compared byte for
-byte with the binary that was tested).
+byte with the binary that was tested). The recipe's own patcher does the same and adds the shadow
+group: `python3 recipes/fire-emblem-three-houses/patch_binary.py <file> --res4k --pools`.
 
 Host memory: the game needs about 1.3 GB more than the profile's 3.28 GB `app_pool`. Tested
 with the `nxnative-reload` worktree host (profile `app_pool 0x180000000`). Track 3's host has

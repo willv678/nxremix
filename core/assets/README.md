@@ -142,9 +142,8 @@ running game never reads half a file.
 
 Contact sheets, dumps and caches are game-derived and stay in the work folder; the tools refuse
 repo paths for them, and `.gitignore` blocks `*.png` and `*.ktx2`. `texture_rules.yaml` holds
-hashes and class names only, no pixels, and is the shareable part. Note that the directive names
-`recipes/fe3h/`; this repo's recipes folder is `recipes/fire-emblem-three-houses/`, which is the
-default here (`--out` changes it).
+hashes and class names only, no pixels, and is the shareable part. The recipes folder is
+`recipes/fire-emblem-three-houses/`, the default here (`--out` changes it).
 
 ## Tests
 

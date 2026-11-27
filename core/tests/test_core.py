@@ -254,22 +254,60 @@ class BinaryPatch(unittest.TestCase):
         self.pb = load_patch_binary()
         self.img = bytearray(self.pb.SIZE)
         for table in self.pb.GROUPS.values():
-            for off, (_, stock, _) in table.items(): self.img[off:off + 4] = bytes.fromhex(stock)
+            for off, (_, stock, _) in table.items(): self.img[off:off + len(stock) // 2] = bytes.fromhex(stock)
 
     def test_plan_apply_idempotent_revert(self):
         pb, img = self.pb, self.img
         stock = bytes(img)
         writes, problems = pb.plan(img, {'res4k': 'on', 'shadow': '4096'})
         self.assertEqual((len(writes), problems), (9, []))
-        for off, new in writes: img[off:off + 4] = new
+        for off, new in writes: img[off:off + len(new)] = new
         self.assertEqual(pb.plan(img, {'res4k': 'on', 'shadow': '4096'}), ([], []))                 # second run: nothing to do
         self.assertEqual(struct.unpack_from('<II', img, 0x1a2f750), (3840, 2160))
         self.assertEqual(pb.state(img, pb.SHADOW), {0x4c931c: '4096'})
         writes, _ = pb.plan(img, {'shadow': '2048'})
         self.assertEqual(writes, [(0x4c931c, bytes.fromhex('e80355b2'))])                            # 4096 → 2048 directly
         writes, _ = pb.plan(img, {'res4k': 'stock', 'shadow': 'stock'})
-        for off, new in writes: img[off:off + 4] = new
+        for off, new in writes: img[off:off + len(new)] = new
         self.assertEqual(bytes(img), stock)
+
+    def test_res4k_and_pools_apply_together(self):
+        pb, img = self.pb, self.img
+        stock = bytes(img)
+        writes, problems = pb.plan(img, {'res4k': 'on', 'pools': 'on'})
+        self.assertEqual((len(writes), problems), (12, []))
+        for off, new in writes: img[off:off + len(new)] = new
+        self.assertEqual(pb.plan(img, {'res4k': 'on', 'pools': 'on'}), ([], []))
+        self.assertEqual(struct.unpack_from('<Q', img, 0x1a38fb8)[0], 0xdce00000)                     # the one 8-byte site
+        self.assertEqual(set(pb.state(img, pb.POOLS).values()), {'on'})
+        self.assertEqual(pb.state(img, pb.SHADOW), {0x4c931c: 'stock'})                              # other groups untouched
+        writes, _ = pb.plan(img, {'res4k': 'stock', 'pools': 'stock'})
+        for off, new in writes: img[off:off + len(new)] = new
+        self.assertEqual(bytes(img), stock)
+
+    def test_pool_sizes_decode_and_nest(self):
+        """movz wN, #imm16, lsl #16: each pool row is a size; the heap and region grow by what the pools grow."""
+        def size(word):
+            w = struct.unpack('<I', bytes.fromhex(word))[0]
+            self.assertEqual(w & 0xffe00000, 0x52a00000)
+            return ((w >> 5) & 0xffff) << 16
+        grow = {}
+        for off in (0x4c880c, 0x4c882c, 0x50d844):
+            _, stock, choices = self.pb.POOLS[off]
+            grow[off] = size(choices['on']) - size(stock)
+        _, stock, choices = self.pb.POOLS[0x1a38fb8]
+        region = [struct.unpack('<Q', bytes.fromhex(w))[0] for w in (stock, choices['on'])]
+        self.assertEqual(grow[0x4c880c] + grow[0x4c882c], grow[0x50d844])
+        self.assertEqual(region[1] - region[0], grow[0x50d844])
+
+    def test_patch_table_tsv_matches_the_patcher(self):
+        """res4k_patches.tsv (for core/patch_table.py) and patch_binary's res4k + pools groups are the same rows."""
+        from core import patch_table
+        tsv = {}
+        for off, fmt, was, now, _ in patch_table.rows(REPO / 'recipes/fire-emblem-three-houses/res4k_patches.tsv'):
+            tsv[off] = (struct.pack(fmt, was).hex(), struct.pack(fmt, now).hex())
+        mine = {off: (stock, choices['on']) for t in (self.pb.RES4K, self.pb.POOLS) for off, (_, stock, choices) in t.items()}
+        self.assertEqual(tsv, mine)
 
     def test_unknown_bytes_change_nothing(self):
         self.img[0x4c94e4:0x4c94e8] = b'\x1f\x20\x03\xd5'

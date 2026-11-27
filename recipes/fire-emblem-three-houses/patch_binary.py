@@ -2,12 +2,12 @@
 """Patch FE3H 1.2.0's `main.patched.bin` in a work-folder clone of the app's `dm` folder.
 
   patch_binary.py <main.patched.bin> --status
-  patch_binary.py <main.patched.bin> [--res4k] [--shadow {1024,2048,4096}]
-  patch_binary.py <main.patched.bin> --revert [--res4k] [--shadow 1024]
+  patch_binary.py <main.patched.bin> [--res4k] [--pools] [--shadow {1024,2048,4096}]
+  patch_binary.py <main.patched.bin> --revert [--res4k] [--pools] [--shadow 1024]
 
 The file is nxnative's rewritten `main` (build 89048449...), which keeps data and these
-instructions at the offsets of the decompressed image. The patch holds offsets and 4-byte words
-only; no game code is stored here.
+instructions at the offsets of the decompressed image. The patch holds offsets and 4- or 8-byte
+words only; no game code is stored here.
 
 Idempotent and all-or-nothing: every site must hold either its stock word or one of the words this
 tool writes, or nothing is changed. Running the same command twice changes nothing the second time.
@@ -16,6 +16,10 @@ work folder first (docs/res4k.md) and start with `nxr.py start <run> --dm <clone
 
 Groups
   res4k   the game's own render size 1920x1080 → 3840x2160 (docs/res4k.md, run live by Track 1).
+  pools   the two fixed GPU memory pools, the main heap that holds them and its memory region,
+          enlarged so the 4K targets fit (docs/res4k.md). --res4k needs it to get past the title,
+          and it needs a host that offers the memory (DM_APP_POOL_MB=6144). The same rows are in
+          res4k_patches.tsv for core/patch_table.py; a test keeps the two in step.
   shadow  the square shadow-map target, 1024 → 2048 or 4096. Located and encoded offline; not yet
           run live (see playbooks/shadow_unlock.md for the checks it still needs).
 """
@@ -35,6 +39,14 @@ RES4K = {
     0x4c8978: ('swap chain init: mov x8,#0x78000000780 → #0xf0000000f00', 'e80f19b2', {'on': 'e80f18b2'}),
     0x4c897c: ('swap chain init: movk x8,#0x438,lsl #32 → #0x870', '0887c0f2', {'on': '080ec1f2'}),
 }
+# The four rows are linked: the pools are carved from the main heap, the heap from region 1.
+# Apply all or none. The last row is a 64-bit size in a data table.
+POOLS = {
+    0x4c880c: ('GPU pool A (render targets, buffers) 0x13600000 → 0x23600000 (+256 MB)', '086ca252', {'on': '086ca452'}),
+    0x4c882c: ('GPU pool B (textures, targets) 0x60800000 → 0xa0800000 (+1024 MB)', '0810ac52', {'on': '0810b452'}),
+    0x50d844: ('main heap that holds both pools 0x8c800000 → 0xdc800000 (+1280 MB)', '1590b152', {'on': '1590bb52'}),
+    0x1a38fb8: ('memory region 1 that holds the main heap (+1280 MB)', '0000e08c00000000', {'on': '0000e0dc00000000'}),
+}
 # Render target setup (0x4c92f0) builds a table of fixed square sizes for target rows 5..8:
 # 1024, 2048, 768, 32. Row 5 is the only source of 1024x1024 targets, and the frame's only
 # 1024x1024 targets are the shadow map's colour + depth pair. The word is
@@ -42,15 +54,20 @@ RES4K = {
 SHADOW = {
     0x4c931c: ('square target row 5 (shadow map) size', 'e80356b2', {'2048': 'e80355b2', '4096': 'e80354b2'}),
 }
-GROUPS = {'res4k': RES4K, 'shadow': SHADOW}
+GROUPS = {'res4k': RES4K, 'pools': POOLS, 'shadow': SHADOW}
 PROTECTED = ('/Applications/', '_build/')
+
+
+def word(data, off, stock):
+    """The file's bytes at a site, as hex; a site is as wide as its stock word (4 or 8 bytes)."""
+    return data[off:off + len(stock) // 2].hex()
 
 
 def state(data, table):
     """→ {offset: 'stock' | <choice> | None (unknown bytes)}"""
     out = {}
     for off, (_, stock, choices) in table.items():
-        w = data[off:off + 4].hex()
+        w = word(data, off, stock)
         out[off] = 'stock' if w == stock else next((c for c, v in choices.items() if v == w), None)
     return out
 
@@ -63,10 +80,10 @@ def plan(data, wanted):
         table = GROUPS[group]
         for off, st in state(data, table).items():
             what, stock, choices = table[off]
-            if st is None: problems.append(f'{off:#x} ({what}): unknown bytes {data[off:off + 4].hex()}, expected {stock}'); continue
+            if st is None: problems.append(f'{off:#x} ({what}): unknown bytes {word(data, off, stock)}, expected {stock}'); continue
             new = stock if choice == 'stock' else choices.get(choice)
             if new is None: problems.append(f'{off:#x}: no `{choice}` word in group {group}'); continue
-            if data[off:off + 4].hex() != new: writes.append((off, bytes.fromhex(new)))
+            if word(data, off, stock) != new: writes.append((off, bytes.fromhex(new)))
     return writes, problems
 
 
@@ -74,28 +91,29 @@ def describe(data):
     lines = []
     for group, table in GROUPS.items():
         for off, st in state(data, table).items():
-            lines.append(f'{group:7s} {off:#09x}  {data[off:off + 4].hex()}  {st or "UNKNOWN"}  {table[off][0]}')
+            lines.append(f'{group:7s} {off:#09x}  {word(data, off, table[off][1]):16s}  {st or "UNKNOWN"}  {table[off][0]}')
     return lines
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('path'); ap.add_argument('--status', action='store_true'); ap.add_argument('--revert', action='store_true')
-    ap.add_argument('--res4k', action='store_true'); ap.add_argument('--shadow', choices=['1024', '2048', '4096'])
+    ap.add_argument('--res4k', action='store_true'); ap.add_argument('--pools', action='store_true'); ap.add_argument('--shadow', choices=['1024', '2048', '4096'])
     a = ap.parse_args(argv)
     p = Path(a.path).expanduser().resolve()
     data = bytearray(p.read_bytes())
-    if a.status or not (a.res4k or a.shadow):
+    if a.status or not (a.res4k or a.pools or a.shadow):
         print('\n'.join(describe(data))); return 0
     if any(s in str(p) for s in PROTECTED):
         print(f'refusing to modify {p}: patch a work-folder clone of the dm folder, not the app or the build', file=sys.stderr); return 2
     wanted = {}
     if a.res4k: wanted['res4k'] = 'stock' if a.revert else 'on'
+    if a.pools: wanted['pools'] = 'stock' if a.revert else 'on'
     if a.shadow: wanted['shadow'] = 'stock' if a.revert or a.shadow == '1024' else a.shadow
     writes, problems = plan(data, wanted)
     if problems:
         print('nothing changed:\n  ' + '\n  '.join(problems), file=sys.stderr); return 1
-    for off, new in writes: data[off:off + 4] = new
+    for off, new in writes: data[off:off + len(new)] = new
     if writes: p.write_bytes(data)
     print(f'{len(writes)} word(s) written' if writes else 'already in that state, nothing written')
     print('\n'.join(describe(data)))

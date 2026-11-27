@@ -9,7 +9,8 @@ and sampler names), offsets and 4-byte words. No shader code, no game data. `sce
 | `classify_rules.json` | Ordered rules that turn KTGL technique names and feature lists into roles. |
 | `shader_roles.json` | Generated: all 1,372 shaders with role, sub-role, technique; the pass-dump cross-check; the traced G-buffer layout. Regenerate with `core/shader_classify/classify.py` (command in `playbooks/shader_classification.md`). |
 | `shader_patches.json` | Which `core/shader_patcher` patcher goes on which role, hooked by sampler name. Each entry carries its own `status`. |
-| `patch_binary.py` | Idempotent patcher for a work-folder clone of `main.patched.bin`: `--res4k` (docs/res4k.md, byte-identical to the live-tested `dm-4k` binary) and `--shadow 2048|4096` (located offline, not run live). |
+| `patch_binary.py` | Idempotent patcher for a work-folder clone of `main.patched.bin`: `--res4k` and `--pools` (docs/res4k.md; together they give the live-tested `dm-4k-pool` binary) and `--shadow 2048|4096` (located offline, not run live). |
+| `res4k_patches.tsv` | The same `--res4k` + `--pools` rows as a table for the generic `core/patch_table.py`. A test keeps it equal to `patch_binary.py`. |
 
 ## How FE3H renders a frame (from the names and one pass dump)
 1. Shadow map: casters (`SM-*`) into a 1024x1024 depth target; `SDW` resolves it to a 960x540
