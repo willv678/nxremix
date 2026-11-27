@@ -1,0 +1,74 @@
+"""Resolution tiers and the memory each one needs.
+
+A game profile gives the stock sizes and one measured point above stock (for FE3H: the 3840x2160
+sizes Track 1 ran live). Render-target memory grows with the pixel count and everything else in the
+pools (models, textures, buffers) does not, so a tier between the two gets the same share of the
+measured growth as it has of the extra pixels, rounded up.
+"""
+from dataclasses import dataclass
+
+MB = 1 << 20
+NAMED = {'1080p': (1920, 1080), '1440p': (2560, 1440), '1800p': (3200, 1800), '2160p': (3840, 2160), '4k': (3840, 2160)}
+
+
+def parse_resolution(text: str) -> tuple[int, int]:
+    """'1440p', '4k' or '2560x1440' → (width, height)."""
+    t = text.strip().lower()
+    if t in NAMED: return NAMED[t]
+    try:
+        w, h = (int(v) for v in t.split('x'))
+    except ValueError:
+        raise ValueError(f'resolution `{text}`: use a tier ({", ".join(NAMED)}) or WIDTHxHEIGHT') from None
+    return w, h
+
+
+@dataclass(frozen=True)
+class MemoryModel:
+    """Stock sizes, and how far each pool was raised at the one resolution that was run live."""
+    base: tuple[int, int]            # the game's own docked size
+    ref: tuple[int, int]             # the measured resolution
+    stock: dict                      # name → bytes at `base`
+    ref_growth: dict                 # pool name → bytes added at `ref`
+    containers: dict                 # name → the pools it holds: it grows by their sum
+    step: int                        # round each pool's growth up to this
+    app_pool_stock_mb: int           # the host profile's application pool
+    app_pool_headroom_mb: int        # slack on top of the growth
+    app_pool_step_mb: int
+    app_pool_verified_mb: dict       # (w, h) → a DM_APP_POOL_MB value that was run live
+
+
+@dataclass(frozen=True)
+class MemoryPlan:
+    sizes: dict                      # name → bytes
+    growth_mb: int                   # total added to the outermost container
+    app_pool_mb: int | None          # DM_APP_POOL_MB to start with; None = leave the switch unset
+    app_pool_floor_mb: int | None    # stock pool + growth + headroom, rounded up
+    app_pool_verified: bool          # app_pool_mb is a value that was run live
+
+
+def validate(w: int, h: int, base: tuple[int, int]) -> None:
+    """16:9 only, at or above the stock size, with whole half and quarter targets."""
+    if w * 9 != h * 16: raise ValueError(f'{w}x{h} is not 16:9')
+    if w % 64 or h % 36: raise ValueError(f'{w}x{h}: width must be a multiple of 64 (height of 36) so half and quarter targets stay whole')
+    if w < base[0]: raise ValueError(f'{w}x{h} is below the stock {base[0]}x{base[1]}: the pools are not sized for less')
+    if w > 0xffff or h > 0xffff: raise ValueError(f'{w}x{h} does not fit the 16-bit immediates')
+
+
+def memory_plan(model: MemoryModel, w: int, h: int) -> MemoryPlan:
+    validate(w, h, model.base)
+    base_px, ref_px, px = model.base[0] * model.base[1], model.ref[0] * model.ref[1], w * h
+    sizes, growth = dict(model.stock), {}
+    for name, at_ref in model.ref_growth.items():
+        exact = -(-at_ref * (px - base_px) // (ref_px - base_px))      # ceiling of the pixel-proportional share
+        growth[name] = -(-exact // model.step) * model.step
+        sizes[name] = model.stock[name] + growth[name]
+    for name, held in model.containers.items():
+        sizes[name] = model.stock[name] + sum(growth[p] for p in held)
+    total_mb = -(-sum(growth.values()) // MB)
+    for name, size in sizes.items():
+        if size > 0xffff0000: raise ValueError(f'{w}x{h}: `{name}` would be {size:#x}, past the 32-bit size the game loads')
+    if (w, h) == model.base: return MemoryPlan(sizes, 0, None, None, True)
+    floor = model.app_pool_stock_mb + total_mb + model.app_pool_headroom_mb
+    floor = -(-floor // model.app_pool_step_mb) * model.app_pool_step_mb
+    verified = model.app_pool_verified_mb.get((w, h))
+    return MemoryPlan(sizes, total_mb, verified or floor, floor, verified is not None)
