@@ -229,6 +229,47 @@ class BuildAndPreview(unittest.TestCase):
             self.assertGreater(sheet.shape[1], 3 * 96)          # source + two variants
 
 
+class CacheBuilder(unittest.TestCase):
+    def test_hero_rule_builds_crafted_in_the_cache(self):
+        import build_pbr_cache
+        import classify_mlx
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            dump = td / 'dump'
+            dump.mkdir()
+            hs = []
+            for seed in (11, 12):
+                img = cobble(32, seed=seed)
+                hs.append(pixel_hash(img))
+                Image.fromarray(img, 'RGBA').save(dump / f'{hs[-1]}.png')
+            hero_h, plain_h = hs
+            rules = td / 'rules.yaml'
+            rules.write_text(classify_mlx.dump_rules({
+                hero_h: {'class': 'ENV_PBR', 'source': 'manual', 'hero': 'crafted', 'grain_dir': 'h', 'relief': 0.5},
+                plain_h: {'class': 'ENV_PBR', 'source': 'manual'}}, {}))
+            out = td / 'cache'
+            kw = dict(profile='rgba8', scale=2, upscaler='lanczos', pbr_mode='learned', depth_fn=stand_in_depth)
+            man = build_pbr_cache.build(dump, rules, out, **kw)
+            self.assertEqual(man['textures'][hero_h]['pbr'], 'hero-crafted+learned')
+            self.assertEqual(man['textures'][plain_h]['pbr'], 'learned')
+            self.assertTrue(man['textures'][hero_h]['height'])
+            for role in ('albedo', 'normal', 'rough'):
+                b = (out / f'{hero_h}_{role}.ktx2').read_bytes()
+                self.assertTrue(c_reader_accepts(b)[0], role)
+            k = ktx2.read_ktx2(out / f'{hero_h}_normal.ktx2')
+            self.assertEqual(k.kv['NXRemix.pbr'], 'hero-crafted+learned')
+            a = ktx2.decode_level(k)[..., 3].astype(np.float32) / 255
+            # relief 0.5 is applied once: stored heights stay in the upper half of 0..0.97
+            self.assertGreater(float(a.min()), 0.45)
+            self.assertLess(float(a.max()), 0.99)
+            # Incremental: a second build is a no-op; changing a hero key rebuilds that texture only.
+            man = build_pbr_cache.build(dump, rules, out, **kw)
+            self.assertEqual(man['counts']['built'], 0)
+            rules.write_text(rules.read_text().replace('grain_dir: h', 'grain_dir: v'))
+            man = build_pbr_cache.build(dump, rules, out, **kw)
+            self.assertEqual(man['counts']['built'], 1)
+
+
 class LitPreview(unittest.TestCase):
     def bump(self, n=64):
         yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)

@@ -202,45 +202,13 @@ def blur_axis(x: np.ndarray, sigma: float, axis: int) -> np.ndarray:
 
 
 def remove_poly(d: np.ndarray, degree: int = 3) -> np.ndarray:
-    """Subtract the least-squares 2D polynomial of the given degree. A depth model shown a flat
-    texture imagines a bowl or a tilt over the whole view; a plane alone leaves the bowl, which the
-    periodic step then turns into a ridge along the tile border (a visible seam)."""
-    h, w = d.shape
-    yy, xx = np.mgrid[0:h, 0:w]
-    x = (xx.ravel() / w - 0.5) * 2
-    y = (yy.ravel() / h - 0.5) * 2
-    cols = [x ** i * y ** j for i in range(degree + 1) for j in range(degree + 1 - i)]
-    A = np.stack(cols, 1)
-    step = max(1, (h * w) // 65536)               # fit on a subsample; the fit is smooth anyway
-    coef, *_ = np.linalg.lstsq(A[::step], d.ravel()[::step].astype(np.float64), rcond=None)
-    return (d - (A @ coef).reshape(h, w)).astype(np.float32)
+    return pbr_learned.remove_poly(d, degree)
 
 
 def learned_band(rgb: np.ndarray, depth_fn, model_px: int = 518, sigma_frac: float = 1 / 8) -> np.ndarray:
-    """Unit-spread periodic height from a depth model. A model shown a flat texture imagines a bowl
-    or a tilt centred on its view, so one pass gives a ridge or blobs tied to the tile. Here it sees
-    the texture wrap-padded four times, shifted by half a tile in x, y and both; each pass loses a
-    cubic and is used only around its own centre (sin^2 / cos^2 weights per axis, which sum to 1,
-    so the blend is seamless). The low frequencies are then removed."""
-    h, w = rgb.shape[:2]
-    p = max(4, min(h, w) // 4)
-    ax = np.sin(np.pi * (np.arange(w) + 0.5) / w) ** 2
-    ay = np.sin(np.pi * (np.arange(h) + 0.5) / h) ** 2
-    out = np.zeros((h, w), np.float32)
-    from PIL import Image
-    for sy in (0, h // 2):
-        for sx in (0, w // 2):
-            src = np.pad(np.roll(rgb, (sy, sx), (0, 1)), ((p, p), (p, p), (0, 0)), mode='wrap')
-            ph, pw = src.shape[:2]
-            sc = model_px / max(ph, pw)
-            feed = pbr_learned.rgb_resize(src, max(14, round(pw * sc)), max(14, round(ph * sc)))
-            d = np.asarray(depth_fn(feed), np.float32)
-            d = np.asarray(Image.fromarray(d).resize((pw, ph), Image.BICUBIC), np.float32)[p:p + h, p:p + w]
-            d = unit(remove_poly(d))
-            wgt = (ay[:, None] * ax[None, :]).astype(np.float32)   # this pass's centre is the view's centre
-            out += np.roll(wgt * d, (-sy, -sx), (0, 1))
-    out = out - gaussian_wrap(out, max(2.0, sigma_frac * min(h, w)))
-    return unit(out)
+    """Unit-spread periodic height from a depth model (pbr_learned.learned_height: four
+    half-tile-shifted passes, no border ridge)."""
+    return pbr_learned.learned_height(rgb, depth_fn, True, sigma_frac, model_px)
 
 
 def crafted_height(albedo_srgb: np.ndarray, px: float, depth_fn=None, depth_fn_hi=None,

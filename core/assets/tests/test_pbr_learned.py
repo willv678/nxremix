@@ -49,6 +49,20 @@ def test_learned_height_shape_tiling_and_tilt_removed():
     assert np.abs(hgt[:, 0] - hgt[:, -1]).mean() < 2.5 * inner
 
 
+def test_learned_height_has_no_border_ridge():
+    """A model that imagines a bowl over whatever it sees must not leave a ridge at the tile edge."""
+    def bowl(rgb):
+        h, w = rgb.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        return (rgb.mean(-1) * 0.2 + ((xx / w - 0.5) ** 2 + (yy / h - 0.5) ** 2) * 4).astype(np.float32)
+    alb = to_f32(cobble(96, seed=2))[..., :3]
+    hgt = pbr_learned.learned_height(alb, bowl)
+    border = np.concatenate([hgt[:3].ravel(), hgt[-3:].ravel(), hgt[:, :3].ravel(), hgt[:, -3:].ravel()])
+    assert abs(float(border.mean())) < 0.35          # was 1.86 with the single-pass version
+    inner = np.abs(np.diff(hgt, axis=1)).mean()
+    assert np.abs(hgt[:, 0] - hgt[:, -1]).mean() < 2.5 * inner
+
+
 def test_learned_synthesize_outputs():
     alb = to_f32(cobble(64))
     n, r = pbr_learned.synthesize(alb, bumps_depth, px_scale=1)

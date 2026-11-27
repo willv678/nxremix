@@ -37,7 +37,9 @@ Incremental: a texture is rebuilt only when its source PNG, its rule, or the bui
 (or with --force). Files are written atomically. The out dir must be outside this repo.
 
 Rules may set per-texture keys next to class/source: `skip: true`, `force: true`, `scale: N`,
-`normal_strength: F`, `rough_base: F`, `height: false`, `relief: F` (scales the stored height range
+`normal_strength: F`, `rough_base: F`, `height: false`, `hero: crafted` (build this ENV_PBR texture
+through hero.py's crafted pipeline, honouring its keys chroma, micro, ao, rough_lo, rough_hi,
+height_hp, grain_dir, grain_len, normal_strength, relief), `relief: F` (scales the stored height range
 towards flat: 0.3 gives a third of the parallax depth; 1 = as built).
 """
 from __future__ import annotations
@@ -57,7 +59,7 @@ from common import (CLASS_ROLES, CLASSES, atomic_write, data_format_name, guard_
                     list_dumps, load_rgba, log, read_dump_manifest, to_f32)
 from upscale import Upscaler  # noqa: E402
 
-BUILD_VERSION = 3   # 3: height in the normal map's alpha
+BUILD_VERSION = 4   # 3: height in the normal map's alpha; 4: learned height without the tile-border ridge, hero: crafted
 MANIFEST = 'cache_manifest.json'
 PBR_MODES = ('sobel', 'learned')
 
@@ -117,6 +119,16 @@ class PbrSynth:
         has = bool(height) and float(h.max()) < pbr.HEIGHT_FLAT
         return pbr.with_height(n, h if has else None), r, how, has
 
+    def hero_crafted(self, h, src, albedo, scale, rule):
+        """hero.py's crafted maps for a rule with `hero: crafted`. Uses the depth model whatever the
+        pbr mode (the rule asks for it), falling back to luminance height if it cannot load.
+        -> (albedo HxWx4, normal HxWx4 with height, roughness HxW, how)"""
+        import hero
+        fn = self._depth()
+        fn_hi = hero.DepthNative(fn) if fn is not None and hasattr(fn, 'processor') else None
+        a, n, r, info = hero.make_crafted(src, albedo, scale, rule, fn, fn_hi, seed=int(h[:8], 16))
+        return a, n, r, 'hero-crafted' + ('+learned' if info['learned'] else '')
+
 
 def build(dump_dir: Path, rules_path: Path, out_dir: Path, profile: str = 'astc', scale: int = 4,
           max_size: int = 4096, upscaler: str = 'auto', device: str = 'auto', download: bool = False,
@@ -173,17 +185,28 @@ def build(dump_dir: Path, rules_path: Path, out_dir: Path, profile: str = 'astc'
         s = pick_scale(sw, sh, int(rule.get('scale', scale)), max_size)
         albedo = up.run(cls, src, s)
         kv = {'NXRemix.source': h, 'NXRemix.class': cls}
-        ktx2.pack_texture(out_dir / files[0], albedo, 'albedo', profile, astc_block, quality, threads,
-                          {**kv, 'NXRemix.role': 'albedo'}, srgb=srgb)
         how_pbr, has_height = '', False
-        if cls == 'ENV_PBR':
+        want_height = height and rule.get('height', True) is not False
+        if cls == 'ENV_PBR' and rule.get('hero') == 'crafted':
+            # hero.py's crafted pipeline: it reworks the albedo too (colour speckle, AO, grain), and
+            # applies the rule's relief itself.
+            albedo, normal, rough, how_pbr = synth.hero_crafted(h, src, albedo, s, rule)
+            has_height = want_height and float(normal[..., 3].max()) < pbr.HEIGHT_FLAT
+            if not has_height:
+                normal[..., 3] = pbr.HEIGHT_FLAT
+        elif cls == 'ENV_PBR':
+            if rule.get('hero') not in (None, 'crafted'):
+                log(f'{h}: unknown hero {rule.get("hero")!r} (only crafted is built here); default path')
             normal, rough, how_pbr, has_height = synth(
                 albedo, float(rule.get('normal_strength', 2.0)), float(s), float(rule.get('rough_base', 0.78)),
-                height and rule.get('height', True) is not False)
+                want_height)
             if has_height and (relief := float(rule.get('relief', 1.0))) != 1.0:
                 # parallax depth is one number for the whole shader; a shallower stored range is the per-texture lever
                 normal[..., 3] = 1.0 - max(relief, 0.0) * (1.0 - normal[..., 3])
                 normal[..., 3] = normal[..., 3].clip(0.0, pbr.HEIGHT_MAX)
+        ktx2.pack_texture(out_dir / files[0], albedo, 'albedo', profile, astc_block, quality, threads,
+                          {**kv, 'NXRemix.role': 'albedo'}, srgb=srgb)
+        if cls == 'ENV_PBR':
             ktx2.pack_texture(out_dir / files[1], normal, 'normal', profile, astc_block, quality, threads,
                               {**kv, 'NXRemix.role': 'normal', 'NXRemix.normal': 'tangent,opengl+y',
                                'NXRemix.pbr': how_pbr, 'NXRemix.height': 'alpha' if has_height else 'none'})

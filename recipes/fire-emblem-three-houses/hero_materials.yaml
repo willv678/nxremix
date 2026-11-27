@@ -1,6 +1,9 @@
 # Hero PBR sets for FE3H's dominant Monastery surfaces (core/assets/hero.py).
 # Hashes, settings and CC0 source names only: no pixels. The CC0 maps are downloaded by
 # `hero.py fetch` into the game's work folder (<work>/cc0/), never into this repo.
+# The crafted settings that ship are in texture_rules.yaml (`hero: crafted` entries), which
+# build_pbr_cache.py reads; the hero entries below are for hero.py's candidate builds and the
+# cc0 source record.
 version: 1
 
 cc0:

@@ -154,7 +154,9 @@ running game never reads half a file.
 For the few surfaces that dominate a scene, `hero.py` builds candidate PBR sets beside the cache,
 one override folder per variant (`<out>/crafted/`, `<out>/cc0/`), same file contract and sizes as
 `build_pbr_cache.py`, plus `hero_manifest.json` (settings, seam ratios, CC0 source and licence).
-Merge chosen files into a copy of the cache to A/B them live.
+Merge chosen files into a copy of the cache to A/B them live. To ship crafted, give the texture's
+rule `hero: crafted` (plus any crafted keys) in texture_rules.yaml: `build_pbr_cache.py` then builds
+it through the same pipeline in a normal incremental build.
 
 ```sh
 R=recipes/fire-emblem-three-houses
@@ -167,9 +169,9 @@ $PY core/assets/hero.py preview $W/texdump_scene $W/pbr-hero $W/report/hero --ca
 - `crafted`: the game's own texture. ESRGAN albedo locked to the source, colour speckle smoothed
   (luminance kept), light AO bake, optional luminance-only micro grain. Height from Depth Anything at
   518 and about 1036 px, each run four times on half-tile-shifted wrap-padded copies blended with
-  sin^2/cos^2 weights (the model's view-centred bowl otherwise becomes a ridge along the tile
-  border: the current `pbr_learned.learned_height` has it, measured height alpha about 0.8 at the
-  border against 0.34 mean on the cobbles), plus luminance detail and a fine band, with relief
+  sin^2/cos^2 weights (now in `pbr_learned.learned_height`, shared by every learned texture: the
+  model's view-centred bowl used to become a ridge along the tile border, height alpha about 0.8 at
+  the border against 0.34 mean on the cobbles), plus luminance detail and a fine band, with relief
   broader than 16 source texels removed. Wood can smear fine relief along the grain (`grain_dir`).
   Roughness: tops smooth, crevices and grime rough, stretched to `[rough_lo, rough_hi]`.
 - `cc0`: a CC0 material (Poly Haven) tiled `cc0_repeat` times, histogram-matched to the game
