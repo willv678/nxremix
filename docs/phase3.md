@@ -395,3 +395,4 @@ the standard `--strict-ui --ui-tol 0` gate passes on all three scenes: **0 of 36
 changed, max diff 0** (`report/final/ui_*_recipe_tol0.{png,json}`). The Marketplace pair uses the
 controlled baseline (stock shaders, same host switches), for the NPC map marker that the host
 switches move with any shaders.
+At the 1440p tier (Stable): the same strict gate, 0 of 165,592 HUD pixels changed (`report/final/ui_stable_1440_tol0`).

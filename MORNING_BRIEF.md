@@ -61,7 +61,8 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
   corrected to its stated contract (opaque cores only): they had included the round minimap's
   see-through corners and anti-aliased ring, checked against stock frames of all eight scenes. The
   Marketplace pair uses stock shaders with the same host switches, because those switches move one
-  NPC map marker 2 px whatever the shaders.
+  NPC map marker 2 px whatever the shaders. At the 1440p tier (Stable, stock shaders against
+  `phase3_1440p`): also 0 of 165,592 HUD pixels changed (`report/final/ui_stable_1440_tol0.png`).
 - Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
   clipped); Marketplace p50 123 → 113.
 - Final re-verification at 08:40 (`runs/w28_cli1440`, `runs/w29_cli4k`): 1440p Marketplace 2560x1440,
