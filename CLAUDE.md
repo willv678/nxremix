@@ -22,6 +22,9 @@ uncommitted, not pushed): same-run before/after. Open: Phase 1 direction (Will).
 - `tools/psrebuild.py`: one pixel shader's `_b`/`_bx`/`_bf` libraries from MSL, through
   nxnative's own build modules; `--stock` checks byte identity.
 - `tools/patch_msl.py`: applies a recipe's grade snippet to a shader's MSL.
+- `core/critic/`: offline admission gate for a stock vs candidate frame pair. `compare.py`
+  (deterministic metrics, strict UI gate, comparison sheet), `rubric_mlx.py` (optional local
+  VLM score, never downloads weights). See `core/critic/README.md`.
 - Image work uses the work folder's venv (`<work>/venv`, Pillow + numpy); run it with `-I`.
 
 ## Layout

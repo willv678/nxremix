@@ -1,0 +1,13 @@
+# FE3H art-direction rubric for core/critic/rubric_mlx.py.
+# "-" lines are scored 0-10. Other lines are context. "#" lines are ignored.
+
+The frames are from Fire Emblem: Three Houses, a cel-shaded anime-style game set in a stone
+monastery. The stock frame has a known milky gray haze from a flat tonemap. The candidate is a
+remaster: it should remove the haze and add depth while staying clearly the same art style.
+
+- Character faces, eyes and hair keep their exact anime likeness and clean line art; skin is not glowing, gray or blotchy.
+- The milky gray haze is reduced: blacks are deeper and the image has more depth, yet shadow detail in stone, cloth and hair is still readable.
+- Warm daylight and the muted monastery palette are preserved: no neon, no heavy orange or teal cast, no oversaturated banners.
+- Highlights on skin, metal and windows are richer without large flat white areas.
+- Dialogue boxes, names, portraits, gauges and button hints are unchanged and fully legible.
+- No glitches: no black or magenta patches, missing objects, broken or flickering shadows, banding in the sky, or halos around characters.
