@@ -298,3 +298,8 @@ show, no streaks, no banding, no spikes through the Academy paving. Greenhouse a
 with grass on (`runs/w19_grass_*`): clean. Cost on the lawn at 4K: 43.8 → 48.2 ms GPU median.
 Shipped as a toggle, not in the default preset (cost, and three scenes checked):
 `apply --shaders phase3g` then `run --grass`.
+
+Known artifact after round 2 (`runs/w20_lawn_on_1/shots/walk_00.png`): a row of black blades along
+the paving edge by the Officers Academy doorway, where the lawn mesh buried under the floor meets a
+step edge. Its baked light is black, so its blades are. Being fixed (round 3: no blades where the
+root's baked light is black).

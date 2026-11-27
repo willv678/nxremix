@@ -151,7 +151,11 @@ def main():
     if a.walk:
         # free movement after the last destination (wall-clock holds), a screenshot after each step
         for i, k in enumerate(filter(None, a.walk.split(','))):
-            press(k, wait=float(k.partition('~')[2] or 0.3) + 1.5); look(f'walk_{i:02d}')
+            hold = k.partition('~')[2] or '0.3'
+            if hold.startswith('f'):                 # frame-counted hold (needs ~f presses): the same walk in every run
+                fpress([(k.partition('~')[0], 30)], hold=int(hold[1:])); look(f'walk_{i:02d}')
+            else:
+                press(k, wait=float(hold) + 1.5); look(f'walk_{i:02d}')
         if a.burst:
             n, step = (int(x) for x in a.burst.split(','))
             press(*(['mark'] + [l for i in range(n) for l in (f'shotf {d}/shots/walk_b{i:02d}.png', f'waitframes {step}')]), wait=0.05)
