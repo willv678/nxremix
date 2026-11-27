@@ -107,6 +107,62 @@
    },
    "needs_host": "nxnative hooks host started with DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2 / {hash}_rough.ktx2). On a host started with none of the hook switches slots 2 and 3 do not exist: do not load this patch there.",
    "status": "compiles offline. gloss_channel x is verified from the reading side: the world deferred lighting shader uses G-buffer target 1 z (fed by sSpMap.x) as gloss (specular exponent exp2(10 * z + c), reflection mip falling as z rises), so the module's default gloss = 1 - roughness is right. sSpMap.y (target 0 alpha) is metalness and is left alone. Parallax: pom_scale is the relief depth in units of the texture's width (0 switches it off), pom_steps the most layers a ray takes (at a grazing view; half of it facing the surface). 96 of the 119 shaders get it; 19 have no sStage0 sample and 4 take their albedo uv from a texture (the game's own parallax). All 119 compile. Run live at 4K on the Stable (docs/phase2.md): the defaults (pom_scale 0.035, normal strength 1.0) turned the dirt ground into coarse woolly relief, so pom_scale is 0.015 and NXR_ENV_NORMAL_STRENGTH 0.5"
+  },
+  {
+   "id": "bloom_warm",
+   "patcher": "bloom_warm",
+   "what": "The composite's bloom sample gets a wider two-ring halo and a gentle warm tint (core/shaders/bloom_warm.metal). The game's own bloom strength (c3[7].x) still multiplies it, so scenes where the game has no bloom stay as they were. Pre-UI: the composite runs before every UI pass.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplBloom"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "bloom": "smplBloom"
+   },
+   "defines": {
+    "NXR_BLOOM_GAIN": "1.10",
+    "NXR_BLOOM_WIDE": "0.45",
+    "NXR_BLOOM_RADIUS": "5.0"
+   },
+   "status": "compiles offline; first live test in docs/phase3.md"
+  },
+  {
+   "id": "env_pbr_grass",
+   "patcher": "env_pbr",
+   "what": "env_pbr plus the fragment side of nxnative DM_SHELL_GRASS (core/shaders/shell_grass.metal): grass draws the host repeats as shells become blades of grass; every other draw computes what env_pbr does. Use instead of env_pbr, never with it.",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "gbuffer",
+    "stage": "ps",
+    "has_samplers_any": [
+     "sNMap",
+     "sSpMap"
+    ]
+   },
+   "members": {
+    "normal": "sNMap",
+    "spec": "sSpMap",
+    "albedo": "sStage0"
+   },
+   "params": {
+    "gloss_channel": "x",
+    "normal_slot": 2,
+    "rough_slot": 3,
+    "pom_scale": 0.015,
+    "pom_steps": 16,
+    "grass": true
+   },
+   "defines": {
+    "NXR_ENV_NORMAL_STRENGTH": "0.7"
+   },
+   "needs_host": "nxnative branch nxremix-overnight (or nxremix-grass) host with a hook switch: it binds the grass constants at fragment buffer 27 for every draw. On any other host buffer 27 is unbound: do not load this patch there.",
+   "status": "compiles offline; live test in docs/phase3.md"
   }
  ]
 }

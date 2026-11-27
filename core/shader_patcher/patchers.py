@@ -136,7 +136,7 @@ def _resample(s):
 
 
 def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal_slot=2, rough_slot=3,
-            pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, **_):
+            pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, grass=False, grass_buffer=27, **_):
     """normal / spec / albedo: argument-buffer members of the game's normal map, specular map and albedo (any may be absent).
 
     pom_scale > 0 adds parallax occlusion mapping (the height is the replacement normal map's alpha): the ray is
@@ -168,6 +168,17 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
     if at_albedo:
         top.append(f'    float2 {AUV} = {uv};')
         top.append(f'    float2 {AGX} = dfdx({AUV}), {AGY} = dfdy({AUV});')
+    # Shell grass (nxnative DM_SHELL_GRASS): the host repeats a grass draw as shells moved up the screen; this call turns each
+    # shell fragment into a blade or discards it, and darkens the ground under the blades. Mode 0 (every other draw) returns 1.
+    # Buffer 27 exists only on a host with the grass hook: use these shaders only there.
+    if grass and at_albedo:
+        if not msl.has_fragcoord:
+            msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
+        msl.add_entry_param('constant nxr_grass_params& nxr_grass_c', f'[[buffer({int(grass_buffer)})]]')
+        atex = msl.texture(albedo)[0]
+        top.append(f'    bool nxr_kill; float nxr_g = nxr_grass(nxr_grass_c, {AUV}, float({atex}.get_width()) / float(max({atex}.get_height(), 1u)), gl_FragCoord, nxr_kill);')
+        top.append('    if (nxr_kill) discard_fragment();')
+        report['grass'] = True
     if pom_on:
         others = [s for m in (normal, spec) if tex2d(m) for s in msl.samples(m)]
         if not base: report['pom_off'] = 'no albedo sample'
@@ -190,6 +201,11 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
     if at_albedo:
         top.append(f'    float2 {AUVP} = ' + (f'nxr_pom_shift({AUV}, {AGX}, {AGY}, {POM});' if report.get('pom') else f'{AUV};'))
     if top: msl.insert_after(msl.body_first, top)
+    if report.get('grass'):
+        msl.add_module('shell_grass', module_text('shell_grass.metal', {}))
+        for s in base:
+            if (rgb := comps(s.type, s.swizzle, s.var, 'xyz')):
+                msl.insert_after(s.line, [f'{s.ind}{rgb} = {rgb} * nxr_g;'])
     msl.add_module('env_pbr_sample', module_text('env_pbr_sample.metal', defines))
     if nh: msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
     if gh: msl.add_entry_param('texture2d<float> nxr_rough', f'[[texture({rough_slot})]]')
@@ -205,7 +221,23 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
     return report
 
 
-PATCHERS = {'filmic_to_agx': filmic_to_agx, 'scene_ao': scene_ao, 'char_npr': char_npr, 'env_pbr': env_pbr}
+# ---- bloom ----------------------------------------------------------------------------------
+def bloom_warm(msl, bloom=None, defines=None, **_):
+    """bloom: argument-buffer member of the composite's bloom texture. Every rgb sample of it is replaced by
+    nxr_bloom_warm(sample, texture, sampler, uv) (core/shaders/bloom_warm.metal)."""
+    if not bloom or bloom not in msl.members or msl.members[bloom][0] != 'texture2d<float>':
+        raise PatchError('no bloom texture')
+    hooks = [(s, comps(s.type, s.swizzle, s.var, 'xyz')) for s in msl.samples(bloom)]
+    hooks = [(s, c) for s, c in hooks if c]
+    if not hooks: raise PatchError(f'no rgb sample of the bloom texture `{bloom}`')
+    tex, smp, _ = msl.texture(bloom)
+    msl.add_module('bloom_warm', module_text('bloom_warm.metal', dict(defines or {})))
+    for s, c in hooks:
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_bloom_warm({c}, {tex}, {smp}, {s.coord});'])
+    return {'bloom_hooks': len(hooks)}
+
+
+PATCHERS = {'filmic_to_agx': filmic_to_agx, 'scene_ao': scene_ao, 'char_npr': char_npr, 'env_pbr': env_pbr, 'bloom_warm': bloom_warm}
 
 
 def apply(text, patch_id, patcher, **params):

@@ -15,16 +15,45 @@
   "module": "patch_binary.py",
   "group": "shadow",
   "stock": 1024,
-  "sizes": [1024, 2048, 4096]
+  "sizes": [
+   1024,
+   2048,
+   4096
+  ]
  },
  "shaders": {
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
   "sets": {
    "stock": [],
-   "agx": ["agx_hdr"],
-   "phase1": ["agx_hdr", "gtao", "char_npr"],
-   "phase2": ["agx_hdr", "gtao", "char_npr", "env_pbr"]
+   "agx": [
+    "agx_hdr"
+   ],
+   "phase1": [
+    "agx_hdr",
+    "gtao",
+    "char_npr"
+   ],
+   "phase2": [
+    "agx_hdr",
+    "gtao",
+    "char_npr",
+    "env_pbr"
+   ],
+   "phase3": [
+    "agx_hdr",
+    "gtao",
+    "char_npr",
+    "env_pbr",
+    "bloom_warm"
+   ],
+   "phase3g": [
+    "agx_hdr",
+    "gtao",
+    "char_npr",
+    "env_pbr_grass",
+    "bloom_warm"
+   ]
   }
  },
  "env": {

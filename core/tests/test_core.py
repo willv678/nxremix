@@ -152,6 +152,11 @@ class Patchers(unittest.TestCase):
         text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **{**self.POM, 'pom_scale': 0})
         self.assertEqual((rep['pom'], rep['pom_samples']), (False, 0)); self.assertIn('#define NXR_POM_SCALE 0.0\n', text)
         self.assertEqual(self.body_of(text), self.body_of(patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **plain_kw, albedo='fp_t_tcb_8')[0]))
+        # shell grass: the call before the parallax march, the albedo darkened or kept by its factor, constants at buffer 27
+        g, grep_ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **self.POM, grass=True)
+        self.assertTrue(grep_['grass']); self.assertLess(g.index('float nxr_g = nxr_grass('), g.index(' = nxr_env_pom('))
+        self.assertIn('    if (nxr_kill) discard_fragment();\n', g); self.assertIn('_60.xyz = _60.xyz * nxr_g;', g)
+        self.assertIn('constant nxr_grass_params& nxr_grass_c [[buffer(27)]]', g)
         # without parallax the replacement maps are still read at the albedo's uv, not the normal map's own
         self.assertIn('    float2 nxr_auvp = nxr_auv;\n', text)
         self.assertIn('_88.xy = nxr_env_normal_at(_88.xy, nxr_normal, nxr_auvp, nxr_agx, nxr_agy, dfdx(', text)
@@ -586,7 +591,8 @@ class Fe3hOffline(unittest.TestCase):
         os.environ.setdefault('DM_GAME', TITLE)
         cls.roles = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_roles.json').read_text())
         cls.patches = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())
-        cls.report, cls.texts = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, cls.patches)
+        cls.report, cls.texts = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, cls.patches,
+                                              only=[p['id'] for p in cls.patches['patches'] if p['id'] != 'env_pbr_grass'])   # an alternative to env_pbr, never with it
 
     def test_reflection_matches_the_pass_dump_facts(self):
         """Phase 0 found by pass dump that the composite samples the HDR scene in slot 2, adapted luminance in 3, bloom in 4."""
@@ -605,10 +611,12 @@ class Fe3hOffline(unittest.TestCase):
         # parallax: every world material that samples sStage0 with a uv taken straight from its inputs
         self.assertEqual((r['env_pbr']['patched'], r['env_pbr']['hooks']['pom']), (119, 96)); self.assertGreater(r['env_pbr']['hooks']['pom_samples'], 240)
         self.assertEqual(dict(r['env_pbr']['notes']), {'pom_off: no albedo sample': 19, 'pom_off: the albedo coordinate is not a plain function of the shader inputs': 4})
+        # bloom: the two composite permutations that have a bloom texture (the sepia one has none)
+        self.assertEqual(sorted(r['bloom_warm']['keys']), ['1abcf3e67b889673', 'd173c968bf96d599'])
         for rep in r.values(): self.assertEqual(sum(rep['skipped'].values()), 0, rep['skipped'])
 
     def test_roles_of_patched_shaders(self):
-        want = {'agx_hdr': 'POST_PRE_UI', 'gtao': 'POST_PRE_UI', 'char_npr': 'CHAR_CEL', 'env_pbr': 'ENV_WORLD'}
+        want = {'agx_hdr': 'POST_PRE_UI', 'gtao': 'POST_PRE_UI', 'char_npr': 'CHAR_CEL', 'env_pbr': 'ENV_WORLD', 'bloom_warm': 'POST_PRE_UI'}
         for pid, rep in self.report.items():
             for k in rep['keys']: self.assertEqual(self.roles['shaders'][k]['role'], want[pid])
 
