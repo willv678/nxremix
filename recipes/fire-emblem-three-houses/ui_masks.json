@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "game": "010055D009F78000",
+  "units": "norm",
+  "note": "UI boxes for core/critic/compare.py, as fractions of frame width and height so one set serves 1080p and 4K. Boxes are padded outward. A box marks screen area the UI draws on in that scene state; the strict UI gate expects those pixels to be byte-identical between stock and candidate. Coordinates only, no game pixels.",
+  "default_scene": "classroom_dialogue",
+  "scenes": {
+    "classroom_dialogue": {
+      "note": "Monastery classroom, instruction dialogue with the speaker portrait, EXP panel and mood gauge up. Estimated from the README classroom showcase frame (docs/showcase/compare-classroom.jpg, bottom wipe), not yet checked against a Track 1 capture.",
+      "verified": false,
+      "boxes": [
+        {"name": "mood_gauge", "x": 0.855, "y": 0.070, "w": 0.130, "h": 0.080},
+        {"name": "exp_panel", "x": 0.585, "y": 0.145, "w": 0.400, "h": 0.180},
+        {"name": "affinity_icon", "x": 0.058, "y": 0.535, "w": 0.075, "h": 0.125},
+        {"name": "dialogue_box", "x": 0.035, "y": 0.675, "w": 0.700, "h": 0.280},
+        {"name": "speaker_portrait", "x": 0.680, "y": 0.510, "w": 0.275, "h": 0.490},
+        {"name": "button_hints", "x": 0.720, "y": 0.940, "w": 0.275, "h": 0.060}
+      ],
+      "crops": []
+    },
+    "no_ui": {
+      "note": "A frame with the HUD hidden: everything is 3D region. Use for free-camera or cutscene captures.",
+      "verified": true,
+      "boxes": []
+    }
+  }
+}
