@@ -65,6 +65,10 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
   stock shaders too.
 - Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
   clipped); Marketplace p50 123 → 113.
+- Final re-verification at 08:40 (`runs/w28_cli1440`, `runs/w29_cli4k`): 1440p Marketplace 2560x1440,
+  pool 4096, 55.6 fps, 73 overrides bound; 4K Greenhouse 3840x2160, pool 6144, 25 fps, 71 bound; no new
+  red lines, clean stops. All suites green at the end: core and CLI 90, res_scaler 32, critic 42,
+  assets 134 (pytest), showcase 4; nxnative host tests (every counter 0 failed) and t_remix_grass 18/18.
 - Both presets verified live through `nxremix.py run` itself: 1440p (2560x1440, 56 fps) and 4K
   (3840x2160, 29 fps on the Stable), 90 of 191 overrides bound, clean stop, no host left behind.
 - No crash in any of about 45 live runs; the same four stock "reflection conversion" red lines as
