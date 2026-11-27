@@ -38,7 +38,8 @@ The recipe (YAML) holds hashes, settings and CC0 source names/URLs/licences only
   hero:
     "010d82eaf8758958": {name: dirt ground, micro: 1.0, cc0: polyhaven/dirt}
 
-Per-hash keys: name, chroma (crafted: colour smoothing radius in source texels, 0 = off), micro (0..1+, grain amount), ao (bake strength), rough_lo, rough_hi,
+Per-hash keys: name, chroma (crafted: colour smoothing radius in source texels, 0 = off), chroma_src (default true: colour taken
+from the source texture, luminance from the upscale), micro (0..1+, grain amount), ao (bake strength), rough_lo, rough_hi,
 grain_dir (crafted, wood: h or v, smear fine relief along the grain by grain_len source texels),
 height_hp (crafted: drop relief broader than this many source texels, default 16), normal_strength,
 relief (as in texture_rules), cc0, cc0_repeat (override the estimate), cc0_rotate
@@ -188,6 +189,21 @@ def smooth_chroma(albedo_srgb: np.ndarray, sigma: float) -> np.ndarray:
     lum = luminance(rgb)[..., None]
     ratio = rgb / np.maximum(lum, 1e-3)
     ratio = np.stack([gaussian_wrap(ratio[..., c], sigma) for c in range(3)], -1)
+    return np.clip(ratio * lum, 0, 1).astype(np.float32)
+
+
+def source_chroma(albedo_srgb: np.ndarray, src_srgb: np.ndarray, sigma: float) -> np.ndarray:
+    """Luminance detail from the upscaled albedo, colour from the source texture itself (upsampled and
+    blurred by sigma pixels). The upscaler invents coloured speckle in dark joints, where a ratio to
+    luminance is unstable; the source has none, so its colour is the safe one to keep."""
+    from PIL import Image
+    h, w = albedo_srgb.shape[:2]
+    up = np.asarray(Image.fromarray((np.clip(src_srgb[..., :3], 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC),
+                    np.float32) / 255.0
+    up = np.stack([gaussian_wrap(up[..., c], sigma) for c in range(3)], -1)
+    lum_up = luminance(up)[..., None]
+    ratio = up / np.maximum(lum_up, 0.02)
+    lum = luminance(albedo_srgb[..., :3])[..., None]
     return np.clip(ratio * lum, 0, 1).astype(np.float32)
 
 
@@ -468,7 +484,9 @@ def make_crafted(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, dept
     px = float(s)
     rgb = albedo0[..., :3]
     chroma = float(entry.get('chroma', 1.0))
-    if chroma > 0:
+    if entry.get('chroma_src', True):
+        rgb = source_chroma(rgb, src, max(chroma, 0.5) * px)     # colour from the source: no invented speckle
+    elif chroma > 0:
         rgb = smooth_chroma(rgb, chroma * px)
     micro = float(entry.get('micro', 0.4))
     grain = None

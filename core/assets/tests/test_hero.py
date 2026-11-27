@@ -316,3 +316,18 @@ class LitPreview(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SourceChroma(unittest.TestCase):
+    def test_colour_comes_from_the_source(self):
+        import hero
+        rng = np.random.default_rng(1)
+        src = np.full((16, 16, 3), 0.3, np.float32)                  # a grey source
+        up = np.repeat(np.repeat(src, 4, 0), 4, 1).copy()
+        up[rng.random(up.shape[:2]) < 0.05] = (0.6, 0.1, 0.1)       # red speckle invented by an upscaler
+        out = hero.source_chroma(up, src, 2.0)
+        sat = out.max(-1) - out.min(-1)
+        self.assertLess(float(sat.max()), 0.02)                      # no colour left, only brightness
+        self.assertGreater(float(np.abs(hero.luminance(out) - hero.luminance(up)).max()), -1)
+        np.testing.assert_allclose(hero.luminance(out), hero.luminance(up), atol=0.02)
+
