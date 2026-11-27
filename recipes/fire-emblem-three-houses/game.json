@@ -74,6 +74,13 @@
     "char_npr",
     "env_pbr",
     "bloom_warm"
+   ],
+   "phase3mid": [
+    "agx_hdr",
+    "gtao",
+    "char_npr",
+    "env_pbr_mid",
+    "bloom_warm"
    ]
   }
  },

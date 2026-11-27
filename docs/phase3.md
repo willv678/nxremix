@@ -351,3 +351,8 @@ Results at `--ui-tol 0`: Stable PASS (0 of 405,107 HUD pixels), Marketplace PASS
 Greenhouse 1 pixel at 1 level, (3653,184) on the minimap ring's fringe: identical in all eight stock
 frames, so about 99.5% opaque, and the remaster's brighter sunlit lattice behind it moves it one
 rounding step. The HUD is drawn after every remaster pass and can only change through blending.
+
+`phase3mid` (12 parallax layers instead of 16, self-shadow kept), Marketplace at 4K: GPU 36.5 ms
+against 37.4. The layer count is not where the parallax cost is (the fixed per-pixel setup and the
+three re-taken samples are); not adopted. A real win needs fewer pixels marched (half resolution)
+or skipping the march where the relief is invisible.
