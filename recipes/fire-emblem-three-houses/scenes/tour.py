@@ -101,8 +101,17 @@ def main():
         if a.fpress:
             # frame-counted: each press is held a fixed number of frames and followed by a fixed number of frames,
             # so a slow run cannot drop or merge inputs
-            seq = [('R', 150)] + [(k, 75) for k in filter(None, keys.split(','))]
-            fpress(seq); look(f'{name}_map'); fpress([('A', 120), ('Left', 50), ('A', 30)])
+            prev, t2 = None, time.time()            # the field must be still (loaded, no fade) before the map key
+            while time.time() - t2 < 60:
+                th = nxr.thumb(look('pre_map'))
+                if prev is not None and sum(abs(x - y) for x, y in zip(th, prev)) / len(th) < 2: break
+                prev = th; time.sleep(1.0)
+            before = d / 'shots' / 'pre_map.png'
+            for _ in range(4):                      # the map key can be missed while the field is still settling: retry
+                fpress([('R', 150)])
+                if dist_to(before) > 35: break      # the map fills the screen; a character turning does not
+            else: sys.exit('the map never opened')
+            fpress([(k, 75) for k in filter(None, keys.split(','))]); look(f'{name}_map'); fpress([('A', 120), ('Left', 50), ('A', 30)])
         else:
             press('R~0.3', wait=3)
             for k in filter(None, keys.split(',')): press(f'{k}~0.2', wait=1.5)

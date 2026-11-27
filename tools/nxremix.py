@@ -284,7 +284,10 @@ class Game:
     # ---- run -------------------------------------------------------------------------------
     def run_dir(self, name) -> Path: return self.work / 'runs' / name
 
-    def run_plan(self, name='nxremix', extra_env=(), window=True, detclock=False, mute=False) -> dict:
+    def patch_by_id(self, pid) -> dict:
+        return next((p for p in self.patches['patches'] if p['id'] == pid), {})
+
+    def run_plan(self, name='nxremix', extra_env=(), window=True, detclock=False, mute=False, grass=False) -> dict:
         """→ {'cmd', 'cwd', 'env' (the DM_* variables set for the host), 'notes', 'problems'}. Reads only."""
         notes, problems = [], []
         st, b = self.state(), self.binary_state()
@@ -311,6 +314,13 @@ class Game:
         elif b['res']: notes.append('stock render size: DM_APP_POOL_MB not set')
         if cache['exists']: env['DM_TEX_OVERRIDE_DIR'] = cache['dir']
         else: notes.append(f'no texture cache in {cache["dir"]}: DM_TEX_OVERRIDE_DIR not set (replacement maps off, the game\'s own textures)')
+        if grass:
+            # experimental shell grass (docs/phase3.md): the host repeats grass draws as shells, the set's G-buffer shaders
+            # must carry the grass hook (a patch with params.grass), and the cache folder needs its grass.tsv
+            if not any(self.patch_by_id(i).get('params', {}).get('grass') for i in self.sets.get(shaders, [])):
+                problems.append(f'--experimental-grass: shader set `{shaders}` has no grass hook (apply --shaders phase3g)')
+            if not (Path(cache['dir']) / 'grass.tsv').is_file(): problems.append(f'--experimental-grass: no grass.tsv in {cache["dir"]}')
+            env['DM_SHELL_GRASS'] = '1'; notes.append('experimental shell grass on: known to draw a dark carpet on paving that blends a grass layer')
         if window: env.update(DM_WINDOW='1', DM_FOCUS_KEEP='1')
         if detclock: env.update(DM_DETCLOCK='16666667', DM_DETCLOCK_PACE='1')
         if mute: env['DM_AUDIO'] = '0'
@@ -411,7 +421,7 @@ def cmd_apply(g, a) -> int:
 
 
 def cmd_run(g, a) -> int:
-    kw = dict(extra_env=a.env, window=not a.headless, detclock=a.detclock, mute=a.mute)
+    kw = dict(extra_env=a.env, window=not a.headless, detclock=a.detclock, mute=a.mute, grass=a.experimental_grass)
     plan = g.run_plan(a.name, **kw)
     if a.dry_run:
         print_plan(plan); return 1 if plan['problems'] else 0
@@ -478,6 +488,7 @@ def main(argv=None) -> int:
     s.add_argument('--dry-run', action='store_true'); s.add_argument('--name', default='nxremix'); s.add_argument('--env', action='append', default=[])
     s.add_argument('--new-save', action='store_true', help='start with an empty save instead of a copy of the seed save')
     s.add_argument('--headless', action='store_true'); s.add_argument('--detclock', action='store_true'); s.add_argument('--mute', action='store_true')
+    s.add_argument('--experimental-grass', action='store_true', help='shell grass (DM_SHELL_GRASS=1); needs shader set phase3g. Not in the default preset: see docs/phase3.md')
     s = sub('status', cmd_status); s.add_argument('--json', action='store_true')
     s = sub('revert', cmd_revert)
     s.add_argument('--binary', action='store_true'); s.add_argument('--shaders', action='store_true'); s.add_argument('--purge', action='store_true')
