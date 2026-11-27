@@ -12,7 +12,8 @@
 // Contract:
 // * Inject in the shader that resolves character lighting (deferred ramp pass, or a forward ramp
 //   material), where the scene depth is already bound. The shader must only run on character pixels.
-// * depth: reversed-Z (near = 1, sky = 0; define NXR_DEPTH_FORWARD_Z otherwise), read at integer
+// * depth: the game's own depth texture as that shader already binds it (not a reserved slot),
+//   reversed-Z (near = 1, sky = 0; define NXR_DEPTH_FORWARD_Z otherwise), read at integer
 //   pixels of the same size as the target.
 // * pixel: gl_FragCoord.xy.
 // * Colours are scene-linear HDR, before the tonemap.
@@ -126,7 +127,7 @@ static inline float nxr_npr_spec(texture2d<float> depth, float2 pixel)
 // spec_mask: 0..1 from the material (0 where the recipe has none).
 static inline float3 nxr_npr_finish(float3 lit, texture2d<float> depth, float2 pixel, float spec_mask)
 {
-    if (is_null_texture(depth)) return lit;
+    if (depth.get_width() <= 1) return lit;
     float3 c = lit;
     float base = 0.25 + nxr_npr_luma(max(lit, float3(0.0)));   // rim and spec follow scene exposure
     if (NXR_NPR_RIM_STRENGTH > 0.0)

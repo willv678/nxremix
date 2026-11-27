@@ -5,9 +5,9 @@ the engine's sampler names), and parameters. It raises `PatchError` when the sha
 and reports what it did. Applying the same patch twice is refused by its mark.
 
     filmic_to_agx   composite pass: the Hable curve's result is replaced by AgX of the same input
-    scene_ao        composite pass: the HDR scene sample is multiplied by GTAO from an exposed depth texture
+    scene_ao        composite pass: the HDR scene sample is multiplied by GTAO from the host's scene depth (texture slot 1)
     char_npr        character lighting: warm ramp, silhouette rim, metal specular
-    env_pbr         environment G-buffer materials: replacement normal / roughness maps when bound
+    env_pbr         environment G-buffer materials: replacement normal / roughness maps (texture slots 2 / 3) when bound
 """
 import re
 from pathlib import Path
@@ -76,17 +76,17 @@ def filmic_to_agx(msl, defines=None, **_):
 
 
 # ---- scene AO -------------------------------------------------------------------------------
-def scene_ao(msl, scene, depth_slot=30, defines=None, max_hooks=4, **_):
+def scene_ao(msl, scene, depth_slot=1, defines=None, max_hooks=4, **_):
     """scene: the argument-buffer member of the HDR scene colour texture."""
     hooks = [(s, comps(s.type, s.swizzle, s.var, 'xyz')) for s in msl.samples(scene)]
     hooks = [(s, c) for s, c in hooks if c and msl.members[scene][0] == 'texture2d<float>']
     if not hooks: raise PatchError(f'no rgb sample of the scene texture `{scene}`')
     if len(hooks) > max_hooks: raise PatchError(f'{len(hooks)} scene samples: more than {max_hooks} AO evaluations a pixel')
     msl.add_module('gtao', module_text('gtao.metal', defines))
-    msl.add_entry_param('texture2d<float> nxr_depth', f'[[texture({depth_slot})]]')
+    msl.add_entry_param('depth2d<float> nxr_scene_depth', f'[[texture({depth_slot})]]')
     msl.insert_after(msl.body_first, ['    float nxr_vis = -1.0;'])   # one AO evaluation a pixel, shared by every scene sample
     for s, c in hooks:
-        msl.insert_after(s.line, [f'{s.ind}nxr_vis = nxr_gtao_once(nxr_vis, nxr_depth, {s.coord});',
+        msl.insert_after(s.line, [f'{s.ind}nxr_vis = nxr_gtao_once(nxr_vis, nxr_scene_depth, {s.coord});',
                                   f'{s.ind}{c} = nxr_gtao_shade({c}, nxr_vis);'])
     return {'hooks': len(hooks)}
 
@@ -117,7 +117,7 @@ def char_npr(msl, ramp, depth=None, spec_mask=None, defines=None, **_):
 
 
 # ---- environment PBR ------------------------------------------------------------------------
-def env_pbr(msl, normal=None, spec=None, gloss_channel=None, normal_slot=29, rough_slot=28, defines=None, **_):
+def env_pbr(msl, normal=None, spec=None, gloss_channel=None, normal_slot=2, rough_slot=3, defines=None, **_):
     """normal / spec: argument-buffer members of the game's normal map and specular map (either may be absent)."""
     nh = [(s, comps(s.type, s.swizzle, s.var, 'xy')) for s in msl.samples(normal)] if normal and normal in msl.members else []
     nh = [(s, c) for s, c in nh if c and msl.members[normal][0] == 'texture2d<float>']
@@ -125,12 +125,12 @@ def env_pbr(msl, normal=None, spec=None, gloss_channel=None, normal_slot=29, rou
     gh = [(s, c) for s, c in gh if c and msl.members[spec][0] == 'texture2d<float>']
     if not nh and not gh: raise PatchError('no normal map or gloss sample to hook')
     msl.add_module('env_pbr_sample', module_text('env_pbr_sample.metal', defines))
-    if nh: msl.add_entry_param('texture2d<float> nxr_normal_map', f'[[texture({normal_slot})]]')
-    if gh: msl.add_entry_param('texture2d<float> nxr_rough_map', f'[[texture({rough_slot})]]')
+    if nh: msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
+    if gh: msl.add_entry_param('texture2d<float> nxr_rough', f'[[texture({rough_slot})]]')
     for s, c in nh:
-        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal({c}, nxr_normal_map, {s.sampler}, {s.coord});'])
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal({c}, nxr_normal, {s.coord});'])
     for s, c in gh:
-        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_gloss({c}, nxr_rough_map, {s.sampler}, {s.coord});'])
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_gloss({c}, nxr_rough, {s.coord});'])
     return {'normal_hooks': len(nh), 'gloss_hooks': len(gh)}
 
 

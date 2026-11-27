@@ -28,7 +28,7 @@ TITLE = '010055D009F78000'
 
 
 def load_patch_binary():
-    spec = importlib.util.spec_from_file_location('patch_binary', REPO / 'recipes/fe3h/patch_binary.py')
+    spec = importlib.util.spec_from_file_location('patch_binary', REPO / 'recipes/fire-emblem-three-houses/patch_binary.py')
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     return m
 
@@ -81,10 +81,10 @@ class Patchers(unittest.TestCase):
         with self.assertRaises(PatchError): patchers.apply(fixtures.env_gbuffer(), 'agx', 'filmic_to_agx')
 
     def test_scene_ao_threads_the_depth_texture(self):
-        text, rep = patchers.apply(fixtures.composite(), 'gtao', 'scene_ao', scene='fp_t_tcb_C', depth_slot=30)
+        text, rep = patchers.apply(fixtures.composite(), 'gtao', 'scene_ao', scene='fp_t_tcb_C')
         self.assertEqual(rep['hooks'], 1)
-        self.assertIn('texture2d<float> nxr_depth [[texture(30)]], constant dm_blend_state& dm_blend [[buffer(28)]]'.split(', constant')[0], text)
-        self.assertIn('dm_body_main0(in, spvDescriptorSet0, dm_blend, nxr_depth);', text)
+        self.assertIn(', depth2d<float> nxr_scene_depth [[texture(1)]])\n{', text)
+        self.assertIn('dm_body_main0(in, spvDescriptorSet0, dm_blend, nxr_scene_depth);', text)
         self.assertIn('_64.xyz = nxr_gtao_shade(_64.xyz, nxr_vis);', text)
         self.assertEqual(text.count('nxr_gtao_once('), 2)      # the module's definition + one hook
 
@@ -104,9 +104,9 @@ class Patchers(unittest.TestCase):
     def test_env_pbr(self):
         text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', normal='fp_t_tcb_C', spec='fp_t_tcb_A', gloss_channel='x')
         self.assertEqual(rep, {'normal_hooks': 1, 'gloss_hooks': 1})
-        self.assertIn('_88.xy = nxr_env_normal(_88.xy, nxr_normal_map, spvDescriptorSet0.fp_t_tcb_CSmplr, select(_421, float2(0.0), isnan(_421)));', text)
-        self.assertIn('_106.x = nxr_env_gloss(_106.x, nxr_rough_map,', text)
-        self.assertIn('[[texture(29)]]', text); self.assertIn('[[texture(28)]]', text)
+        self.assertIn('_88.xy = nxr_env_normal(_88.xy, nxr_normal, select(_421, float2(0.0), isnan(_421)));', text)
+        self.assertIn('_106.x = nxr_env_gloss(_106.x, nxr_rough,', text)
+        self.assertIn('texture2d<float> nxr_normal [[texture(2)]], texture2d<float> nxr_rough [[texture(3)]])', text)
         with self.assertRaises(PatchError): patchers.apply(fixtures.composite(), 'env', 'env_pbr', normal='fp_t_tcb_1E', spec=None)
 
     def test_stock_statements_untouched(self):
@@ -176,8 +176,8 @@ class Classifier(unittest.TestCase):
         self.assertEqual(r['a'][1], 'gbuffer')
 
     def test_fe3h_rules_and_roles_agree(self):
-        rules = json.loads((REPO / 'recipes/fe3h/classify_rules.json').read_text())
-        roles = json.loads((REPO / 'recipes/fe3h/shader_roles.json').read_text())
+        rules = json.loads((REPO / 'recipes/fire-emblem-three-houses/classify_rules.json').read_text())
+        roles = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_roles.json').read_text())
         for need in ('SHADOW_DEPTH', 'ENV_WORLD', 'CHAR_CEL', 'SKYBOX_FOG', 'POST_PRE_UI', 'UI_2D'):
             self.assertIn(need, rules['roles']); self.assertGreater(roles['roles'][need]['count'], 0)
         self.assertEqual(roles['roles']['UNCLASSIFIED']['count'], 0)
@@ -301,8 +301,8 @@ class Fe3hOffline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         os.environ.setdefault('DM_GAME', TITLE)
-        cls.roles = json.loads((REPO / 'recipes/fe3h/shader_roles.json').read_text())
-        cls.patches = json.loads((REPO / 'recipes/fe3h/shader_patches.json').read_text())
+        cls.roles = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_roles.json').read_text())
+        cls.patches = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())
         cls.report, cls.texts = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, cls.patches)
 
     def test_reflection_matches_the_pass_dump_facts(self):
@@ -329,6 +329,56 @@ class Fe3hOffline(unittest.TestCase):
     def test_ui_shaders_never_selected(self):
         ui = {k for k, s in self.roles['shaders'].items() if s['role'] == 'UI_2D'}
         self.assertFalse(ui & set(self.texts))
+
+    def test_shadow_texel_size_comes_from_a_uniform(self):
+        """Every pixel shader that samples the shadow map takes its texel size and resolution from the scSM uniform: none
+        carries a literal 1/1024 (or 1/512, 1/2048), and none asks the texture for its size. So a larger shadow map needs no
+        shader patch, provided the engine fills scSM from the target's real size (a live check, playbooks/shadow_unlock.md)."""
+        import re
+        from core import nxn
+        lib, src, smap = nxn.Library(LIB), ktgl_reflect.Sources(EXTRACT), nxn.read_shader_map(TITLE)
+        literals = re.compile(r'(?<![\d.])(0\.0009765625|0\.001953125|0\.00048828125|1024\.0|512\.0|2048\.0)(?!\d)')
+        n = 0
+        for key, role in self.roles['shaders'].items():
+            if role['stage'] != 'ps': continue
+            d = src.describe(smap[key]['source'])
+            if 'sShadow' not in d['samplers'] or 'scSM' not in d['uniforms']: continue
+            text, member = lib.msl(key), ktgl_reflect.texture_member(d['samplers']['sShadow'])
+            if f'{member}.sample(' not in text: continue
+            n += 1
+            self.assertIsNone(literals.search(text), key)
+            self.assertNotIn(f'{member}.get_width', text, key)
+            self.assertIn(f'_m0[{d["uniforms"]["scSM"][1] // 16}]', text, key)
+        self.assertEqual(n, 241)
+
+    def test_character_gbuffer_has_no_specular_or_metal(self):
+        """Every character G-buffer shader writes constant 0 into target 0 alpha (metalness) and target 1 z (gloss)."""
+        from core import nxn
+        lib, n = nxn.Library(LIB), 0
+        for key, role in self.roles['shaders'].items():
+            if role['role'] == 'CHAR_CEL' and role.get('sub') == 'gbuffer' and role['stage'] == 'ps':
+                m = Msl(lib.msl(key)); n += 1
+                self.assertEqual((m.output_constant(0, 'w'), m.output_constant(1, 'z')), (0.0, 0.0), key)
+        self.assertEqual(n, 134)
+
+    def test_world_gbuffer_channels_read_as_gloss_and_metalness(self):
+        """The world deferred lighting shader: target 1 z is gloss (specular exponent exp2(10 * z + c)); target 0 alpha is
+        metalness (albedo * a is the specular colour, albedo - albedo * a the diffuse)."""
+        import re
+        from core import nxn
+        key = 'f54830a75e07e14a'
+        d = ktgl_reflect.Sources(EXTRACT).describe(nxn.read_shader_map(TITLE)[key]['source'])
+        text = nxn.Library(LIB).msl(key); m = Msl(text)
+        (_, g1, _, sw1), = m.reads(ktgl_reflect.texture_member(d['samplers']['sGBuf1']))
+        (_, g0, _, sw0), = m.reads(ktgl_reflect.texture_member(d['samplers']['sGBuf0']))
+        z = re.search(rf'float (_\d+) = {g1}\.{"xyzw"[sw1.index("z")]};', text)[1]
+        power = re.search(rf'float (_\d+) = fma\({z}, 10\.0, _\d+\);', text)[1]
+        self.assertRegex(text, rf'float _\d+ = exp2\({power}\);')
+        a = re.search(rf'float (_\d+) = {g0}\.{"xyzw"[sw0.index("w")]};', text)[1]
+        r = re.search(rf'float (_\d+) = {g0}\.x;', text)[1]
+        self.assertRegex(text, rf'float _\d+ = {r} \* {a};')                                  # specular colour
+        neg = re.search(rf'float (_\d+) = -{a};', text)[1]
+        self.assertRegex(text, rf'float _\d+ = fma\({r}, {neg}, {r}\);')                     # diffuse = albedo * (1 - a)
 
     @unittest.skipUnless(HAVE_METAL, 'no Metal compiler')
     def test_one_of_each_compiles(self):

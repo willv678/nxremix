@@ -180,6 +180,22 @@ class Msl:
             out.setdefault((m[1], m[2] or 'xyzw'), set()).update(src)
         return out
 
+    def output_constant(self, index, channel):
+        """The literal a colour output channel is set to (`out.m_44.w = 0.0;`, followed back through plain copies), or None when it is computed."""
+        name = self.outputs[index][1]
+        one = {}
+        for _, l in self.body():
+            m = re.match(r'^\s*(?:[\w<>]+ )?(_\d+) = (.*);$', l)
+            if m: one[m[1]] = None if m[1] in one else m[2]
+        writes = [m[1] for _, l in self.body() if (m := re.match(rf'^\s*out\.{name}\.{channel} = (.*);$', l))]
+        if len(writes) != 1: return None
+        e = writes[0]
+        for _ in range(8):
+            if re.fullmatch(r'-?\d+\.\d+(e[+-]?\d+)?', e): return float(e)
+            if not re.fullmatch(r'_\d+', e) or one.get(e) is None: return None
+            e = one[e]
+        return None
+
     # ---- edits -----------------------------------------------------------------------------
     def insert_after(self, line, new_lines): self._inserts.setdefault(line, []).extend(new_lines)
 
@@ -194,7 +210,7 @@ class Msl:
         self._modules.append((name, code))
 
     def add_entry_param(self, decl, attr):
-        """Append a parameter (`texture2d<float> nxr_depth`, `[[texture(30)]]`) to the body and to every fragment entry point that calls it."""
+        """Append a parameter (`depth2d<float> nxr_scene_depth`, `[[texture(1)]]`) to the body and to every fragment entry point that calls it."""
         name = decl.split()[-1]
         if any(p.split()[-1] == name for p in self.body_params): return
         self.body_params.append(decl)

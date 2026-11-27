@@ -7,12 +7,16 @@
 // Contract:
 // * depth: the scene's depth attachment as the game wrote it, reversed-Z (near = 1, far/sky = 0;
 //   define NXR_DEPTH_FORWARD_Z for a 0 = near buffer). It must be a texture the pass can sample,
-//   so in a post pass it comes from a reserved texture slot (nxnative DM_EXPOSE_SCENE_DEPTH).
+//   so in a post pass it comes from nxnative's DM_EXPOSE_SCENE_DEPTH hook: fragment texture slot 1,
+//   declared `depth2d<float> nxr_scene_depth [[texture(1)]]` (the scene depth, or the host's copy of
+//   it for a pass that has it attached).
 // * uv: 0..1 across that buffer, origin top-left.
 // * Scale-free: linear depth is taken as 1/d, and the search radius is a fraction of the pixel's
 //   own distance, so no near plane or world unit is needed. Only the vertical field of view
 //   matters (NXR_TAN_HALF_FOV_Y), and only for the shape of the rebuilt normals.
-// * is_null_texture(depth) → 1 (no occlusion): a host without the depth hook leaves the frame as it was.
+// * The slot always holds a texture: a 1x1 stand-in when there is no scene depth. get_width() <= 1
+//   → visibility 1 (no occlusion), the frame as it was. The shader must still only run on a host
+//   started with one of the hook switches, which is what makes slot 1 exist.
 //
 // Tunables:
 #ifndef NXR_TAN_HALF_FOV_Y
@@ -42,9 +46,9 @@
 
 constexpr sampler nxr_point_clamp(coord::normalized, address::clamp_to_edge, filter::nearest, mip_filter::none);
 
-static inline float nxr_raw_depth(texture2d<float> depth, float2 uv)
+static inline float nxr_raw_depth(depth2d<float> depth, float2 uv)
 {
-    return depth.sample(nxr_point_clamp, uv, level(0.0)).x;
+    return depth.sample(nxr_point_clamp, uv, level(0));
 }
 
 // Raw depth → a linear distance in arbitrary units (larger = farther). Sky maps to a large value.
@@ -64,13 +68,13 @@ static inline float3 nxr_view_pos(float2 uv, float z, float aspect)
     return float3(ndc.x * NXR_TAN_HALF_FOV_Y * aspect * z, ndc.y * NXR_TAN_HALF_FOV_Y * z, z);
 }
 
-static inline float3 nxr_view_pos_at(texture2d<float> depth, float2 uv, float aspect)
+static inline float3 nxr_view_pos_at(depth2d<float> depth, float2 uv, float aspect)
 {
     return nxr_view_pos(uv, nxr_linear_z(nxr_raw_depth(depth, uv)), aspect);
 }
 
 // View-space normal facing the camera, from the nearer neighbour on each axis (keeps edges sharp).
-static inline float3 nxr_view_normal(texture2d<float> depth, float2 uv, float3 p, float aspect)
+static inline float3 nxr_view_normal(depth2d<float> depth, float2 uv, float3 p, float aspect)
 {
     float2 px = 1.0 / float2(depth.get_width(), depth.get_height());
     float3 l = nxr_view_pos_at(depth, uv - float2(px.x, 0.0), aspect);
@@ -89,9 +93,9 @@ static inline float nxr_ign(float2 pixel)   // interleaved gradient noise, 0..1
 }
 
 // Visibility 0..1 at uv.
-static inline float nxr_gtao(texture2d<float> depth, float2 uv)
+static inline float nxr_gtao(depth2d<float> depth, float2 uv)
 {
-    if (is_null_texture(depth)) return 1.0;
+    if (depth.get_width() <= 1) return 1.0;
     float raw = nxr_raw_depth(depth, uv);
 #ifdef NXR_DEPTH_FORWARD_Z
     if (raw >= 1.0) return 1.0;
@@ -152,7 +156,7 @@ static inline float nxr_gtao(texture2d<float> depth, float2 uv)
 }
 
 // Visibility for a pixel, computed once: `cached` below 0 means not computed yet.
-static inline float nxr_gtao_once(float cached, texture2d<float> depth, float2 uv)
+static inline float nxr_gtao_once(float cached, depth2d<float> depth, float2 uv)
 {
     if (cached >= 0.0) return cached;
     if (NXR_GTAO_STRENGTH <= 0.0) return 1.0;

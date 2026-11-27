@@ -2,7 +2,7 @@
 
 Goal: the offset and replacement bytes that change the shadow map's size in the game's own
 render-target setup, found offline, plus the list of live checks that decide whether the change
-is safe. Worked example: FE3H 1.2.0, 1024 → 2048 / 4096 (`recipes/fe3h/patch_binary.py --shadow`).
+is safe. Worked example: FE3H 1.2.0, 1024 → 2048 / 4096 (`recipes/fire-emblem-three-houses/patch_binary.py --shadow`).
 
 State for FE3H: located and encoded offline, patcher tested on a scratch copy. Not run live yet.
 
@@ -58,9 +58,18 @@ site holds the stock word or one of its own, and changes nothing otherwise.
 
 ```sh
 cp -R "/Applications/Fire Emblem Three Houses.app/Contents/Resources/dm" <work>/dm-shadow   # live track only
-python3 recipes/fe3h/patch_binary.py <work>/dm-shadow/main.patched.bin --shadow 2048
-python3 recipes/fe3h/patch_binary.py <work>/dm-shadow/main.patched.bin --status
+python3 recipes/fire-emblem-three-houses/patch_binary.py <work>/dm-shadow/main.patched.bin --shadow 2048
+python3 recipes/fire-emblem-three-houses/patch_binary.py <work>/dm-shadow/main.patched.bin --status
 ```
+
+## 3b. Check the shaders for a hard-coded size (done for FE3H: none)
+A resolution baked into a shader would survive a binary patch. Search every pixel shader that
+samples the shadow map for a literal texel size (`0.0009765625`, `1024.0`, the neighbours) and for
+`get_width()` on that texture. FE3H: 241 shaders sample `sShadow`; none has such a literal and none
+reads the texture's size; all of them read the uniform `scSM`. This is a test
+(`Fe3hOffline.test_shadow_texel_size_comes_from_a_uniform`). So no shadow-texel shader patch is
+needed or shipped. If check 3 below shows the engine leaves `scSM` at 1024, the fallback is a
+shader patch that replaces the `scSM` reads with values from `get_width()` of the bound map.
 
 ## 4. Live checks still owed (the live track runs these)
 Start with 2048: it costs 4x the memory of stock, not 16x.
@@ -72,9 +81,10 @@ Start with 2048: it costs 4x the memory of stock, not 16x.
    scissor must cover the whole target. If the viewport stays 1024, the casters' viewport is set
    from a constant elsewhere and needs its own site.
 3. `DM_NVN_CBDUMP_KEY=7b35ad356a867f43` before and after: uniforms `scSM` (block offset `0xb0`)
-   and `scSM2` (`0xc0`) of the shadow resolve. If they hold texel size or resolution and did not
-   change with the patch, shadows will be sampled at the wrong scale: find where the engine fills
-   them. Not resolved offline: the engine sets uniforms through a semantic table (`scSM` is entry
+   and `scSM2` (`0xc0`) of the shadow resolve. Read from the shaders: `scSM.xy` are the filter-tap
+   offsets (one texel) and `scSM.zw` scale a coordinate to texel space, so at stock they should
+   read about (1/1024, 1/1024, 1024, 1024). If they did not change with the patch, shadows are
+   filtered at the wrong scale: find where the engine fills them. Not resolved offline: the engine sets uniforms through a semantic table (`scSM` is entry
    `0x1aa3610` of the name table at `0x1aa35c0`...), not by direct reference, and the setter was
    not traced.
 4. A same-scene crop of a shadow edge, stock vs patched, unscaled.
