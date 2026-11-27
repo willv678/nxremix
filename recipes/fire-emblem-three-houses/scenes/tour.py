@@ -37,6 +37,7 @@ def main():
     ap.add_argument('--arrive-thresh', type=float, default=25); ap.add_argument('--settle', type=int, default=240)
     ap.add_argument('--texdump', action='store_true'); ap.add_argument('--passdump', action='store_true')
     ap.add_argument('--no-save-refs', action='store_true')
+    ap.add_argument('--fpress', action='store_true', help='map navigation by frame-counted presses (needs a host with ~f presses)')
     ap.add_argument('--burst', default='', help='N,STEP: after the shot, N frame-counted shots STEP frames apart (needs a host with shotf)')
     a = ap.parse_args()
     d = nxr.run_dir(a.run); refs = Path(a.refs)
@@ -70,6 +71,17 @@ def main():
             time.sleep(0.02)
         return f0
 
+    def fpress(seq, hold=6):
+        # [(key, frames after)] as frame-counted DM_CTL lines; returns once the frame counter has passed them
+        lines, total = ['mark'], 0
+        for k, after in seq: lines += [f'{k}~f{hold}', f'waitframes {after}']; total += hold + 1 + after
+        f0 = frame(); press(*lines, wait=0.02)
+        t = time.time()
+        while f0 is not None and frame() < f0 + total + 4:
+            if not alive(): sys.exit('the host stopped during the route')
+            if time.time() - t > 120: sys.exit('frame-counted presses did not finish')
+            time.sleep(0.05)
+
     # boot to the save list and load File 3 (as stable.py)
     t0 = time.time(); at_list = False
     while not at_list and time.time() - t0 < 900:
@@ -86,10 +98,16 @@ def main():
 
     for spec in a.dest:
         name, _, keys = spec.partition('=')
-        press('R~0.3', wait=3)
-        for k in filter(None, keys.split(',')): press(f'{k}~0.2', wait=1.5)
-        look(f'{name}_map')
-        press('A~0.2', wait=2.5); press('Left~0.2', wait=1); press('A~0.2', wait=1)
+        if a.fpress:
+            # frame-counted: each press is held a fixed number of frames and followed by a fixed number of frames,
+            # so a slow run cannot drop or merge inputs
+            seq = [('R', 150)] + [(k, 75) for k in filter(None, keys.split(','))]
+            fpress(seq); look(f'{name}_map'); fpress([('A', 120), ('Left', 50), ('A', 30)])
+        else:
+            press('R~0.3', wait=3)
+            for k in filter(None, keys.split(',')): press(f'{k}~0.2', wait=1.5)
+            look(f'{name}_map')
+            press('A~0.2', wait=2.5); press('Left~0.2', wait=1); press('A~0.2', wait=1)
         ref = refs / f'tour_{name}.png'; t1 = time.time()
         if ref.exists():
             while dist_to(ref) > a.arrive_thresh:
