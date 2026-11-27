@@ -93,7 +93,7 @@ textures:
   "2e335a1557f4ef56": {class: ENV_PBR, source: manual, relief: 0.25}
   "2e401a3044ec8a0d": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "2e88da89d34c650a": {class: ENV_PBR, source: manual, skip: true, note: data map}
-  "2ed3eb22368d20f0": {class: ENV_PBR, source: manual, hero: crafted}
+  "2ed3eb22368d20f0": {class: ENV_PBR, source: manual, hero: crafted, relief: 0.45}
   "2f05cceea12b473a": {class: ANIME_CHAR, source: vlm}
   "2f2c3d05a0370e96": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "2f4463f1720f088a": {class: ENV_PBR, source: manual, skip: true, note: data map}
@@ -137,7 +137,7 @@ textures:
   "42393632d6fbfdcc": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "424d55dea3be0022": {class: ENV_PBR, source: vlm}
   "42747a0f02f847f0": {class: ENV_PBR, source: vlm}
-  "429e52d5b770946b": {class: ENV_PBR, source: manual, hero: crafted}
+  "429e52d5b770946b": {class: ENV_PBR, source: manual, hero: crafted, relief: 0.45}
   "43473cea9a1da98b": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "45917c53b0ff1b58": {class: ANIME_CHAR, source: vlm}
   "460204d30f9259d6": {class: ANIME_CHAR, source: vlm}
@@ -171,7 +171,7 @@ textures:
   "53f2183fe53394e8": {class: ENV_PBR, source: manual, relief: 0.25}
   "53f76d209ed0ac5e": {class: ENV_PBR, source: vlm}
   "5460b93bda31794e": {class: ENV_PBR, source: manual, skip: true}
-  "56021a4b68e46294": {class: ENV_PBR, source: manual, hero: crafted, micro: 0.6}
+  "56021a4b68e46294": {class: ENV_PBR, source: manual, hero: crafted, micro: 0.6, relief: 0.45}
   "5617006dc8f8fcf5": {class: ENV_PBR, source: manual, skip: true}
   "56204e8f8f0a7478": {class: UI_FONT, source: manual, skip: true}
   "566546612f4ec4e0": {class: ENV_PBR, source: vlm}
@@ -242,7 +242,7 @@ textures:
   "79e227a0a096bc51": {class: UI_FONT, source: vlm}
   "79f2dc8d46fd9a25": {class: ENV_PBR, source: vlm}
   "7aadfcf67702be05": {class: ANIME_CHAR, source: vlm}
-  "7abe3fb532b8965d": {class: ENV_PBR, source: vlm}
+  "7abe3fb532b8965d": {class: ENV_PBR, source: manual, relief: 0.6}
   "7b2a43191b16e87b": {class: ANIME_CHAR, source: manual}
   "7b2bdf4103ea50f1": {class: UI_FONT, source: vlm}
   "7b3d07bbbe0a4024": {class: ANIME_CHAR, source: vlm}
