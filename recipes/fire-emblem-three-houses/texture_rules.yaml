@@ -5,54 +5,170 @@
 version: 1
 game: "010055D009F78000"
 classifier: {backend: mlx, model: mlx-community/Qwen2.5-VL-7B-Instruct-4bit}
-counts: {UI_FONT: 23, ANIME_CHAR: 14, ENV_PBR: 88, SKYBOX: 2}
+counts: {UI_FONT: 42, ANIME_CHAR: 68, ENV_PBR: 348, SKYBOX: 3}
 textures:
+  "00e3f4101a13d4e8": {class: ANIME_CHAR, source: manual}
   "010d82eaf8758958": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "01c19346899b0553": {class: ANIME_CHAR, source: vlm}
+  "0283f153fe04620d": {class: ENV_PBR, source: manual, relief: 0.25}
+  "039bf1ca1260b426": {class: ENV_PBR, source: vlm}
+  "03d0712f094a55a4": {class: ENV_PBR, source: vlm}
   "05371e2d70afc44c": {class: ENV_PBR, source: manual, skip: true}
+  "05891b6363bedfd8": {class: ENV_PBR, source: vlm}
+  "05b6752b936dcb19": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "064dfd79d8c7934e": {class: ANIME_CHAR, source: vlm}
+  "07347ea0500eaf26": {class: ANIME_CHAR, source: manual}
+  "098d2d063cec804e": {class: ENV_PBR, source: manual, relief: 0.25}
+  "0accf48ec47e9f04": {class: ENV_PBR, source: manual, relief: 0.25}
+  "0acf6ee602951310": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "0b1fa689c33f550d": {class: ENV_PBR, source: vlm}
+  "0b80deb9e1c7a635": {class: ANIME_CHAR, source: vlm}
+  "0bf8688bc9ace546": {class: ENV_PBR, source: vlm}
   "0c5169d2c9cd7ce6": {class: ENV_PBR, source: manual, skip: true}
   "0df02e324a7cca08": {class: ANIME_CHAR, source: vlm}
+  "0f03d0773d327bdc": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "0f06f2dedaedbc7e": {class: ANIME_CHAR, source: manual}
   "0f7a58fdaace8ddb": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "0ff1fe35d995204a": {class: ANIME_CHAR, source: vlm}
+  "1080030dbfa05591": {class: ANIME_CHAR, source: manual}
+  "109cd3df5623b535": {class: ANIME_CHAR, source: vlm}
+  "113180752d9ad3dc": {class: ANIME_CHAR, source: manual}
+  "11e7b2f1ff405b78": {class: ANIME_CHAR, source: manual}
   "11f7f6e665ff9a6b": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "11fc3ea9bdf3e6bd": {class: ANIME_CHAR, source: vlm}
+  "121cc63692f78bee": {class: ANIME_CHAR, source: manual}
+  "122a8ed023c2d4ed": {class: ENV_PBR, source: vlm}
+  "122f25c83e7adb12": {class: ENV_PBR, source: vlm}
+  "12ae4ab9653fabb4": {class: ENV_PBR, source: vlm}
+  "12f6beed71956a31": {class: ENV_PBR, source: vlm}
   "13772c443fcece1e": {class: ENV_PBR, source: manual, skip: true}
+  "15a272a6a6e992c9": {class: ANIME_CHAR, source: vlm}
+  "173a2f15618bab86": {class: SKYBOX, source: vlm}
   "18157c7d24cf20ef": {class: ENV_PBR, source: vlm}
+  "186a60086fdfa7b1": {class: ANIME_CHAR, source: manual}
   "193e653dfbfb22b2": {class: ENV_PBR, source: vlm}
   "19bb88cec1023433": {class: ENV_PBR, source: vlm}
+  "1a4b302dac80c174": {class: UI_FONT, source: vlm}
+  "1ad6e18db9bdb986": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "1aef233de8f7e3fe": {class: ANIME_CHAR, source: manual}
+  "1b1591c24287fa9e": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "1c70a69946a20a19": {class: ENV_PBR, source: vlm}
   "1c968f311ed3d498": {class: ENV_PBR, source: manual, skip: true}
+  "1d54a07ff379cedc": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
+  "1dc7c8bc490bb03d": {class: ANIME_CHAR, source: vlm}
   "1df9569c7c416e7c": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
+  "1df9cfdf4a01c7df": {class: ENV_PBR, source: vlm}
+  "1e2504b010118f19": {class: ENV_PBR, source: vlm}
+  "1e250947a3de3f65": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "1e8538ac7feaf2e9": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "1eb60a7cd0f55eee": {class: ENV_PBR, source: vlm}
+  "1f73e65a62016cf3": {class: ENV_PBR, source: manual, relief: 0.25}
   "1f95587564f30bc6": {class: UI_FONT, source: manual}
+  "20748d129c0cd6f3": {class: ENV_PBR, source: vlm}
+  "212447f6cea29602": {class: ENV_PBR, source: vlm}
   "220a6b63111b8e97": {class: ENV_PBR, source: vlm}
   "22508dc7ef73d67e": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "2292842a14ebd23a": {class: ENV_PBR, source: manual, relief: 0.25}
+  "238ce57cf7898288": {class: ENV_PBR, source: vlm}
   "2422ea2f4ec2a3d9": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "24edbae9b892cc76": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "25417d73df392ce9": {class: ANIME_CHAR, source: vlm}
+  "2549eae5899822e4": {class: ANIME_CHAR, source: vlm}
   "259de18f6f940d6a": {class: ENV_PBR, source: vlm}
   "25c751e09c72f29f": {class: ENV_PBR, source: manual, relief: 0.25}
   "26eac2cbe041bd12": {class: ANIME_CHAR, source: manual}
+  "2774c17f12810cb2": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "27cc797b9f4331d5": {class: ENV_PBR, source: vlm}
+  "27f5f5074b5aea63": {class: ANIME_CHAR, source: vlm}
+  "2809214b87e1a2b4": {class: ENV_PBR, source: vlm}
+  "29e236d0782216ff": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "2a234c08bcb5cfdb": {class: ANIME_CHAR, source: manual}
   "2a2e34f7f289790c": {class: ANIME_CHAR, source: manual}
+  "2a411f188df82b90": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "2a99480d650a87f9": {class: SKYBOX, source: manual}
+  "2b12483c5fd258f1": {class: ENV_PBR, source: vlm}
+  "2b7d11851918aade": {class: ENV_PBR, source: vlm}
+  "2bf1a11585f3aec3": {class: ENV_PBR, source: vlm}
   "2db1abea160ec446": {class: UI_FONT, source: manual, skip: true}
+  "2e335a1557f4ef56": {class: ENV_PBR, source: manual, relief: 0.25}
+  "2e401a3044ec8a0d": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "2e88da89d34c650a": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "2ed3eb22368d20f0": {class: ENV_PBR, source: vlm}
+  "2f05cceea12b473a": {class: ANIME_CHAR, source: vlm}
+  "2f2c3d05a0370e96": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "2f4463f1720f088a": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "2f840b7676516b88": {class: ENV_PBR, source: vlm}
+  "3018c3bafb65e173": {class: ENV_PBR, source: vlm}
+  "312523626299f6da": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "327c7ecf8f1a161f": {class: ANIME_CHAR, source: manual}
+  "32b01278806298c1": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "32bc3ca929a99047": {class: ENV_PBR, source: vlm}
   "32e73ce0ccd599b0": {class: ENV_PBR, source: manual, skip: true}
+  "32f6ab9dfabf8c32": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "3437ecff427766fe": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "34ea8bf497f53c02": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "357278a585fce54b": {class: ENV_PBR, source: manual, skip: true}
+  "359f52ce225de2a8": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "35ae7f057e22f226": {class: ENV_PBR, source: vlm}
+  "35cacd16d8d13a70": {class: ANIME_CHAR, source: manual}
+  "375bc3426ba7d813": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "376e28bb59f005a9": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "37c9a1f66adbdda1": {class: ENV_PBR, source: vlm}
+  "381d82a2e9b374b1": {class: ENV_PBR, source: vlm}
+  "3902332b2c1044c8": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "39f5e75b756a24f1": {class: ENV_PBR, source: vlm}
   "3a07421588066a2d": {class: ENV_PBR, source: vlm}
+  "3a7134e0699be32e": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "3aff9b95346c2bbe": {class: ANIME_CHAR, source: manual}
+  "3b87594fac1428a0": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "3c994bae487087fb": {class: ENV_PBR, source: manual, skip: true}
+  "3cf3b17d9fb47c62": {class: ANIME_CHAR, source: vlm}
+  "3d98a6aa85297422": {class: ENV_PBR, source: vlm}
   "3da72d8e17fb3a3b": {class: ENV_PBR, source: vlm}
   "3ddbdbb48413811d": {class: ENV_PBR, source: vlm}
+  "3e5720787756f405": {class: ANIME_CHAR, source: vlm}
+  "3ec069100f6f6ab8": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "3ee9bd882fcbf65b": {class: ENV_PBR, source: vlm}
   "3f259d78bae2a881": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "3f83aa8aeddc2d60": {class: UI_FONT, source: manual}
   "3fd0a6d2b2fbf0fa": {class: ENV_PBR, source: vlm}
   "40655cc5eee39620": {class: ENV_PBR, source: vlm}
+  "4200e18003eb61df": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "42393632d6fbfdcc": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "424d55dea3be0022": {class: ENV_PBR, source: vlm}
+  "42747a0f02f847f0": {class: ENV_PBR, source: vlm}
   "429e52d5b770946b": {class: ENV_PBR, source: vlm}
+  "43473cea9a1da98b": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "45917c53b0ff1b58": {class: ANIME_CHAR, source: vlm}
+  "460204d30f9259d6": {class: ANIME_CHAR, source: vlm}
+  "4620c3726d45bfdb": {class: ANIME_CHAR, source: vlm}
   "47a8aafe60ff3463": {class: UI_FONT, source: manual}
   "47d50403d0f37ec9": {class: ENV_PBR, source: manual, skip: true}
+  "47f9da8827d857af": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "48110784ddbc1e7a": {class: ANIME_CHAR, source: vlm}
+  "48253046397c651c": {class: ENV_PBR, source: vlm}
+  "48a02b2a51136cc8": {class: ANIME_CHAR, source: vlm}
+  "48afa15d2cc21272": {class: ENV_PBR, source: vlm}
+  "48c9d3728ebb9ce1": {class: ENV_PBR, source: vlm}
+  "490486c5f342a52c": {class: ANIME_CHAR, source: vlm}
+  "4a7fd9b9b69dd572": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "4a8a68270f5f89b9": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "4b345f82e2b53ba7": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "4b88eac04af72ada": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "4ca2080c4b8417f3": {class: ANIME_CHAR, source: manual}
   "4ce12c3a07109d4d": {class: ENV_PBR, source: manual, skip: true}
+  "4ce73cb037f2d848": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "4d66bf682787f18b": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "4dac707ce52b3829": {class: ENV_PBR, source: manual, skip: true}
+  "4dbf88f187a956ee": {class: ANIME_CHAR, source: vlm}
   "4dfd56f6f2bbb273": {class: UI_FONT, source: vlm}
+  "4fd24ed50c4a56b5": {class: ANIME_CHAR, source: vlm}
+  "52293ea19282adf6": {class: ENV_PBR, source: vlm}
+  "523a462758277f68": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "52450a4b500dd4c3": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "5307f1deb7bbb563": {class: ANIME_CHAR, source: vlm}
+  "530ae0ac1ce225e4": {class: ENV_PBR, source: manual, relief: 0.25}
+  "53f2183fe53394e8": {class: ENV_PBR, source: manual, relief: 0.25}
   "53f76d209ed0ac5e": {class: ENV_PBR, source: vlm}
   "5460b93bda31794e": {class: ENV_PBR, source: manual, skip: true}
   "56021a4b68e46294": {class: ENV_PBR, source: vlm}
@@ -61,76 +177,294 @@ textures:
   "566546612f4ec4e0": {class: ENV_PBR, source: vlm}
   "56b0a4aed2bc8e26": {class: ENV_PBR, source: vlm}
   "56e036ef4d6d5d1c": {class: UI_FONT, source: vlm}
+  "56ea99cd5262058c": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "584c6943a9ee63f4": {class: ENV_PBR, source: vlm}
   "59f9e8498fee2668": {class: ENV_PBR, source: manual, skip: true}
+  "5ac487fd6119c478": {class: ANIME_CHAR, source: vlm}
+  "5bc218589273279d": {class: ENV_PBR, source: vlm}
+  "5d1fc067a6ff07f4": {class: ENV_PBR, source: vlm}
+  "5da596e199594aa4": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "5e9bea8c29be852b": {class: UI_FONT, source: manual, skip: true}
   "5f88c221fa239746": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
+  "5fe441054478ec6d": {class: ANIME_CHAR, source: manual}
   "6071f9e52aa2d343": {class: ENV_PBR, source: vlm}
   "60acfb4ba4a303dc": {class: UI_FONT, source: manual, skip: true}
+  "6106047fd8d08ede": {class: ANIME_CHAR, source: vlm}
+  "6130bbffbd280d1c": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "62341761c867632d": {class: ANIME_CHAR, source: manual}
+  "629288946ae1f795": {class: ANIME_CHAR, source: manual}
   "6299e174f102e00c": {class: ENV_PBR, source: manual, skip: true}
+  "6335c6333bcbb5e0": {class: ENV_PBR, source: vlm}
+  "63df566c654c3c5e": {class: ENV_PBR, source: vlm}
+  "640f8cd8ef855c58": {class: ENV_PBR, source: vlm}
+  "645e0fc3a51376e2": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "65117f873bab1aea": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "65a2c88aa1a5f7cd": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "668fe17c602b5b9f": {class: ANIME_CHAR, source: manual}
+  "66beca77cd04ea61": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "66c29cd44a497e22": {class: UI_FONT, source: manual, skip: true}
+  "66c4bcdd1d935fa8": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "67a267060e6b6e95": {class: ENV_PBR, source: manual, relief: 0.25}
+  "6801e46fa8bb1dc2": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "6897f921ba72f4f1": {class: ENV_PBR, source: vlm}
+  "693646f225432ba0": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "695811e56a9b4579": {class: ANIME_CHAR, source: vlm}
+  "69ad7a00dec0c36a": {class: ANIME_CHAR, source: vlm}
+  "6ad6317991b5225b": {class: ENV_PBR, source: manual, relief: 0.25}
+  "6ae7bf91734aef6a": {class: ENV_PBR, source: vlm}
+  "6aec6bbbf61a349a": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "6b82dbd656ed092c": {class: ENV_PBR, source: vlm}
+  "6bed65cbbe81dd81": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "6c9e09867dd37f01": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "6d8fb9634be0fee4": {class: ENV_PBR, source: vlm}
   "6ed8fb8a03d6ed41": {class: ENV_PBR, source: manual, skip: true}
+  "6f717978caf92c21": {class: ENV_PBR, source: vlm}
+  "6ff5d445b6f736b5": {class: ANIME_CHAR, source: manual}
   "713f9b63e115c106": {class: ENV_PBR, source: vlm}
+  "71728b59792bb64f": {class: UI_FONT, source: vlm}
+  "71bf4ae936137866": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
   "722b9244637c5976": {class: ANIME_CHAR, source: manual, skip: true}
+  "728d69fabead4c9b": {class: UI_FONT, source: vlm}
+  "728e25e96eb45d26": {class: UI_FONT, source: vlm}
+  "7377f468ce3071ee": {class: ENV_PBR, source: vlm}
+  "73a5b24da107a8f3": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "744ea1a5c59d1221": {class: UI_FONT, source: manual, skip: true}
+  "748dee354acf3a55": {class: ENV_PBR, source: vlm}
+  "74f62109384b083d": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "756eea657cf17d82": {class: UI_FONT, source: vlm}
+  "75af1a513be985d7": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "7778372e69c36673": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "783c181c4733cc6b": {class: ENV_PBR, source: vlm}
+  "78c61a667af1cedc": {class: ENV_PBR, source: vlm}
+  "7964120c70759c77": {class: ENV_PBR, source: vlm}
+  "79d5400e4255055d": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "79de7bc239b97fb8": {class: UI_FONT, source: vlm}
+  "79e227a0a096bc51": {class: UI_FONT, source: vlm}
   "79f2dc8d46fd9a25": {class: ENV_PBR, source: vlm}
+  "7aadfcf67702be05": {class: ANIME_CHAR, source: vlm}
+  "7abe3fb532b8965d": {class: ENV_PBR, source: vlm}
+  "7b2a43191b16e87b": {class: ANIME_CHAR, source: manual}
+  "7b2bdf4103ea50f1": {class: UI_FONT, source: vlm}
+  "7b3d07bbbe0a4024": {class: ANIME_CHAR, source: vlm}
+  "7d0c24939177f5c7": {class: ENV_PBR, source: vlm}
+  "7ebf0d172c759573": {class: ENV_PBR, source: manual, relief: 0.25}
+  "7f8d67ef266e3752": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "7fd7976c5a3d3d1f": {class: ANIME_CHAR, source: manual, skip: true}
   "821ff23782d89719": {class: ANIME_CHAR, source: manual, skip: true}
+  "82d836f39944aed1": {class: UI_FONT, source: vlm}
+  "839694307193f82b": {class: ANIME_CHAR, source: vlm}
+  "8502838bae535b3f": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "8750f65dbe76408f": {class: ENV_PBR, source: vlm}
   "87a3ae1e966c2a0f": {class: ENV_PBR, source: manual, relief: 0.25}
+  "88ea41c19a928d0e": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "891110138f85995c": {class: ENV_PBR, source: vlm}
+  "89790fdf0ee039bb": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "89f89d1a0ec8334f": {class: ENV_PBR, source: vlm}
+  "8b9567a5108e0863": {class: ENV_PBR, source: manual, relief: 0.25}
+  "8c0fef4103ffaf58": {class: ANIME_CHAR, source: vlm}
+  "8e5f4b10509a4bff": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "8eaf1b6abb26a418": {class: ANIME_CHAR, source: vlm}
+  "8eb4d1bc535e5bd9": {class: ANIME_CHAR, source: manual}
   "8fb1e4a9272b8999": {class: ENV_PBR, source: manual, skip: true}
+  "90d0bf1c317d0534": {class: ENV_PBR, source: vlm}
   "90d1e631c979b687": {class: UI_FONT, source: manual}
   "91e65838932f92a6": {class: UI_FONT, source: manual, skip: true}
+  "936a68250272d810": {class: ENV_PBR, source: vlm}
+  "95666209f319cc6e": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "95fcb06ae366e821": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "961320cbbdedbd2c": {class: ENV_PBR, source: manual, relief: 0.25}
+  "9616d805a216f461": {class: ANIME_CHAR, source: manual}
   "9778f8b15f810a67": {class: ANIME_CHAR, source: manual, skip: true}
+  "979abfb54dac68b6": {class: ENV_PBR, source: vlm}
+  "981cbf09b9ba13ad": {class: ANIME_CHAR, source: vlm}
   "9852d92bec54029a": {class: ENV_PBR, source: manual, skip: true}
+  "985d55728fc032d9": {class: UI_FONT, source: vlm}
+  "989e0eda666050c6": {class: ENV_PBR, source: manual, relief: 0.25}
+  "999558b37b46e667": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "9a0b29b1b3eab0d3": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "9a2476f15a45be1d": {class: ENV_PBR, source: vlm}
   "9a3a3e1c60486527": {class: ANIME_CHAR, source: manual, skip: true}
+  "9aa706ddfe88607d": {class: ENV_PBR, source: vlm}
   "9bb0d66b3cd61583": {class: ENV_PBR, source: vlm}
+  "9c3b87c6eee0203a": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
+  "9c69eac73f622a5b": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "9e3c6d9352defb08": {class: ENV_PBR, source: vlm}
   "9e572cb08e7cf955": {class: ENV_PBR, source: manual, skip: true}
+  "9e6dca3c0e71f121": {class: ANIME_CHAR, source: vlm}
+  "9ed559fcb322c746": {class: ANIME_CHAR, source: manual}
+  "9f8fd6a71ac0ba6a": {class: ENV_PBR, source: vlm}
+  "a045655115492cf7": {class: ANIME_CHAR, source: vlm}
+  "a0fe90d31e805165": {class: ANIME_CHAR, source: manual}
+  "a101c50f0ad08e38": {class: ANIME_CHAR, source: vlm}
+  "a10caba50014fc58": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "a27ca0f497c20fc7": {class: ANIME_CHAR, source: vlm}
   "a41b4885b0fd8bf2": {class: UI_FONT, source: manual, skip: true}
+  "a441dc422e123215": {class: ENV_PBR, source: manual, relief: 0.25}
+  "a44c5641baf7f951": {class: ANIME_CHAR, source: manual}
   "a5dd2c5a982a45fa": {class: ANIME_CHAR, source: vlm}
   "a626f88a448a641a": {class: ENV_PBR, source: vlm}
   "a6a7f57c15a3b054": {class: ENV_PBR, source: vlm}
+  "a7ea5ecb1c81c1c8": {class: ENV_PBR, source: vlm}
+  "a8a957f8b867f97c": {class: ANIME_CHAR, source: manual}
+  "a8d3d327990212d4": {class: ANIME_CHAR, source: vlm}
+  "a9449f280f11b4c6": {class: ANIME_CHAR, source: vlm}
+  "a9572e1a5ca3073e": {class: ANIME_CHAR, source: vlm}
+  "a988164e61e5b82c": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "aaadb33ac068d297": {class: ANIME_CHAR, source: vlm}
+  "aadfb807937c4096": {class: ENV_PBR, source: vlm}
+  "ac384159738f72b8": {class: ENV_PBR, source: manual, relief: 0.25}
+  "aca19f1fb7c6a6ba": {class: ANIME_CHAR, source: manual}
   "acbd1859252ee3ef": {class: ENV_PBR, source: vlm}
+  "ae88d5c04c1e15a2": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "af2b3ad3c1ede6c6": {class: ENV_PBR, source: manual, relief: 0.25}
+  "af708772b6f47e8b": {class: ANIME_CHAR, source: manual}
+  "b0747439ffd542e8": {class: ANIME_CHAR, source: manual}
+  "b0ca0bd90b66a892": {class: ENV_PBR, source: manual, relief: 0.25}
+  "b17594985e7e8b2b": {class: ANIME_CHAR, source: manual}
+  "b21bdb8faed7501d": {class: ANIME_CHAR, source: manual}
   "b329e1c2faa43e2e": {class: ENV_PBR, source: vlm}
   "b4269078209bf358": {class: ENV_PBR, source: manual}
+  "b43abad349bbe8a7": {class: UI_FONT, source: vlm}
+  "b4706efe5dae7b3a": {class: ENV_PBR, source: vlm}
   "b63c95836d8fb5c9": {class: ENV_PBR, source: vlm}
   "b66000976e0f9e70": {class: SKYBOX, source: manual, skip: true}
+  "b6ce835b9241ce7b": {class: ENV_PBR, source: vlm}
+  "b7058a453af7eded": {class: ENV_PBR, source: manual, relief: 0.25}
+  "b705a39c91f4a4b0": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "b7658dfc9545b2bc": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "b769ed584f441130": {class: UI_FONT, source: vlm}
+  "b77cc1603ae5a7ae": {class: ANIME_CHAR, source: vlm}
   "b97868ea2fc751fc": {class: UI_FONT, source: manual, skip: true}
   "b9cac368bbbb7e0b": {class: ANIME_CHAR, source: manual, skip: true}
+  "bc0ad6f67326cd36": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "bcb8b13a77ab1017": {class: ENV_PBR, source: vlm}
+  "bcbc7b994f231b33": {class: ENV_PBR, source: vlm}
+  "bcdc1c51a59d4855": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "bd070c92159fbdc0": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "bd0cfbad94dc6dc5": {class: ENV_PBR, source: manual, relief: 0.25}
   "bd9bbf757051fbcf": {class: ENV_PBR, source: manual, skip: true}
   "beac705d84d96845": {class: UI_FONT, source: vlm}
+  "bfcf32e81f84c6b8": {class: ENV_PBR, source: manual, relief: 0.25}
+  "bfcfcf1f75b03a3c": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "c010dde4948788d5": {class: UI_FONT, source: vlm}
   "c03f7d6a710c4574": {class: UI_FONT, source: manual, skip: true}
   "c0a8b5d4a1078f50": {class: UI_FONT, source: manual, skip: true}
+  "c0f9072cc52e50f8": {class: ENV_PBR, source: manual, relief: 0.25}
+  "c1d4bd10851ee9c4": {class: ANIME_CHAR, source: vlm}
   "c2279dca561cd5a8": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
+  "c259c5612657e96b": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "c2fcd090e7ec8a98": {class: ENV_PBR, source: manual, skip: true}
+  "c3f8761d16fa3572": {class: ANIME_CHAR, source: manual}
+  "c4098e563ad65081": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "c43532ff473d4b97": {class: ENV_PBR, source: manual, relief: 0.25}
+  "c45c69944b910874": {class: ENV_PBR, source: vlm}
   "c596ac0d667eead2": {class: ENV_PBR, source: vlm}
   "c600b7839c06f373": {class: ENV_PBR, source: vlm}
+  "c615ff5d44741c4b": {class: ENV_PBR, source: vlm}
+  "c6c910ed8a716686": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "c7b2383f1b009bf6": {class: ENV_PBR, source: vlm}
+  "c7bc742df7c78801": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "c8f911d667386fc2": {class: UI_FONT, source: vlm}
+  "c8fccf4c01ffd3ee": {class: ENV_PBR, source: vlm}
   "c91af26ef9e81f5d": {class: ENV_PBR, source: vlm}
   "c935126ba064469d": {class: ENV_PBR, source: vlm}
+  "cb2194b5500a5c2a": {class: ANIME_CHAR, source: manual}
+  "cb32e82240469aa9": {class: ANIME_CHAR, source: manual}
+  "cbdb79bd905c559a": {class: ANIME_CHAR, source: manual}
   "cd223893f53e914c": {class: UI_FONT, source: manual}
+  "cde81e0d98130d16": {class: ANIME_CHAR, source: manual}
+  "cef0b88bc22fa152": {class: ENV_PBR, source: vlm}
+  "d01d17d573f6a7f3": {class: ANIME_CHAR, source: manual}
+  "d19aacc8911c12b8": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "d1c3685372b0f7c5": {class: ENV_PBR, source: manual, relief: 0.25}
   "d1fd3e1d4a339168": {class: ENV_PBR, source: vlm}
   "d23b0e65de97e13b": {class: ENV_PBR, source: manual, skip: true}
+  "d2a50f8df53d5e5c": {class: ENV_PBR, source: manual, relief: 0.25}
   "d34ed839a1789b24": {class: ENV_PBR, source: manual, skip: true}
+  "d3c01bd00e00d660": {class: ANIME_CHAR, source: manual}
   "d4f477fa81eea48c": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "d511ab4544c71349": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "d5946f2a21d1a11b": {class: ENV_PBR, source: manual, relief: 0.25}
+  "d6e7c79bcf2f98f0": {class: ENV_PBR, source: vlm}
+  "d71b22b0d0a56a32": {class: ENV_PBR, source: vlm}
+  "d77588a38b6bf1f8": {class: ANIME_CHAR, source: vlm}
   "d7af12bdaef6271d": {class: ENV_PBR, source: manual, skip: true}
+  "d846762edb183e91": {class: ANIME_CHAR, source: vlm}
+  "d87ba8fc2c1c9548": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "da1ab81a9f51fb29": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "db6193d59d93863c": {class: UI_FONT, source: vlm}
+  "db6836d35f606bde": {class: ENV_PBR, source: vlm}
+  "dbeaa771454da21e": {class: ANIME_CHAR, source: vlm}
   "dd1784fbabb81b36": {class: ANIME_CHAR, source: vlm}
+  "dde627e0363b753a": {class: ENV_PBR, source: manual, relief: 0.25}
+  "ddf14019b39c5a7a": {class: ENV_PBR, source: vlm}
+  "de64dfddbe8fe855": {class: ENV_PBR, source: vlm}
   "de81cbc6edbfaf44": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "de8cb6e6673c5dcb": {class: ANIME_CHAR, source: vlm}
+  "df72db6e4342f5be": {class: ENV_PBR, source: vlm}
   "dfb61fb5d826aa63": {class: ENV_PBR, source: vlm}
+  "dfd81910743c43bf": {class: UI_FONT, source: vlm}
+  "e0a9f5be7c7e221c": {class: ENV_PBR, source: vlm}
+  "e0ef336ec20c2061": {class: ENV_PBR, source: vlm}
+  "e129d2ce37f21a11": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "e12ecc387a955073": {class: ENV_PBR, source: manual, skip: true}
+  "e1f1ceeab578660b": {class: ANIME_CHAR, source: vlm}
+  "e208bb422145ffb3": {class: ANIME_CHAR, source: manual}
+  "e2b0195b68f9fb90": {class: ENV_PBR, source: manual, relief: 0.25}
   "e2e637e123882c5c": {class: UI_FONT, source: manual, skip: true}
+  "e3218eec08cd4643": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "e3992a123e6e5748": {class: ENV_PBR, source: vlm}
+  "e3e4667deb33bde4": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
+  "e4440d64cb5400c4": {class: ANIME_CHAR, source: manual}
+  "e4a933cb466e9736": {class: ANIME_CHAR, source: vlm}
+  "e5c676b2268f9aba": {class: UI_FONT, source: vlm}
+  "e677e84893a1e98e": {class: ANIME_CHAR, source: vlm}
   "e69fd2b1a05009fb": {class: ENV_PBR, source: vlm}
   "e700f6d4b5935624": {class: UI_FONT, source: vlm}
+  "e728fee3995f7a7d": {class: ANIME_CHAR, source: vlm}
+  "e86f192a3fb2cdac": {class: ENV_PBR, source: vlm}
+  "e90413493c80443c": {class: ENV_PBR, source: vlm}
   "e91648fc5367ed93": {class: ANIME_CHAR, source: vlm}
   "e9c9000dd06c8924": {class: UI_FONT, source: manual, skip: true}
+  "ea3316b9263d7df3": {class: ENV_PBR, source: vlm}
+  "eac5c993bc1f70b6": {class: UI_FONT, source: vlm}
+  "ebc74778b88482b3": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "ec2bb08a37f44b75": {class: ANIME_CHAR, source: vlm}
+  "ec35f0d6f73eb704": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "ec3d253fab51508a": {class: ENV_PBR, source: vlm}
+  "ecf0eb187138c401": {class: ANIME_CHAR, source: vlm}
+  "ed93ef6030e9be6f": {class: ENV_PBR, source: vlm}
+  "ede3cbc99e60266e": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "edefbd699b8ad1ec": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "ee27c3b89ac3ca77": {class: ENV_PBR, source: manual, relief: 0.25}
+  "ef0f5ad317808632": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "ef4587d8099fdcba": {class: ENV_PBR, source: vlm}
+  "efbda488c6e5e58f": {class: ANIME_CHAR, source: manual}
+  "f01607ded9ccb2fb": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "f110e6e407fb06a9": {class: ANIME_CHAR, source: vlm}
+  "f13d9951cb62ae55": {class: ANIME_CHAR, source: manual}
+  "f147b2dbde397421": {class: ANIME_CHAR, source: manual}
+  "f283c104bf65850a": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "f2b735338e2ad7db": {class: ENV_PBR, source: vlm}
+  "f321d81bd90c822d": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "f388fee7eedb57d8": {class: ENV_PBR, source: manual, relief: 0.25}
+  "f4590774ba15e6e3": {class: ENV_PBR, source: manual, relief: 0.25}
   "f495aa118ecdc607": {class: ENV_PBR, source: manual, relief: 0.25}
+  "f55a622dbcb90724": {class: UI_FONT, source: vlm}
+  "f5d19ac1a9a6f0b5": {class: ANIME_CHAR, source: vlm}
+  "f625d471b2deea56": {class: ENV_PBR, source: vlm}
+  "f670e3f457cf0cda": {class: ENV_PBR, source: vlm}
+  "f69f02544c7d374c": {class: ANIME_CHAR, source: manual}
+  "f884336ad0f57f55": {class: ENV_PBR, source: vlm}
   "f9e6564ad942d504": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
+  "fac1740964158205": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "fad5d93def65a3f4": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
+  "fb2ee0db1d6c7552": {class: ENV_PBR, source: vlm}
+  "fbc6936b7883309b": {class: ENV_PBR, source: vlm}
+  "fc6c3b7c8b451fbb": {class: UI_FONT, source: vlm}
   "fca61099ad52da4c": {class: ANIME_CHAR, source: vlm}
+  "fd862a8f812ecf70": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "fe5d3d95a87a8670": {class: ENV_PBR, source: manual, relief: 0.25}
   "feb2db287fb2e1e4": {class: ENV_PBR, source: vlm}
+  "feb64fe974109ca8": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "ffa90c889c878cc1": {class: ENV_PBR, source: manual, relief: 0.25}
