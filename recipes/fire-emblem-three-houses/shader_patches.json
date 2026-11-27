@@ -72,8 +72,8 @@
    },
    "defines": {
     "NXR_NPR_SPEC_STRENGTH": "0.0",
-    "NXR_NPR_RIM_STRENGTH": "1.0",
-    "NXR_NPR_RIM_WIDTH": "4.0"
+    "NXR_NPR_RIM_STRENGTH": "0.55",
+    "NXR_NPR_RIM_WIDTH": "3.0"
    },
    "status": "compiles offline; not seen live"
   },
@@ -103,7 +103,7 @@
     "pom_steps": 16
    },
    "defines": {
-    "NXR_ENV_NORMAL_STRENGTH": "0.5"
+    "NXR_ENV_NORMAL_STRENGTH": "0.7"
    },
    "needs_host": "nxnative hooks host started with DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2 / {hash}_rough.ktx2). On a host started with none of the hook switches slots 2 and 3 do not exist: do not load this patch there.",
    "status": "compiles offline. gloss_channel x is verified from the reading side: the world deferred lighting shader uses G-buffer target 1 z (fed by sSpMap.x) as gloss (specular exponent exp2(10 * z + c), reflection mip falling as z rises), so the module's default gloss = 1 - roughness is right. sSpMap.y (target 0 alpha) is metalness and is left alone. Parallax: pom_scale is the relief depth in units of the texture's width (0 switches it off), pom_steps the most layers a ray takes (at a grazing view; half of it facing the surface). 96 of the 119 shaders get it; 19 have no sStage0 sample and 4 take their albedo uv from a texture (the game's own parallax). All 119 compile. Run live at 4K on the Stable (docs/phase2.md): the defaults (pom_scale 0.035, normal strength 1.0) turned the dirt ground into coarse woolly relief, so pom_scale is 0.015 and NXR_ENV_NORMAL_STRENGTH 0.5"

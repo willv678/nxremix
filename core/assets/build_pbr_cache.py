@@ -37,7 +37,8 @@ Incremental: a texture is rebuilt only when its source PNG, its rule, or the bui
 (or with --force). Files are written atomically. The out dir must be outside this repo.
 
 Rules may set per-texture keys next to class/source: `skip: true`, `force: true`, `scale: N`,
-`normal_strength: F`, `rough_base: F`, `height: false`.
+`normal_strength: F`, `rough_base: F`, `height: false`, `relief: F` (scales the stored height range
+towards flat: 0.3 gives a third of the parallax depth; 1 = as built).
 """
 from __future__ import annotations
 
@@ -179,6 +180,10 @@ def build(dump_dir: Path, rules_path: Path, out_dir: Path, profile: str = 'astc'
             normal, rough, how_pbr, has_height = synth(
                 albedo, float(rule.get('normal_strength', 2.0)), float(s), float(rule.get('rough_base', 0.78)),
                 height and rule.get('height', True) is not False)
+            if has_height and (relief := float(rule.get('relief', 1.0))) != 1.0:
+                # parallax depth is one number for the whole shader; a shallower stored range is the per-texture lever
+                normal[..., 3] = 1.0 - max(relief, 0.0) * (1.0 - normal[..., 3])
+                normal[..., 3] = normal[..., 3].clip(0.0, pbr.HEIGHT_MAX)
             ktx2.pack_texture(out_dir / files[1], normal, 'normal', profile, astc_block, quality, threads,
                               {**kv, 'NXRemix.role': 'normal', 'NXRemix.normal': 'tangent,opengl+y',
                                'NXRemix.pbr': how_pbr, 'NXRemix.height': 'alpha' if has_height else 'none'})

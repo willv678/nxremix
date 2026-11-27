@@ -124,6 +124,45 @@ static inline float2 nxr_env_normal(float2 stock_xy, texture2d<float> normal_map
     return mix(stock_xy, n, float(NXR_ENV_NORMAL_STRENGTH));
 }
 
+// The replacement normal is made from the albedo, so it belongs to the albedo's uv set. Many FE3H materials
+// sample their own normal map with another uv set (another tiling, often with u and v swapped), and the
+// tangent frame the shader builds belongs to that one. This variant samples the replacement at the albedo's
+// (parallax-moved) uv, carries its direction into the normal map's uv set through the two sets' screen
+// derivatives, and layers it over the game's normal (whiteout blend) instead of replacing it, so the
+// artist's large shapes stay and the replacement adds the fine relief.
+//   auv, agx, agy: the albedo's uv and its dfdx / dfdy. ngx, ngy: dfdx / dfdy of the normal map's uv.
+#ifndef NXR_ENV_NORMAL_DETAIL
+#define NXR_ENV_NORMAL_DETAIL 1       // 1 = whiteout blend over the game's normal, 0 = lerp to the replacement
+#endif
+static inline float2 nxr_env_normal_at(float2 stock_xy, texture2d<float> normal_map, float2 auv, float2 agx, float2 agy,
+                                       float2 ngx, float2 ngy)
+{
+    if (normal_map.get_width() <= 1) return stock_xy;
+    float2 r = normal_map.sample(nxr_env_smp, auv, gradient2d(agx, agy)).xy * 2.0 - 1.0;
+#ifdef NXR_ENV_NORMAL_FLIP_Y
+    r.y = -r.y;
+#endif
+    // A slope is a covector: from albedo uv to normal uv it maps by N^-T A^T (A = [agx agy], N = [ngx ngy]).
+    float da = agx.x * agy.y - agy.x * agx.y, dn = ngx.x * ngy.y - ngy.x * ngx.y;
+    float rl = length(r);
+    if (abs(da) > 1e-20 && abs(dn) > 1e-20 && rl > 1e-5)
+    {
+        float2 t = float2(dot(agx, r), dot(agy, r));                       // A^T r
+        float2 d = float2(ngy.y * t.x - ngx.y * t.y, -ngy.x * t.x + ngx.x * t.y) / dn;   // N^-T t
+        float dl = length(d);
+        if (dl > 1e-12) r = d * (rl / dl);                                  // direction from the map change, slope kept
+    }
+    r *= float(NXR_ENV_NORMAL_STRENGTH);
+#if NXR_ENV_NORMAL_DETAIL
+    float2 s = stock_xy * 2.0 - 1.0;
+    float sz = sqrt(saturate(1.0 - dot(s, s))), rz = sqrt(saturate(1.0 - dot(r, r)));
+    float3 n = normalize(float3(s + r, sz * rz));
+    return n.xy * 0.5 + 0.5;
+#else
+    return r * 0.5 + 0.5;
+#endif
+}
+
 static inline float nxr_env_gloss(float stock, texture2d<float> rough_map, float2 uv, float2 gx, float2 gy)
 {
     if (rough_map.get_width() <= 1) return stock;

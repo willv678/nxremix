@@ -119,6 +119,7 @@ def char_npr(msl, ramp, depth=None, spec_mask=None, defines=None, **_):
 
 # ---- environment PBR ------------------------------------------------------------------------
 POM = 'nxr_pom'
+AUV, AGX, AGY, AUVP = 'nxr_auv', 'nxr_agx', 'nxr_agy', 'nxr_auvp'
 
 
 def _resample(s):
@@ -135,7 +136,7 @@ def _resample(s):
 
 
 def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal_slot=2, rough_slot=3,
-            pom_scale=None, pom_steps=None, defines=None, **_):
+            pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, **_):
     """normal / spec / albedo: argument-buffer members of the game's normal map, specular map and albedo (any may be absent).
 
     pom_scale > 0 adds parallax occlusion mapping (the height is the replacement normal map's alpha): the ray is
@@ -156,17 +157,26 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
         defines.setdefault('NXR_POM_SCALE', str(float(pom_scale)))
         if pom_steps is not None: defines.setdefault('NXR_POM_STEPS', str(int(pom_steps)))
         report.update(pom=False, pom_samples=0)
-    if pom_scale is not None and float(pom_scale) > 0.0:
-        base = msl.samples(albedo) if tex2d(albedo) else []
+    base = msl.samples(albedo) if tex2d(albedo) else []
+    uv = msl.pure_expr(base[0].coord) if base else None
+    # The replacement maps are made from the albedo: they are read at the albedo's uv (moved by parallax when it runs),
+    # not at the uv of the game's own normal / specular sample, which is often another set (other tiling, u and v swapped).
+    at_albedo = uv is not None and albedo_uv
+    if at_albedo: report['albedo_uv'] = True
+    pom_on = pom_scale is not None and float(pom_scale) > 0.0
+    top = []
+    if at_albedo:
+        top.append(f'    float2 {AUV} = {uv};')
+        top.append(f'    float2 {AGX} = dfdx({AUV}), {AGY} = dfdy({AUV});')
+    if pom_on:
         others = [s for m in (normal, spec) if tex2d(m) for s in msl.samples(m)]
-        uv = msl.pure_expr(base[0].coord) if base else None
         if not base: report['pom_off'] = 'no albedo sample'
         elif uv is None: report['pom_off'] = 'the albedo coordinate is not a plain function of the shader inputs'
         else:
             if not msl.has_fragcoord:
                 msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
             msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
-            msl.insert_after(msl.body_first, [f'    float4 {POM} = nxr_env_pom(nxr_normal, {uv}, gl_FragCoord);'])
+            top.append(f'    float4 {POM} = nxr_env_pom(nxr_normal, {AUV if at_albedo else uv}, gl_FragCoord);')
             seen = set()
             for s in base + others:
                 if s.line in seen: continue
@@ -177,13 +187,21 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
                 if s in base and (rgb := comps(s.type, s.swizzle, s.var, 'xyz')):
                     msl.insert_after(s.line, [f'{s.ind}if ({POM}.w > 0.0) {rgb} = {rgb} * {POM}.z;'])
             report.update(pom=True, pom_samples=len(moved))
+    if at_albedo:
+        top.append(f'    float2 {AUVP} = ' + (f'nxr_pom_shift({AUV}, {AGX}, {AGY}, {POM});' if report.get('pom') else f'{AUV};'))
+    if top: msl.insert_after(msl.body_first, top)
     msl.add_module('env_pbr_sample', module_text('env_pbr_sample.metal', defines))
     if nh: msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
     if gh: msl.add_entry_param('texture2d<float> nxr_rough', f'[[texture({rough_slot})]]')
     for s, c in nh:
-        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal({c}, nxr_normal, {moved.get(s.line, s.coord)});'])
+        if at_albedo:
+            ng = f'nxr_gx{s.var}, nxr_gy{s.var}' if s.line in moved else f'dfdx({s.coord}), dfdy({s.coord})'
+            msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal_at({c}, nxr_normal, {AUVP}, {AGX}, {AGY}, {ng});'])
+        else:
+            msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal({c}, nxr_normal, {moved.get(s.line, s.coord)});'])
     for s, c in gh:
-        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_gloss({c}, nxr_rough, {moved.get(s.line, s.coord)});'])
+        args = f'{AUVP}, {AGX}, {AGY}' if at_albedo else moved.get(s.line, s.coord)
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_gloss({c}, nxr_rough, {args});'])
     return report
 
 

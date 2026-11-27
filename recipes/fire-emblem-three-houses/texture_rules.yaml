@@ -7,27 +7,27 @@ game: "010055D009F78000"
 classifier: {backend: mlx, model: mlx-community/Qwen2.5-VL-7B-Instruct-4bit}
 counts: {UI_FONT: 23, ANIME_CHAR: 14, ENV_PBR: 88, SKYBOX: 2}
 textures:
-  "010d82eaf8758958": {class: ENV_PBR, source: vlm}
+  "010d82eaf8758958": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "05371e2d70afc44c": {class: ENV_PBR, source: manual, skip: true}
   "0b1fa689c33f550d": {class: ENV_PBR, source: vlm}
   "0c5169d2c9cd7ce6": {class: ENV_PBR, source: manual, skip: true}
   "0df02e324a7cca08": {class: ANIME_CHAR, source: vlm}
-  "0f7a58fdaace8ddb": {class: ENV_PBR, source: vlm}
-  "11f7f6e665ff9a6b": {class: ENV_PBR, source: vlm}
+  "0f7a58fdaace8ddb": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "11f7f6e665ff9a6b": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "13772c443fcece1e": {class: ENV_PBR, source: manual, skip: true}
   "18157c7d24cf20ef": {class: ENV_PBR, source: vlm}
   "193e653dfbfb22b2": {class: ENV_PBR, source: vlm}
   "19bb88cec1023433": {class: ENV_PBR, source: vlm}
   "1c968f311ed3d498": {class: ENV_PBR, source: manual, skip: true}
-  "1df9569c7c416e7c": {class: ENV_PBR, source: vlm}
+  "1df9569c7c416e7c": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
   "1eb60a7cd0f55eee": {class: ENV_PBR, source: vlm}
   "1f95587564f30bc6": {class: UI_FONT, source: manual}
   "220a6b63111b8e97": {class: ENV_PBR, source: vlm}
-  "22508dc7ef73d67e": {class: ENV_PBR, source: vlm}
-  "2292842a14ebd23a": {class: ENV_PBR, source: vlm}
-  "2422ea2f4ec2a3d9": {class: ENV_PBR, source: vlm}
+  "22508dc7ef73d67e": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "2292842a14ebd23a": {class: ENV_PBR, source: manual, relief: 0.25}
+  "2422ea2f4ec2a3d9": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "259de18f6f940d6a": {class: ENV_PBR, source: vlm}
-  "25c751e09c72f29f": {class: ENV_PBR, source: manual}
+  "25c751e09c72f29f": {class: ENV_PBR, source: manual, relief: 0.25}
   "26eac2cbe041bd12": {class: ANIME_CHAR, source: manual}
   "2a2e34f7f289790c": {class: ANIME_CHAR, source: manual}
   "2a99480d650a87f9": {class: SKYBOX, source: manual}
@@ -43,7 +43,7 @@ textures:
   "3da72d8e17fb3a3b": {class: ENV_PBR, source: vlm}
   "3ddbdbb48413811d": {class: ENV_PBR, source: vlm}
   "3ee9bd882fcbf65b": {class: ENV_PBR, source: vlm}
-  "3f259d78bae2a881": {class: ENV_PBR, source: vlm}
+  "3f259d78bae2a881": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "3f83aa8aeddc2d60": {class: UI_FONT, source: manual}
   "3fd0a6d2b2fbf0fa": {class: ENV_PBR, source: vlm}
   "40655cc5eee39620": {class: ENV_PBR, source: vlm}
@@ -63,7 +63,7 @@ textures:
   "56e036ef4d6d5d1c": {class: UI_FONT, source: vlm}
   "59f9e8498fee2668": {class: ENV_PBR, source: manual, skip: true}
   "5e9bea8c29be852b": {class: UI_FONT, source: manual, skip: true}
-  "5f88c221fa239746": {class: ENV_PBR, source: vlm}
+  "5f88c221fa239746": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
   "6071f9e52aa2d343": {class: ENV_PBR, source: vlm}
   "60acfb4ba4a303dc": {class: UI_FONT, source: manual, skip: true}
   "6299e174f102e00c": {class: ENV_PBR, source: manual, skip: true}
@@ -76,11 +76,11 @@ textures:
   "79f2dc8d46fd9a25": {class: ENV_PBR, source: vlm}
   "7fd7976c5a3d3d1f": {class: ANIME_CHAR, source: manual, skip: true}
   "821ff23782d89719": {class: ANIME_CHAR, source: manual, skip: true}
-  "87a3ae1e966c2a0f": {class: ENV_PBR, source: vlm}
+  "87a3ae1e966c2a0f": {class: ENV_PBR, source: manual, relief: 0.25}
   "8fb1e4a9272b8999": {class: ENV_PBR, source: manual, skip: true}
   "90d1e631c979b687": {class: UI_FONT, source: manual}
   "91e65838932f92a6": {class: UI_FONT, source: manual, skip: true}
-  "961320cbbdedbd2c": {class: ENV_PBR, source: vlm}
+  "961320cbbdedbd2c": {class: ENV_PBR, source: manual, relief: 0.25}
   "9778f8b15f810a67": {class: ANIME_CHAR, source: manual, skip: true}
   "9852d92bec54029a": {class: ENV_PBR, source: manual, skip: true}
   "9a3a3e1c60486527": {class: ANIME_CHAR, source: manual, skip: true}
@@ -99,14 +99,14 @@ textures:
   "b769ed584f441130": {class: UI_FONT, source: vlm}
   "b97868ea2fc751fc": {class: UI_FONT, source: manual, skip: true}
   "b9cac368bbbb7e0b": {class: ANIME_CHAR, source: manual, skip: true}
-  "bd0cfbad94dc6dc5": {class: ENV_PBR, source: vlm}
+  "bd0cfbad94dc6dc5": {class: ENV_PBR, source: manual, relief: 0.25}
   "bd9bbf757051fbcf": {class: ENV_PBR, source: manual, skip: true}
   "beac705d84d96845": {class: UI_FONT, source: vlm}
   "c03f7d6a710c4574": {class: UI_FONT, source: manual, skip: true}
   "c0a8b5d4a1078f50": {class: UI_FONT, source: manual, skip: true}
-  "c2279dca561cd5a8": {class: ENV_PBR, source: vlm}
+  "c2279dca561cd5a8": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
   "c2fcd090e7ec8a98": {class: ENV_PBR, source: manual, skip: true}
-  "c43532ff473d4b97": {class: ENV_PBR, source: vlm}
+  "c43532ff473d4b97": {class: ENV_PBR, source: manual, relief: 0.25}
   "c596ac0d667eead2": {class: ENV_PBR, source: vlm}
   "c600b7839c06f373": {class: ENV_PBR, source: vlm}
   "c91af26ef9e81f5d": {class: ENV_PBR, source: vlm}
@@ -115,10 +115,10 @@ textures:
   "d1fd3e1d4a339168": {class: ENV_PBR, source: vlm}
   "d23b0e65de97e13b": {class: ENV_PBR, source: manual, skip: true}
   "d34ed839a1789b24": {class: ENV_PBR, source: manual, skip: true}
-  "d4f477fa81eea48c": {class: ENV_PBR, source: vlm}
+  "d4f477fa81eea48c": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "d7af12bdaef6271d": {class: ENV_PBR, source: manual, skip: true}
   "dd1784fbabb81b36": {class: ANIME_CHAR, source: vlm}
-  "de81cbc6edbfaf44": {class: ENV_PBR, source: vlm}
+  "de81cbc6edbfaf44": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "de8cb6e6673c5dcb": {class: ANIME_CHAR, source: vlm}
   "dfb61fb5d826aa63": {class: ENV_PBR, source: vlm}
   "e12ecc387a955073": {class: ENV_PBR, source: manual, skip: true}
@@ -127,10 +127,10 @@ textures:
   "e700f6d4b5935624": {class: UI_FONT, source: vlm}
   "e91648fc5367ed93": {class: ANIME_CHAR, source: vlm}
   "e9c9000dd06c8924": {class: UI_FONT, source: manual, skip: true}
-  "ee27c3b89ac3ca77": {class: ENV_PBR, source: vlm}
+  "ee27c3b89ac3ca77": {class: ENV_PBR, source: manual, relief: 0.25}
   "ef4587d8099fdcba": {class: ENV_PBR, source: vlm}
-  "f495aa118ecdc607": {class: ENV_PBR, source: vlm}
-  "f9e6564ad942d504": {class: ENV_PBR, source: vlm}
+  "f495aa118ecdc607": {class: ENV_PBR, source: manual, relief: 0.25}
+  "f9e6564ad942d504": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
   "fca61099ad52da4c": {class: ANIME_CHAR, source: vlm}
   "feb2db287fb2e1e4": {class: ENV_PBR, source: vlm}
-  "ffa90c889c878cc1": {class: ENV_PBR, source: vlm}
+  "ffa90c889c878cc1": {class: ENV_PBR, source: manual, relief: 0.25}

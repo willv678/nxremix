@@ -114,12 +114,14 @@ class Patchers(unittest.TestCase):
 
     def test_env_pbr_pom(self):
         text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **self.POM)
-        self.assertEqual(rep, {'normal_hooks': 1, 'gloss_hooks': 1, 'pom': True, 'pom_samples': 3})
+        self.assertEqual(rep, {'normal_hooks': 1, 'gloss_hooks': 1, 'pom': True, 'pom_samples': 3, 'albedo_uv': True})
         self.assertIn('#define NXR_POM_SCALE 0.035\n#define NXR_POM_STEPS 16\n', text)
         # one march, at the top of the body, in the albedo's uv written from the shader inputs
         self.assertEqual(text.count(' = nxr_env_pom('), 1)
-        self.assertIn('    main0_out out = {};\n    float4 nxr_pom = nxr_env_pom(nxr_normal, select((float2((in.m_39.x), (in.m_39.y))), float2(0.0), '
-                      'isnan((float2((in.m_39.x), (in.m_39.y))))), gl_FragCoord);', text)
+        self.assertIn('    main0_out out = {};\n    float2 nxr_auv = select((float2((in.m_39.x), (in.m_39.y))), float2(0.0), '
+                      'isnan((float2((in.m_39.x), (in.m_39.y)))));\n    float2 nxr_agx = dfdx(nxr_auv), nxr_agy = dfdy(nxr_auv);\n'
+                      '    float4 nxr_pom = nxr_env_pom(nxr_normal, nxr_auv, gl_FragCoord);\n'
+                      '    float2 nxr_auvp = nxr_pom_shift(nxr_auv, nxr_agx, nxr_agy, nxr_pom);\n', text)
         # each of the three samples is taken again at the moved uv, only when parallax ran, with the surface's own gradients
         for var, uv in (('_60', '_421'), ('_88', '_423'), ('_106', '_421')):
             c = f'select({uv}, float2(0.0), isnan({uv}))'
@@ -127,8 +129,8 @@ class Patchers(unittest.TestCase):
                           f'    if (nxr_pom.w > 0.0) {var} = dm_bs(spvDescriptorSet0.', text)
             self.assertEqual(text.count(f'nxr_uv{var}, gradient2d(nxr_gx{var}, nxr_gy{var})'), 2)     # the sample and its border twin
         self.assertIn('    if (nxr_pom.w > 0.0) _60.xyz = _60.xyz * nxr_pom.z;', text)                  # self-shadow on the albedo
-        self.assertIn('_88.xy = nxr_env_normal(_88.xy, nxr_normal, nxr_uv_88, nxr_gx_88, nxr_gy_88);', text)
-        self.assertIn('_106.x = nxr_env_gloss(_106.x, nxr_rough, nxr_uv_106, nxr_gx_106, nxr_gy_106);', text)
+        self.assertIn('_88.xy = nxr_env_normal_at(_88.xy, nxr_normal, nxr_auvp, nxr_agx, nxr_agy, nxr_gx_88, nxr_gy_88);', text)
+        self.assertIn('_106.x = nxr_env_gloss(_106.x, nxr_rough, nxr_auvp, nxr_agx, nxr_agy);', text)
         self.assertIn('float4 gl_FragCoord [[position]], texture2d<float> nxr_normal [[texture(2)]], texture2d<float> nxr_rough [[texture(3)]])', text)
         self.assertIn('dm_body_main0(in, spvDescriptorSet0, dm_blend, gl_FragCoord, nxr_normal, nxr_rough);', text)
         with self.assertRaises(PatchError): patchers.apply(text, 'env', 'env_pbr', **self.POM)
@@ -149,7 +151,13 @@ class Patchers(unittest.TestCase):
         # scale 0 switches it off in the recipe: the body is the one a patch without parallax gives
         text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **{**self.POM, 'pom_scale': 0})
         self.assertEqual((rep['pom'], rep['pom_samples']), (False, 0)); self.assertIn('#define NXR_POM_SCALE 0.0\n', text)
-        self.assertEqual(self.body_of(text), self.body_of(patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **plain_kw)[0]))
+        self.assertEqual(self.body_of(text), self.body_of(patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **plain_kw, albedo='fp_t_tcb_8')[0]))
+        # without parallax the replacement maps are still read at the albedo's uv, not the normal map's own
+        self.assertIn('    float2 nxr_auvp = nxr_auv;\n', text)
+        self.assertIn('_88.xy = nxr_env_normal_at(_88.xy, nxr_normal, nxr_auvp, nxr_agx, nxr_agy, dfdx(', text)
+        # albedo_uv=False keeps the old reading at each sample's own coordinate
+        text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **plain_kw, albedo='fp_t_tcb_8', albedo_uv=False)
+        self.assertNotIn('nxr_auv', text.split('main0_out dm_body_main0(')[1]); self.assertNotIn('albedo_uv', rep)
         # an explicit define wins over the recipe's knob
         text, _ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', defines={'NXR_POM_SCALE': '0.05'}, **self.POM)
         self.assertIn('// nxr:module env_pbr_sample\n#define NXR_POM_SCALE 0.05\n#define NXR_POM_STEPS 16\n', text)
