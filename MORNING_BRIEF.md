@@ -40,8 +40,10 @@ published anywhere).
 | 334 more textures dumped and classified (VLM plus hand fixes: 64 data maps, 25 cutouts, 44 character textures); 191 world PBR sets in `<work>/pbr-cache-v4` (3.5 GB). | `9e57cd7` |
 | Hero materials: 7 crafted sets (rubble wall, paving, square paving, cobbles, two plank sets, stone wall), a lit offline preview, and a fix for a tile-border ridge that every learned height map had. | `4f518ab`, `fbfc88b`, `ad27852` |
 | Exact parallax: the camera (40 degree vertical FOV) and the sun (30 degrees up) recovered from constant-buffer dumps, so a per-pixel view ray, sun-side self-shadow, and a grazing and distance fade (this fixed smeared cobbles). | `b123255`, `c41fa8d` |
+| Hero round 3: ten more crafted surfaces (greenhouse flagstones with a new `flat_tops` key that removes their lumpy tops, five brick walls, two carved relief panels, three plank sets); 17 crafted in all. | `6330671` |
 | Material fixes found by looking at every final frame: shallower relief on cobbles and paving, polished marble flat and glossy, crafted albedo colour taken from the source (the upscaler had added red speckle to the joints). | `4b5d8ed`, `4ab1bc5`, `bec5bf2` |
 | CLI: recipe host is the combined nxnative build, `--experimental-grass`, `phase3_1440p`, the 1440p tier verified live through `nxremix.py run`. | `b93b134`, `1cea28a` |
+| Final frames: `runs/w13_final_*` (seven scenes) and `runs/w9_final_stable`. | |
 | Showcase generator (`tools/showcase.py`), Switch 2 blueprint (`docs/switch2_fortunes_weave_blueprint.md`), findings in `docs/phase3.md`. | `2ba2be6`, `445477a`, `1cea28a` |
 
 nxnative (branches only, never merged into main, never pushed; proposed PRs, described in
@@ -54,8 +56,9 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
 ## Checks
 
 - Strict UI gate, 4K stock shaders against the final 4K frames, same binary: 0 changed pixels in
-  every static HUD box on the Stable and Marketplace. Greenhouse: 1 pixel, 1 level, at the corner of
-  the Menu button, where its anti-aliased edge blends over the 3D scene behind it. The minimap
+  every static HUD box on the Stable, Greenhouse and Marketplace. (One earlier Greenhouse pair showed
+  1 pixel, 1 level, at the corner of the Menu button, where its anti-aliased edge blends over the
+  3D scene behind it; the final pair has none.) The minimap
   differs by its own animation (pulsing speech bubbles, a map icon 2 to 3 pixels away), checked by
   eye; no tint of the HUD anywhere.
 - Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
@@ -97,7 +100,7 @@ Parallax is the biggest single cost (about 10 ms at 4K).
 1. Parallax cost at 4K: a half-resolution height march or cheaper far layers (10 ms to win).
 2. Shell grass: `stand 0` for buried lawns, then a route that faces a real lawn to judge the blades.
 3. A sun bloom from a host-side downsample of the scene (the module is ready to take it).
-4. More crafted hero sets for the Cathedral and Entrance stone, now that marble is handled.
+4. More crafted sets: the agent's rejects (two pavings, four walls, two cobbles) were too close to the plain cache to promote; the Dining Hall tables sit in an atlas.
 5. MetalFX at present (`DM_PRESENT_UPSCALE=metalfx`) on top of the 1440p preset, for a 4K window.
 6. Switch 2: `docs/switch2_fortunes_weave_blueprint.md` (Phase 0 is 9 steps; the shader patchers
    and the res profile need Switch 2 variants; it needs your go-ahead for an app build).
