@@ -87,11 +87,12 @@ Parallax is the biggest single cost (about 10 ms at 4K).
 
 ## Tried and left out, honestly
 
-- **Shell grass**: prototyped and judged on the real courtyard lawn (`tour.py --walk`): it fails the
-  visual gate. The blades are vertical smears of the ground texture with stair-step banding at mid
-  distance. Earlier, a lawn mesh under the Academy paving drew a black carpet through the floor (fixed
-  with a depth bias). Off by default,
-  `run --experimental-grass` with `apply --shaders phase3g`.
+- **Shell grass** went through three rounds. Round 1 drew a black carpet through the Academy paving
+  (a lawn mesh under the floor); a depth bias fixed it. Round 1 on the real courtyard lawn failed
+  the visual gate (vertical smears, layer banding). Round 2 (root-coloured painted blades, no
+  banding, distance fade) passes it live: see `runs/w18_grass2_1/shots/walk_00.png`. It is a toggle,
+  not the default (about 4 ms at 4K; three scenes checked):
+  `apply --game fire-emblem-three-houses --shaders phase3g`, then `run --game fire-emblem-three-houses --grass`.
 - **Bloom**: the module widens the game's own bloom, and these daylight scenes have none to widen.
   It changes nothing yet; a real sun bloom needs a host-side blur pass.
 - **CC0 photo materials**: palette-matched Poly Haven sets clash with the painted style on stone
@@ -101,7 +102,7 @@ Parallax is the biggest single cost (about 10 ms at 4K).
 ## Next, in order of value
 
 1. Parallax cost at 4K: a half-resolution height march or cheaper far layers (10 ms to win).
-2. Shell grass: `stand 0` for buried lawns, then a route that faces a real lawn to judge the blades.
+2. Shell grass: check more lawns (the Cathedral grounds, the training grounds) and make it default if they hold up.
 3. A sun bloom from a host-side downsample of the scene (the module is ready to take it).
 4. More crafted sets: the agent's rejects (two pavings, four walls, two cobbles) were too close to the plain cache to promote; the Dining Hall tables sit in an atlas.
 5. MetalFX at present (`DM_PRESENT_UPSCALE=metalfx`) on top of the 1440p preset, for a 4K window.

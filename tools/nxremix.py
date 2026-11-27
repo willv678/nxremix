@@ -374,7 +374,7 @@ class Game:
                 problems.append(f'--experimental-grass: no {self.set_dir(shaders) / "grass.tsv"} (apply --shaders {shaders} writes it; it needs tagged textures in the recipe\'s rules and a shader that took the hook)')
             if not cache['exists']: problems.append(f'--experimental-grass: no texture cache in {cache["dir"]} (the host reads grass.tsv from DM_TEX_OVERRIDE_DIR)')
             env['DM_SHELL_GRASS'] = '1'
-            notes.append(f'experimental shell grass on: run copies {self.set_dir(shaders) / "grass.tsv"} to {Path(cache["dir"]) / "grass.tsv"}; needs a host with the shell depth bias and the register mask (nxnative nxremix-grass2)')
+            notes.append(f'shell grass on: run copies {self.set_dir(shaders) / "grass.tsv"} to {Path(cache["dir"]) / "grass.tsv"}; needs a host with the shell depth bias and the register mask (nxnative nxremix-grass2)')
         if window: env.update(DM_WINDOW='1', DM_FOCUS_KEEP='1')
         if detclock: env.update(DM_DETCLOCK='16666667', DM_DETCLOCK_PACE='1')
         if mute: env['DM_AUDIO'] = '0'
@@ -543,7 +543,7 @@ def main(argv=None) -> int:
     s.add_argument('--dry-run', action='store_true'); s.add_argument('--name', default='nxremix'); s.add_argument('--env', action='append', default=[])
     s.add_argument('--new-save', action='store_true', help='start with an empty save instead of a copy of the seed save')
     s.add_argument('--headless', action='store_true'); s.add_argument('--detclock', action='store_true'); s.add_argument('--mute', action='store_true')
-    s.add_argument('--experimental-grass', action='store_true', help='shell grass (DM_SHELL_GRASS=1); needs shader set phase3g. Not in the default preset: see docs/phase3.md')
+    s.add_argument('--grass', '--experimental-grass', dest='experimental_grass', action='store_true', help='shell grass (DM_SHELL_GRASS=1): painted 3D blades on lawns, about 4 ms at 4K; needs shader set phase3g (docs/phase3.md)')
     s = sub('status', cmd_status); s.add_argument('--json', action='store_true')
     s = sub('revert', cmd_revert)
     s.add_argument('--binary', action='store_true'); s.add_argument('--shaders', action='store_true'); s.add_argument('--purge', action='store_true')

@@ -285,3 +285,16 @@ with nxnative; no host change):
 texture (`f9e6564ad942d504`) at 3840x2160 the old module gives the live picture's streaks and the new
 one separate blades, with no rows at mid distance. `stand 0` and `stand 0.02` differ in 2.7% of the
 pixels (which of two overlapping blades is in front), under LESS and LEQUAL alike.
+
+## Shell grass round 2: passes the visual gate
+
+Blades now take one colour from the albedo at their own root (with a darker base, a lighter
+yellower tip and per-blade hue jitter), are ribbons with a minimum width in pixels, march the roots
+between shells in half-cell steps with a per-pixel offset (no layer banding), skip bare ground, and
+fade into the game's own albedo below 14 pixels of height. Mode 0 draws are byte-identical to
+`env_pbr`. Live (`runs/w18_grass2_1`, the same courtyard walk; `w16_nograss_1` without): distinct
+painted blades on the lawn near the camera, soft tufts at mid distance, the flower cards still
+show, no streaks, no banding, no spikes through the Academy paving. Greenhouse and Fishing Pond
+with grass on (`runs/w19_grass_*`): clean. Cost on the lawn at 4K: 43.8 → 48.2 ms GPU median.
+Shipped as a toggle, not in the default preset (cost, and three scenes checked):
+`apply --shaders phase3g` then `run --grass`.
