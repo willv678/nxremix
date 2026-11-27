@@ -67,6 +67,13 @@
     "char_npr",
     "env_pbr_nopom",
     "bloom_warm"
+   ],
+   "phase3_1440p": [
+    "agx_hdr",
+    "gtao",
+    "char_npr",
+    "env_pbr",
+    "bloom_warm"
    ]
   }
  },
@@ -74,7 +81,7 @@
   "DM_NVN_ANISO": "16",
   "DM_EXPOSE_SCENE_DEPTH": "1"
  },
- "pbr_cache": "pbr-cache",
+ "pbr_cache": "pbr-cache-v4",
  "grass": {
   "rules": "texture_rules.yaml",
   "tag": "ENV_GRASS",

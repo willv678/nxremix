@@ -179,3 +179,46 @@ Fade (the Marketplace cobbles' smeared fringes and far lumps): a ray's sideways 
 is capped (`NXR_POM_MAX_REACH` 1.5, about 56 degrees), the relief fades out between cos 0.45 and 0.15
 of the view angle and between mip 2 and 4 of the replacement height map; fully faded surfaces keep
 the normal map only and skip the march. Not yet seen live.
+
+## Final captures and performance (combined host nxremix-grass2)
+
+Eight scenes, final preset (4K, shadow map 4096, `phase3`, `<work>/pbr-cache-v4`), frame-counted
+bursts. Reviewed by eye on every scene; two problems found and fixed before the final frames:
+Marketplace cobbles smeared at grazing views (fixed by the parallax fade and a shallower stored
+relief on the crafted cobble and paving sets), and the Entrance Hall's polished marble came out
+bumpy (eight marble and inlay textures now `height: false, normal_strength: 0.3, rough_base: 0.4`).
+
+Strict UI gate, 4K stock shaders against the final preset, same binary, the burst pair with the
+closest minimap: 0 changed pixels in every static HUD box on the Stable, Greenhouse and Marketplace.
+The minimap differs (1.9k to 8k pixels): its pulsing speech bubbles and map icons sit at another
+animation phase or position; no tint (looked at by eye).
+
+Frame time after arrival, GPU median, Marketplace at 4K (`frames.tsv` `@t_s` / `@gpu_ms`):
+
+| configuration | GPU ms | fps |
+|---|---|---|
+| stock shaders (4K binary, 4096 shadows) | 15.6 | 56 |
+| phase1: AgX, GTAO, rim (replacement albedo bound) | 25.2 | 40 |
+| phase3 without parallax (`phase3nopom`) | 27.3 | 36 |
+| phase3 with cheaper parallax (`phase3lite`: 8 layers, no self-shadow) | 33.0 | 30 |
+| phase3 | 37.4 | 26 |
+| phase3, shadow map 2048 | 36.9 | 27 |
+| phase3 at 1440p (`phase3_1440p`) | 15.1 | 56 |
+
+All eight scenes with phase3 at 4K: 22 to 30 fps (GPU 33 to 44 ms). The 4096 shadow map costs
+about 0.5 ms over 2048 and stays. Parallax is the largest single cost (about 10 ms at 4K), then
+GTAO with the rim and texture bandwidth (about 10 ms). At 1440p the full look runs as fast as stock
+4K, and at normal viewing size it is hard to tell from the 4K frame, so 1440p is the play preset
+and 4K the quality preset. The shader set records the render size it was built for (the exact view
+ray needs it), hence the two sets `phase3` (4K) and `phase3_1440p`.
+
+1440p tier, first live run (`nxremix.py run`, Stable): 2560x1440 frame, HUD at full scale in the
+1080p layout, `DM_APP_POOL_MB=4096`, 68 overrides bound, no new red lines, clean stop.
+
+## Shell grass, second live test
+
+With the depth-biased shells and albedo-only hooks (`nxremix-grass2`): the black carpet by the
+Officers Academy bulletin board is gone, but sparse black spikes still come through the paving.
+The buried lawn's shells pass the depth test for the top `stand` (0.1) of their move, and that lawn
+is baked black. Next: `stand 0` for this mesh (or per texture), and a view of a real lawn to judge
+the blades themselves. Still `--experimental-grass` only.
