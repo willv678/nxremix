@@ -39,7 +39,11 @@
    "params": {
     "depth_slot": 1
    },
-   "defines": {},
+   "defines": {
+    "NXR_GTAO_RADIUS": "0.12",
+    "NXR_GTAO_STRENGTH": "1.0",
+    "NXR_GTAO_POWER": "1.6"
+   },
    "needs_host": "nxnative hooks host (worktree nxremix-hooks) started with DM_EXPOSE_SCENE_DEPTH=1. The composite pass keeps the scene depth attached, so the host gives it a copy. With only the 1x1 stand-in in the slot the module returns the frame unchanged. On a host started with none of the hook switches slot 1 does not exist: do not load this patch there.",
    "status": "compiles offline; field of view (NXR_TAN_HALF_FOV_Y) is a default, to be set from a live frame; not seen live"
   },
@@ -63,7 +67,9 @@
     "depth": "sDepth"
    },
    "defines": {
-    "NXR_NPR_SPEC_STRENGTH": "0.0"
+    "NXR_NPR_SPEC_STRENGTH": "0.0",
+    "NXR_NPR_RIM_STRENGTH": "1.0",
+    "NXR_NPR_RIM_WIDTH": "4.0"
    },
    "status": "compiles offline; not seen live"
   },

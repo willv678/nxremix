@@ -4,7 +4,9 @@ Goal: the offset and replacement bytes that change the shadow map's size in the 
 render-target setup, found offline, plus the list of live checks that decide whether the change
 is safe. Worked example: FE3H 1.2.0, 1024 → 2048 / 4096 (`recipes/fire-emblem-three-houses/patch_binary.py --shadow`).
 
-State for FE3H: located and encoded offline, patcher tested on a scratch copy. Not run live yet.
+State for FE3H: run live at 2048 (docs/phase1.md). The targets become 2048x2048 and `scSM` follows
+(1/2048, 2048), but the caster pass keeps viewport 0,0,1024,1024 and scissor 1,1,1022,1022, so the
+patch is not usable until that site is found. Checks 1 and 3 below pass; check 2 fails.
 
 ## 1. Identify the shadow map in a pass dump
 In any 3D frame's dump, look for a square target that is cleared and bound depth-only, early in

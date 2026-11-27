@@ -10,10 +10,10 @@ Background: `docs/vision.md` (the long-term what and why) and `docs/kickoff.md` 
 milestone and the original rules). This file wins where they disagree.
 
 ## Status
-Phase 0 done (`docs/phase0.md`): FE3H's tonemap/composite is fragment shader
-`1abcf3e67b889673`; grade v1 rebuilds it and runs live. A `DM_CTL reload <key>` command for
-nxnative works in the worktree `~/dev/nxnative-reload` (branch `nxremix/shader-reload`,
-uncommitted, not pushed): same-run before/after. Open: Phase 1 direction (Will).
+Phase 0 done (`docs/phase0.md`). Phase 1 integration done (`docs/phase1.md`): tracks merged,
+4K + pools + 16x AF, `agx_hdr`, `gtao` and `char_npr` run live on Track 3's host
+(`~/dev/nxnative/.claude/worktrees/nxremix-hooks`, chain pinned to `ac039319bdb1`). Open: the
+HUD draws at half scale at 4K, the 2048 shadow map needs a viewport site, AgX exposure (Will).
 
 ## Tools
 - `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:
