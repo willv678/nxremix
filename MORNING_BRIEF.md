@@ -55,14 +55,13 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
 
 ## Checks
 
-- **Strict UI gate at zero tolerance passes on all three scenes: 0 of 404,630 HUD pixels changed**
-  on the Stable, Greenhouse and Marketplace, 4K stock shaders against the 4K preset
-  (`report/final/ui_*_final_tol0.png`). Two refinements made that a fair test (docs/phase3.md): an
-  opaque-HUD mask (`compare.py --ui-opaque`) calibrated from 28 stock-shader frames of all eight
-  scenes only, which leaves out the minimap's see-through corners and anti-aliased ring fringe (1.6
-  to 2.8% of the minimap boxes) and keeps every other HUD box whole; and, on the Marketplace, a
-  baseline with the same host switches, because those switches move one NPC map marker 2 px with
-  stock shaders too.
+- **Strict UI gate at zero tolerance passes on all three scenes with the recipe's own mask file:
+  0 of 368,401 HUD pixels changed, max difference 0** (Stable, Greenhouse, Marketplace; 4K stock
+  shaders against the 4K preset; `report/final/ui_*_recipe_tol0.png`). The mask's minimap boxes were
+  corrected to its stated contract (opaque cores only): they had included the round minimap's
+  see-through corners and anti-aliased ring, checked against stock frames of all eight scenes. The
+  Marketplace pair uses stock shaders with the same host switches, because those switches move one
+  NPC map marker 2 px whatever the shaders.
 - Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
   clipped); Marketplace p50 123 → 113.
 - Final re-verification at 08:40 (`runs/w28_cli1440`, `runs/w29_cli4k`): 1440p Marketplace 2560x1440,

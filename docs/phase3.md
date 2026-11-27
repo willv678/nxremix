@@ -386,3 +386,12 @@ records the live-verified pools: 1440p 4096, 1800p 6144, 4K 6144.
 Shadow map 2048 against 4096 at 4K, second scene (the Stable, the strongest cast shadow): GPU 33.0
 against 33.4 ms; the 4096 edge is smoother along its length. With the Marketplace (36.9 against
 37.4), 4096 costs 0.4 to 0.5 ms and stays the default.
+
+Final form: the recipe's `ui_masks.json` boxes now keep their own contract ("the opaque cores of the
+HUD elements only"). The three minimap rectangles are trimmed to stay inside the minimap's opaque
+map disc (centre 3448,378, radius 268) and the Menu box loses its anti-aliased corner pixel; all
+nine boxes are 100% opaque by the stock-only calibration. With that file alone (no `--ui-opaque`),
+the standard `--strict-ui --ui-tol 0` gate passes on all three scenes: **0 of 368,401 HUD pixels
+changed, max diff 0** (`report/final/ui_*_recipe_tol0.{png,json}`). The Marketplace pair uses the
+controlled baseline (stock shaders, same host switches), for the NPC map marker that the host
+switches move with any shaders.
