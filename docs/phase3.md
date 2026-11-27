@@ -303,3 +303,25 @@ Known artifact after round 2 (`runs/w20_lawn_on_1/shots/walk_00.png`): a row of 
 the paving edge by the Officers Academy doorway, where the lawn mesh buried under the floor meets a
 step edge. Its baked light is black, so its blades are. Being fixed (round 3: no blades where the
 root's baked light is black).
+
+## Shell grass: no blade from an unlit root
+
+`runs/w20_lawn_on_1` showed a row of black blades along a paving edge by a doorway: the buried lawn
+shows at a step, and its blades stand over the lit paving behind. Their colour is now their own (a
+green from the albedo), and they are still black, so the black is the light pass's: the lawn's baked
+light there is 0.
+
+A shell fragment carries its root's varyings, the light map's uv among them, so the baked light the
+shader computes in a shell is its root's. `env_pbr_grass` now has `grass_light: [2, "y"]` (the third
+target's y: the smaller of the occlusion and light-map terms, which the light pass scales the
+ambient by and floors at 0.01) and `grass_dark: 0.06`: at the end of the body a shell fragment is
+discarded where that value is under the threshold (`nxr_grass_unlit`). All 76 hooked shaders write
+it. y, not x: x is the light map's other channel, and if it is the sun's baked shadow a lawn in a
+building's shadow would lose its blades. The draw's own surface is left as it was: a ground with no
+baked light is black whether darkened or not. Mode 0 is still byte-identical to `env_pbr` (the real
+`765f636b8206e97c`, three targets).
+
+Offline (`grass_preview dark=6`: the ground nearer than 6 m has a baked light of 0): 65,992 black
+blade pixels stand over the lit lawn without the test, none with it, and no other pixel changes.
+The real shader with a light map of 0.03 or 0: no blade pixel; with 0.8: the same 131,728 as before.
+

@@ -9,6 +9,7 @@
 //         nxr_grass_hit nxr_gh = nxr_grass(nxr_grass_c, uv, float(tex.get_width()) / float(tex.get_height()), gl_FragCoord, nxr_grass_weight(nxr_grass_c, reg), tex);
 //         if (nxr_gh.kill) discard_fragment();
 //   - on the albedo the shader samples:   albedo.rgb = nxr_grass_albedo(nxr_gh, albedo.rgb);
+//   - optionally, where the baked light it writes is known: nxr_grass_unlit (below).
 // uv is the one the game samples its albedo with, before any parallax moves it; tex is that albedo's texture. gl_FragCoord is the [[position]] input (w = 1 / clip w).
 // reg is the NVN texture register of that albedo (the translator names its argument-buffer member fp_t_tcb_<8 + 2 * reg, in hex>): the draw binds a tagged texture
 // somewhere among its 2D textures, and only where it is the one this albedo is read from is the surface grass. weight (0..1) is how much of the surface is: a shader
@@ -76,6 +77,9 @@
 #ifndef NXR_GRASS_HUE
 #define NXR_GRASS_HUE 0.14            // how far a blade's hue goes from its base colour, towards yellow or towards blue-green
 #endif
+#ifndef NXR_GRASS_DARK
+#define NXR_GRASS_DARK 0.06           // a root whose baked light (nxr_grass_unlit) is below this grows no blade
+#endif
 #ifndef NXR_GRASS_GREEN_LO
 #define NXR_GRASS_GREEN_LO -0.02      // (green - the larger of red and blue) / green of the ground under a cell: no blades at or below this,
 #endif
@@ -140,6 +144,16 @@ static inline float3 nxr_grass_albedo(nxr_grass_hit hit, float3 albedo)
     if (hit.mode == 0u) return albedo;
     if (hit.mode == 1u) return albedo * mix(1.0, hit.shade, nxr_grass_green(albedo));
     return mix(albedo, hit.colour, hit.blend);
+}
+
+// A fourth line of the edit, for a shader that writes the surface's baked light (a light map or baked occlusion term, 0 = unlit) to its G-buffer, at the end of its body:
+//         if (nxr_grass_unlit(nxr_gh, baked)) discard_fragment();
+// A shell fragment has its root's varyings, the light map's uv among them, so `baked` as the shell computes it is its root's. Where it is near black the ground is one
+// the level's bake never lit: geometry the artists buried (Three Houses' lawn meshes run on under the paving and show at a step's edge). The light pass would paint a
+// blade there black whatever its albedo, so it is not drawn. Modes 0 and 1: false
+static inline bool nxr_grass_unlit(nxr_grass_hit hit, float baked)
+{
+    return hit.mode == 2u && !(baked >= float(NXR_GRASS_DARK));
 }
 
 // Which way and how far a blade's tip goes from above its root, as a fraction of the blade's length, at a place on the surface (in texture widths): a lean that is

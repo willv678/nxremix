@@ -179,7 +179,7 @@ def _view_rows(msl, uniforms, name, buf='fp_c3'):
 
 
 def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal_slot=2, rough_slot=3,
-            pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, grass=False, grass_buffer=27,
+            pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, grass=False, grass_buffer=27, grass_light=None, grass_dark=None,
             viewport=None, view_matrix=None, light_world=None, uniforms=None, **_):
     """normal / spec / albedo: argument-buffer members of the game's normal map, specular map and albedo (any may be absent).
 
@@ -265,7 +265,21 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
         top.append(f'    float2 {AUVP} = ' + (f'nxr_pom_shift({AUV}, {AGX}, {AGY}, {POM});' if report.get('pom') else f'{AUV};'))
     if top: msl.insert_after(msl.body_first, top)
     if report.get('grass'):
-        msl.add_module('shell_grass', module_text('shell_grass.metal', {}))
+        msl.add_module('shell_grass', module_text('shell_grass.metal', {'NXR_GRASS_DARK': str(float(grass_dark))} if grass_dark is not None else {}))
+        # grass_light = [colour output, channels]: where the shader writes the surface's baked light (its light map / occlusion
+        # term). A shell fragment carries its root's varyings, so what it computes there is the root's baked light: where that is
+        # near black the ground is one the level's bake never lit (a lawn that runs on under a floor and shows at a step), and a
+        # blade on it would be lit black. The test reads the output the body has just written, at its end; under modes 0 and 1
+        # it does nothing.
+        if grass_light and int(grass_light[0]) in msl.outputs:
+            o = msl.outputs[int(grass_light[0])][1]
+            live = [c for c in grass_light[1] if msl.output_constant(int(grass_light[0]), c) is None
+                    and any(re.match(rf'^\s*out\.{o}\.{c} = ', l) for _, l in msl.body())]
+            if live:
+                light = ', '.join(f'out.{o}.{c}' for c in live)
+                if len(live) > 1: light = f'min({light})' if len(live) == 2 else 'min(' + ', '.join(f'out.{o}.{c}' for c in live[:2]) + ')'
+                msl.insert_before_return([f'    if (nxr_grass_unlit(nxr_gh, {light})) discard_fragment();'])
+                report['grass_light'] = True
         for s in base:
             if (rgb := comps(s.type, s.swizzle, s.var, 'xyz')):
                 msl.insert_after(s.line, [f'{s.ind}{rgb} = nxr_grass_albedo(nxr_gh, {rgb});'])

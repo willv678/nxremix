@@ -204,6 +204,25 @@ class Patchers(unittest.TestCase):
         text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **{**self.POM, 'albedo': None}, grass=True)   # no albedo: nothing to grow blades from
         self.assertIn('grass_off', rep); self.assertNotIn('nxr_grass', text)
 
+    def test_shell_grass_grows_no_blade_from_an_unlit_root(self):
+        """grass_light names the output the shader writes its baked light to. A shell fragment computes its root's there, and is
+        discarded at the end of the body where that is near black. A channel the shader sets to a literal is no light map."""
+        lit = fixtures.env_gbuffer().replace('    out.m_44.y = 0.0;', '    out.m_44.y = _116;')
+        self.assertNotEqual(lit, fixtures.env_gbuffer())
+        text, rep = patchers.apply(lit, 'env', 'env_pbr', **self.POM, grass=True, grass_light=[2, 'xy'], grass_dark=0.1)
+        self.assertTrue(rep['grass_light'])
+        self.assertIn('    if (nxr_grass_unlit(nxr_gh, out.m_44.y)) discard_fragment();\n', text)       # x is the literal 0.0: left out
+        at = text.index('if (nxr_grass_unlit(nxr_gh, out.m_44.y))')
+        self.assertLess(text.index('    out.m_44.w = 0.0;'), at); self.assertLess(at, text.index('    return out;', at)); self.assertEqual(text.count('nxr_grass_unlit(nxr_gh, out.'), 1)
+        self.assertIn('#define NXR_GRASS_DARK 0.1\n', text)
+        plain, _ = patchers.apply(lit, 'env', 'env_pbr', **self.POM, grass=True)
+        self.assertEqual(text.replace('    if (nxr_grass_unlit(nxr_gh, out.m_44.y)) discard_fragment();\n', '').replace('#define NXR_GRASS_DARK 0.1\n', ''), plain)
+        text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **self.POM, grass=True, grass_light=[2, 'xy'])   # both literals: nothing to test
+        self.assertNotIn('grass_light', rep); self.assertNotIn('nxr_grass_unlit(nxr_gh, out.', text)
+        self.assertNotIn('nxr_grass_unlit(', patchers.apply(lit, 'env', 'env_pbr', **self.POM, grass_light=[2, 'y'])[0])     # no grass, no test
+        mod = (REPO / 'core/shaders/shell_grass.metal').read_text()
+        self.assertIn('    return hit.mode == 2u && !(baked >= float(NXR_GRASS_DARK));\n', mod)                                  # shells only
+
     def test_shell_grass_module_keeps_the_hosts_constants(self):
         """The module's constants are the host's 48 bytes (nxnative nvn_remix_grass.h), the last word the register mask; the
         rest is this repository's. Mode 0 must leave a shader as it was: no discard, the albedo handed back untouched."""
@@ -219,7 +238,7 @@ class Patchers(unittest.TestCase):
         self.assertIn('static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, float aspect, float4 frag, float weight, texture2d<float> albedo)', mod)
         fn = mod[mod.index('static inline nxr_grass_hit nxr_grass('):]
         early = fn[:fn.index('if (g.mode == 0u) return o;')]
-        self.assertIn('o.kill = false;', early); self.assertNotIn('.sample(', early); self.assertNotIn('discard_fragment', mod.split('#ifndef', 1)[1])
+        self.assertIn('o.kill = false;', early); self.assertNotIn('.sample(', early); self.assertFalse([l for l in mod.splitlines() if 'discard_fragment' in l.split('//')[0]])    # the caller discards
         alb = mod[mod.index('static inline float3 nxr_grass_albedo('):]
         self.assertIn('    if (hit.mode == 0u) return albedo;\n', alb[:alb.index('}')])
 
@@ -749,6 +768,8 @@ class Fe3hOffline(unittest.TestCase):
             hooked = key in r['grass_keys']
             self.assertEqual('nxr_grass_c [[buffer(27)]]' in texts[key], hooked, key)
             if hooked: self.assertRegex(texts[key], r'gl_FragCoord, nxr_grass_weight\(nxr_grass_c, \d+u\), spvDescriptorSet0\.fp_t_tcb_[0-9A-F]+\);')
+        self.assertEqual(r['hooks']['grass_light'], 76)                                         # every hooked shader writes a baked light (sLit / sLightMap) to target 2's y
+        self.assertIn('    if (nxr_grass_unlit(nxr_gh, out.m_48.y)) discard_fragment();\n    dm_blend0(out, dm_blend);\n    return out;\n', texts['765f636b8206e97c'])
         self.assertIn('nxr_grass_weight(nxr_grass_c, 0u)', texts['765f636b8206e97c'])          # its albedo is fp_t_tcb_8: register 0
 
     def test_reflection_matches_the_pass_dump_facts(self):

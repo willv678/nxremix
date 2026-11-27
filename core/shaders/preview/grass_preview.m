@@ -9,6 +9,8 @@
 //     w, h         target size (3840 x 2160)        layers (10)     stand (0.02)    tile: metres one texture repeat covers (3)
 //     height, density, reach, wind, ao: grass.tsv's values (0.03, 160, 0.03, 0.12, 0.45)     frame: the present counter (0)
 //     eye (1.9): camera height in metres, pitch (-0.36): radians, fov (0.62): vertical, radians     less=1: a LESS depth compare (LEQUAL)
+//     dark=<m>     api 2: the ground nearer than <m> metres has a baked light of 0 (drawn black, as the light pass would): no blade may grow from it and
+//                  stand over the lit ground behind
 // The texture is a game file's dump or anything else: pass its path, never copy it into this repository. Build and write outside the repository too.
 #import <Metal/Metal.h>
 #import <Foundation/Foundation.h>
@@ -24,10 +26,10 @@ static int shifts(int layers, float reach_px, int shift[33]) {   // nxnative nxr
 }
 static const char *k_head = "#include <metal_stdlib>\nusing namespace metal;\n";
 static const char *k_vs =
-    "struct U { float4x4 mvp; float tile; };\n"
-    "struct V { float4 p [[position]]; float2 uv; };\n"
+    "struct U { float4x4 mvp; float tile; float dark; };\n"
+    "struct V { float4 p [[position]]; float2 uv; float baked; };\n"
     "vertex V vs(uint id [[vertex_id]], constant U& u [[buffer(0)]], const device float4 *verts [[buffer(1)]]) {\n"
-    "    float4 a = verts[id]; V o; o.p = u.mvp * float4(a.xyz, 1.0); o.uv = a.xz / u.tile; return o; }\n"
+    "    float4 a = verts[id]; V o; o.p = u.mvp * float4(a.xyz, 1.0); o.uv = a.xz / u.tile; o.baked = u.dark > 0.0 && a.z > -u.dark ? 0.0 : 1.0; return o; }\n"
     "constexpr sampler smp(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(16));\n";
 static const char *k_fs1 =
     "fragment float4 fs(V in [[stage_in]], constant nxr_grass_params& g [[buffer(27)]], texture2d<float> t [[texture(0)]]) {\n"
@@ -38,7 +40,8 @@ static const char *k_fs2 =
     "fragment float4 fs(V in [[stage_in]], constant nxr_grass_params& g [[buffer(27)]], texture2d<float> t [[texture(0)]]) {\n"
     "    nxr_grass_hit hit = nxr_grass(g, in.uv, float(t.get_width()) / float(t.get_height()), in.p, nxr_grass_weight(g, 0u), t);\n"
     "    if (hit.kill) discard_fragment();\n"
-    "    return float4(nxr_grass_albedo(hit, t.sample(smp, in.uv).rgb), 1.0); }\n";
+    "    if (nxr_grass_unlit(hit, in.baked)) discard_fragment();\n"
+    "    return float4(nxr_grass_albedo(hit, t.sample(smp, in.uv).rgb) * in.baked, 1.0); }\n";
 
 static double opt(int argc, char **argv, const char *key, double dflt) {
     size_t n = strlen(key); for (int i = 4; i < argc; i++) if (!strncmp(argv[i], key, n) && argv[i][n] == '=') return atof(argv[i] + n + 1);
@@ -72,8 +75,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     float fov = (float)opt(argc, argv, "fov", 0.62), pitch = (float)opt(argc, argv, "pitch", -0.36), eye = (float)opt(argc, argv, "eye", 1.9), t = 1.0f / tanf(fov * 0.5f), n = 0.1f, f = 300, c = cosf(pitch), s = sinf(pitch);
     simd_float4x4 proj = {{{t * H / W, 0, 0, 0}, {0, t, 0, 0}, {0, 0, f / (n - f), -1}, {0, 0, n * f / (n - f), 0}}}, rot = {{{1, 0, 0, 0}, {0, c, -s, 0}, {0, s, c, 0}, {0, 0, 0, 1}}}, tr = matrix_identity_float4x4;
     tr.columns[3] = simd_make_float4(0, -eye, 0, 1);
-    struct { simd_float4x4 mvp; float tile; float pad[3]; } un = {simd_mul(proj, simd_mul(rot, tr)), (float)opt(argc, argv, "tile", 3), {0, 0, 0}};
-    static const float quad[6][4] = {{-40, 0, -0.3f, 0}, {40, 0, -0.3f, 0}, {40, 0, -60, 0}, {-40, 0, -0.3f, 0}, {40, 0, -60, 0}, {-40, 0, -60, 0}};
+    struct { simd_float4x4 mvp; float tile, dark; float pad[2]; } un = {simd_mul(proj, simd_mul(rot, tr)), (float)opt(argc, argv, "tile", 3), (float)opt(argc, argv, "dark", 0), {0, 0}};
+    float zs = -(float)opt(argc, argv, "dark", 30);   // two parts, so that the baked light is one value across each
+    const float quad[12][4] = {{-40, 0, -0.3f, 0}, {40, 0, -0.3f, 0}, {40, 0, zs + 1e-4f, 0}, {-40, 0, -0.3f, 0}, {40, 0, zs + 1e-4f, 0}, {-40, 0, zs + 1e-4f, 0},
+                               {-40, 0, zs, 0}, {40, 0, zs, 0}, {40, 0, -60, 0}, {-40, 0, zs, 0}, {40, 0, -60, 0}, {-40, 0, -60, 0}};
     id<MTLBuffer> vb = [dev newBufferWithBytes:quad length:sizeof quad options:MTLResourceStorageModeShared], ub = [dev newBufferWithBytes:&un length:sizeof un options:MTLResourceStorageModeShared];
     int shift[33]; float reach = (float)opt(argc, argv, "reach", 0.03) * H; if (reach < 1) reach = 1; int ns = shifts(layers, reach, shift);
     nxr_grass_params par[33];
@@ -88,7 +93,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     for (int j = 0; j <= (shells ? ns : 0); j++) {
         [en setViewport:(MTLViewport){0, -shift[j], W, H, 0, 1}]; [en setFragmentBuffer:pb offset:(NSUInteger)j * sizeof(nxr_grass_params) atIndex:27];
         [en setDepthBias:0 slopeScale:(float)shift[j] * (1.0f - stand) clamp:0];   // nxnative nxr_grass_bias
-        [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+        [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:12];
     }
     [en endEncoding]; [cb commit]; [cb waitUntilCompleted];
     uint8_t *o = malloc((size_t)W * H * 4); [ct getBytes:o bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
