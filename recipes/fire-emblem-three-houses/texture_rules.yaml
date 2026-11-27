@@ -1,0 +1,136 @@
+# NXRemix texture rules: texture hash -> class, for core/assets/build_pbr_cache.py.
+# Hash = xxHash64 of the texture's deswizzled RGBA8 pixels, as nvn_mtl's DM_TEX_DUMP_DIR names it.
+# Holds hashes and labels only, never pixels. Set `source: manual` on an entry to keep it on rerun.
+# Classes: UI_FONT, ANIME_CHAR, ENV_PBR, SKYBOX.
+version: 1
+game: "010055D009F78000"
+classifier: {backend: mlx, model: mlx-community/Qwen2.5-VL-7B-Instruct-4bit}
+counts: {UI_FONT: 23, ANIME_CHAR: 14, ENV_PBR: 88, SKYBOX: 2}
+textures:
+  "010d82eaf8758958": {class: ENV_PBR, source: vlm}
+  "05371e2d70afc44c": {class: ENV_PBR, source: manual, skip: true}
+  "0b1fa689c33f550d": {class: ENV_PBR, source: vlm}
+  "0c5169d2c9cd7ce6": {class: ENV_PBR, source: manual, skip: true}
+  "0df02e324a7cca08": {class: ANIME_CHAR, source: vlm}
+  "0f7a58fdaace8ddb": {class: ENV_PBR, source: vlm}
+  "11f7f6e665ff9a6b": {class: ENV_PBR, source: vlm}
+  "13772c443fcece1e": {class: ENV_PBR, source: manual, skip: true}
+  "18157c7d24cf20ef": {class: ENV_PBR, source: vlm}
+  "193e653dfbfb22b2": {class: ENV_PBR, source: vlm}
+  "19bb88cec1023433": {class: ENV_PBR, source: vlm}
+  "1c968f311ed3d498": {class: ENV_PBR, source: manual, skip: true}
+  "1df9569c7c416e7c": {class: ENV_PBR, source: vlm}
+  "1eb60a7cd0f55eee": {class: ENV_PBR, source: vlm}
+  "1f95587564f30bc6": {class: UI_FONT, source: manual}
+  "220a6b63111b8e97": {class: ENV_PBR, source: vlm}
+  "22508dc7ef73d67e": {class: ENV_PBR, source: vlm}
+  "2292842a14ebd23a": {class: ENV_PBR, source: vlm}
+  "2422ea2f4ec2a3d9": {class: ENV_PBR, source: vlm}
+  "259de18f6f940d6a": {class: ENV_PBR, source: vlm}
+  "25c751e09c72f29f": {class: ENV_PBR, source: manual}
+  "26eac2cbe041bd12": {class: ANIME_CHAR, source: manual}
+  "2a2e34f7f289790c": {class: ANIME_CHAR, source: manual}
+  "2a99480d650a87f9": {class: SKYBOX, source: manual}
+  "2db1abea160ec446": {class: UI_FONT, source: manual, skip: true}
+  "2ed3eb22368d20f0": {class: ENV_PBR, source: vlm}
+  "32bc3ca929a99047": {class: ENV_PBR, source: vlm}
+  "32e73ce0ccd599b0": {class: ENV_PBR, source: manual, skip: true}
+  "357278a585fce54b": {class: ENV_PBR, source: manual, skip: true}
+  "37c9a1f66adbdda1": {class: ENV_PBR, source: vlm}
+  "39f5e75b756a24f1": {class: ENV_PBR, source: vlm}
+  "3a07421588066a2d": {class: ENV_PBR, source: vlm}
+  "3c994bae487087fb": {class: ENV_PBR, source: manual, skip: true}
+  "3da72d8e17fb3a3b": {class: ENV_PBR, source: vlm}
+  "3ddbdbb48413811d": {class: ENV_PBR, source: vlm}
+  "3ee9bd882fcbf65b": {class: ENV_PBR, source: vlm}
+  "3f259d78bae2a881": {class: ENV_PBR, source: vlm}
+  "3f83aa8aeddc2d60": {class: UI_FONT, source: manual}
+  "3fd0a6d2b2fbf0fa": {class: ENV_PBR, source: vlm}
+  "40655cc5eee39620": {class: ENV_PBR, source: vlm}
+  "429e52d5b770946b": {class: ENV_PBR, source: vlm}
+  "47a8aafe60ff3463": {class: UI_FONT, source: manual}
+  "47d50403d0f37ec9": {class: ENV_PBR, source: manual, skip: true}
+  "4ce12c3a07109d4d": {class: ENV_PBR, source: manual, skip: true}
+  "4dac707ce52b3829": {class: ENV_PBR, source: manual, skip: true}
+  "4dfd56f6f2bbb273": {class: UI_FONT, source: vlm}
+  "53f76d209ed0ac5e": {class: ENV_PBR, source: vlm}
+  "5460b93bda31794e": {class: ENV_PBR, source: manual, skip: true}
+  "56021a4b68e46294": {class: ENV_PBR, source: vlm}
+  "5617006dc8f8fcf5": {class: ENV_PBR, source: manual, skip: true}
+  "56204e8f8f0a7478": {class: UI_FONT, source: manual, skip: true}
+  "566546612f4ec4e0": {class: ENV_PBR, source: vlm}
+  "56b0a4aed2bc8e26": {class: ENV_PBR, source: vlm}
+  "56e036ef4d6d5d1c": {class: UI_FONT, source: vlm}
+  "59f9e8498fee2668": {class: ENV_PBR, source: manual, skip: true}
+  "5e9bea8c29be852b": {class: UI_FONT, source: manual, skip: true}
+  "5f88c221fa239746": {class: ENV_PBR, source: vlm}
+  "6071f9e52aa2d343": {class: ENV_PBR, source: vlm}
+  "60acfb4ba4a303dc": {class: UI_FONT, source: manual, skip: true}
+  "6299e174f102e00c": {class: ENV_PBR, source: manual, skip: true}
+  "66c29cd44a497e22": {class: UI_FONT, source: manual, skip: true}
+  "6d8fb9634be0fee4": {class: ENV_PBR, source: vlm}
+  "6ed8fb8a03d6ed41": {class: ENV_PBR, source: manual, skip: true}
+  "713f9b63e115c106": {class: ENV_PBR, source: vlm}
+  "722b9244637c5976": {class: ANIME_CHAR, source: manual, skip: true}
+  "744ea1a5c59d1221": {class: UI_FONT, source: manual, skip: true}
+  "79f2dc8d46fd9a25": {class: ENV_PBR, source: vlm}
+  "7fd7976c5a3d3d1f": {class: ANIME_CHAR, source: manual, skip: true}
+  "821ff23782d89719": {class: ANIME_CHAR, source: manual, skip: true}
+  "87a3ae1e966c2a0f": {class: ENV_PBR, source: vlm}
+  "8fb1e4a9272b8999": {class: ENV_PBR, source: manual, skip: true}
+  "90d1e631c979b687": {class: UI_FONT, source: manual}
+  "91e65838932f92a6": {class: UI_FONT, source: manual, skip: true}
+  "961320cbbdedbd2c": {class: ENV_PBR, source: vlm}
+  "9778f8b15f810a67": {class: ANIME_CHAR, source: manual, skip: true}
+  "9852d92bec54029a": {class: ENV_PBR, source: manual, skip: true}
+  "9a3a3e1c60486527": {class: ANIME_CHAR, source: manual, skip: true}
+  "9bb0d66b3cd61583": {class: ENV_PBR, source: vlm}
+  "9e3c6d9352defb08": {class: ENV_PBR, source: vlm}
+  "9e572cb08e7cf955": {class: ENV_PBR, source: manual, skip: true}
+  "a41b4885b0fd8bf2": {class: UI_FONT, source: manual, skip: true}
+  "a5dd2c5a982a45fa": {class: ANIME_CHAR, source: vlm}
+  "a626f88a448a641a": {class: ENV_PBR, source: vlm}
+  "a6a7f57c15a3b054": {class: ENV_PBR, source: vlm}
+  "acbd1859252ee3ef": {class: ENV_PBR, source: vlm}
+  "b329e1c2faa43e2e": {class: ENV_PBR, source: vlm}
+  "b4269078209bf358": {class: ENV_PBR, source: manual}
+  "b63c95836d8fb5c9": {class: ENV_PBR, source: vlm}
+  "b66000976e0f9e70": {class: SKYBOX, source: manual, skip: true}
+  "b769ed584f441130": {class: UI_FONT, source: vlm}
+  "b97868ea2fc751fc": {class: UI_FONT, source: manual, skip: true}
+  "b9cac368bbbb7e0b": {class: ANIME_CHAR, source: manual, skip: true}
+  "bd0cfbad94dc6dc5": {class: ENV_PBR, source: vlm}
+  "bd9bbf757051fbcf": {class: ENV_PBR, source: manual, skip: true}
+  "beac705d84d96845": {class: UI_FONT, source: vlm}
+  "c03f7d6a710c4574": {class: UI_FONT, source: manual, skip: true}
+  "c0a8b5d4a1078f50": {class: UI_FONT, source: manual, skip: true}
+  "c2279dca561cd5a8": {class: ENV_PBR, source: vlm}
+  "c2fcd090e7ec8a98": {class: ENV_PBR, source: manual, skip: true}
+  "c43532ff473d4b97": {class: ENV_PBR, source: vlm}
+  "c596ac0d667eead2": {class: ENV_PBR, source: vlm}
+  "c600b7839c06f373": {class: ENV_PBR, source: vlm}
+  "c91af26ef9e81f5d": {class: ENV_PBR, source: vlm}
+  "c935126ba064469d": {class: ENV_PBR, source: vlm}
+  "cd223893f53e914c": {class: UI_FONT, source: manual}
+  "d1fd3e1d4a339168": {class: ENV_PBR, source: vlm}
+  "d23b0e65de97e13b": {class: ENV_PBR, source: manual, skip: true}
+  "d34ed839a1789b24": {class: ENV_PBR, source: manual, skip: true}
+  "d4f477fa81eea48c": {class: ENV_PBR, source: vlm}
+  "d7af12bdaef6271d": {class: ENV_PBR, source: manual, skip: true}
+  "dd1784fbabb81b36": {class: ANIME_CHAR, source: vlm}
+  "de81cbc6edbfaf44": {class: ENV_PBR, source: vlm}
+  "de8cb6e6673c5dcb": {class: ANIME_CHAR, source: vlm}
+  "dfb61fb5d826aa63": {class: ENV_PBR, source: vlm}
+  "e12ecc387a955073": {class: ENV_PBR, source: manual, skip: true}
+  "e2e637e123882c5c": {class: UI_FONT, source: manual, skip: true}
+  "e69fd2b1a05009fb": {class: ENV_PBR, source: vlm}
+  "e700f6d4b5935624": {class: UI_FONT, source: vlm}
+  "e91648fc5367ed93": {class: ANIME_CHAR, source: vlm}
+  "e9c9000dd06c8924": {class: UI_FONT, source: manual, skip: true}
+  "ee27c3b89ac3ca77": {class: ENV_PBR, source: vlm}
+  "ef4587d8099fdcba": {class: ENV_PBR, source: vlm}
+  "f495aa118ecdc607": {class: ENV_PBR, source: vlm}
+  "f9e6564ad942d504": {class: ENV_PBR, source: vlm}
+  "fca61099ad52da4c": {class: ANIME_CHAR, source: vlm}
+  "feb2db287fb2e1e4": {class: ENV_PBR, source: vlm}
+  "ffa90c889c878cc1": {class: ENV_PBR, source: vlm}

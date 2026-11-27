@@ -11,6 +11,7 @@ and sampler names), offsets and 4-byte words. No shader code, no game data. `sce
 | `shader_patches.json` | Which `core/shader_patcher` patcher goes on which role, hooked by sampler name. Each entry carries its own `status`. |
 | `patch_binary.py` | Idempotent patcher for a work-folder clone of `main.patched.bin`: `--res4k` and `--pools` (docs/res4k.md; together they give the live-tested `dm-4k-pool` binary) and `--shadow 2048|4096` (size, caster viewport object and scissor; 2048 run live). |
 | `fe3h_120.py` | The profile `core/res_scaler` loads: render size for any 16:9 tier, pools, and the 2D layer and movie scale (run live at 4K). |
+| `texture_rules.yaml` | Texture hash → class for `core/assets/build_pbr_cache.py`, from the Stable frame's dump: model labels, hand fixes and skipped data maps (`source: manual`). Hashes and labels only. |
 | `res4k_patches.tsv` | The same `--res4k` + `--pools` rows as a table for the generic `core/patch_table.py`. A test keeps it equal to `patch_binary.py`. |
 
 ## How FE3H renders a frame (from the names and one pass dump)

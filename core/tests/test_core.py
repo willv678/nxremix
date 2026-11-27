@@ -371,9 +371,10 @@ class PomMath(unittest.TestCase):
         self.assertAlmostEqual(reference.pom_view(dx, dy, gw, aspect=1.0)[2], 0.5, places=6)
 
     def test_recipe_and_module_agree_on_the_knobs(self):
-        """pom_scale and pom_steps are in the recipe's env_pbr patch, with the module's own defaults, and reach the shader as defines."""
+        """pom_scale and pom_steps are in the recipe's env_pbr patch and reach the shader as defines. The module keeps its own defaults;
+        the FE3H recipe's scale is the value tuned on the live Stable frame (docs/phase2.md)."""
         patch = next(p for p in json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())['patches'] if p['id'] == 'env_pbr')
-        self.assertEqual((patch['params']['pom_scale'], patch['params']['pom_steps'], patch['members']['albedo']), (0.035, 16, 'sStage0'))
+        self.assertEqual((patch['params']['pom_scale'], patch['params']['pom_steps'], patch['members']['albedo']), (0.015, 16, 'sStage0'))
         module = (REPO / 'core/shaders/env_pbr_sample.metal').read_text()
         self.assertRegex(module, r'#ifndef NXR_POM_SCALE\n#define NXR_POM_SCALE 0\.035 ')
         self.assertRegex(module, r'#ifndef NXR_POM_STEPS\n#define NXR_POM_STEPS 16 ')
@@ -382,7 +383,7 @@ class PomMath(unittest.TestCase):
         sig = inspect.signature(reference.pom_trace).parameters
         self.assertEqual((sig['scale'].default, sig['steps'].default, sig['refine'].default, sig['shadow_strength'].default), (0.035, 16, 2, 0.35))
         text, _ = patchers.apply(fixtures.env_gbuffer(), 'env_pbr', patch['patcher'], normal='fp_t_tcb_C', spec='fp_t_tcb_A', albedo='fp_t_tcb_8', **patch['params'])
-        self.assertIn('#define NXR_POM_SCALE 0.035\n#define NXR_POM_STEPS 16\n', text)
+        self.assertIn('#define NXR_POM_SCALE 0.015\n#define NXR_POM_STEPS 16\n', text)
 
 
 class Classifier(unittest.TestCase):

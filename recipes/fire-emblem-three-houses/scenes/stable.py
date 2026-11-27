@@ -10,6 +10,11 @@ Down (Stable) and fast-travels (A, Left to "Yes", A). The arrival frame faces th
 wall in direct sun: the character casts a clear shadow on the dirt, with a stone kerb and paving
 between. Nothing is pressed after the load, so the camera is the same in every run.
 
+The light changes during the first seconds in the scene (the sun dims and the cast shadow softens),
+so the arrival shot is taken a fixed number of frames (--settle, 240) after the scene first shows:
+the route polls screenshots against `stable_arrive.png` in --refs (any earlier arrival shot,
+--arrive-thresh 25) and then counts frames in the run's `frames.tsv`.
+
 Other destinations on the same cursor path, for reference: a third Down is the Entrance Hall
 (indoors, marble floor), a fourth the Marketplace (cobblestones and the gate wall, but flat light
 with no visible cast shadow).
@@ -21,7 +26,7 @@ destination, before the confirm box) and `arrive.png`.
 DM_TEX_DUMP_SCENE=1 then saves the textures that frame binds); --passdump sends `passdump 1`.
 
 References (screenshots of the game, kept in the work folder, never committed), in --refs:
-`press_any.png`, `save_list_file3.png`. Use the work folder's `refs/` for 1080p runs and
+`press_any.png`, `save_list_file3.png`, `stable_arrive.png`. Use the work folder's `refs/` for 1080p runs and
 `refs4k/` with --quarter for a 4K run without the 2D scale patch.
 
 The title only takes a press for part of its time on screen, and a tap can be missed, so A is
@@ -37,6 +42,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('run'); ap.add_argument('--refs', default=str(nxr.WORK / 'refs')); ap.add_argument('--thresh', type=float, default=12)
     ap.add_argument('--passdump', action='store_true'); ap.add_argument('--quarter', action='store_true'); ap.add_argument('--texdump', action='store_true')
+    ap.add_argument('--arrive-thresh', type=float, default=25); ap.add_argument('--settle', type=int, default=240)
     a = ap.parse_args()
     d = nxr.run_dir(a.run); refs = Path(a.refs)
 
@@ -57,6 +63,14 @@ def main():
 
     def alive(): return nxr.alive(int((d / 'pid').read_text()))
 
+    def frame():
+        # the last frame number in the run's per-frame log (DM_NVN_TSV), None when the host has not written one
+        try:
+            with open(d / 'frames.tsv', 'rb') as f:
+                f.seek(0, 2); f.seek(max(0, f.tell() - 4096)); rows = f.read().decode(errors='replace').splitlines()
+            return max(int(r.split('\t')[0]) for r in rows[1:] if r.split('\t')[0].isdigit())
+        except (OSError, ValueError): return None
+
     t0 = time.time(); at_list = False
     while not at_list and time.time() - t0 < 900:
         if not alive(): sys.exit('the host is not running')
@@ -71,9 +85,21 @@ def main():
     print(f'save list after {time.time() - t0:.0f}s', flush=True)
     press('A~0.3', wait=16); look('spawn')
     press('R~0.3', wait=3); press('Right~0.2', 'Down~0.2', 'Down~0.2', wait=1.5); look('map')
-    press('A~0.2', wait=2.5); press('Left~0.2', wait=1); press('A~0.2', wait=12)
+    press('A~0.2', wait=2.5); press('Left~0.2', wait=1); press('A~0.2', wait=1)
+    # The light changes over the first seconds in the scene, and a heavier run draws fewer frames per second, so a
+    # fixed wall-time wait lands on a different game frame. Wait for the scene to show, then count frames.
+    t1 = time.time()
+    while dist('stable_arrive.png') > a.arrive_thresh:
+        if not alive(): sys.exit('the host stopped during the route')
+        if time.time() - t1 > 60: sys.exit('the Stable never showed')
+        time.sleep(0.1)
+    f0 = frame()
+    while f0 is not None and frame() < f0 + a.settle:
+        if time.time() - t1 > 120: sys.exit('the frame counter stopped')
+        time.sleep(0.02)
+    if f0 is None: time.sleep(a.settle / 60)          # no frame log: wall time
     if not alive(): sys.exit('the host stopped during the route')
-    print(look('arrive'), flush=True)
+    print(look('arrive'), f'(scene at frame {f0}, shot asked at {frame()})', flush=True)
     if a.passdump: press('passdump 1', wait=3)
     if a.texdump: press('texdump_scene', wait=10)
 
