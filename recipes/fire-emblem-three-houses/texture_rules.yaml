@@ -81,7 +81,7 @@ textures:
   "27cc797b9f4331d5": {class: ENV_PBR, source: vlm}
   "27f5f5074b5aea63": {class: ANIME_CHAR, source: vlm}
   "2809214b87e1a2b4": {class: ENV_PBR, source: vlm}
-  "29e236d0782216ff": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "29e236d0782216ff": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
   "2a234c08bcb5cfdb": {class: ANIME_CHAR, source: manual}
   "2a2e34f7f289790c": {class: ANIME_CHAR, source: manual}
   "2a411f188df82b90": {class: ENV_PBR, source: manual, skip: true, note: data map}
@@ -112,7 +112,7 @@ textures:
   "35ae7f057e22f226": {class: ENV_PBR, source: vlm}
   "35cacd16d8d13a70": {class: ANIME_CHAR, source: manual}
   "375bc3426ba7d813": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
-  "376e28bb59f005a9": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "376e28bb59f005a9": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
   "37c9a1f66adbdda1": {class: ENV_PBR, source: vlm}
   "381d82a2e9b374b1": {class: ENV_PBR, source: vlm}
   "3902332b2c1044c8": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
@@ -123,7 +123,7 @@ textures:
   "3b87594fac1428a0": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "3c994bae487087fb": {class: ENV_PBR, source: manual, skip: true}
   "3cf3b17d9fb47c62": {class: ANIME_CHAR, source: vlm}
-  "3d98a6aa85297422": {class: ENV_PBR, source: vlm}
+  "3d98a6aa85297422": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
   "3da72d8e17fb3a3b": {class: ENV_PBR, source: vlm}
   "3ddbdbb48413811d": {class: ENV_PBR, source: vlm}
   "3e5720787756f405": {class: ANIME_CHAR, source: vlm}
@@ -135,7 +135,7 @@ textures:
   "40655cc5eee39620": {class: ENV_PBR, source: vlm}
   "4200e18003eb61df": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "42393632d6fbfdcc": {class: ENV_PBR, source: manual, skip: true, note: data map}
-  "424d55dea3be0022": {class: ENV_PBR, source: vlm}
+  "424d55dea3be0022": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
   "42747a0f02f847f0": {class: ENV_PBR, source: vlm}
   "429e52d5b770946b": {class: ENV_PBR, source: manual, hero: crafted, relief: 0.45}
   "43473cea9a1da98b": {class: ENV_PBR, source: manual, skip: true, note: data map}
@@ -181,7 +181,7 @@ textures:
   "584c6943a9ee63f4": {class: ENV_PBR, source: vlm}
   "59f9e8498fee2668": {class: ENV_PBR, source: manual, skip: true}
   "5ac487fd6119c478": {class: ANIME_CHAR, source: vlm}
-  "5bc218589273279d": {class: ENV_PBR, source: vlm}
+  "5bc218589273279d": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
   "5d1fc067a6ff07f4": {class: ENV_PBR, source: vlm}
   "5da596e199594aa4": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "5e9bea8c29be852b": {class: UI_FONT, source: manual, skip: true}
@@ -194,8 +194,8 @@ textures:
   "62341761c867632d": {class: ANIME_CHAR, source: manual}
   "629288946ae1f795": {class: ANIME_CHAR, source: manual}
   "6299e174f102e00c": {class: ENV_PBR, source: manual, skip: true}
-  "6335c6333bcbb5e0": {class: ENV_PBR, source: vlm}
-  "63df566c654c3c5e": {class: ENV_PBR, source: vlm}
+  "6335c6333bcbb5e0": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
+  "63df566c654c3c5e": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
   "640f8cd8ef855c58": {class: ENV_PBR, source: vlm}
   "645e0fc3a51376e2": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "65117f873bab1aea": {class: ENV_PBR, source: manual, skip: true, note: data map}
@@ -358,7 +358,7 @@ textures:
   "c4098e563ad65081": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "c43532ff473d4b97": {class: ENV_PBR, source: manual, relief: 0.25}
   "c45c69944b910874": {class: ENV_PBR, source: vlm}
-  "c596ac0d667eead2": {class: ENV_PBR, source: vlm}
+  "c596ac0d667eead2": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
   "c600b7839c06f373": {class: ENV_PBR, source: vlm}
   "c615ff5d44741c4b": {class: ENV_PBR, source: vlm}
   "c6c910ed8a716686": {class: ENV_PBR, source: manual, skip: true, note: data map}

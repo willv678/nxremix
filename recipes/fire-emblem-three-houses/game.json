@@ -53,6 +53,20 @@
     "char_npr",
     "env_pbr_grass",
     "bloom_warm"
+   ],
+   "phase3lite": [
+    "agx_hdr",
+    "gtao",
+    "char_npr",
+    "env_pbr_lite",
+    "bloom_warm"
+   ],
+   "phase3nopom": [
+    "agx_hdr",
+    "gtao",
+    "char_npr",
+    "env_pbr_nopom",
+    "bloom_warm"
    ]
   }
  },
