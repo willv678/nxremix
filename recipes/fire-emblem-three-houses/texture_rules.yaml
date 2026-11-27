@@ -78,7 +78,7 @@ textures:
   "25c751e09c72f29f": {class: ENV_PBR, source: manual, relief: 0.25}
   "26eac2cbe041bd12": {class: ANIME_CHAR, source: manual}
   "2774c17f12810cb2": {class: ENV_PBR, source: manual, skip: true, note: data map}
-  "27cc797b9f4331d5": {class: ENV_PBR, source: vlm}
+  "27cc797b9f4331d5": {class: ENV_PBR, source: manual, chroma_src: true, hero: crafted}
   "27f5f5074b5aea63": {class: ANIME_CHAR, source: vlm}
   "2809214b87e1a2b4": {class: ENV_PBR, source: vlm}
   "29e236d0782216ff": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
@@ -128,7 +128,7 @@ textures:
   "3ddbdbb48413811d": {class: ENV_PBR, source: vlm}
   "3e5720787756f405": {class: ANIME_CHAR, source: vlm}
   "3ec069100f6f6ab8": {class: ENV_PBR, source: manual, skip: true, note: data map}
-  "3ee9bd882fcbf65b": {class: ENV_PBR, source: vlm}
+  "3ee9bd882fcbf65b": {class: ENV_PBR, source: manual, chroma_src: true, grain_dir: h, hero: crafted, micro: 0, rough_lo: 0.45}
   "3f259d78bae2a881": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "3f83aa8aeddc2d60": {class: UI_FONT, source: manual}
   "3fd0a6d2b2fbf0fa": {class: ENV_PBR, source: vlm}
@@ -136,7 +136,7 @@ textures:
   "4200e18003eb61df": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "42393632d6fbfdcc": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "424d55dea3be0022": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
-  "42747a0f02f847f0": {class: ENV_PBR, source: vlm}
+  "42747a0f02f847f0": {class: ENV_PBR, source: manual, chroma_src: true, hero: crafted}
   "429e52d5b770946b": {class: ENV_PBR, source: manual, hero: crafted, chroma_src: true, relief: 0.45}
   "43473cea9a1da98b": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "45917c53b0ff1b58": {class: ANIME_CHAR, source: vlm}
@@ -163,7 +163,7 @@ textures:
   "4dbf88f187a956ee": {class: ANIME_CHAR, source: vlm}
   "4dfd56f6f2bbb273": {class: UI_FONT, source: vlm}
   "4fd24ed50c4a56b5": {class: ANIME_CHAR, source: vlm}
-  "52293ea19282adf6": {class: ENV_PBR, source: vlm}
+  "52293ea19282adf6": {class: ENV_PBR, source: manual, chroma_src: true, hero: crafted}
   "523a462758277f68": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "52450a4b500dd4c3": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
   "5307f1deb7bbb563": {class: ANIME_CHAR, source: vlm}
@@ -213,7 +213,7 @@ textures:
   "6ad6317991b5225b": {class: ENV_PBR, source: manual, relief: 0.25}
   "6ae7bf91734aef6a": {class: ENV_PBR, source: vlm}
   "6aec6bbbf61a349a": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
-  "6b82dbd656ed092c": {class: ENV_PBR, source: vlm}
+  "6b82dbd656ed092c": {class: ENV_PBR, source: manual, chroma_src: true, hero: crafted}
   "6bed65cbbe81dd81": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "6c9e09867dd37f01": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "6d8fb9634be0fee4": {class: ENV_PBR, source: manual, grain_dir: h, hero: crafted, chroma_src: true, micro: 0, rough_lo: 0.45}
@@ -234,7 +234,7 @@ textures:
   "756eea657cf17d82": {class: UI_FONT, source: vlm}
   "75af1a513be985d7": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "7778372e69c36673": {class: ENV_PBR, source: manual, skip: true, note: cutout or mask}
-  "783c181c4733cc6b": {class: ENV_PBR, source: vlm}
+  "783c181c4733cc6b": {class: ENV_PBR, source: manual, chroma_src: true, hero: crafted, micro: 0}
   "78c61a667af1cedc": {class: ENV_PBR, source: vlm}
   "7964120c70759c77": {class: ENV_PBR, source: vlm}
   "79d5400e4255055d": {class: ENV_PBR, source: manual, skip: true, note: data map}
@@ -242,7 +242,7 @@ textures:
   "79e227a0a096bc51": {class: UI_FONT, source: vlm}
   "79f2dc8d46fd9a25": {class: ENV_PBR, source: vlm}
   "7aadfcf67702be05": {class: ANIME_CHAR, source: vlm}
-  "7abe3fb532b8965d": {class: ENV_PBR, source: manual, relief: 0.6}
+  "7abe3fb532b8965d": {class: ENV_PBR, source: manual, chroma_src: true, flat_tops: 0.9, hero: crafted, micro: 0, relief: 0.45}
   "7b2a43191b16e87b": {class: ANIME_CHAR, source: manual}
   "7b2bdf4103ea50f1": {class: UI_FONT, source: vlm}
   "7b3d07bbbe0a4024": {class: ANIME_CHAR, source: vlm}
@@ -285,7 +285,7 @@ textures:
   "9a2476f15a45be1d": {class: ENV_PBR, source: vlm}
   "9a3a3e1c60486527": {class: ANIME_CHAR, source: manual, skip: true}
   "9aa706ddfe88607d": {class: ENV_PBR, source: vlm}
-  "9bb0d66b3cd61583": {class: ENV_PBR, source: vlm}
+  "9bb0d66b3cd61583": {class: ENV_PBR, source: manual, chroma_src: true, grain_dir: h, hero: crafted, micro: 0, rough_lo: 0.45}
   "9c3b87c6eee0203a": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
   "9c69eac73f622a5b": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "9e3c6d9352defb08": {class: ENV_PBR, source: vlm}
@@ -386,7 +386,7 @@ textures:
   "d511ab4544c71349": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "d5946f2a21d1a11b": {class: ENV_PBR, source: manual, relief: 0.25}
   "d6e7c79bcf2f98f0": {class: ENV_PBR, source: vlm}
-  "d71b22b0d0a56a32": {class: ENV_PBR, source: vlm}
+  "d71b22b0d0a56a32": {class: ENV_PBR, source: manual, chroma_src: true, hero: crafted}
   "d77588a38b6bf1f8": {class: ANIME_CHAR, source: vlm}
   "d7af12bdaef6271d": {class: ENV_PBR, source: manual, skip: true}
   "d846762edb183e91": {class: ANIME_CHAR, source: vlm}
@@ -453,7 +453,7 @@ textures:
   "f55a622dbcb90724": {class: UI_FONT, source: vlm}
   "f5d19ac1a9a6f0b5": {class: ANIME_CHAR, source: vlm}
   "f625d471b2deea56": {class: ENV_PBR, source: vlm}
-  "f670e3f457cf0cda": {class: ENV_PBR, source: vlm}
+  "f670e3f457cf0cda": {class: ENV_PBR, source: manual, chroma_src: true, grain_dir: h, hero: crafted, micro: 0, rough_lo: 0.45}
   "f69f02544c7d374c": {class: ANIME_CHAR, source: manual}
   "f884336ad0f57f55": {class: ENV_PBR, source: vlm}
   "f9e6564ad942d504": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}

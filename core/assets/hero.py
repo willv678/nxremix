@@ -40,6 +40,7 @@ The recipe (YAML) holds hashes, settings and CC0 source names/URLs/licences only
 
 Per-hash keys: name, chroma (crafted: colour smoothing radius in source texels, 0 = off), chroma_src (default true: colour taken
 from the source texture, luminance from the upscale), micro (0..1+, grain amount), ao (bake strength), rough_lo, rough_hi,
+flat_tops (crafted, paving: 0..1, flatten worn stone tops and drop their pitted fine relief),
 grain_dir (crafted, wood: h or v, smear fine relief along the grain by grain_len source texels),
 height_hp (crafted: drop relief broader than this many source texels, default 16), normal_strength,
 relief (as in texture_rules), cc0, cc0_repeat (override the estimate), cc0_rotate
@@ -249,6 +250,20 @@ def crafted_height(albedo_srgb: np.ndarray, px: float, depth_fn=None, depth_fn_h
     if hp_texels > 0:
         hgt = hgt - gaussian_wrap(hgt, hp_texels * px)
     return unit(hgt)
+
+
+def flatten_tops(hgt: np.ndarray, px: float, amount: float) -> np.ndarray:
+    """Paving and flagstones: stone tops are worn flat, so the pitted 'cauliflower' relief the
+    albedo's speckle gives them is wrong. On the tops (the smoothed height above its 35th
+    percentile) the fine relief is removed and the dome is flattened, by `amount` (0..1); joints and
+    gaps keep theirs."""
+    if amount <= 0:
+        return hgt
+    body = gaussian_wrap(hgt, 2.5 * px)
+    t = float(np.percentile(body, 35))
+    top = np.clip((body - t) / (0.5 * float(body.std()) + 1e-6), 0, 1)
+    plateau = np.where(body > t, t + (body - t) * (1 - 0.6 * amount), body)
+    return unit(plateau + (hgt - body) * (1 - amount * top))
 
 
 def crafted_roughness(h: np.ndarray, albedo_srgb: np.ndarray, px: float, lo: float = 0.38,
@@ -493,6 +508,7 @@ def make_crafted(src: np.ndarray, albedo0: np.ndarray, s: int, entry: dict, dept
     if micro > 0:
         rgb, grain = micro_grain(rgb, px, micro, seed)
     hgt = crafted_height(rgb, px, depth_fn, depth_fn_hi, grain, float(entry.get('height_hp', 16.0)))
+    hgt = flatten_tops(hgt, px, float(entry.get('flat_tops', 0.0)))
     if entry.get('grain_dir') in ('h', 'v'):
         # Wood: smear the fine relief along the grain, so the surface reads as fibres, not pebbles.
         ax = 1 if entry['grain_dir'] == 'h' else 0

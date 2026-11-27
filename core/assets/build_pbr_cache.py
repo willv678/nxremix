@@ -39,7 +39,7 @@ Incremental: a texture is rebuilt only when its source PNG, its rule, or the bui
 Rules may set per-texture keys next to class/source: `skip: true`, `force: true`, `scale: N`,
 `normal_strength: F`, `rough_base: F`, `height: false`, `hero: crafted` (build this ENV_PBR texture
 through hero.py's crafted pipeline, honouring its keys chroma, micro, ao, rough_lo, rough_hi,
-height_hp, grain_dir, grain_len, normal_strength, relief), `relief: F` (scales the stored height range
+height_hp, flat_tops, grain_dir, grain_len, normal_strength, relief), `relief: F` (scales the stored height range
 towards flat: 0.3 gives a third of the parallax depth; 1 = as built).
 """
 from __future__ import annotations
