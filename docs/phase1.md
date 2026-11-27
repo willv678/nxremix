@@ -77,3 +77,42 @@ no real Monastery set yet; this needs a host fix in the hooks worktree first.
 - Shadow viewport site; HUD scale at 4K; frame-counted `DM_CTL` holds; FOV for GTAO.
 - Game-derived outputs are in the work folder: `captures/phase1/`, `report/phase1/`,
   `dumps/3d_scene/`, `texdump/`.
+
+## Round 2 (same day): 2D scale, AgX exposure, shadow viewport
+
+### 2D layer and movies at 4K: fixed
+`python3 -m core.res_scaler <clone>/main.patched.bin --res 2160p` on the 4K + pools clone writes the
+13 `output` + `ui2d` words (profile: `recipes/fire-emblem-three-houses/fe3h_120.py`). Live at
+3840x2160: the opening movie fills the frame; the title, the save list and the exploration HUD are
+at full scale in the 1080p layout. Text sizes match the 1080p frame, so the `text` group was not
+needed and was not run. Against the 1080p frame downscaled, the opaque HUD boxes differ by a mean
+of 1.9 levels (edges only: the 4K HUD is sharper). `ui_masks.json` scene `explore_hud` is this
+layout; `explore_hud_4k` is only for a run without the 2D patch.
+
+### AgX exposure
+The default 0.53 assumed a Hable white point of 11.2. An offline model (invert Hable on the stock
+4K frame, apply AgX, compare with the live AgX frame) fits the live frame at a white point of about
+2.0: p5 / p50 / p95 predicted 27 / 79 / 123, live 29 / 79 / 123. With that model, exposure alone
+cannot reach both targets (p50 95 gives p95 141), so slope and power move too:
+`NXR_AGX_EXPOSURE` 0.78, `NXR_AGX_SLOPE` 1.12, `NXR_AGX_POWER` 1.25 (in `shader_patches.json`).
+Live C2 with these (4K, full-scale HUD, GTAO and rim as tuned), stock 4K → C2:
+p01 20 → 3, p05 37 → 22, p50 95 → 92, p95 153 → 150, pure-black pixels 0.07% → 0.20%, no clipping
+increase. Opaque HUD: 0 changed pixels.
+
+### Shadow map 2048: works
+Two more sites, now in `patch_binary.py --shadow`:
+- `0x4c9cd8` / `0x4c9cdc`: render target setup makes one fixed 1024x1024 object after its 26 target
+  kinds (`orr w1,wzr,#0x400`, `orr w2,wzr,#0x400` → `mov w1,#size`, `mov w2,#size`);
+- `0xcb9c08` / `0xcb9c0c`: the caster scissor rectangle {1, 1, 1022, 1022} → size - 2.
+Live at 2048 on the arrival frame: targets 126 / 127 are 2048x2048, the caster draw reads
+`sc=1,1,2046,2046 tgt=2048x2048 vp=0,0,2048,2048`, 13 caster draws, `scSM` = (1/2048, 1/2048,
+2048, 2048). The two sites were applied together, so which one moves the viewport is not separated.
+Not the viewport: `0x4b6724` (`ldr w8,[sp,#0x110]`). It is a float from the shadow settings record;
+replacing it removed every caster draw.
+Limits: the arrival frame is in shade and shows no shadow edge to compare, and the 2048 runs landed
+about 12 pixels (at 4K) off the other runs' camera each time, so C3's pixel metrics against C2 are
+camera movement, not shadows. 4096 is encoded and not run.
+
+### Round 2 outputs
+Sheets in the work folder's `report/phase1b/`; captures `captures/phase1/B2_*`, `C2e_*`, `C3b_*`;
+dumps `dumps/3d_scene/C3b_*`.

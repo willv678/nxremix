@@ -20,7 +20,7 @@ folder.
 | `arm64.py` | The instruction encodings a size patch needs (`movz`, `movk`, the `orr` immediate form) and their decoders. |
 | `tiers.py` | Tier names, the 16:9 checks, and the memory model: pools grow with the pixel count from one measured point. |
 | `patcher.py` | Sites, groups, plan / apply / revert / status, table output. Game-agnostic. |
-| `games/fe3h_120.py` | The FE3H 1.2.0 profile: 27 sites in five groups. Game-specific; it moves to the recipe folder once Track 1's merge there is done. |
+| `games/__init__.py` | Loads each game's profile from its recipe folder. FE3H 1.2.0: `recipes/fire-emblem-three-houses/fe3h_120.py`, 27 sites in five groups. |
 | `tables/*.tsv` | The FE3H patch per tier as offset / kind / was / now / note, the format `core/patch_table.py` applies. Generated; a test keeps them in step. |
 | `tests/` | `python3 -m unittest discover -s core/res_scaler/tests -t .` |
 
@@ -31,9 +31,8 @@ Rules the patcher keeps:
 - `--revert` and `--res 1080p` restore the stock words.
 - Groups are independent (`--groups res,pools`, `--with text`). The default set is the profile's.
 
-What has run live and what has not: `res` and `pools` at 3840x2160 are Track 1's rows, byte for
-byte (a test pins them). The `output`, `ui2d` and `text` groups and the 1440p and 1800p memory
-sizes were worked out offline and have not been run. See `playbooks/viewport_2d_scaling.md`.
+What has run live: `res`, `pools`, `output` and `ui2d` at 3840x2160 (docs/phase1.md). Not run: `text`
+(not needed at 4K) and the 1440p and 1800p tiers. See `playbooks/viewport_2d_scaling.md`.
 
-Adding a game: write a `games/<game>.py` with its sites and one measured memory point, and add it
-to `games/__init__.py`.
+Adding a game: write `recipes/<game>/<profile>.py` with its sites and one measured memory point, and
+add it to `games/__init__.py`.

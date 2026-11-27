@@ -11,7 +11,8 @@ from pathlib import Path
 
 from core.res_scaler import arm64, patcher
 from core.res_scaler.__main__ import main as cli
-from core.res_scaler.games.fe3h_120 import PROFILE
+from core.res_scaler.games import PROFILES
+PROFILE = PROFILES['fe3h']
 from core.res_scaler.tiers import MB, NAMED, memory_plan, parse_resolution, validate
 
 TIERS = ['1080p', '1440p', '1800p', '2160p']

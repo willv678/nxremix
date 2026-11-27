@@ -16,8 +16,12 @@
     ],
     "has_filmic_curve": true
    },
-   "defines": {},
-   "status": "compiles offline; exposure solved offline so 18% grey lands where the stock curve puts it; not seen live"
+   "defines": {
+    "NXR_AGX_EXPOSURE": "0.78",
+    "NXR_AGX_SLOPE": "1.12",
+    "NXR_AGX_POWER": "1.25"
+   },
+   "status": "run live at 4K (docs/phase1.md). Exposure, slope and power fitted offline to the live frames: the module's default exposure 0.53 assumes a white point of 11.2, the game's composite behaves like about 2.0, and the default came out 18 luma levels dark"
   },
   {
    "id": "gtao",

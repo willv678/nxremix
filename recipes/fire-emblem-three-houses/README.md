@@ -9,7 +9,8 @@ and sampler names), offsets and 4-byte words. No shader code, no game data. `sce
 | `classify_rules.json` | Ordered rules that turn KTGL technique names and feature lists into roles. |
 | `shader_roles.json` | Generated: all 1,372 shaders with role, sub-role, technique; the pass-dump cross-check; the traced G-buffer layout. Regenerate with `core/shader_classify/classify.py` (command in `playbooks/shader_classification.md`). |
 | `shader_patches.json` | Which `core/shader_patcher` patcher goes on which role, hooked by sampler name. Each entry carries its own `status`. |
-| `patch_binary.py` | Idempotent patcher for a work-folder clone of `main.patched.bin`: `--res4k` and `--pools` (docs/res4k.md; together they give the live-tested `dm-4k-pool` binary) and `--shadow 2048|4096` (located offline, not run live). |
+| `patch_binary.py` | Idempotent patcher for a work-folder clone of `main.patched.bin`: `--res4k` and `--pools` (docs/res4k.md; together they give the live-tested `dm-4k-pool` binary) and `--shadow 2048|4096` (size, caster viewport object and scissor; 2048 run live). |
+| `fe3h_120.py` | The profile `core/res_scaler` loads: render size for any 16:9 tier, pools, and the 2D layer and movie scale (run live at 4K). |
 | `res4k_patches.tsv` | The same `--res4k` + `--pools` rows as a table for the generic `core/patch_table.py`. A test keeps it equal to `patch_binary.py`. |
 
 ## How FE3H renders a frame (from the names and one pass dump)

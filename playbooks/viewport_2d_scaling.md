@@ -1,8 +1,8 @@
 # Playbook: making the 2D layer and movies follow a raised internal resolution
 
 Worked example: Fire Emblem: Three Houses 1.2.0 (`010055D009F78000`), nxnative's `main.patched.bin`.
-Everything here was done offline: reading the binary, Track 1's existing screenshots and one pass
-dump. Nothing in the `output`, `ui2d` and `text` groups has been run yet. The tool is
+Found offline: reading the binary, Track 1's existing screenshots and one pass dump. `output` and
+`ui2d` have since run live at 3840x2160 and work (docs/phase1.md, round 2); `text` was not needed. The tool is
 `core/res_scaler/` (`python3 -m core.res_scaler --help`).
 
 ## The symptom
@@ -56,7 +56,7 @@ One cause was expected (a hard-coded 1920x1080 viewport). There are two, and nei
   design coordinates.
 
 ## The patch
-Groups in `core/res_scaler/games/fe3h_120.py`. `W`, `H` are the target; the 4K column is the
+Groups in `recipes/fire-emblem-three-houses/fe3h_120.py`. `W`, `H` are the target; the 4K column is the
 "2x scale patch". Ready-made tables: `core/res_scaler/tables/` (`..._2160p_2d_only.tsv` holds just
 the two new groups, to lay over a binary that already has Track 1's 4K rows).
 

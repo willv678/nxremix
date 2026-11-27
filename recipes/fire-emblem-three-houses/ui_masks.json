@@ -60,7 +60,7 @@
       "boxes": []
     },
     "explore_hud_4k": {
-      "note": "Monastery exploration HUD in a run patched to 3840x2160 (the HUD keeps its 1080p pixel sizes there, so it sits at half scale and in other places than at 1080p; do not use this scene for a 1080p frame). Boxes are the opaque cores of the HUD elements only: labels and plate edges are translucent and blend over the 3D picture, so they change with any pre-UI grade and are left in the 3D region. Calibrated on the Officers Academy arrival frame (scenes/officers_academy.py): the largest rectangles that are byte-identical between the 4K frame and the same frame with agx_hdr.",
+      "note": "Only for a 4K run WITHOUT the 2D scale patch (res + pools alone), where the HUD sits at half scale in other places. Superseded by explore_hud once ui2d is applied. Monastery exploration HUD in a run patched to 3840x2160 (the HUD keeps its 1080p pixel sizes there, so it sits at half scale and in other places than at 1080p; do not use this scene for a 1080p frame). Boxes are the opaque cores of the HUD elements only: labels and plate edges are translucent and blend over the 3D picture, so they change with any pre-UI grade and are left in the 3D region. Calibrated on the Officers Academy arrival frame (scenes/officers_academy.py): the largest rectangles that are byte-identical between the 4K frame and the same frame with agx_hdr.",
       "verified": true,
       "units": "px",
       "ref_size": [
@@ -116,6 +116,81 @@
           "y": 1024,
           "w": 120,
           "h": 32
+        }
+      ],
+      "crops": []
+    },
+    "explore_hud": {
+      "note": "Monastery exploration HUD at its designed layout: stock 1080p, or a raised resolution with the 2D scale patch (core/res_scaler groups output + ui2d). Boxes are the opaque cores of the HUD elements only; label plates and plate edges are translucent, blend over the 3D picture and stay in the 3D region. Calibrated on the Officers Academy arrival frame at 3840x2160: the largest rectangles byte-identical between the stock-shader frame and the frame with agx_hdr + gtao + char_npr.",
+      "verified": true,
+      "units": "px",
+      "ref_size": [
+        3840,
+        2160
+      ],
+      "boxes": [
+        {
+          "name": "minimap_core",
+          "x": 3256,
+          "y": 144,
+          "w": 408,
+          "h": 328
+        },
+        {
+          "name": "date_badge",
+          "x": 240,
+          "y": 184,
+          "w": 288,
+          "h": 328
+        },
+        {
+          "name": "finish_exploring",
+          "x": 192,
+          "y": 1880,
+          "w": 520,
+          "h": 96
+        },
+        {
+          "name": "professor_level",
+          "x": 136,
+          "y": 632,
+          "w": 456,
+          "h": 104
+        },
+        {
+          "name": "minimap_lower",
+          "x": 3432,
+          "y": 472,
+          "w": 232,
+          "h": 120
+        },
+        {
+          "name": "menu_hint",
+          "x": 3080,
+          "y": 2056,
+          "w": 264,
+          "h": 64
+        },
+        {
+          "name": "map_hint",
+          "x": 3536,
+          "y": 2056,
+          "w": 240,
+          "h": 64
+        },
+        {
+          "name": "minimap_lower_left",
+          "x": 3240,
+          "y": 472,
+          "w": 120,
+          "h": 120
+        },
+        {
+          "name": "day_counter",
+          "x": 1880,
+          "y": 136,
+          "w": 88,
+          "h": 88
         }
       ],
       "crops": []

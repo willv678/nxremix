@@ -10,10 +10,11 @@ Background: `docs/vision.md` (the long-term what and why) and `docs/kickoff.md` 
 milestone and the original rules). This file wins where they disagree.
 
 ## Status
-Phase 0 done (`docs/phase0.md`). Phase 1 integration done (`docs/phase1.md`): tracks merged,
-4K + pools + 16x AF, `agx_hdr`, `gtao` and `char_npr` run live on Track 3's host
-(`~/dev/nxnative/.claude/worktrees/nxremix-hooks`, chain pinned to `ac039319bdb1`). Open: the
-HUD draws at half scale at 4K, the 2048 shadow map needs a viewport site, AgX exposure (Will).
+Phase 0 done (`docs/phase0.md`). Phase 1 done (`docs/phase1.md`): 4K with full-scale 2D and movies
+(`core/res_scaler`), enlarged pools, 16x AF, `agx_hdr` + `gtao` + `char_npr`, and a 2048 shadow
+map all run live on Track 3's host (`~/dev/nxnative/.claude/worktrees/nxremix-hooks`, chain pinned
+to `ac039319bdb1`). Open: the texture dump hook misses most textures (host fix), frame-counted
+`DM_CTL` holds for a repeatable camera turn, GTAO field of view.
 
 ## Tools
 - `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:

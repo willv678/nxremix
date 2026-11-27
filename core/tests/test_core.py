@@ -260,13 +260,13 @@ class BinaryPatch(unittest.TestCase):
         pb, img = self.pb, self.img
         stock = bytes(img)
         writes, problems = pb.plan(img, {'res4k': 'on', 'shadow': '4096'})
-        self.assertEqual((len(writes), problems), (9, []))
+        self.assertEqual((len(writes), problems), (13, []))
         for off, new in writes: img[off:off + len(new)] = new
         self.assertEqual(pb.plan(img, {'res4k': 'on', 'shadow': '4096'}), ([], []))                 # second run: nothing to do
         self.assertEqual(struct.unpack_from('<II', img, 0x1a2f750), (3840, 2160))
-        self.assertEqual(pb.state(img, pb.SHADOW), {0x4c931c: '4096'})
+        self.assertEqual(set(pb.state(img, pb.SHADOW).values()), {'4096'})
         writes, _ = pb.plan(img, {'shadow': '2048'})
-        self.assertEqual(writes, [(0x4c931c, bytes.fromhex('e80355b2'))])                            # 4096 → 2048 directly
+        self.assertEqual(writes[0], (0x4c931c, bytes.fromhex('e80355b2'))); self.assertEqual(len(writes), 5)                            # 4096 → 2048 directly
         writes, _ = pb.plan(img, {'res4k': 'stock', 'shadow': 'stock'})
         for off, new in writes: img[off:off + len(new)] = new
         self.assertEqual(bytes(img), stock)
@@ -280,7 +280,7 @@ class BinaryPatch(unittest.TestCase):
         self.assertEqual(pb.plan(img, {'res4k': 'on', 'pools': 'on'}), ([], []))
         self.assertEqual(struct.unpack_from('<Q', img, 0x1a38fb8)[0], 0xdce00000)                     # the one 8-byte site
         self.assertEqual(set(pb.state(img, pb.POOLS).values()), {'on'})
-        self.assertEqual(pb.state(img, pb.SHADOW), {0x4c931c: 'stock'})                              # other groups untouched
+        self.assertEqual(set(pb.state(img, pb.SHADOW).values()), {'stock'})                              # other groups untouched
         writes, _ = pb.plan(img, {'res4k': 'stock', 'pools': 'stock'})
         for off, new in writes: img[off:off + len(new)] = new
         self.assertEqual(bytes(img), stock)
@@ -323,6 +323,15 @@ class BinaryPatch(unittest.TestCase):
             self.assertEqual(w & 0xffc003ff, 0xb24003e8)            # orr x8, xzr, #<64-bit mask>, N=1
             self.assertEqual((w >> 10) & 0x3f, 0)                   # imms 0: a single set bit
             self.assertEqual(1 << (64 - ((w >> 16) & 0x3f)), size << 32)
+
+    def test_shadow_viewport_and_scissor_follow_the_size(self):
+        """mov w1 / w2,#size (movz) for the fixed square object; the scissor is size - 2 on both axes."""
+        for choice in ('2048', '4096'):
+            for off, reg in ((0x4c9cd8, 1), (0x4c9cdc, 2)):
+                w = struct.unpack('<I', bytes.fromhex(self.pb.SHADOW[off][2][choice]))[0]
+                self.assertEqual((w & 0xffe0001f, (w >> 5) & 0xffff), (0x52800000 | reg, int(choice)))
+            for off in (0xcb9c08, 0xcb9c0c):
+                self.assertEqual(struct.unpack('<I', bytes.fromhex(self.pb.SHADOW[off][2][choice]))[0], int(choice) - 2)
 
     def test_refuses_the_app_and_the_build(self):
         self.assertTrue(any(s in '/Applications/Fire Emblem Three Houses.app/Contents/Resources/dm/main.patched.bin' for s in self.pb.PROTECTED))

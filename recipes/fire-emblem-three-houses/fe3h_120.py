@@ -5,11 +5,10 @@ profile holds offsets and 4- or 8-byte words only. How each site was found: docs
 pools; Track 1, run live at 3840x2160) and playbooks/viewport_2d_scaling.md (output, ui2d, text;
 found offline, not yet run).
 
-This file sits in core/ for now so it does not touch the recipe folder while Track 1 is merging
-there. It is game-specific and belongs in recipes/fire-emblem-three-houses/ afterwards.
+The resolution patcher's profile for this game: core/res_scaler/games/__init__.py loads this file by path.
 """
-from ..patcher import Profile, Site
-from ..tiers import MB, MemoryModel
+from core.res_scaler.patcher import Profile, Site
+from core.res_scaler.tiers import MB, MemoryModel
 
 BASE = (1920, 1080)
 

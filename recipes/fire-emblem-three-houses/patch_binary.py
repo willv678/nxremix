@@ -20,8 +20,8 @@ Groups
           enlarged so the 4K targets fit (docs/res4k.md). --res4k needs it to get past the title,
           and it needs a host that offers the memory (DM_APP_POOL_MB=6144). The same rows are in
           res4k_patches.tsv for core/patch_table.py; a test keeps the two in step.
-  shadow  the square shadow-map target, 1024 → 2048 or 4096. Located and encoded offline; not yet
-          run live (see playbooks/shadow_unlock.md for the checks it still needs).
+  shadow  the square shadow-map target, 1024 → 2048 or 4096, with the caster pass's viewport and
+          scissor (playbooks/shadow_unlock.md, docs/phase1.md).
 """
 import argparse, sys
 from pathlib import Path
@@ -51,8 +51,17 @@ POOLS = {
 # 1024, 2048, 768, 32. Row 5 is the only source of 1024x1024 targets, and the frame's only
 # 1024x1024 targets are the shadow map's colour + depth pair. The word is
 # `mov x8,#(size << 32)` (orr x8,xzr,#imm with one bit set: immr 22 / 21 / 20).
+# The caster pass takes its scissor from a constant rectangle {1, 1, 1022, 1022} at 0xcb9c00, and render target
+# setup makes one more fixed 1024x1024 object after its 26 target kinds (0x4c9cd8, kept at device +0x2168).
+# Neither follows row 5, so the size alone draws the shadow into one quarter of a larger map (seen live,
+# docs/phase1.md). Not the viewport: 0x4b6724 `ldr w8,[sp,#0x110]` is a float shadow setting; replacing it
+# removed every caster draw.
 SHADOW = {
     0x4c931c: ('square target row 5 (shadow map) size', 'e80356b2', {'2048': 'e80355b2', '4096': 'e80354b2'}),
+    0x4c9cd8: ('fixed 1024x1024 object after the target loop, width: mov w1,#size', 'e1031632', {'2048': '01008152', '4096': '01008252'}),
+    0x4c9cdc: ('fixed 1024x1024 object after the target loop, height: mov w2,#size', 'e2031632', {'2048': '02008152', '4096': '02008252'}),
+    0xcb9c08: ('shadow caster scissor width 1022 → size - 2', 'fe030000', {'2048': 'fe070000', '4096': 'fe0f0000'}),
+    0xcb9c0c: ('shadow caster scissor height 1022 → size - 2', 'fe030000', {'2048': 'fe070000', '4096': 'fe0f0000'}),
 }
 GROUPS = {'res4k': RES4K, 'pools': POOLS, 'shadow': SHADOW}
 PROTECTED = ('/Applications/', '_build/')

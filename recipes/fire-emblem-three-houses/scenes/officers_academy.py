@@ -8,7 +8,7 @@ sandbox copy of the save (`nxr.py seed`). Never saved. The file loads in the per
 the route fast-travels to the Officers Academy (R, Right, A, Left, A), which puts the camera on a
 fixed arrival frame beside the courtyard.
 
-Shots, in <run>/shots/: `arrive.png` (the arrival frame: nothing has been pressed since the
+Shots, in <run>/shots/: `title.png`, `savelist.png`, `spawn.png` (the screens on the way), `arrive.png` (the arrival frame: nothing has been pressed since the
 load, so the camera is the same in every run that takes this route) and, unless --no-turn,
 `corridor.png` after `RRight~1.2` (the colonnade and the character's front; the hold is wall
 time, so this view moves a few degrees from run to run and is for looking at, not for metrics).
@@ -20,7 +20,7 @@ References (screenshots of the game, kept in the work folder, never committed), 
 The title only takes a press for part of its time on screen, and a tap can be missed, so A is
 held for 0.5 s every 2.5 s until the save list shows. No press is sent during the attract loop.
 """
-import argparse, sys, time
+import argparse, shutil, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools'))
 import nxr
@@ -54,10 +54,11 @@ def main():
     while not at_list and time.time() - t0 < 900:
         if not alive(): sys.exit('the host is not running')
         if dist('press_any.png') > a.thresh: time.sleep(1); continue
+        shutil.copy(d / 'shots/route.png', d / 'shots/title.png')
         for _ in range(8):
             press('A~0.5', wait=2.5)
             x = dist('save_list_file3.png')
-            if x <= a.thresh: at_list = True; break
+            if x <= a.thresh: at_list = True; shutil.copy(d / 'shots/route.png', d / 'shots/savelist.png'); break
             if x > 60 and dist('press_any.png') > 40: break          # the attract loop started: wait for the title again
     if not at_list: sys.exit('never reached the save list')
     print(f'save list after {time.time() - t0:.0f}s', flush=True)
