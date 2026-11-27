@@ -13,8 +13,10 @@ milestone and the original rules). This file wins where they disagree.
 Phase 0 done (`docs/phase0.md`). Phase 1 done (`docs/phase1.md`): 4K with full-scale 2D and movies
 (`core/res_scaler`), enlarged pools, 16x AF, `agx_hdr` + `gtao` + `char_npr`, and a 2048 shadow
 map all run live on Track 3's host (`~/dev/nxnative/.claude/worktrees/nxremix-hooks`, chain pinned
-to `ac039319bdb1`). Open: the texture dump hook misses most textures (host fix), frame-counted
-`DM_CTL` holds for a repeatable camera turn, GTAO field of view.
+to `ac039319bdb1`). Phase 2 started (`docs/phase2.md`): the sunlit scene is the Stable
+(`scenes/stable.py`), the 2048 shadow edge is confirmed there, `env_pbr` is built but not run. Open:
+the texture hook still hashes none of the scene's material textures, which blocks the dump and the
+overrides (host fix), frame-counted `DM_CTL` holds for a repeatable camera turn, GTAO field of view.
 
 ## Tools
 - `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:
