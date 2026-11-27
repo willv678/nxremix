@@ -356,3 +356,8 @@ rounding step. The HUD is drawn after every remaster pass and can only change th
 against 37.4. The layer count is not where the parallax cost is (the fixed per-pixel setup and the
 three re-taken samples are); not adopted. A real win needs fewer pixels marched (half resolution)
 or skipping the march where the relief is invisible.
+
+Grass on, the remaining scenes (`runs/w26_grass_{stable,entrance,cathedral,dining}`, after round 3):
+14 or 15 shelled draws each (lawns out of view or buried), no carpet, no spikes, nothing visible
+that the plain preset does not draw. With the Academy lawn, Greenhouse and Fishing Pond, all eight
+scenes are now checked with grass on. It stays a toggle for its cost (about 4 ms at 4K).

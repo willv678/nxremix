@@ -95,7 +95,7 @@ Parallax is the biggest single cost (about 10 ms at 4K).
   `runs/w20_lawn_on_1/shots/walk_00.png`) led to round 3: no blades where the root's baked light is
   black. Live, the paving that grew spikes before is clean (`runs/w21_lawn_on_1`); that exact step
   edge was not re-framed. It is a toggle,
-  not the default (about 4 ms at 4K; three scenes checked):
+  not the default (about 4 ms at 4K; all eight scenes and the courtyard lawn checked with it on):
   `apply --game fire-emblem-three-houses --shaders phase3g`, then `run --game fire-emblem-three-houses --grass`.
 - **Bloom**: the module widens the game's own bloom, and these daylight scenes have none to widen.
   It changes nothing yet; a real sun bloom needs a host-side blur pass.
