@@ -222,3 +222,17 @@ Officers Academy bulletin board is gone, but sparse black spikes still come thro
 The buried lawn's shells pass the depth test for the top `stand` (0.1) of their move, and that lawn
 is baked black. Next: `stand 0` for this mesh (or per texture), and a view of a real lawn to judge
 the blades themselves. Still `--experimental-grass` only.
+
+Third try, `stand 0` (shells may not rise above their own ground's depth): two runs to the Officers
+Academy failed in the map navigation before arrival. The wind sway outside the spawn room's door
+keeps the "still field" check from settling, and the map key then lands at the wrong time. `stand`
+is 0.0 in game.json but has not been seen live. The route needs a still check that ignores
+animated regions, or a fixed frame count after the load.
+
+## Other stretch checks
+
+- `phase3lite` against `phase3` at 4K, same scene: lite (8 layers, no self-shadow) reads visibly
+  flatter (joints lose their shadow), for 4.4 ms. Full stays the 4K default.
+- `DM_PRESENT_UPSCALE=metalfx` on the 1440p preset: starts cleanly, same frame time. It only acts
+  when the picture is smaller than its on-screen rectangle (a big window, fullscreen on a 4K
+  display); the screenshot hook captures the internal frame, so its look was not judged.
