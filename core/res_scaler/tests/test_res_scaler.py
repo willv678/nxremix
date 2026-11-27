@@ -142,7 +142,7 @@ class Tiers(unittest.TestCase):
 
     def test_tier_sizes(self):
         want = {'1440p': (0x18600000, 0x71800000, 0xa2800000, 0xa2e00000, 352, 4096),
-                '1800p': (0x1d600000, 0x86800000, 0xbc800000, 0xbce00000, 768, 4352),
+                '1800p': (0x1d600000, 0x86800000, 0xbc800000, 0xbce00000, 768, 6144),   # verified live; the computed 4352 crashed
                 '2160p': (0x23600000, 0xa0800000, 0xdc800000, 0xdce00000, 1280, 6144)}
         for name, (a, b, heap, region, grow, pool) in want.items():
             m = target(name).memory
@@ -150,7 +150,8 @@ class Tiers(unittest.TestCase):
                              (a, b, heap, region, grow, pool), name)
         self.assertEqual(target('2160p').memory.app_pool_floor_mb, 4864)
         self.assertTrue(target('2160p').memory.app_pool_verified)
-        self.assertFalse(target('1440p').memory.app_pool_verified)
+        self.assertTrue(target('1440p').memory.app_pool_verified)
+        self.assertTrue(target('1800p').memory.app_pool_verified)
 
     def test_memory_invariants(self):
         stock = PROFILE.memory.stock

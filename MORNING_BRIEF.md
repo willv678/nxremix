@@ -87,8 +87,11 @@ nxnative (branches only, never merged into main, never pushed; proposed PRs, des
 | 4K, full preset (`phase3`) | 37.4 | 26 |
 | 4K, full preset, 2048 shadow map | 36.9 | 27 |
 | **1440p, full preset** | **15.1** | **56** |
+| 1800p, full preset (`phase3_1800p`) | 25.1 | 38.5 |
 
-All eight scenes at 4K: 22 to 30 fps. The 4096 shadow map costs 0.5 ms and is the default.
+All eight scenes at 4K: 22 to 30 fps. The 4096 shadow map costs 0.4 to 0.5 ms (Marketplace and Stable)
+and is the default. 1800p needed a larger pool than computed: 4352 MB crashed at start, 6144 runs; the
+recipe now records the verified pools. Switch with `apply --res 1800p --shaders phase3_1800p`.
 Parallax is the biggest single cost (about 10 ms at 4K).
 
 ## Tried and left out, honestly

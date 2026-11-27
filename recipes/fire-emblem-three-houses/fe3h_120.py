@@ -22,7 +22,8 @@ MEMORY = MemoryModel(
     app_pool_stock_mb=3285,                                            # the profile's app_pool 0xCD500000
     app_pool_headroom_mb=256,
     app_pool_step_mb=256,
-    app_pool_verified_mb={(3840, 2160): 6144},
+    app_pool_verified_mb={(3840, 2160): 6144, (2560, 1440): 4096,
+                          (3200, 1800): 6144},                 # 1800p: the computed 4352 crashed at init (main+0xa9ccf0), 6144 runs (docs/phase3.md)
 )
 
 GROUPS = {

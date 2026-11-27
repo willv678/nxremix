@@ -367,3 +367,22 @@ still no remaster frame): the Greenhouse pixel (3653,184) changes between stock 
 fringe, not art. The mask keeps 97.2 to 100% of every box (minimap boxes lose 1.6 to 2.8%, the
 Menu hint 0.01%). **All three scenes pass `--strict-ui --ui-tol 0`: 0 of 404,630 HUD pixels
 changed** on the Stable, Greenhouse and Marketplace (`report/final/ui_*_final_tol0.{png,json}`).
+
+## Performance audit: all tiers and both shadow sizes
+
+Live through `nxremix.py run` (combined host, `pbr-cache-v4`, the full look):
+
+| tier | scene | GPU ms | fps |
+|---|---|---|---|
+| 1440p (`phase3_1440p`, pool 4096) | Marketplace | 15.3 | 55.6 |
+| 1800p (`phase3_1800p`, pool 6144) | Marketplace | 25.1 | 38.5 |
+| 4K (`phase3`, pool 6144) | Marketplace | 37.4 | 26.3 |
+| 4K | Greenhouse | 39.8 | 25.0 |
+
+1800p with the computed pool (4352 MB) crashes at the game's start (`main+0xa9ccf0`, an access at
+0xbcdfff38, just under the tier's patched memory region end 0xbce00000); 6144 runs. The recipe now
+records the live-verified pools: 1440p 4096, 1800p 6144, 4K 6144.
+
+Shadow map 2048 against 4096 at 4K, second scene (the Stable, the strongest cast shadow): GPU 33.0
+against 33.4 ms; the 4096 edge is smoother along its length. With the Marketplace (36.9 against
+37.4), 4096 costs 0.4 to 0.5 ms and stays the default.
