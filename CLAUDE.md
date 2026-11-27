@@ -27,6 +27,8 @@ field of view.
 - `tools/nxremix.py`: front end for a recipe (`recipes/<game>/game.json`): `apply` (`--res`, `--shadows`,
   `--shaders`) on a work-folder copy of the app's `dm` (`<work>/cli/`), `run` (`--dry-run` prints the
   command and environment), `status`, `revert`, `stop`. It never writes to the app or the build folder.
+  `run --experimental-grass` (shell grass, set `phase3g`) copies the set's `grass.tsv` into the cache folder;
+  it needs the nxnative `nxremix-grass2` host (`docs/phase3.md`, Shell grass).
 - `tools/psrebuild.py`: one pixel shader's `_b`/`_bx`/`_bf` libraries from MSL, through
   nxnative's own build modules; `--stock` checks byte identity.
 - `tools/patch_msl.py`: applies a recipe's grade snippet to a shader's MSL.

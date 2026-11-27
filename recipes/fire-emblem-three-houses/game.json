@@ -60,5 +60,17 @@
   "DM_NVN_ANISO": "16",
   "DM_EXPOSE_SCENE_DEPTH": "1"
  },
- "pbr_cache": "pbr-cache"
+ "pbr_cache": "pbr-cache",
+ "grass": {
+  "rules": "texture_rules.yaml",
+  "tag": "ENV_GRASS",
+  "params": {
+   "height": 0.03,
+   "density": 160,
+   "reach": 0.03,
+   "wind": 0.12,
+   "ao": 0.45,
+   "stand": 0.1
+  }
+ }
 }

@@ -218,6 +218,27 @@ class Shaders(Case):
         lib = g.msl_dir('phase1') / f'b-{CFG["chain"]}'
         self.assertEqual(sorted(p.name[:16] for p in lib.glob('*_b.metallib')), [f'{i:016x}' for i in range(1, 5)])
 
+    def test_a_grass_set_writes_its_grass_tsv(self):
+        """The host gives shells to any draw that binds a tagged texture unless grass.tsv names the shaders that call nxr_grass:
+        apply writes the file beside the set's libraries, with the recipe's tagged hashes, its values and one fs row a hooked shader."""
+        g = self.game(); patch = g.patch_shaders
+
+        def with_hooks(ids, out):
+            texts = patch(ids, out); g.grass_keys = sorted(texts)[:3]; return texts
+        g.patch_shaders = with_hooks
+        g.apply_shaders('phase3g')
+        f = g.set_dir('phase3g') / 'grass.tsv'
+        rows = [l.split() for l in f.read_text().splitlines() if l and not l.startswith('#')]
+        self.assertEqual([r[1] for r in rows if r[0] == 'fs'], [f'{i:016x}' for i in (1, 2, 3)])
+        hashes = [r[0] for r in rows if len(r) == 1]
+        self.assertEqual(hashes, g.grass_hashes()); self.assertIn('f9e6564ad942d504', hashes); self.assertGreaterEqual(len(hashes), 4)
+        self.assertTrue(all(len(h) == 16 for h in hashes))
+        self.assertEqual({r[0]: r[1] for r in rows if len(r) == 2 and r[0] != 'fs'}, {k: str(v) for k, v in g.cfg['grass']['params'].items()})
+        self.assertIn('stand', g.cfg['grass']['params'])
+        g.patch_shaders = patch; g.apply_shaders('phase3g')                               # no shader took the hook: no file, so no run with shells on every shader
+        self.assertFalse(f.exists())
+        g.apply_shaders('phase3'); self.assertFalse((g.set_dir('phase3') / 'grass.tsv').exists())
+
     def test_stock_and_dry_run_touch_nothing(self):
         g = self.game()
         self.assertEqual(g.apply_shaders('phase2', dry_run=True)['patches'], ['agx_hdr', 'gtao', 'char_npr', 'env_pbr'])
@@ -290,6 +311,27 @@ class Run(Case):
         other = self.tmp / 'elsewhere'; other.mkdir(); (other / 'fedcba9876543210_rough.ktx2').write_bytes(b'k')
         self.assertEqual(self.plan(self.game(cache=other))['env']['DM_TEX_OVERRIDE_DIR'], str(other))    # --cache
         self.assertNotIn('DM_TEX_OVERRIDE_DIR', self.plan(self.game(cache=self.tmp / 'missing'))['env'])
+
+    def test_experimental_grass_needs_the_sets_file_and_a_cache(self):
+        g = self.game(); patch = g.patch_shaders
+        g.apply_shaders('phase3')
+        self.assertTrue(any('has no grass hook' in p for p in self.plan(g, grass=True)['problems']))
+        g.apply_shaders('phase3g')                                                      # the stand-in patcher hooks no shader: no grass.tsv
+        probs = self.plan(g, grass=True)['problems']
+        self.assertTrue(any('grass.tsv' in p for p in probs)); self.assertTrue(any('no texture cache' in p for p in probs))
+        self.assertNotIn('DM_SHELL_GRASS', self.plan(g)['env'])
+
+        def with_hooks(ids, out):
+            texts = patch(ids, out); g.grass_keys = sorted(texts)[:2]; return texts
+        g.patch_shaders = with_hooks; g.apply_shaders('phase3g')
+        g.cache.mkdir(parents=True); (g.cache / '0123456789abcdef_albedo.ktx2').write_bytes(b'k'); (g.cache / 'grass.tsv').write_text('an older file\n')
+        p = self.plan(g, grass=True)
+        self.assertEqual((p['problems'], p['env']['DM_SHELL_GRASS'], p['env']['DM_TEX_OVERRIDE_DIR']), ([], '1', str(g.cache)))
+        self.assertEqual((g.cache / 'grass.tsv').read_text(), 'an older file\n')         # a plan reads only
+        (self.work / 'seed/save').mkdir(parents=True)
+        with mock.patch.object(nxremix.subprocess, 'Popen', lambda cmd, **kw: argparse.Namespace(pid=4194002)): g.run(grass=True)
+        self.assertEqual((g.cache / 'grass.tsv').read_text(), (g.set_dir('phase3g') / 'grass.tsv').read_text())
+        self.assertIn(f'fs {1:016x}\n', (g.cache / 'grass.tsv').read_text())
 
     def test_shader_set_picks_the_library_folder(self):
         g = self.game(); g.apply_shaders('phase1')

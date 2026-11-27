@@ -8,7 +8,8 @@ and reports what it did. Applying the same patch twice is refused by its mark.
     scene_ao        composite pass: the HDR scene sample is multiplied by GTAO from the host's scene depth (texture slot 1)
     char_npr        character lighting: warm ramp, silhouette rim, metal specular
     env_pbr         environment G-buffer materials: replacement normal / roughness maps (texture slots 2 / 3) when bound,
-                    and parallax occlusion mapping from the height in the normal map's alpha
+                    parallax occlusion mapping from the height in the normal map's alpha, and (grass=True) the fragment
+                    side of nxnative's shell grass where the albedo alone makes the colour target
 """
 import re
 from pathlib import Path
@@ -122,6 +123,36 @@ POM = 'nxr_pom'
 AUV, AGX, AGY, AUVP = 'nxr_auv', 'nxr_agx', 'nxr_agy', 'nxr_auvp'
 
 
+def texture_reg(member):
+    """The NVN texture register of an argument-buffer texture member (`fp_t_tcb_C` → 2: the translator names a combined
+    texture by its handle's offset, 8 + 2 * register), or None for a member named another way."""
+    m = re.fullmatch(r'[a-z]p_t_tcb_([0-9A-F]+)', member or '')
+    if not m: return None
+    off = int(m[1], 16) - 8
+    return off // 2 if off >= 0 and off % 2 == 0 else None
+
+
+def colour_sources(msl, index=0):
+    """The texture members whose samples reach the rgb of colour output `index` (Msl.output_sources: transitive, approximate)."""
+    if index not in msl.outputs: return set()
+    name = msl.outputs[index][1]
+    return {x.split('.')[0] for (o, ch), src in msl.output_sources().items() if o == name and ch in ('x', 'y', 'z', 'xyzw') for x in src}
+
+
+def grass_hook(msl, albedo):
+    """Whether a G-buffer shader can take shell grass → (register of its albedo, None) or (None, why not).
+    The host repeats a draw as shells when any of its 2D textures is a tagged one, and tells the shader which registers
+    hold one. That is enough to place blades only where the surface's colour is the tagged texture when the colour
+    target is made from the albedo alone: the weight is then 1 or 0 for the whole draw. A shader that blends other
+    textures into its colour (terrain layers, multi-material arrays under a mask) would need the blend's weight per
+    pixel, which no pattern here finds: it gets no hook, and the recipe's grass.tsv names only the shaders that have one."""
+    reg = texture_reg(albedo)
+    if reg is None or reg > 31: return None, 'the albedo texture has no register the host can name'
+    others = colour_sources(msl) - {albedo}
+    if others: return None, 'the colour target blends other textures with the albedo'
+    return reg, None
+
+
 def _resample(s):
     """The lines that take sample `s` again at its coordinate moved by the parallax offset → (lines, moved coordinate
     arguments), or None when the statement is not the plain shape (the coordinate once, or twice inside the dm_bs
@@ -189,13 +220,17 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
         top.append(f'    float2 {AGX} = dfdx({AUV}), {AGY} = dfdy({AUV});')
     # Shell grass (nxnative DM_SHELL_GRASS): the host repeats a grass draw as shells moved up the screen; this call turns each
     # shell fragment into a blade or discards it, and darkens the ground under the blades. Mode 0 (every other draw) returns 1.
-    # Buffer 27 exists only on a host with the grass hook: use these shaders only there.
-    if grass and at_albedo:
+    # The weight is 1 when the tagged texture is in the albedo's register and 0 when the draw binds it elsewhere (no blades).
+    # Buffer 27 exists only on a host with the grass hook: use these shaders only there. A shader left without the hook
+    # (grass_off) must get no shells: the host takes the hooked shaders' keys from grass.tsv's `fs` rows (tools/nxremix.py).
+    greg, gwhy = grass_hook(msl, albedo) if grass and at_albedo else (None, 'no albedo coordinate to grow blades from')
+    if grass and greg is None: report['grass_off'] = gwhy
+    if grass and greg is not None:
         if not msl.has_fragcoord:
             msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
         msl.add_entry_param('constant nxr_grass_params& nxr_grass_c', f'[[buffer({int(grass_buffer)})]]')
         atex = msl.texture(albedo)[0]
-        top.append(f'    bool nxr_kill; float nxr_g = nxr_grass(nxr_grass_c, {AUV}, float({atex}.get_width()) / float(max({atex}.get_height(), 1u)), gl_FragCoord, nxr_kill);')
+        top.append(f'    bool nxr_kill; float nxr_g = nxr_grass(nxr_grass_c, {AUV}, float({atex}.get_width()) / float(max({atex}.get_height(), 1u)), gl_FragCoord, nxr_grass_weight(nxr_grass_c, {greg}u), nxr_kill);')
         top.append('    if (nxr_kill) discard_fragment();')
         report['grass'] = True
     if pom_on:

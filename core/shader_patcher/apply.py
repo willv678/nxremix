@@ -68,14 +68,15 @@ def metal_check(text, min_os='26.0'):
 
 
 def run(title, extract, library, roles, patches, main_bin=None, only=None, compile_=False, out=None, progress=None):
-    """→ {patch id: {'selected', 'patched', 'skipped': {reason: n}, 'notes': {note: n}, 'compile_errors': {key: text}, 'keys': [...]}} and {key: patched text}."""
+    """→ {patch id: {'selected', 'patched', 'skipped': {reason: n}, 'notes': {note: n}, 'compile_errors': {key: text}, 'keys': [...],
+    'grass_keys': [shaders that got the shell-grass hook]}} and {key: patched text}."""
     lib = nxn.Library(library)
     src = ktgl_reflect.Sources(extract, main_bin)
     smap = nxn.read_shader_map(title)
     texts, report = {}, {}
     for patch in patches['patches']:
         if only and patch['id'] not in only: continue
-        rep = report[patch['id']] = {'selected': 0, 'patched': 0, 'skipped': Counter(), 'compile_errors': {}, 'keys': [], 'hooks': Counter(), 'notes': Counter()}
+        rep = report[patch['id']] = {'selected': 0, 'patched': 0, 'skipped': Counter(), 'compile_errors': {}, 'keys': [], 'hooks': Counter(), 'notes': Counter(), 'grass_keys': []}
         for key, role in roles['shaders'].items():
             sel = patch['select']
             if not selected({k: v for k, v in sel.items() if 'samplers' not in k}, key, role, {}): continue
@@ -91,6 +92,7 @@ def run(title, extract, library, roles, patches, main_bin=None, only=None, compi
             except PatchError as e:
                 rep['skipped'][str(e)] += 1; continue
             texts[key] = text; rep['patched'] += 1; rep['keys'].append(key)
+            if r.get('grass'): rep['grass_keys'].append(key)
             for k, v in r.items():
                 if isinstance(v, (bool, int)): rep['hooks'][k] += int(v)
                 elif isinstance(v, str): rep['notes'][f'{k}: {v}'] += 1     # why a patcher left an optional part out

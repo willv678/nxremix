@@ -91,16 +91,56 @@ strength. Live on the Stable it changed nothing measurable (p99.5 213 vs 214): t
 is off or black in these daylight scenes. A sun bloom would need its own blur source (a host-side
 downsample of the scene). The patch is kept in `phase3` as harmless; it is not a feature yet.
 
-## Shell grass: not shippable, off by default
+## Shell grass: the black carpet explained, fix owed a live test
 
 The host side (nxnative `nxremix-grass`, merged into `nxremix-overnight`) repeats every G-buffer
 draw that binds a grass-tagged texture as 10 shells moved up the screen; `env_pbr_grass` (set
 `phase3g`) adds the fragment side, which turns shell fragments into blades or discards them. Live
-on the Officers Academy: the paving by the bulletin board binds a grass texture as one blend layer
-of its material, so the whole floor got shells, and the blades came out as a black carpet. Two
-things to fix before it can be judged as grass: honour the material's blend mask (only shell where
-the grass layer shows), and find why the shell fragments read as black in lighting. Until then it
-is `nxremix.py run --experimental-grass` only.
+on the Officers Academy the paving by the bulletin board grew a solid black carpet of blades. It is
+still `nxremix.py run --experimental-grass` only.
+
+What happened, from the run's files and offline draws (no new game run):
+
+- The draws that got shells all used `765f636b8206e97c` (`PBB-GbLmNOfPt`). That shader has one
+  albedo (`sStage0`, register 0) and four data maps (normal, specular, light map, occlusion) and no
+  layer blend, so the tagged texture was its albedo: these were lawn meshes, not the paving.
+- The paving was not their surface. A grass draw's own surface is darkened under its blades
+  (x 0.55 with `ao 0.45`); the paving seen between the blades measured 1.0 of the stock picture's
+  (108.9 / 94.6 / 63.8 against 105.7 / 92.8 / 66.0). The lawn mesh runs on under the paving and is
+  never seen: about 11 such draws a frame while the stock picture shows no lawn at all.
+- A shell had its root's depth, which is nearer than anything the ground passes under, so the
+  buried lawn's shells passed the depth test over the paving. An offline draw repeats it: a ground
+  with a floor 5 cm over it gets 46,000 blade pixels through the floor with the root's depth
+  (nxnative `t_remix_grass`).
+- Black is the buried lawn's own lighting, which a blade copies. The real patched shader, drawn
+  offline as the host draws it (ground, then 10 shells, three float targets read back), writes in a
+  blade pixel the normal, gloss and baked-light targets of its root, all finite, and an albedo of
+  0.55 to 1.1 of the texture's: nothing in a shell fragment is black or NaN. The third target
+  carries the baked light (`sLightMap` x and the smaller of light-map y and occlusion), which the
+  light pass multiplies sun and ambient by; under a floor the bake is black. 83% of the carpet's
+  pixels are exactly 0. Not confirmed by a dump of that target: the first live run should look.
+
+The fix has two parts:
+
+- **Host (nxnative `nxremix-grass2`)**: a shell gets a slope-scaled depth bias of its move, so its
+  depth is what its ground has at the pixel it covers (less `stand`, default 0.1, of the move). It
+  is then seen exactly where its ground would be, whatever is drawn before or after: nothing through
+  a floor, in the offline draw, in either order. Lost: blades no longer stand in front of what rises
+  behind their root (a wall's foot, feet). `stand 1` in `grass.tsv` is the old depth. The constants
+  also carry a bit for each texture register that holds a tagged texture.
+- **Recipe**: `nxr_grass` takes a weight. The patcher gives the hook only to shaders whose colour
+  target is the albedo alone (76 of the 119; `grass_off` in the report says why not for the rest)
+  and passes the register bit of that albedo: a draw that binds a tagged texture anywhere else gets
+  no blades. `nxremix.py apply` writes the set's `grass.tsv` with one `fs` row a hooked shader, and
+  `run --experimental-grass` copies it into the cache folder: before, the file had no `fs` row, and
+  any unhooked shader that bound a tagged texture (the 19 terrain shaders have no hook) would have
+  drawn its ground ten more times, moved up. Values (`height`, `stand`, ...) are in `game.json`
+  `grass`.
+
+Open: the 20 multi-material shaders (`sStage0` under `sMMArray` layers and a mask) and the 19
+terrain shaders (`sLand0` / `sLand1` / `sBlendMap`) blend their colour from several textures. They
+would need the blend's weight per pixel as the module's `weight`; no pattern finds it in the
+translated code, so they get no shells. No run has shown a tagged texture in one of them.
 
 ## Frame-counted DM_CTL, override coverage (nxnative `nxremix-ctl`)
 

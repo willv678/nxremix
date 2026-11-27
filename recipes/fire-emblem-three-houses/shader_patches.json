@@ -147,7 +147,7 @@
   {
    "id": "env_pbr_grass",
    "patcher": "env_pbr",
-   "what": "env_pbr plus the fragment side of nxnative DM_SHELL_GRASS (core/shaders/shell_grass.metal): grass draws the host repeats as shells become blades of grass; every other draw computes what env_pbr does. Use instead of env_pbr, never with it.",
+   "what": "env_pbr plus the fragment side of nxnative DM_SHELL_GRASS (core/shaders/shell_grass.metal): grass draws the host repeats as shells become blades of grass where the tagged texture is the shader's albedo; every other draw computes what env_pbr does. Only shaders whose colour target is the albedo alone take the hook (the report's grass / grass_off); nxremix.py apply names them in the set's grass.tsv. Use instead of env_pbr, never with it.",
    "select": {
     "role": "ENV_WORLD",
     "sub": "gbuffer",
@@ -184,8 +184,8 @@
     "NXR_ENV_NORMAL_STRENGTH": "0.7",
     "NXR_POM_TAN_HALF_FOV_Y": "0.36397"
    },
-   "needs_host": "nxnative branch nxremix-overnight (or nxremix-grass) host with a hook switch: it binds the grass constants at fragment buffer 27 for every draw. On any other host buffer 27 is unbound: do not load this patch there.",
-   "status": "compiles offline; live test in docs/phase3.md",
+   "needs_host": "nxnative branch nxremix-grass2 host with a hook switch: it binds the grass constants (with the tagged textures' registers) at fragment buffer 27 for every draw and gives shells their ground's depth. On a host without the hook buffer 27 is unbound: do not load this patch there. On nxremix-overnight the register mask is 0 and no blade is drawn.",
+   "status": "compiles offline; drawn offline through the real shader of the first live case (docs/phase3.md); live test owed",
    "camera": "As env_pbr."
   }
  ]

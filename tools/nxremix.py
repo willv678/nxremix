@@ -37,7 +37,7 @@ status  what the binary holds now, the active shader set, the cache, and what `r
 revert  puts the stock binary back (byte for byte, from the kept copy) and switches the shader set
         to stock. --purge also deletes the built shader sets.
 """
-import argparse, hashlib, importlib.util, json, os, shutil, signal, subprocess, sys, time
+import argparse, hashlib, importlib.util, json, os, re, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -107,6 +107,7 @@ class Game:
         # hooks a test (or another build path) can replace
         self.patch_shaders = self._patch_shaders
         self.build_shader = self._build_shader
+        self.grass_keys = []        # the shaders the last patch_shaders gave the shell-grass hook
 
     # ---- guards ----------------------------------------------------------------------------
     def guard(self, path: Path) -> Path:
@@ -253,7 +254,30 @@ class Game:
         for pid, r in report.items():
             print(f'  {pid}: {r["patched"]} of {r["selected"]} shader(s)' + ''.join(f'; {n} with {why}' for why, n in r['notes'].most_common()))
             if r['skipped']: raise RemixError(f'patch `{pid}` skipped shaders: {dict(r["skipped"])}')
+        self.grass_keys = sorted({k for r in report.values() for k in r.get('grass_keys', [])})
         return texts
+
+    # ---- shell grass -----------------------------------------------------------------------
+    def set_has_grass(self, name) -> bool:
+        return any(self.patch_by_id(i).get('params', {}).get('grass') for i in self.sets.get(name, []))
+
+    def grass_hashes(self) -> list:
+        """The texture hashes the recipe's rules tag as grass (game.json `grass`: the rules file and the tag)."""
+        c = self.cfg.get('grass', {})
+        f = self.dir / c.get('rules', 'texture_rules.yaml')
+        if not f.is_file(): return []
+        tag = re.escape(c.get('tag', 'ENV_GRASS'))
+        return sorted({m[1] for m in re.finditer(r'^\s*"([0-9a-f]{16})":\s*\{[^}\n]*\btag:\s*' + tag + r'\b[^}\n]*\}', f.read_text(), re.M)})
+
+    def grass_tsv(self, keys) -> str:
+        """The host's grass.tsv (nxnative docs/nxremix_hooks_proposal.md, Shell grass): the tagged textures, the recipe's
+        values, and one `fs` row for each shader that has the hook. The `fs` rows matter: without any the host takes
+        every fragment shader to call nxr_grass, and a shader that does not draws its ground again, moved up."""
+        rows = ['# written by tools/nxremix.py apply; change the values in the recipe (game.json `grass`), not here']
+        rows += self.grass_hashes()
+        rows += [f'{k} {v}' for k, v in self.cfg.get('grass', {}).get('params', {}).items()]
+        rows += [f'fs {k}' for k in keys]
+        return '\n'.join(rows) + '\n'
 
     def _build_shader(self, key, msl: Path, out: Path):
         r = subprocess.run([sys.executable, str(REPO / 'tools/psrebuild.py'), key, str(msl), str(out),
@@ -270,8 +294,11 @@ class Game:
         if dry_run: return {'set': name, 'patches': ids, 'shaders': None, 'built': None}
         d = self.guard(self.set_dir(name)); src, lib = d / 'src', d / 'msl' / f'b-{self.chain}'
         src.mkdir(parents=True, exist_ok=True); lib.mkdir(parents=True, exist_ok=True)
+        self.grass_keys = []
         texts = self.patch_shaders(ids, src)
         if not texts: raise RemixError(f'shader set `{name}` patched no shader')
+        if self.set_has_grass(name) and self.grass_keys and self.grass_hashes(): write_atomic(d / 'grass.tsv', self.grass_tsv(self.grass_keys).encode())
+        else: (d / 'grass.tsv').unlink(missing_ok=True)
         stamp = d / 'built.json'
         done = json.loads(stamp.read_text()) if stamp.is_file() else {}
         built = 0
@@ -340,10 +367,14 @@ class Game:
         if grass:
             # experimental shell grass (docs/phase3.md): the host repeats grass draws as shells, the set's G-buffer shaders
             # must carry the grass hook (a patch with params.grass), and the cache folder needs its grass.tsv
-            if not any(self.patch_by_id(i).get('params', {}).get('grass') for i in self.sets.get(shaders, [])):
+            # The set's grass.tsv (written by apply: the tagged textures and the hooked shaders) is copied into the cache folder by run.
+            if not self.set_has_grass(shaders):
                 problems.append(f'--experimental-grass: shader set `{shaders}` has no grass hook (apply --shaders phase3g)')
-            if not (Path(cache['dir']) / 'grass.tsv').is_file(): problems.append(f'--experimental-grass: no grass.tsv in {cache["dir"]}')
-            env['DM_SHELL_GRASS'] = '1'; notes.append('experimental shell grass on: known to draw a dark carpet on paving that blends a grass layer')
+            elif not (self.set_dir(shaders) / 'grass.tsv').is_file():
+                problems.append(f'--experimental-grass: no {self.set_dir(shaders) / "grass.tsv"} (apply --shaders {shaders} writes it; it needs tagged textures in the recipe\'s rules and a shader that took the hook)')
+            if not cache['exists']: problems.append(f'--experimental-grass: no texture cache in {cache["dir"]} (the host reads grass.tsv from DM_TEX_OVERRIDE_DIR)')
+            env['DM_SHELL_GRASS'] = '1'
+            notes.append(f'experimental shell grass on: run copies {self.set_dir(shaders) / "grass.tsv"} to {Path(cache["dir"]) / "grass.tsv"}; needs a host with the shell depth bias and the register mask (nxnative nxremix-grass2)')
         if window: env.update(DM_WINDOW='1', DM_FOCUS_KEEP='1')
         if detclock: env.update(DM_DETCLOCK='16666667', DM_DETCLOCK_PACE='1')
         if mute: env['DM_AUDIO'] = '0'
@@ -369,6 +400,7 @@ class Game:
         for sub in ('temp', 'album', 'system', 'shots'): (d / sub).mkdir(parents=True)
         if new_save: (d / 'save').mkdir()
         else: shutil.copytree(seed, d / 'save', symlinks=True)
+        if kw.get('grass'): shutil.copyfile(self.set_dir(plan['shaders']) / 'grass.tsv', self.guard(self.cache / 'grass.tsv'))
         (d / 'ctl').touch()
         (d / 'env.txt').write_text(''.join(f'{k}={v}\n' for k, v in plan['env'].items()))
         (d / 'host.txt').write_text(plan['cmd'][0] + '\n')

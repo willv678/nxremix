@@ -8,7 +8,7 @@ Three layers:
 * when FE3H's nxnative build is on this Mac (NXR_FE3H_BUILD, default ~/games/FE3H-nxnative/010055D009F78000_build):
   the patchers against the game's stock MSL, read in place, compiled, nothing written.
 """
-import importlib.util, json, math, os, shutil, struct, subprocess, sys, tempfile, unittest, zlib
+import importlib.util, json, math, os, re, shutil, struct, subprocess, sys, tempfile, unittest, zlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -177,12 +177,43 @@ class Patchers(unittest.TestCase):
         self.assertTrue(grep_['grass']); self.assertLess(g.index('float nxr_g = nxr_grass('), g.index(' = nxr_env_pom('))
         self.assertIn('    if (nxr_kill) discard_fragment();\n', g); self.assertIn('_60.xyz = _60.xyz * nxr_g;', g)
         self.assertIn('constant nxr_grass_params& nxr_grass_c [[buffer(27)]]', g)
+        # the weight: 1 where the host says the tagged texture is in the albedo's register (slot 0 here), 0 where the draw binds it elsewhere
+        self.assertIn('gl_FragCoord, nxr_grass_weight(nxr_grass_c, 0u), nxr_kill);', g)
+        self.assertNotIn('grass_off', grep_)
         # without parallax the replacement maps are still read at the albedo's uv, not the normal map's own
         self.assertIn('    float2 nxr_auvp = nxr_auv;\n', text)
         self.assertIn('_88.xy = nxr_env_normal_at(_88.xy, nxr_normal, nxr_auvp, nxr_agx, nxr_agy, dfdx(', text)
         # albedo_uv=False keeps the old reading at each sample's own coordinate
         text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **plain_kw, albedo='fp_t_tcb_8', albedo_uv=False)
         self.assertNotIn('nxr_auv', text.split('main0_out dm_body_main0(')[1]); self.assertNotIn('albedo_uv', rep)
+
+    def test_shell_grass_only_where_the_albedo_alone_makes_the_colour(self):
+        """The host repeats a draw when any of its textures is tagged; the hook must know the tagged one is what the surface
+        shows. A colour target that takes another texture too (a layer blend) gets no hook, and the patch is env_pbr's."""
+        self.assertEqual([patchers.texture_reg(m) for m in ('fp_t_tcb_8', 'fp_t_tcb_A', 'fp_t_tcb_C', 'fp_t_tcb_10', 'fp_t_tcb_9', 'fp_t_tcb_4', 'fp_c3', None)],
+                         [0, 1, 2, 4, None, None, None, None])
+        blend = fixtures.env_gbuffer().replace('    out.m_40.x = _60.x;', '    out.m_40.x = _60.x * _116;')     # the spec map's green in the colour
+        self.assertNotEqual(blend, fixtures.env_gbuffer())
+        self.assertEqual(patchers.colour_sources(Msl(fixtures.env_gbuffer())), {'fp_t_tcb_8'})
+        self.assertEqual(patchers.colour_sources(Msl(blend)), {'fp_t_tcb_8', 'fp_t_tcb_A'})
+        text, rep = patchers.apply(blend, 'env', 'env_pbr', **self.POM, grass=True)
+        self.assertEqual(rep['grass_off'], 'the colour target blends other textures with the albedo'); self.assertNotIn('grass', rep)
+        self.assertNotIn('nxr_grass', text); self.assertNotIn('buffer(27)', text)
+        self.assertEqual(self.body_of(text), self.body_of(patchers.apply(blend, 'env', 'env_pbr', **self.POM)[0]))
+        text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **{**self.POM, 'albedo': None}, grass=True)   # no albedo: nothing to grow blades from
+        self.assertIn('grass_off', rep); self.assertNotIn('nxr_grass', text)
+
+    def test_shell_grass_module_is_the_hosts(self):
+        """The module is a copy of nxnative's file; the constants are the host's 48 bytes, the last word the register mask."""
+        mod = (REPO / 'core/shaders/shell_grass.metal').read_text()
+        st = re.search(r'struct nxr_grass_params\n\{\n(.*?)\n\};', mod, re.S)[1]
+        fields = re.findall(r'^\s*(uint|float) (\w+);', st, re.M)
+        self.assertEqual(len(fields), 12); self.assertEqual((fields[0], fields[-1]), (('uint', 'mode'), ('uint', 'tex')))
+        self.assertIn('static inline float nxr_grass(constant nxr_grass_params& g, float2 uv, float aspect, float4 frag, float weight, thread bool& kill)', mod)
+        from core import nxn
+        for theirs in (nxn.NXN / 'dm/gfx/nvn/nvn_remix_grass.metal', Path.home() / 'dev/nxnative/.claude/worktrees/nxremix-grass2/dm/gfx/nvn/nvn_remix_grass.metal'):
+            if theirs.is_file() and 'float weight, thread bool& kill' in theirs.read_text():      # a checkout that has this contract
+                self.assertEqual(mod.split('\n', 3)[3], theirs.read_text())
         # an explicit define wins over the recipe's knob
         text, _ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', defines={'NXR_POM_SCALE': '0.05'}, **self.POM)
         self.assertIn('// nxr:module env_pbr_sample\n#define NXR_POM_SCALE 0.05\n#define NXR_POM_STEPS 16\n', text)
@@ -692,6 +723,23 @@ class Fe3hOffline(unittest.TestCase):
         cls.patches = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())
         cls.report, cls.texts = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, cls.patches,
                                               only=[p['id'] for p in cls.patches['patches'] if p['id'] != 'env_pbr_grass'])   # an alternative to env_pbr, never with it
+
+    def test_shell_grass_goes_to_the_shaders_whose_colour_is_one_albedo(self):
+        """env_pbr_grass patches what env_pbr does; the hook goes to the G-buffer shaders whose colour target is sStage0 alone, at
+        its register. The first live case's shader (the Officers Academy lawn, docs/phase3.md) is one; terrain layers and the
+        multi-material arrays are not, and get the env_pbr patch without it."""
+        rep, texts = apply_mod.run(TITLE, EXTRACT, LIB, self.roles, self.patches, only=['env_pbr_grass'])
+        r = rep['env_pbr_grass']
+        self.assertEqual((r['selected'], r['patched'], dict(r['skipped'])), (119, 119, {}))
+        self.assertEqual(sorted(r['keys']), sorted(self.report['env_pbr']['keys']))
+        self.assertEqual((len(r['grass_keys']), r['hooks']['grass']), (76, 76)); self.assertIn('765f636b8206e97c', r['grass_keys'])
+        self.assertEqual({k: n for k, n in r['notes'].items() if k.startswith('grass_off')},
+                         {'grass_off: no albedo coordinate to grow blades from': 23, 'grass_off: the colour target blends other textures with the albedo': 20})
+        for key in r['keys']:
+            hooked = key in r['grass_keys']
+            self.assertEqual('nxr_grass_c [[buffer(27)]]' in texts[key], hooked, key)
+            if hooked: self.assertRegex(texts[key], r'gl_FragCoord, nxr_grass_weight\(nxr_grass_c, \d+u\), nxr_kill\);')
+        self.assertIn('nxr_grass_weight(nxr_grass_c, 0u)', texts['765f636b8206e97c'])          # its albedo is fp_t_tcb_8: register 0
 
     def test_reflection_matches_the_pass_dump_facts(self):
         """Phase 0 found by pass dump that the composite samples the HDR scene in slot 2, adapted luminance in 3, bloom in 4."""
