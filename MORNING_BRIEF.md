@@ -1,0 +1,106 @@
+# Morning brief: overnight remaster run (2026-11-27)
+
+## Play it now
+
+```
+cd ~/dev/nx-remix
+python3 tools/nxremix.py run --game fire-emblem-three-houses
+```
+
+That starts FE3H windowed, with audio, on the **1440p play preset**: the full remaster look at
+about 56 fps. It loads a sandbox copy of the seed save (File 3), never your real save; nothing you
+do in it is kept. Stop it with `python3 tools/nxremix.py stop --game fire-emblem-three-houses`.
+
+For the **4K quality preset** (the look in the showcase, 22 to 30 fps), switch first (no rebuild,
+a few seconds), then run:
+
+```
+python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 4k --shaders phase3
+python3 tools/nxremix.py run --game fire-emblem-three-houses
+```
+
+Back to 1440p: `apply --res 1440p --shaders phase3_1440p`. `status` shows what is applied.
+
+## The showcase
+
+```
+open ~/games/FE3H-nxnative/010055D009F78000-work/nxremix/report/morning_showcase/index.html
+```
+
+Eight Monastery scenes, stock 1080p against the 4K quality preset, with a drag slider, a
+full-resolution toggle and 1:1 crops. It is a local page (it holds game frames, so it was not
+published anywhere).
+
+## What landed (nx-remix `main`, nothing pushed)
+
+| what | commits |
+|---|---|
+| Wave 0, the dirt fix: replacement maps were read at the game normal map's uv, not the albedo's (another uv set, axes swapped); now read at the albedo uv and carried into the normal map's frame. Normals layered over the game's own (whiteout) instead of replacing them; per-texture `relief`. Softer character rim. | `ec9fc66` |
+| Eight repeatable scene routes (`scenes/tour.py`): Stable, Greenhouse, Marketplace, Entrance Hall, Officers Academy, Cathedral, Dining Hall, Fishing Pond. Frame-counted navigation with a still-field check and retries. | `fa14b51`, `5608dd8`, `b93b134` |
+| 334 more textures dumped and classified (VLM plus hand fixes: 64 data maps, 25 cutouts, 44 character textures); 191 world PBR sets in `<work>/pbr-cache-v4` (3.5 GB). | `9e57cd7` |
+| Hero materials: 7 crafted sets (rubble wall, paving, square paving, cobbles, two plank sets, stone wall), a lit offline preview, and a fix for a tile-border ridge that every learned height map had. | `4f518ab`, `fbfc88b`, `ad27852` |
+| Exact parallax: the camera (40 degree vertical FOV) and the sun (30 degrees up) recovered from constant-buffer dumps, so a per-pixel view ray, sun-side self-shadow, and a grazing and distance fade (this fixed smeared cobbles). | `b123255`, `c41fa8d` |
+| Material fixes found by looking at every final frame: shallower relief on cobbles and paving, polished marble flat and glossy, crafted albedo colour taken from the source (the upscaler had added red speckle to the joints). | `4b5d8ed`, `4ab1bc5`, `bec5bf2` |
+| CLI: recipe host is the combined nxnative build, `--experimental-grass`, `phase3_1440p`, the 1440p tier verified live through `nxremix.py run`. | `b93b134`, `1cea28a` |
+| Showcase generator (`tools/showcase.py`), Switch 2 blueprint (`docs/switch2_fortunes_weave_blueprint.md`), findings in `docs/phase3.md`. | `2ba2be6`, `445477a`, `1cea28a` |
+
+nxnative (branches only, never merged into main, never pushed; proposed PRs, described in
+`docs/nxremix_hooks_proposal.md` on each branch): `nxremix-ctl` (frame-counted `DM_CTL` lines
+`mark`, `~f<n>` presses, `waitframes`, `shotf`, `shotat`; `ovrstats` override coverage),
+`nxremix-grass` (shell grass host side), `nxremix-overnight` (both merged, `cdf477e2`),
+`nxremix-grass2` (shell depth bias and register mask, `a69686e2`). The recipe runs
+`nxremix-grass2`'s dmhost.
+
+## Checks
+
+- Strict UI gate, 4K stock shaders against the final 4K frames, same binary: 0 changed pixels in
+  every static HUD box on the Stable and Marketplace. Greenhouse: 1 pixel, 1 level, at the corner of
+  the Menu button, where its anti-aliased edge blends over the 3D scene behind it. The minimap
+  differs by its own animation (pulsing speech bubbles, a map icon 2 to 3 pixels away), checked by
+  eye; no tint of the HUD anywhere.
+- Tone: Stable p50 105 → 103, no clipping; Greenhouse p50 67 → 78 (brighter lattice sunlight, 0.4%
+  clipped); Marketplace p50 123 → 113.
+- No crash in any of about 40 live runs; the same four stock "reflection conversion" red lines as
+  the stock game, nothing new.
+- Offline suites green: core and CLI (89), res_scaler (32), critic (41), assets (133), showcase (4);
+  nxnative host tests and the grass and KTX2 GPU tests green on `nxremix-grass2`.
+
+## Performance (Marketplace, GPU ms per frame, median after arrival)
+
+| configuration | GPU ms | fps |
+|---|---|---|
+| 4K, stock shaders | 15.6 | 56 |
+| 4K, AgX + GTAO + rim + new albedo | 25.2 | 40 |
+| 4K, + new normal and roughness, no parallax | 27.3 | 36 |
+| 4K, + cheaper parallax (`phase3lite`) | 33.0 | 30 |
+| 4K, full preset (`phase3`) | 37.4 | 26 |
+| 4K, full preset, 2048 shadow map | 36.9 | 27 |
+| **1440p, full preset** | **15.1** | **56** |
+
+All eight scenes at 4K: 22 to 30 fps. The 4096 shadow map costs 0.5 ms and is the default.
+Parallax is the biggest single cost (about 10 ms at 4K).
+
+## Tried and left out, honestly
+
+- **Shell grass**: not shippable. The first test grew a black carpet: a lawn mesh runs under the
+  Academy paving and its shells drew through the floor. The depth-bias fix removed the carpet but
+  sparse black spikes still come through, and no visible lawn has been judged yet. Off by default,
+  `run --experimental-grass` with `apply --shaders phase3g`.
+- **Bloom**: the module widens the game's own bloom, and these daylight scenes have none to widen.
+  It changes nothing yet; a real sun bloom needs a host-side blur pass.
+- **CC0 photo materials**: palette-matched Poly Haven sets clash with the painted style on stone
+  (crisp photo stones, near-black gaps). Not used; the crafted path won.
+- **4K at 60**: not reached with parallax on. The play preset is 1440p for that reason.
+
+## Next, in order of value
+
+1. Parallax cost at 4K: a half-resolution height march or cheaper far layers (10 ms to win).
+2. Shell grass: `stand 0` for buried lawns, then a route that faces a real lawn to judge the blades.
+3. A sun bloom from a host-side downsample of the scene (the module is ready to take it).
+4. More crafted hero sets for the Cathedral and Entrance stone, now that marble is handled.
+5. MetalFX at present (`DM_PRESENT_UPSCALE=metalfx`) on top of the 1440p preset, for a 4K window.
+6. Switch 2: `docs/switch2_fortunes_weave_blueprint.md` (Phase 0 is 9 steps; the shader patchers
+   and the res profile need Switch 2 variants; it needs your go-ahead for an app build).
+
+Game-derived outputs are in `~/games/FE3H-nxnative/010055D009F78000-work/nxremix/`
+(`runs/w9_final_*` are the showcase frames, `report/final/` the UI gate sheets, `report/morning_showcase/`, `pbr-cache-v4/`). None are in git.
