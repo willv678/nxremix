@@ -1,0 +1,16 @@
+# FE3H 1.2.0 (010055D009F78000) main: render at 3840x2160. Offsets are in main.patched.bin.
+# kind: u32 = one little-endian 32-bit word (an instruction or an int), u64 = one 64-bit word.
+# Applied by core/patch_table.py. See docs/res4k.md for what each row is.
+offset	kind	was	now	note
+0x1a2f750	u32	0x780	0xf00	resolution ladder entry 0, width
+0x1a2f754	u32	0x438	0x870	resolution ladder entry 0, height
+0xcb9f50	u32	0x780	0xf00	docked display width
+0xcb9f54	u32	0x438	0x870	docked display height
+0x4c94e4	u32	0x32190ff0	0x5281e010	render target table row 4 width: mov w16,#0xf00
+0x4c94e8	u32	0x52808700	0x52810e00	render target table row 4 height: mov w0,#0x870
+0x4c8978	u32	0xb2190fe8	0xb2180fe8	swap chain size: mov x8,#0xf0000000f00
+0x4c897c	u32	0xf2c08708	0xf2c10e08	swap chain size: movk x8,#0x870,lsl #32
+0x4c880c	u32	0x52a26c08	0x52a46c08	GPU pool A (render targets, buffers) 0x13600000 -> 0x23600000 (+256 MB)
+0x4c882c	u32	0x52ac1008	0x52b41008	GPU pool B (textures, targets) 0x60800000 -> 0xa0800000 (+1024 MB)
+0x50d844	u32	0x52b19015	0x52bb9015	main heap that holds both pools 0x8c800000 -> 0xdc800000 (+1280 MB)
+0x1a38fb8	u64	0x8ce00000	0xdce00000	memory region 1 that holds the main heap (+1280 MB)
