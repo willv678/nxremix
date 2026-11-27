@@ -174,11 +174,12 @@ class Patchers(unittest.TestCase):
         self.assertEqual(self.body_of(text), self.body_of(patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **plain_kw, albedo='fp_t_tcb_8')[0]))
         # shell grass: the call before the parallax march, the albedo darkened or kept by its factor, constants at buffer 27
         g, grep_ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **self.POM, grass=True)
-        self.assertTrue(grep_['grass']); self.assertLess(g.index('float nxr_g = nxr_grass('), g.index(' = nxr_env_pom('))
-        self.assertIn('    if (nxr_kill) discard_fragment();\n', g); self.assertIn('_60.xyz = _60.xyz * nxr_g;', g)
+        self.assertTrue(grep_['grass']); self.assertLess(g.index('nxr_grass_hit nxr_gh = nxr_grass('), g.index(' = nxr_env_pom('))
+        self.assertIn('    if (nxr_gh.kill) discard_fragment();\n', g); self.assertIn('_60.xyz = nxr_grass_albedo(nxr_gh, _60.xyz);', g)
+        self.assertLess(g.index('_60.xyz = _60.xyz * nxr_pom.z;'), g.index('_60.xyz = nxr_grass_albedo('))    # a blade's colour is its own: after the parallax shade
         self.assertIn('constant nxr_grass_params& nxr_grass_c [[buffer(27)]]', g)
         # the weight: 1 where the host says the tagged texture is in the albedo's register (slot 0 here), 0 where the draw binds it elsewhere
-        self.assertIn('gl_FragCoord, nxr_grass_weight(nxr_grass_c, 0u), nxr_kill);', g)
+        self.assertIn('gl_FragCoord, nxr_grass_weight(nxr_grass_c, 0u), spvDescriptorSet0.fp_t_tcb_8);', g)     # and the albedo's texture, for the blades' colour
         self.assertNotIn('grass_off', grep_)
         # without parallax the replacement maps are still read at the albedo's uv, not the normal map's own
         self.assertIn('    float2 nxr_auvp = nxr_auv;\n', text)
@@ -203,18 +204,27 @@ class Patchers(unittest.TestCase):
         text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **{**self.POM, 'albedo': None}, grass=True)   # no albedo: nothing to grow blades from
         self.assertIn('grass_off', rep); self.assertNotIn('nxr_grass', text)
 
-    def test_shell_grass_module_is_the_hosts(self):
-        """The module is a copy of nxnative's file; the constants are the host's 48 bytes, the last word the register mask."""
+    def test_shell_grass_module_keeps_the_hosts_constants(self):
+        """The module's constants are the host's 48 bytes (nxnative nvn_remix_grass.h), the last word the register mask; the
+        rest is this repository's. Mode 0 must leave a shader as it was: no discard, the albedo handed back untouched."""
         mod = (REPO / 'core/shaders/shell_grass.metal').read_text()
         st = re.search(r'struct nxr_grass_params\n\{\n(.*?)\n\};', mod, re.S)[1]
         fields = re.findall(r'^\s*(uint|float) (\w+);', st, re.M)
-        self.assertEqual(len(fields), 12); self.assertEqual((fields[0], fields[-1]), (('uint', 'mode'), ('uint', 'tex')))
-        self.assertIn('static inline float nxr_grass(constant nxr_grass_params& g, float2 uv, float aspect, float4 frag, float weight, thread bool& kill)', mod)
+        self.assertEqual([n for _, n in fields], ['mode', 'shift_hi', 'shift_lo', 'up_y', 'height', 'density', 'reach', 'frame', 'wind', 'ao', 'layer', 'tex'])
+        self.assertEqual([t for t, _ in fields], ['uint'] + ['float'] * 10 + ['uint'])
         from core import nxn
-        for theirs in (nxn.NXN / 'dm/gfx/nvn/nvn_remix_grass.metal', Path.home() / 'dev/nxnative/.claude/worktrees/nxremix-grass2/dm/gfx/nvn/nvn_remix_grass.metal'):
-            if theirs.is_file() and 'float weight, thread bool& kill' in theirs.read_text():      # a checkout that has this contract
-                self.assertEqual(mod.split('\n', 3)[3], theirs.read_text())
-        # an explicit define wins over the recipe's knob
+        h = nxn.NXN / 'dm/gfx/nvn/nvn_remix_grass.h'
+        if h.is_file() and 'uint32_t tex; } nxr_grass_params' in h.read_text():
+            self.assertIn('typedef struct { uint32_t mode; float shift_hi, shift_lo, up_y, height, density, reach, frame, wind, ao, layer; uint32_t tex; } nxr_grass_params;', h.read_text())
+        self.assertIn('static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, float aspect, float4 frag, float weight, texture2d<float> albedo)', mod)
+        fn = mod[mod.index('static inline nxr_grass_hit nxr_grass('):]
+        early = fn[:fn.index('if (g.mode == 0u) return o;')]
+        self.assertIn('o.kill = false;', early); self.assertNotIn('.sample(', early); self.assertNotIn('discard_fragment', mod.split('#ifndef', 1)[1])
+        alb = mod[mod.index('static inline float3 nxr_grass_albedo('):]
+        self.assertIn('    if (hit.mode == 0u) return albedo;\n', alb[:alb.index('}')])
+
+    def test_env_pbr_explicit_define_wins(self):
+        """An explicit define wins over the recipe's knob."""
         text, _ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', defines={'NXR_POM_SCALE': '0.05'}, **self.POM)
         self.assertIn('// nxr:module env_pbr_sample\n#define NXR_POM_SCALE 0.05\n#define NXR_POM_STEPS 16\n', text)
 
@@ -738,7 +748,7 @@ class Fe3hOffline(unittest.TestCase):
         for key in r['keys']:
             hooked = key in r['grass_keys']
             self.assertEqual('nxr_grass_c [[buffer(27)]]' in texts[key], hooked, key)
-            if hooked: self.assertRegex(texts[key], r'gl_FragCoord, nxr_grass_weight\(nxr_grass_c, \d+u\), nxr_kill\);')
+            if hooked: self.assertRegex(texts[key], r'gl_FragCoord, nxr_grass_weight\(nxr_grass_c, \d+u\), spvDescriptorSet0\.fp_t_tcb_[0-9A-F]+\);')
         self.assertIn('nxr_grass_weight(nxr_grass_c, 0u)', texts['765f636b8206e97c'])          # its albedo is fp_t_tcb_8: register 0
 
     def test_reflection_matches_the_pass_dump_facts(self):

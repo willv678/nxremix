@@ -219,7 +219,9 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
         top.append(f'    float2 {AUV} = {uv};')
         top.append(f'    float2 {AGX} = dfdx({AUV}), {AGY} = dfdy({AUV});')
     # Shell grass (nxnative DM_SHELL_GRASS): the host repeats a grass draw as shells moved up the screen; this call turns each
-    # shell fragment into a blade or discards it, and darkens the ground under the blades. Mode 0 (every other draw) returns 1.
+    # shell fragment into a blade or discards it, and nxr_grass_albedo then gives the blade's own colour (made from the albedo
+    # texture at the blade's root, which is why the call takes the texture) in place of the sample, or darkens the ground under
+    # the blades. Mode 0 (every other draw): no discard, and the sample is returned as it is.
     # The weight is 1 when the tagged texture is in the albedo's register and 0 when the draw binds it elsewhere (no blades).
     # Buffer 27 exists only on a host with the grass hook: use these shaders only there. A shader left without the hook
     # (grass_off) must get no shells: the host takes the hooked shaders' keys from grass.tsv's `fs` rows (tools/nxremix.py).
@@ -230,8 +232,8 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
             msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
         msl.add_entry_param('constant nxr_grass_params& nxr_grass_c', f'[[buffer({int(grass_buffer)})]]')
         atex = msl.texture(albedo)[0]
-        top.append(f'    bool nxr_kill; float nxr_g = nxr_grass(nxr_grass_c, {AUV}, float({atex}.get_width()) / float(max({atex}.get_height(), 1u)), gl_FragCoord, nxr_grass_weight(nxr_grass_c, {greg}u), nxr_kill);')
-        top.append('    if (nxr_kill) discard_fragment();')
+        top.append(f'    nxr_grass_hit nxr_gh = nxr_grass(nxr_grass_c, {AUV}, float({atex}.get_width()) / float(max({atex}.get_height(), 1u)), gl_FragCoord, nxr_grass_weight(nxr_grass_c, {greg}u), {atex});')
+        top.append('    if (nxr_gh.kill) discard_fragment();')
         report['grass'] = True
     if pom_on:
         others = [s for m in (normal, spec) if tex2d(m) for s in msl.samples(m)]
@@ -266,7 +268,7 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
         msl.add_module('shell_grass', module_text('shell_grass.metal', {}))
         for s in base:
             if (rgb := comps(s.type, s.swizzle, s.var, 'xyz')):
-                msl.insert_after(s.line, [f'{s.ind}{rgb} = {rgb} * nxr_g;'])
+                msl.insert_after(s.line, [f'{s.ind}{rgb} = nxr_grass_albedo(nxr_gh, {rgb});'])
     msl.add_module('env_pbr_sample', module_text('env_pbr_sample.metal', defines))
     if nh: msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
     if gh: msl.add_entry_param('texture2d<float> nxr_rough', f'[[texture({rough_slot})]]')

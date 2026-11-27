@@ -251,3 +251,37 @@ Verdict: fails the visual gate. Off by default (`--experimental-grass` only). Wh
 blade colour of its own (a few palette-matched greens with a tip highlight, not the stretched
 albedo), more shells or a per-pixel ray march between them to kill the banding, and a fade with
 distance.
+
+## Shell grass, blades of their own (offline, live test owed)
+
+What the lawn run showed, and why:
+
+- Streaks: a blade's colour was the game's albedo sample at each shell fragment's own uv, times a
+  factor, so every fragment of a blade carried whatever texel it landed on.
+- Bands: a blade was a disc in its cell, and a fragment tried four roots between two shells that are
+  up to 9 pixels apart. The roots it skipped were the same screen rows for every blade.
+- Noise: one thin cone in every cell, tapering to nothing.
+
+`core/shaders/shell_grass.metal` is now this repository's own (only the constants struct is shared
+with nxnative; no host change):
+
+- A blade has one base colour: the albedo texture at its own root, from the mip level where a texel
+  is about a cell, so the lawn's painted patches still show through. From that: darker at the root,
+  a lighter and yellower tip, a hue and brightness of its own, a little darker at its edges.
+- A blade is one ribbon, measured in pixels across the screen from its own root: a soft taper, never
+  under 1.4 pixels wide, with a lean neighbours share. Cells are at least 11 pixels wide on screen
+  (they double instead), and 22% are empty: fewer, thicker blades.
+- A fragment walks the roots between two shells in steps of half a cell's depth (up to 8), each
+  pixel starting its steps at its own offset.
+- Where the ground under a cell is not green (the grey patches) fewer cells have a blade, and the
+  ground there is not darkened. Blades shorter than 14 pixels on screen fade into the albedo the
+  shader sampled and stop at 5: far grass is the game's own.
+- `nxr_grass` returns a hit and takes the albedo's texture; `nxr_grass_albedo(hit, rgb)` replaces
+  the factor. With mode 0 it returns `rgb` as given: the real `765f636b8206e97c` patched with
+  `env_pbr_grass`, drawn offline with mode 0, writes three targets byte-identical to `env_pbr`'s.
+
+`core/shaders/preview/grass_preview.m` draws a textured ground the way the host draws a grass draw
+(build line in its header; pass it a texture dump, write outside the repository). With the lawn's
+texture (`f9e6564ad942d504`) at 3840x2160 the old module gives the live picture's streaks and the new
+one separate blades, with no rows at mid distance. `stand 0` and `stand 0.02` differ in 2.7% of the
+pixels (which of two overlapping blades is in front), under LESS and LEQUAL alike.

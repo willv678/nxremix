@@ -29,6 +29,8 @@ field of view.
   command and environment), `status`, `revert`, `stop`. It never writes to the app or the build folder.
   `run --experimental-grass` (shell grass, set `phase3g`) copies the set's `grass.tsv` into the cache folder;
   it needs the nxnative `nxremix-grass2` host (`docs/phase3.md`, Shell grass).
+- `core/shaders/preview/grass_preview.m`: shell grass drawn offline on a textured plane, as the host draws it
+  (build line in its header; output and any game texture stay outside the repository).
 - `tools/psrebuild.py`: one pixel shader's `_b`/`_bx`/`_bf` libraries from MSL, through
   nxnative's own build modules; `--stock` checks byte identity.
 - `tools/patch_msl.py`: applies a recipe's grade snippet to a shader's MSL.

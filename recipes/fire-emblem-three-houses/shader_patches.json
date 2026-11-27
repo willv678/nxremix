@@ -185,7 +185,7 @@
     "NXR_POM_TAN_HALF_FOV_Y": "0.36397"
    },
    "needs_host": "nxnative branch nxremix-grass2 host with a hook switch: it binds the grass constants (with the tagged textures' registers) at fragment buffer 27 for every draw and gives shells their ground's depth. On a host without the hook buffer 27 is unbound: do not load this patch there. On nxremix-overnight the register mask is 0 and no blade is drawn.",
-   "status": "compiles offline; drawn offline through the real shader of the first live case (docs/phase3.md); live test owed",
+   "status": "compiles offline; blades with their own colour drawn offline (core/shaders/preview/grass_preview.m, docs/phase3.md); live test owed",
    "camera": "As env_pbr."
   },
   {
