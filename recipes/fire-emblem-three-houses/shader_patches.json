@@ -429,6 +429,168 @@
     "light_pos": "vLightShaftLightPos"
    },
    "status": "compiles offline; live test in docs/phase4.md"
+  },
+  {
+   "id": "bloom_bright",
+   "patcher": "bloom_bright",
+   "what": "The game's bright pass (the quarter-size bloom chain's first pass, smplDownScale4x4Front, already exposure-scaled) keeps a soft-knee threshold of our own instead of its 1.7 to 2.0 luminance window (core/shaders/bloom_bright.metal). The game's blur passes spread it; sun_post_p5 reads the result (smplBloom). Replaces sun_post's full-size bloom taps (8 ms at 4K).",
+   "select": {
+    "keys": [
+     "0a3918e02f132184"
+    ],
+    "role": "POST_PRE_UI",
+    "stage": "ps",
+    "has_samplers": [
+     "smplDownScale4x4Front"
+    ]
+   },
+   "members": {
+    "src": "smplDownScale4x4Front"
+   },
+   "defines": {
+    "NXR_BB_THRESHOLD": "1.3",
+    "NXR_BB_KNEE": "0.4",
+    "NXR_BB_CAP": "4.0",
+    "NXR_BB_GAIN": "1.0"
+   },
+   "status": "Phase 5 (docs/phase5.md)"
+  },
+  {
+   "id": "sun_post_p5",
+   "patcher": "sun_post",
+   "what": "sun_post plus core/shaders/post_light.metal, in the pre-UI composite: haze from 45 m that interiors (no sky on a 12-tap depth grid) all but lose; bloom from the game's own quarter-size chain (with bloom_bright) instead of full-size taps; window shafts marched over that bloom texture towards the sun's screen direction (from above when none is relayed); screen-space reflections on glossy G-buffer pixels; screen-space contact shadows towards the relayed sun.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene",
+    "adapted": "smplAdaptedLumLast",
+    "shaft": "smplLightShaftLinWork2",
+    "bloom": "smplBloom"
+   },
+   "params": {
+    "depth_slot": 1,
+    "gbuf_slot": 4,
+    "post_light": true
+   },
+   "defines": {
+    "NXR_SUN_BLOOM_STRENGTH": "0.0",
+    "NXR_SUN_SHAFT_STRENGTH": "0.4",
+    "NXR_SUN_HAZE_STRENGTH": "0.12",
+    "NXR_SUN_HAZE_START": "4500.0",
+    "NXR_SUN_HAZE_END": "20000.0",
+    "NXR_SUN_HAZE_INDOOR": "0.1",
+    "NXR_PL_BLOOM_STRENGTH": "0.5",
+    "NXR_PL_SHAFT_STRENGTH": "0.22",
+    "NXR_PL_SHAFT_OUTDOOR": "0.35",
+    "NXR_PL_SSR_STRENGTH": "2.0",
+    "NXR_PL_GLOSS_MIN": "0.55",
+    "NXR_PL_GLOSS_FULL": "0.8",
+    "NXR_PL_CS_STRENGTH": "0.5"
+   },
+   "needs_host": "nxnative host branch nxremix-gbuf (DM_EXPOSE_SCENE_DEPTH=1 and DM_EXPOSE_SCENE_GBUF=1): slot 1 the scene depth, slot 4 the G-buffer normal + gloss target. On a host without DM_EXPOSE_SCENE_GBUF slot 4 does not exist: do not load this patch there.",
+   "status": "Phase 5 (docs/phase5.md)"
+  },
+  {
+   "id": "env_light_p5",
+   "patcher": "env_light",
+   "what": "env_light with NXR_SHADOW_POW applied to the shadow buffer sample itself, so the game's own sun diffuse gets the tighter, deeper penumbra (Phase 4 applied it to the added GGX only).",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "deferred_light",
+    "stage": "ps",
+    "has_samplers": [
+     "sGBuf0",
+     "sGBuf1",
+     "sAmbDif"
+    ]
+   },
+   "members": {
+    "amb_dif": "sAmbDif",
+    "amb_spec": "sAmbSpc0",
+    "lpv": "sLPVBuffer",
+    "gbuf0": "sGBuf0",
+    "gbuf1": "sGBuf1",
+    "gbuf2": "sGBuf2",
+    "shadow": "sShadowBuffer",
+    "shadow_map": "sShadow"
+   },
+   "defines": {
+    "NXR_SUN_GAIN": "1.7",
+    "NXR_AMB_GAIN": "0.62",
+    "NXR_FILL_GAIN": "0.65",
+    "NXR_GGX_STRENGTH": "0.9",
+    "NXR_LPV_GAIN": "0.75",
+    "NXR_SHADOW_POW": "1.35"
+   },
+   "status": "Phase 5 (docs/phase5.md)"
+  },
+  {
+   "id": "char_npr_p5",
+   "patcher": "char_npr",
+   "what": "char_npr plus a Fresnel key rim towards a warm back light and a warm ground bounce on down-facing surfaces, both from depth-rebuilt normals and following exposure (core/shaders/char_npr_upgrade.metal, part 4).",
+   "select": {
+    "role": "CHAR_CEL",
+    "sub": [
+     "deferred_light",
+     "forward"
+    ],
+    "stage": "ps",
+    "has_samplers": [
+     "sRamp"
+    ]
+   },
+   "members": {
+    "ramp": "sRamp",
+    "depth": "sDepth"
+   },
+   "defines": {
+    "NXR_NPR_SPEC_STRENGTH": "0.0",
+    "NXR_NPR_RIM_STRENGTH": "0.45",
+    "NXR_NPR_RIM_WIDTH": "3.0",
+    "NXR_NPR_KEY_STRENGTH": "0.2",
+    "NXR_NPR_BOUNCE_STRENGTH": "0.06",
+    "NXR_TAN_HALF_FOV_Y": "0.36397",
+    "NXR_NPR_KEY_POWER": "4.0"
+   },
+   "status": "Phase 5 (docs/phase5.md)"
+  },
+  {
+   "id": "gtao_p5",
+   "patcher": "scene_ao",
+   "what": "gtao with NXR_GTAO_QUAD 1: each pixel of a 2x2 quad marches one of four slice directions (the quad shares one noise) and the quad averages the four results by depth (quad_shuffle). Four directions for the depth taps of one; Phase 4's two-slice GTAO cost 7 ms of the composite at 4K.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene"
+   },
+   "params": {
+    "depth_slot": 1
+   },
+   "defines": {
+    "NXR_GTAO_RADIUS": "0.12",
+    "NXR_GTAO_STRENGTH": "1.0",
+    "NXR_GTAO_POWER": "1.6",
+    "NXR_GTAO_QUAD": "1",
+    "NXR_GTAO_STEPS": "3"
+   },
+   "needs_host": "nxnative hooks host (worktree nxremix-hooks) started with DM_EXPOSE_SCENE_DEPTH=1. The composite pass keeps the scene depth attached, so the host gives it a copy. With only the 1x1 stand-in in the slot the module returns the frame unchanged. On a host started with none of the hook switches slot 1 does not exist: do not load this patch there.",
+   "status": "Phase 5 (docs/phase5.md)"
   }
  ]
 }

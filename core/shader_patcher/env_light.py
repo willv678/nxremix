@@ -125,7 +125,9 @@ def env_light(msl, amb_dif=None, amb_spec=None, lpv=None, gbuf0=None, gbuf1=None
     if shadow and shadow in msl.members:
         sh = [s for s in msl.samples(shadow) if s.type == 'float' and s.ind == '    ']
         if not sh: report['ggx_off'] = 'no top-level shadow buffer sample'; return report
-        vis = f'precise::min(nxr_light_shadow(precise::max({sh[0].var}, 0.0)), {vis})'
+        msl.insert_after(sh[0].line, [f'{sh[0].ind}{sh[0].var} = nxr_light_shadow_all({sh[0].var});'])   # the game's own sun diffuse too
+        report['shadow_pow'] = True
+        vis = f'precise::min(precise::max({sh[0].var}, 0.0), {vis})'
     elif shadow_map and shadow_map in msl.members:
         report['ggx_off'] = 'shadow map sampled directly'; return report
     c3 = f'(*{SET}.fp_c3)._m0'

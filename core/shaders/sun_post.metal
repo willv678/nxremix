@@ -118,6 +118,15 @@
 #ifndef NXR_SUN_HAZE_TINT
 #define NXR_SUN_HAZE_TINT float3(1.0, 0.86, 0.64)
 #endif
+#ifndef NXR_SUN_HAZE_INDOOR
+#define NXR_SUN_HAZE_INDOOR 1.0           // share of the haze kept when the frame shows no sky (an interior); 1 = no gate
+#endif
+#ifndef NXR_SUN_HAZE_SKY_LO
+#define NXR_SUN_HAZE_SKY_LO 0.02          // sky fraction (post_light's 12-tap grid) where the outdoor haze starts to return
+#endif
+#ifndef NXR_SUN_HAZE_SKY_HI
+#define NXR_SUN_HAZE_SKY_HI 0.25          // and where it is whole
+#endif
 #ifndef NXR_SUN_DEPTH_NEAR
 #define NXR_SUN_DEPTH_NEAR 25.004
 #endif
@@ -245,12 +254,14 @@ static inline float3 nxr_sun_shafts(float2 uv, float3 sun_uv, float exposure, te
 }
 
 // ---- haze ----------------------------------------------------------------------------------------
-static inline float3 nxr_sun_haze(float3 hdr, float2 uv, float3 sun_uv, depth2d<float> depth)
+// sky: the frame's sky fraction (1 when unknown): an interior keeps NXR_SUN_HAZE_INDOOR of the haze.
+static inline float3 nxr_sun_haze(float3 hdr, float2 uv, float3 sun_uv, depth2d<float> depth, float sky = 1.0)
 {
     if (NXR_SUN_HAZE_STRENGTH <= 0.0 || depth.get_width() <= 1u) return hdr;
     float raw = depth.sample(nxr_sun_point, uv, level(0));
     float z = NXR_SUN_DEPTH_NEAR / max(raw + NXR_SUN_DEPTH_OFFSET, 1e-7);
     float f = smoothstep(NXR_SUN_HAZE_START, NXR_SUN_HAZE_END, z) * NXR_SUN_HAZE_STRENGTH;
+    f *= mix(float(NXR_SUN_HAZE_INDOOR), 1.0, smoothstep(NXR_SUN_HAZE_SKY_LO, NXR_SUN_HAZE_SKY_HI, sky));
     if (raw <= NXR_SUN_SHAFT_SKY_DEPTH) f *= NXR_SUN_HAZE_SKY;
     if (f <= 0.0) return hdr;
     float aspect = float(depth.get_width()) / float(depth.get_height());
@@ -261,9 +272,10 @@ static inline float3 nxr_sun_haze(float3 hdr, float2 uv, float3 sun_uv, depth2d<
 
 // ---- all three -----------------------------------------------------------------------------------
 // shaft: the game's light-shaft buffer (any texture when the composite has none: sun is then 0).
-static inline float3 nxr_sun_post(float3 hdr, float2 uv, float exposure, texture2d<float> scene, texture2d<float> shaft, float4 sun, depth2d<float> depth)
+// sky: the frame's sky fraction (post_light's nxr_pl_sky_frac), or 1 when the composite has no post_light.
+static inline float3 nxr_sun_post(float3 hdr, float2 uv, float exposure, texture2d<float> scene, texture2d<float> shaft, float4 sun, depth2d<float> depth, float sky = 1.0)
 {
     float3 sun_uv = nxr_sun_screen(sun);
     float3 add = nxr_sun_bloom(scene, uv, exposure) + nxr_sun_shafts(uv, sun_uv, exposure, shaft, depth);
-    return nxr_sun_haze(hdr, uv, sun_uv, depth) + add;
+    return nxr_sun_haze(hdr, uv, sun_uv, depth, sky) + add;
 }

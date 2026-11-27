@@ -40,6 +40,12 @@
 #ifndef NXR_GTAO_STRENGTH
 #define NXR_GTAO_STRENGTH 0.8       // 0 = off, 1 = full
 #endif
+#ifndef NXR_GTAO_QUAD
+#define NXR_GTAO_QUAD 0             // 1: each pixel of a 2x2 quad marches one of four slice directions and the quad shares
+#endif                              // the results (quad_shuffle, depth-weighted): four directions for the cost of one
+#ifndef NXR_GTAO_QUAD_DEPTH
+#define NXR_GTAO_QUAD_DEPTH 0.03    // a quad neighbour counts fully within this fraction of the pixel's distance
+#endif
 #ifndef NXR_GTAO_BRIGHT_PROTECT
 #define NXR_GTAO_BRIGHT_PROTECT 0.5 // scene luminance at which AO is half released (emissives, sky glow)
 #endif
@@ -92,8 +98,9 @@ static inline float nxr_ign(float2 pixel)   // interleaved gradient noise, 0..1
     return fract(52.9829189 * fract(dot(pixel, float2(0.06711056, 0.00583715))));
 }
 
-// Visibility 0..1 at uv.
-static inline float nxr_gtao(depth2d<float> depth, float2 uv)
+// Visibility 0..1 at uv. lane >= 0 (quad mode): only slice `lane` of four, with the quad's shared noise, and the
+// visibility is returned before NXR_GTAO_POWER (nxr_gtao_quad applies it after the quad's average).
+static inline float nxr_gtao(depth2d<float> depth, float2 uv, float lane = -1.0)
 {
     if (depth.get_width() <= 1) return 1.0;
     float raw = nxr_raw_depth(depth, uv);
@@ -113,13 +120,14 @@ static inline float nxr_gtao(depth2d<float> depth, float2 uv)
     float falloff_mul = -1.0 / max(radius - falloff_from, 1e-6);
     float falloff_add = radius / max(radius - falloff_from, 1e-6);
     float2 pixel = uv * size;
-    float noise_dir = nxr_ign(pixel);
+    float noise_dir = lane >= 0.0 ? nxr_ign(floor(pixel * 0.5)) : nxr_ign(pixel);
     float noise_step = nxr_ign(pixel + float2(17.0, 43.0));
     const float pi = 3.14159265;
     float visibility = 0.0;
-    for (int s = 0; s < NXR_GTAO_SLICES; s++)
+    const int slices = lane >= 0.0 ? 1 : NXR_GTAO_SLICES;
+    for (int s = 0; s < slices; s++)
     {
-        float phi = (float(s) + noise_dir) / float(NXR_GTAO_SLICES) * pi;
+        float phi = lane >= 0.0 ? (lane + noise_dir) * 0.25 * pi : (float(s) + noise_dir) / float(NXR_GTAO_SLICES) * pi;
         float2 omega = float2(cos(phi), sin(phi));
         float3 dir = float3(omega, 0.0);
         float3 ortho = dir - dot(dir, v) * v;
@@ -151,8 +159,27 @@ static inline float nxr_gtao(depth2d<float> depth, float2 uv)
         float arc1 = (cos_n + 2.0 * h1 * sin(ang_n) - cos(2.0 * h1 - ang_n)) * 0.25;
         visibility += pn_len * (arc0 + arc1);
     }
-    visibility = saturate(visibility / float(NXR_GTAO_SLICES));
-    return pow(visibility, float(NXR_GTAO_POWER));
+    visibility = saturate(visibility / float(slices));
+    return lane >= 0.0 ? visibility : pow(visibility, float(NXR_GTAO_POWER));
+}
+
+// Quad mode: must be reached by all four pixels of the quad (top-level control flow of the fragment function).
+static inline float nxr_gtao_quad(depth2d<float> depth, float2 uv)
+{
+    float2 size = float2(max(depth.get_width(), 1u), max(depth.get_height(), 1u));
+    uint2 px = uint2(uv * size);
+    float lane = float((px.x & 1u) + 2u * (px.y & 1u));
+    float v = nxr_gtao(depth, uv, lane);
+    float z = nxr_linear_z(nxr_raw_depth(depth, uv));
+    float acc = 0.0, ws = 0.0;
+    for (ushort i = 0; i < 4; i++)
+    {
+        float vi = quad_shuffle(v, i), zi = quad_shuffle(z, i);
+        float w = max(1.0 - abs(zi - z) / (NXR_GTAO_QUAD_DEPTH * z), 0.0);
+        acc += vi * w; ws += w;
+    }
+    float vis = ws > 0.0 ? acc / ws : v;
+    return pow(saturate(vis), float(NXR_GTAO_POWER));
 }
 
 // Visibility for a pixel, computed once: `cached` below 0 means not computed yet.
@@ -160,6 +187,7 @@ static inline float nxr_gtao_once(float cached, depth2d<float> depth, float2 uv)
 {
     if (cached >= 0.0) return cached;
     if (NXR_GTAO_STRENGTH <= 0.0) return 1.0;
+    if (NXR_GTAO_QUAD) return nxr_gtao_quad(depth, uv);
     return nxr_gtao(depth, uv);
 }
 

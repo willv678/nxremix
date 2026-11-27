@@ -84,6 +84,8 @@ def scene_ao(msl, scene, depth_slot=1, defines=None, max_hooks=4, **_):
     hooks = [(s, c) for s, c in hooks if c and msl.members[scene][0] == 'texture2d<float>']
     if not hooks: raise PatchError(f'no rgb sample of the scene texture `{scene}`')
     if len(hooks) > max_hooks: raise PatchError(f'{len(hooks)} scene samples: more than {max_hooks} AO evaluations a pixel')
+    if str((defines or {}).get('NXR_GTAO_QUAD', '0')) not in ('0', '0.0') and any(s.ind != '    ' for s, _ in hooks):
+        raise PatchError('quad GTAO needs every scene sample at the body\'s top level (quad_shuffle in uniform control flow)')
     msl.add_module('gtao', module_text('gtao.metal', defines))
     msl.add_entry_param('depth2d<float> nxr_scene_depth', f'[[texture({depth_slot})]]')
     msl.insert_after(msl.body_first, ['    float nxr_vis = -1.0;'])   # one AO evaluation a pixel, shared by every scene sample
@@ -330,8 +332,8 @@ PATCHERS = {'filmic_to_agx': filmic_to_agx, 'scene_ao': scene_ao, 'char_npr': ch
 
 from .env_light import env_light  # noqa: E402
 PATCHERS['env_light'] = env_light
-from .sun_post import sun_post, sun_relay  # noqa: E402
-PATCHERS.update(sun_post=sun_post, sun_relay=sun_relay)
+from .sun_post import bloom_bright, sun_post, sun_relay  # noqa: E402
+PATCHERS.update(sun_post=sun_post, sun_relay=sun_relay, bloom_bright=bloom_bright)
 
 
 def apply(text, patch_id, patcher, **params):

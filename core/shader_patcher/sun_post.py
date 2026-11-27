@@ -23,10 +23,14 @@ def _first(samples, letters):
     return None, None
 
 
-def sun_post(msl, scene, adapted=None, shaft=None, depth_slot=1, defines=None, **_):
+def sun_post(msl, scene, adapted=None, shaft=None, bloom=None, depth_slot=1, gbuf_slot=None, post_light=False, defines=None, **_):
     """scene / adapted / shaft: argument-buffer members of the HDR scene texture, the adapted exposure (a 1x1 the
     composite multiplies the scene by) and the game's light-shaft buffer. adapted and shaft may be absent: the exposure
-    is then 1.0, and without the shaft buffer there are no shafts and no sun term in the haze."""
+    is then 1.0, and without the shaft buffer there are no shafts and no sun term in the haze.
+
+    post_light: also inject core/shaders/post_light.metal after sun_post (sky fraction for the haze, bloom and window
+    shafts from the game's bloom texture `bloom`, SSR from the G-buffer in fragment texture slot `gbuf_slot`, contact
+    shadows). Without gbuf_slot the SSR is off (nothing is declared in slot 4)."""
     from .patchers import find_filmic, module_text
     f = find_filmic(msl)
     if not f: raise PatchError('no filmic (Hable) curve found: no HDR value to hook')
@@ -55,10 +59,44 @@ def sun_post(msl, scene, adapted=None, shaft=None, depth_slot=1, defines=None, *
     msl.add_entry_param('depth2d<float> nxr_scene_depth', f'[[texture({depth_slot})]]')
     ind = re.match(r'\s*', msl.lines[hook])[0]
     r, g, b = f['hdr']
+    scene_tex = msl.texture(scene)[0]
+    if not post_light:
+        msl.insert_after(hook, [
+            f'{ind}float3 nxr_sun_hdr = nxr_sun_post(float3({r}, {g}, {b}), {s.coord}, {exposure}, {scene_tex}, {shaft_tex}, {sun}, nxr_scene_depth);',
+            f'{ind}{r} = nxr_sun_hdr.x;', f'{ind}{g} = nxr_sun_hdr.y;', f'{ind}{b} = nxr_sun_hdr.z;'])
+        return report
+    if ind != '    ': raise PatchError('post_light shares work across the pixel quad: its hook must be at the body\'s top level')
+    pl_defines = dict(defines or {})
+    if gbuf_slot is None: pl_defines['NXR_PL_SSR_STRENGTH'] = '0.0'                  # no G-buffer: no gloss to gate on
+    msl.add_module('post_light', module_text('post_light.metal', pl_defines))
+    bloom_tex, has_bloom = scene_tex, '0.0'
+    if bloom and bloom in msl.members and msl.members[bloom][0] == 'texture2d<float>':
+        bloom_tex, has_bloom = msl.texture(bloom)[0], '1.0'; report['bloom'] = True
+    else: report['bloom'] = False
+    gbuf = scene_tex
+    if gbuf_slot is not None:
+        msl.add_entry_param('texture2d<float> nxr_scene_gbuf', f'[[texture({gbuf_slot})]]'); gbuf = 'nxr_scene_gbuf'; report['ssr'] = True
+    else: report['ssr'] = False
     msl.insert_after(hook, [
-        f'{ind}float3 nxr_sun_hdr = nxr_sun_post(float3({r}, {g}, {b}), {s.coord}, {exposure}, {msl.texture(scene)[0]}, {shaft_tex}, {sun}, nxr_scene_depth);',
+        f'{ind}float4 nxr_pl_sun = {sun};',
+        f'{ind}float nxr_pl_sky = nxr_pl_sky_frac(nxr_scene_depth, {s.coord});',
+        f'{ind}float3 nxr_sun_hdr = nxr_sun_post(float3({r}, {g}, {b}), {s.coord}, {exposure}, {scene_tex}, {shaft_tex}, nxr_pl_sun, nxr_scene_depth, nxr_pl_sky);',
+        f'{ind}nxr_sun_hdr = nxr_pl_post(nxr_sun_hdr, {s.coord}, {exposure}, {scene_tex}, {bloom_tex}, {has_bloom}, nxr_pl_sun, nxr_scene_depth, {gbuf}, nxr_pl_sky);',
         f'{ind}{r} = nxr_sun_hdr.x;', f'{ind}{g} = nxr_sun_hdr.y;', f'{ind}{b} = nxr_sun_hdr.z;'])
     return report
+
+
+def bloom_bright(msl, src, defines=None, **_):
+    """src: argument-buffer member of the bright pass's source (FE3H smplDownScale4x4Front). Its output rgb becomes
+    nxr_bb_bright(the source sample's rgb): a soft-knee threshold of our own in place of the game's 1.7 to 2.0 window."""
+    from .patchers import module_text
+    s, c = _first(msl.samples(src) if src in msl.members else [], 'xyz')
+    if not s: raise PatchError(f'no rgb sample of the bright pass source `{src}`')
+    if 0 not in msl.outputs or msl.outputs[0][0] != 'float4': raise PatchError('no float4 colour output 0')
+    msl.add_module('bloom_bright', module_text('bloom_bright.metal', defines))
+    o = f'out.{msl.outputs[0][1]}'
+    msl.insert_before_return([f'    {o}.xyz = nxr_bb_bright({c});'])
+    return {'bright': True}
 
 
 def sun_relay(msl, uniforms=None, light_pos='vLightShaftLightPos', buf='fp_c3', defines=None, **_):

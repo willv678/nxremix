@@ -791,7 +791,7 @@ class Fe3hOffline(unittest.TestCase):
         cls.roles = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_roles.json').read_text())
         cls.patches = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())
         cls.report, cls.texts = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, cls.patches,
-                                              only=[p['id'] for p in cls.patches['patches'] if p['id'] not in ('env_pbr_grass', 'env_pbr_lite', 'env_pbr_nopom', 'env_pbr_mid')])   # alternatives to env_pbr, never with it
+                                              only=[p['id'] for p in cls.patches['patches'] if p['id'] not in ('env_pbr_grass', 'env_pbr_lite', 'env_pbr_nopom', 'env_pbr_mid', 'sun_post_p5', 'env_light_p5', 'char_npr_p5', 'gtao_p5')])   # alternatives, never with the patch they replace (Phase 5's: test_post_light.py)
 
     def test_shell_grass_goes_to_the_shaders_whose_colour_is_one_albedo(self):
         """env_pbr_grass patches what env_pbr does; the hook goes to the G-buffer shaders whose colour target is sStage0 alone, at
@@ -842,7 +842,7 @@ class Fe3hOffline(unittest.TestCase):
 
     def test_roles_of_patched_shaders(self):
         want = {'agx_hdr': 'POST_PRE_UI', 'gtao': 'POST_PRE_UI', 'char_npr': 'CHAR_CEL', 'env_pbr': 'ENV_WORLD', 'bloom_warm': 'POST_PRE_UI',
-                'env_light': 'ENV_WORLD', 'sun_post': 'POST_PRE_UI', 'sun_relay': 'POST_PRE_UI'}
+                'env_light': 'ENV_WORLD', 'sun_post': 'POST_PRE_UI', 'sun_relay': 'POST_PRE_UI', 'bloom_bright': 'POST_PRE_UI'}
         for pid, rep in self.report.items():
             for k in rep['keys']: self.assertEqual(self.roles['shaders'][k]['role'], want[pid])
 

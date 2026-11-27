@@ -250,7 +250,7 @@ class Shaders(Case):
     def test_recipe_sets_name_real_patches(self):
         ids = {p['id'] for p in json.loads((RECIPE / CFG['shaders']['patches']).read_text())['patches']}
         for name, members in CFG['shaders']['sets'].items(): self.assertLessEqual(set(members), ids, name)
-        self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p'])
+        self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p', 'phase5', 'phase5_1440p'])
         g = self.game()
         self.assertEqual((g.needs_hooks('stock'), g.needs_hooks('agx'), g.needs_hooks('phase1'), g.needs_hooks('phase2')),
                          ([], [], ['gtao'], ['gtao', 'env_pbr']))
@@ -372,7 +372,7 @@ class Run(Case):
         self.assertEqual(str(got['cwd']), p['cwd'])
         self.assertGreater(len(theirs), 15)
         for k, v in theirs.items(): self.assertEqual(p['env'].get(k), v, k)
-        self.assertEqual(set(p['env']) - set(theirs), {'DM_APP_POOL_MB', 'DM_NVN_ANISO', 'DM_EXPOSE_SCENE_DEPTH'})
+        self.assertEqual(set(p['env']) - set(theirs), {'DM_APP_POOL_MB', 'DM_NVN_ANISO', 'DM_EXPOSE_SCENE_DEPTH', 'DM_EXPOSE_SCENE_GBUF'})
 
     def test_start_is_sandboxed(self):
         g = self.game(); g.apply_binary('4k')

@@ -7,8 +7,8 @@
  "build": "~/games/FE3H-nxnative/010055D009F78000_build",
  "extract": "extract/v327680",
  "chain": "ac039319bdb1",
- "nxnative": "~/dev/nxnative/.claude/worktrees/nxremix-grass2",
- "host": "~/dev/nxnative/.claude/worktrees/nxremix-grass2/dm/host/gen/010055D009F78000/dmhost",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxremix-gbuf",
+ "host": "~/dev/nxnative/.claude/worktrees/nxremix-gbuf/dm/host/gen/010055D009F78000/dmhost",
  "binary": "main.patched.bin",
  "res_profile": "fe3h_120.py",
  "shadows": {
@@ -108,12 +108,35 @@
     "env_light",
     "sun_post",
     "sun_relay"
+   ],
+   "phase5": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p5",
+    "env_pbr",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_p5",
+    "sun_relay",
+    "bloom_bright"
+   ],
+   "phase5_1440p": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p5",
+    "env_pbr",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_p5",
+    "sun_relay",
+    "bloom_bright"
    ]
   }
  },
  "env": {
   "DM_NVN_ANISO": "16",
-  "DM_EXPOSE_SCENE_DEPTH": "1"
+  "DM_EXPOSE_SCENE_DEPTH": "1",
+  "DM_EXPOSE_SCENE_GBUF": "1"
  },
  "pbr_cache": "pbr-cache-p4",
  "grass": {

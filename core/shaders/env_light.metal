@@ -67,6 +67,13 @@ static inline float nxr_light_shadow(float s)
     return NXR_SHADOW_POW == 1.0 ? s : pow(saturate(s), NXR_SHADOW_POW);
 }
 
+// The shadow buffer sample itself, for every use the game makes of it (sun diffuse and specular, and the GGX
+// below): exactly the game's value at NXR_SHADOW_POW 1.
+static inline float nxr_light_shadow_all(float s)
+{
+    return NXR_SHADOW_POW == 1.0 ? s : pow(saturate(s), NXR_SHADOW_POW);
+}
+
 // n: world normal, v: towards the eye, l: towards the sun (unit or not), ndl: the game's clamped N.L,
 // gloss: G-buffer gloss 0..1, sun: the (already scaled) sun colour, vis: shadow factor 0..1.
 static inline float3 nxr_ggx_sun(float3 n, float3 v, float3 l, float ndl, float gloss, float3 albedo, float metal,

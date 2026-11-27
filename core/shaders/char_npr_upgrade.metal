@@ -6,6 +6,9 @@
 // 2. Warm silhouette rim: a screen-space rim where the scene behind a character pixel, a few
 //    pixels toward a fixed back light, is much farther away (depth-offset rim, as in recent
 //    cel-shaded games).
+// 4. Key rim and ground bounce (Phase 5): a Fresnel rim from the depth-rebuilt normal, strongest where the normal
+//    faces a warm key light behind and above the character (NXR_NPR_KEY_DIR), so hair, shoulders and cloaks catch
+//    the light; and a warm lift on surfaces facing down (light bounced off a sunlit floor). Both follow exposure.
 // 3. Metal specular: a tight view-space highlight on pixels the material marks as specular
 //    (armour, weapons), from a normal rebuilt out of the depth buffer.
 //
@@ -59,6 +62,25 @@
 #define NXR_NPR_SPEC_STRENGTH 0.0                      // off until the recipe names a verified specular mask
 #endif
 
+#ifndef NXR_NPR_KEY_STRENGTH
+#define NXR_NPR_KEY_STRENGTH 0.0                       // Fresnel key rim; 0 = off
+#endif
+#ifndef NXR_NPR_KEY_DIR
+#define NXR_NPR_KEY_DIR float3(-0.45, -0.6, 0.65)      // view space towards the key light (x right, y down, z away): behind, upper left
+#endif
+#ifndef NXR_NPR_KEY_POWER
+#define NXR_NPR_KEY_POWER 3.0
+#endif
+#ifndef NXR_NPR_KEY_COLOR
+#define NXR_NPR_KEY_COLOR float3(1.00, 0.80, 0.55)
+#endif
+#ifndef NXR_NPR_BOUNCE_STRENGTH
+#define NXR_NPR_BOUNCE_STRENGTH 0.0                    // warm ground bounce on down-facing surfaces; 0 = off
+#endif
+#ifndef NXR_NPR_BOUNCE_COLOR
+#define NXR_NPR_BOUNCE_COLOR float3(1.00, 0.84, 0.66)
+#endif
+
 static inline float nxr_npr_luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
 // 1. The game's ramp sample → the same ramp with a warm shadow end.
@@ -106,6 +128,34 @@ static inline float3 nxr_npr_view_pos(texture2d<float> depth, float2 pixel)
     return float3(ndc.x * NXR_TAN_HALF_FOV_Y * (size.x / size.y) * z, ndc.y * NXR_TAN_HALF_FOV_Y * z, z);
 }
 
+// View-space normal facing the camera, from the nearer neighbour on each axis; p: the pixel's view position.
+static inline float3 nxr_npr_normal(texture2d<float> depth, float2 pixel, float3 p)
+{
+    float3 l = nxr_npr_view_pos(depth, pixel - float2(1.0, 0.0));
+    float3 r = nxr_npr_view_pos(depth, pixel + float2(1.0, 0.0));
+    float3 u = nxr_npr_view_pos(depth, pixel - float2(0.0, 1.0));
+    float3 d = nxr_npr_view_pos(depth, pixel + float2(0.0, 1.0));
+    float3 dx = abs(l.z - p.z) < abs(r.z - p.z) ? p - l : r - p;
+    float3 dy = abs(u.z - p.z) < abs(d.z - p.z) ? p - u : d - p;
+    float3 n = normalize(cross(dx, dy));
+    return dot(n, -p) < 0.0 ? -n : n;
+}
+
+// 4. Key rim and bounce, as colour to add (lit: the lit colour, for the exposure follow).
+static inline float3 nxr_npr_key(texture2d<float> depth, float2 pixel, float base)
+{
+    float3 p = nxr_npr_view_pos(depth, pixel);
+    float3 n = nxr_npr_normal(depth, pixel, p);
+    float3 v = normalize(-p);
+    float3 o = float3(0.0);
+    if (!all(isfinite(n))) return o;
+    float fres = pow(1.0 - saturate(dot(n, v)), float(NXR_NPR_KEY_POWER));
+    float facing = saturate(dot(n, normalize(NXR_NPR_KEY_DIR)) * 0.7 + 0.3);
+    o += NXR_NPR_KEY_COLOR * (fres * facing * NXR_NPR_KEY_STRENGTH * base);
+    o += NXR_NPR_BOUNCE_COLOR * (saturate(n.y) * NXR_NPR_BOUNCE_STRENGTH * base);
+    return o;
+}
+
 // 3. Specular factor 0..1 from a depth-rebuilt normal and a fixed view-space key light.
 static inline float nxr_npr_spec(texture2d<float> depth, float2 pixel)
 {
@@ -132,6 +182,8 @@ static inline float3 nxr_npr_finish(float3 lit, texture2d<float> depth, float2 p
     float base = 0.25 + nxr_npr_luma(max(lit, float3(0.0)));   // rim and spec follow scene exposure
     if (NXR_NPR_RIM_STRENGTH > 0.0)
         c += NXR_NPR_RIM_COLOR * (nxr_npr_rim(depth, pixel) * NXR_NPR_RIM_STRENGTH * base);
+    if (NXR_NPR_KEY_STRENGTH > 0.0 || NXR_NPR_BOUNCE_STRENGTH > 0.0)
+        c += nxr_npr_key(depth, pixel, base);
     if (NXR_NPR_SPEC_STRENGTH > 0.0)
         c += NXR_NPR_SPEC_COLOR * (nxr_npr_spec(depth, pixel) * saturate(spec_mask) * NXR_NPR_SPEC_STRENGTH * base);
     return c;

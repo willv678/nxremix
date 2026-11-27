@@ -1,0 +1,380 @@
+// NXRemix module: light in the air and on polished floors, in the pre-UI composite's HDR (after sun_post).
+//
+//     nxr_pl_post(hdr) = ssr(hdr) + bloom + window shafts        (contact shadows multiply hdr first)
+//
+// * sky fraction: 12 point taps of the scene depth on a fixed grid over the upper frame, the same texels for every
+//   pixel (cached), three taps a pixel shared over the 2x2 quad. 0 = an interior (no sky anywhere), 1 = open sky. sun_post's haze and the shafts below scale by it.
+// * bloom: from the game's own bloom texture (FE3H smplBloom, a quarter-size chain fed by its bright pass, which the
+//   `bloom_bright` patch rethresholds), a centre tap and a ring of six. Replaces sun_post's full-size bloom taps,
+//   which cost 8 ms at 4K (docs/phase5.md).
+// * window shafts: a march over the same bloom texture from the pixel towards the light: towards the sun's screen
+//   position when the game relayed it (sun_relay; away from it when the sun is behind the camera), else from above.
+//   Every bright thing the bloom chain kept (stained glass, a lattice roof against the sky, a sunlit gate) streaks
+//   away from the light. Scaled by the air between the camera and the pixel and by the sky fraction (strongest indoors).
+// * SSR: screen-space reflections on glossy pixels only. Gloss from the G-buffer (nxnative DM_EXPOSE_SCENE_GBUF:
+//   fragment texture slot 4, the normal + gloss target, gloss in NXR_PL_GLOSS_CH); position and normal rebuilt from the
+//   scene depth (exact on the flat floors this is for). A perspective-correct march of NXR_PL_SSR_STEPS steps, a
+//   binary refinement, Schlick Fresnel, fades at the screen edge, for rays towards the camera and at the end of the ray.
+// * contact shadows: a short march from the pixel towards the sun in view space over the scene depth; where something
+//   nearer covers the ray within NXR_PL_CS_THICK, the pixel is darkened by NXR_PL_CS_STRENGTH. Needs the relayed sun.
+//
+// Contract: as sun_post (hdr in the composite's HDR units, uv 0..1 top-left, exposure = the composite's adapted
+// exposure, depth = slot 1, reversed). bloom: the game's bloom texture, or any texture with has_bloom = 0. gbuf: slot 4,
+// or the 1x1 stand-in (get_width() <= 1: no SSR). sun: nxr_sun_relay_read() of the shaft buffer, or 0.
+//
+// Tunables (the patcher writes #defines ahead of this text; these defaults leave the frame as sun_post leaves it):
+#ifndef NXR_PL_SKY_DEPTH
+#define NXR_PL_SKY_DEPTH 0.0002          // raw depth at or under which a pixel is sky
+#endif
+#ifndef NXR_PL_BLOOM_STRENGTH
+#define NXR_PL_BLOOM_STRENGTH 0.0        // weight of the game's bloom texture added here (0 = none)
+#endif
+#ifndef NXR_PL_BLOOM_R1
+#define NXR_PL_BLOOM_R1 8.0              // ring radius, bloom-texture texels
+#endif
+#ifndef NXR_PL_BLOOM_TINT
+#define NXR_PL_BLOOM_TINT float3(1.0, 0.93, 0.80)
+#endif
+#ifndef NXR_PL_SHAFT_STRENGTH
+#define NXR_PL_SHAFT_STRENGTH 0.0        // window shafts indoors (sky fraction 0); 0 = none
+#endif
+#ifndef NXR_PL_SHAFT_OUTDOOR
+#define NXR_PL_SHAFT_OUTDOOR 0.35        // share of that strength under open sky
+#endif
+#ifndef NXR_PL_SHAFT_TAPS
+#define NXR_PL_SHAFT_TAPS 8
+#endif
+#ifndef NXR_PL_SHAFT_LENGTH
+#define NXR_PL_SHAFT_LENGTH 0.30         // march length, frame heights
+#endif
+#ifndef NXR_PL_SHAFT_DECAY
+#define NXR_PL_SHAFT_DECAY 0.90
+#endif
+#ifndef NXR_PL_SHAFT_DIR
+#define NXR_PL_SHAFT_DIR float2(-0.25, -1.0)   // towards the light when no sun is relayed (screen, y down): from above
+#endif
+#ifndef NXR_PL_SHAFT_AIR
+#define NXR_PL_SHAFT_AIR float2(150.0, 1500.0) // view depth (cm) over which the shafts fade in: none on what is right at the lens
+#endif
+#ifndef NXR_PL_SHAFT_TINT
+#define NXR_PL_SHAFT_TINT float3(1.0, 0.86, 0.64)
+#endif
+#ifndef NXR_PL_SSR_STRENGTH
+#define NXR_PL_SSR_STRENGTH 0.0          // 0 = no reflections
+#endif
+#ifndef NXR_PL_GLOSS_CH
+#define NXR_PL_GLOSS_CH z
+#endif
+#ifndef NXR_PL_GLOSS_MIN
+#define NXR_PL_GLOSS_MIN 0.75            // gloss where reflections start (roughness 0.25)
+#endif
+#ifndef NXR_PL_GLOSS_FULL
+#define NXR_PL_GLOSS_FULL 0.90
+#endif
+#ifndef NXR_PL_SSR_UP
+#define NXR_PL_SSR_UP float2(0.75, 0.92)  // world normal y (G-buffer, octahedral xy) over which reflections fade in; x <= -1: any surface
+#endif
+#ifndef NXR_PL_SSR_STEPS
+#define NXR_PL_SSR_STEPS 16
+#endif
+#ifndef NXR_PL_SSR_REFINE
+#define NXR_PL_SSR_REFINE 4
+#endif
+#ifndef NXR_PL_SSR_REACH
+#define NXR_PL_SSR_REACH 8000.0          // longest ray, view units (cm)
+#endif
+#ifndef NXR_PL_SSR_THICK
+#define NXR_PL_SSR_THICK 0.04            // a hit: the ray is behind the surface by at most this fraction of its distance
+#endif
+#ifndef NXR_PL_SSR_F0
+#define NXR_PL_SSR_F0 0.04
+#endif
+#ifndef NXR_PL_SSR_EDGE
+#define NXR_PL_SSR_EDGE 0.08             // uv margin over which reflections fade at the frame edge
+#endif
+#ifndef NXR_PL_SSR_MAX
+#define NXR_PL_SSR_MAX 0.6               // largest blend towards the reflection
+#endif
+#ifndef NXR_PL_CS_STRENGTH
+#define NXR_PL_CS_STRENGTH 0.0           // 0 = no contact shadows
+#endif
+#ifndef NXR_PL_CS_MAXZ
+#define NXR_PL_CS_MAXZ 3000.0            // no contact shadows past this view depth (cm): the shadow map holds there
+#endif
+#ifndef NXR_PL_CS_STEPS
+#define NXR_PL_CS_STEPS 12
+#endif
+#ifndef NXR_PL_CS_REACH
+#define NXR_PL_CS_REACH 0.03             // march length, fraction of the pixel's own distance
+#endif
+#ifndef NXR_PL_CS_THICK
+#define NXR_PL_CS_THICK 0.012            // an occluder: nearer than the ray by at most this fraction of the distance
+#endif
+#ifndef NXR_PL_DEBUG
+#define NXR_PL_DEBUG 0                   // 1: the frame shows the G-buffer gloss (grey) instead of the scene
+#endif
+#ifndef NXR_PL_TAN_HALF_FOV_Y
+#define NXR_PL_TAN_HALF_FOV_Y 0.36397    // FE3H exploration camera, 40 degrees
+#endif
+#ifndef NXR_PL_DEPTH_NEAR
+#define NXR_PL_DEPTH_NEAR 25.004
+#endif
+#ifndef NXR_PL_DEPTH_OFFSET
+#define NXR_PL_DEPTH_OFFSET 0.0001667
+#endif
+
+constexpr sampler nxr_pl_lin(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::none);
+constexpr sampler nxr_pl_pt(coord::normalized, address::clamp_to_edge, filter::nearest, mip_filter::none);
+
+static inline float nxr_pl_luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+static inline float3 nxr_pl_unit(float3 t) { return t / max(nxr_pl_luma(t), 1e-4); }
+static inline float nxr_pl_ign(float2 p) { return fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715)))); }
+
+static inline float nxr_pl_z(float raw) { return NXR_PL_DEPTH_NEAR / max(raw + NXR_PL_DEPTH_OFFSET, 1e-7); }   // view depth, cm
+
+// View position (x right, y down, z forward, cm) of uv at view depth z.
+static inline float3 nxr_pl_pos(float2 uv, float z, float aspect)
+{
+    float2 ndc = uv * 2.0 - 1.0;
+    return float3(ndc.x * NXR_PL_TAN_HALF_FOV_Y * aspect * z, ndc.y * NXR_PL_TAN_HALF_FOV_Y * z, z);
+}
+static inline float2 nxr_pl_uv(float3 p, float aspect)
+{
+    return float2(p.x / (p.z * NXR_PL_TAN_HALF_FOV_Y * aspect), p.y / (p.z * NXR_PL_TAN_HALF_FOV_Y)) * 0.5 + 0.5;
+}
+static inline float3 nxr_pl_pos_at(depth2d<float> d, float2 uv, float aspect)
+{
+    return nxr_pl_pos(uv, nxr_pl_z(d.sample(nxr_pl_pt, uv, level(0))), aspect);
+}
+// Normal facing the camera from the nearer neighbour on each axis.
+static inline float3 nxr_pl_normal(depth2d<float> d, float2 uv, float3 p, float aspect, float2 px)
+{
+    float3 l = nxr_pl_pos_at(d, uv - float2(px.x, 0.0), aspect), r = nxr_pl_pos_at(d, uv + float2(px.x, 0.0), aspect);
+    float3 u = nxr_pl_pos_at(d, uv - float2(0.0, px.y), aspect), b = nxr_pl_pos_at(d, uv + float2(0.0, px.y), aspect);
+    float3 dx = abs(l.z - p.z) < abs(r.z - p.z) ? p - l : r - p;
+    float3 dy = abs(u.z - p.z) < abs(b.z - p.z) ? p - u : b - p;
+    float3 n = normalize(cross(dx, dy));
+    return dot(n, p) > 0.0 ? -n : n;
+}
+
+// The G-buffer's world normal: octahedral in xy (FE3H ENV_WORLD deferred_light decodes it so).
+static inline float3 nxr_pl_oct(float2 e)
+{
+    float2 f = e * 2.0 - 1.0;
+    float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * select(float2(-1.0), float2(1.0), n.xy >= 0.0);
+    return normalize(n);
+}
+
+// ---- sky fraction --------------------------------------------------------------------------------
+static inline float nxr_pl_sky_frac(depth2d<float> depth, float2 uv)
+{
+    if (depth.get_width() <= 1u) return 1.0;
+    uint2 px = uint2(uv * float2(depth.get_width(), depth.get_height()));
+    uint lane = (px.x & 1u) + 2u * (px.y & 1u);                                 // quad-shared: three taps a pixel
+    float n = 0.0;
+    for (uint k = 0; k < 3u; k++)
+    {
+        uint t = lane * 3u + k, i = t & 3u, j = t >> 2;
+        n += depth.sample(nxr_pl_pt, float2((float(i) + 0.5) * 0.25, 0.08 + 0.2 * float(j)), level(0)) <= NXR_PL_SKY_DEPTH ? 1.0 : 0.0;
+    }
+    n = quad_shuffle(n, 0) + quad_shuffle(n, 1) + quad_shuffle(n, 2) + quad_shuffle(n, 3);
+    return n * (1.0 / 12.0);
+}
+
+// ---- bloom from the game's chain -----------------------------------------------------------------
+static inline float3 nxr_pl_bloom(texture2d<float> b, float2 uv)
+{
+    float2 px = 1.0 / float2(max(b.get_width(), 1u), max(b.get_height(), 1u));
+    float3 c = b.sample(nxr_pl_lin, uv, level(0)).xyz * 0.45, r1 = float3(0.0);
+    for (int i = 0; i < 6; i++)
+    {
+        float a = float(i) * 1.04719755 + 0.5;
+        r1 += b.sample(nxr_pl_lin, uv + float2(cos(a), sin(a)) * px * NXR_PL_BLOOM_R1, level(0)).xyz;
+    }
+    return max(c + r1 * (0.55 / 6.0), float3(0.0));
+}
+
+// ---- window shafts -------------------------------------------------------------------------------
+static inline float3 nxr_pl_shafts(texture2d<float> b, float2 uv, float4 sun, float aspect, float z, float sky)
+{
+    float k = NXR_PL_SHAFT_STRENGTH * mix(1.0, NXR_PL_SHAFT_OUTDOOR, smoothstep(0.05, 0.4, sky));
+    k *= smoothstep(NXR_PL_SHAFT_AIR.x, NXR_PL_SHAFT_AIR.y, z);
+    if (k <= 0.0) return float3(0.0);
+    float2 dir = normalize(NXR_PL_SHAFT_DIR);                                   // frame-height units, y down
+    if (sun.w > 0.5)
+    {
+        float2 vp = float2(0.5 + 0.5 * sun.x, 0.5 - 0.5 * sun.y);
+        float2 d = (vp - uv) * float2(aspect, 1.0);
+        float front = (sun.z > 0.0 && sun.z < 1.0) ? 1.0 : -1.0;
+        if (dot(d, d) > 1e-8) dir = normalize(d) * front;
+    }
+    float2 step = dir * (NXR_PL_SHAFT_LENGTH / float(NXR_PL_SHAFT_TAPS)) / float2(aspect, 1.0);
+    float2 p = uv + step * nxr_pl_ign(uv * float2(b.get_width(), b.get_height()) * 4.0);
+    float3 acc = float3(0.0);
+    float w = 1.0, ws = 0.0;
+    for (int i = 0; i < NXR_PL_SHAFT_TAPS; i++)
+    {
+        acc += b.sample(nxr_pl_lin, p, level(0)).xyz * w;
+        ws += w; w *= NXR_PL_SHAFT_DECAY; p += step;
+    }
+    return acc / ws * k * nxr_pl_unit(NXR_PL_SHAFT_TINT);
+}
+
+// ---- screen-space reflections --------------------------------------------------------------------
+static inline float nxr_pl_ssr_t(float t0, float i, float jit)       // march parameter of step i: denser near the start
+{
+    float u = (i + jit) / float(NXR_PL_SSR_STEPS);
+    return t0 + (1.0 - t0) * u * u;
+}
+
+// Quad-shared: each pixel of a 2x2 quad tests every fourth step of its own ray (the quad shares one step schedule), the
+// quad takes the earliest step where a ray went behind the scene, and each pixel refines its own ray in that interval.
+// Must be reached by the whole quad (top-level control flow).
+static inline float3 nxr_pl_ssr(float3 hdr, float2 uv, float exposure, texture2d<float> scene, depth2d<float> depth, texture2d<float> gbuf)
+{
+    if (NXR_PL_SSR_STRENGTH <= 0.0 || gbuf.get_width() <= 1u || depth.get_width() <= 1u) return hdr;
+    float2 size = float2(depth.get_width(), depth.get_height());
+    float aspect = size.x / size.y;
+    uint2 px = uint2(uv * size);
+    float lane = float((px.x & 1u) + 2u * (px.y & 1u));
+    float jit = nxr_pl_ign(floor(uv * size * 0.5));
+    float4 gb = gbuf.sample(nxr_pl_pt, uv, level(0));
+    float g = smoothstep(NXR_PL_GLOSS_MIN, NXR_PL_GLOSS_FULL, gb.NXR_PL_GLOSS_CH);
+    if (NXR_PL_SSR_UP.x > -1.0) g *= smoothstep(NXR_PL_SSR_UP.x, NXR_PL_SSR_UP.y, nxr_pl_oct(gb.xy).y);   // floors only
+    float raw = depth.sample(nxr_pl_pt, uv, level(0));
+    bool on = g > 0.0 && raw > NXR_PL_SKY_DEPTH;
+    float2 u0 = uv, u1 = uv;
+    float iz0 = 1.0, iz1 = 1.0, t0 = 1.0, ndv = 1.0, rz = 0.0;
+    if (on)
+    {
+        float3 p = nxr_pl_pos(uv, nxr_pl_z(raw), aspect);
+        float3 n = nxr_pl_normal(depth, uv, p, aspect, 1.0 / size);
+        float3 v = normalize(-p);
+        float3 r = reflect(-v, n);
+        ndv = saturate(dot(n, v)); rz = r.z;
+        float L = NXR_PL_SSR_REACH;
+        if (r.z < 0.0) L = min(L, (p.z - NXR_PL_DEPTH_NEAR * 4.0) / max(-r.z, 1e-4));   // stay in front of the lens
+        float3 q = p + r * max(L, 0.0);
+        u1 = nxr_pl_uv(q, aspect); iz0 = 1.0 / p.z; iz1 = 1.0 / max(q.z, 1e-3);
+        float lenpx = length((u1 - u0) * size);
+        on = L > 1.0 && lenpx >= 2.0 && all(isfinite(u1));
+        t0 = on ? 2.0 / lenpx : 1.0;                                            // start two pixels out: no self-hit
+    }
+    float idx = 1e4;                                                            // first step behind the scene, this pixel's share
+    if (on)
+    {
+        for (int k = 0; k < (NXR_PL_SSR_STEPS + 3) / 4; k++)
+        {
+            float i = float(k * 4) + lane;
+            if (i >= float(NXR_PL_SSR_STEPS)) break;
+            float t = nxr_pl_ssr_t(t0, i, jit);
+            float2 s = mix(u0, u1, t);
+            if (any(s < 0.0) || any(s > 1.0)) break;
+            float zr = 1.0 / mix(iz0, iz1, t);
+            if (zr > nxr_pl_z(depth.sample(nxr_pl_pt, s, level(0)))) { idx = i; break; }
+        }
+    }
+    float qi = min(min(quad_shuffle(idx, 0), quad_shuffle(idx, 1)), min(quad_shuffle(idx, 2), quad_shuffle(idx, 3)));
+    if (!on || qi > 1e3) return hdr;
+    float lo = qi > 0.5 ? nxr_pl_ssr_t(t0, qi - 1.0, jit) : t0, hi = nxr_pl_ssr_t(t0, qi, jit);
+    {
+        float2 s = mix(u0, u1, hi);
+        if (any(s < 0.0) || any(s > 1.0)) return hdr;
+        if (1.0 / mix(iz0, iz1, hi) <= nxr_pl_z(depth.sample(nxr_pl_pt, s, level(0)))) return hdr;   // a neighbour's hit, not on this ray
+    }
+    for (int i = 0; i < NXR_PL_SSR_REFINE; i++)
+    {
+        float m = 0.5 * (lo + hi);
+        float zr = 1.0 / mix(iz0, iz1, m);
+        if (zr > nxr_pl_z(depth.sample(nxr_pl_pt, mix(u0, u1, m), level(0)))) hi = m; else lo = m;
+    }
+    float2 hs = mix(u0, u1, hi);
+    float zr = 1.0 / mix(iz0, iz1, hi), zs = nxr_pl_z(depth.sample(nxr_pl_pt, hs, level(0)));
+    if (zr - zs > NXR_PL_SSR_THICK * zs) return hdr;                            // went behind something thin: no hit
+    float3 c = max(scene.sample(nxr_pl_lin, hs, level(0)).xyz * exposure, float3(0.0));
+    if (NXR_PL_DEBUG == 3) c = float3(3.0, 0.0, 3.0);
+    float2 e = min(hs, 1.0 - hs);
+    float fade = smoothstep(0.0, NXR_PL_SSR_EDGE, min(e.x, e.y));
+    fade *= 1.0 - smoothstep(0.7, 1.0, hi);                                     // the far end of the ray
+    fade *= rz < 0.0 ? 0.5 : 1.0;                                               // towards the camera: half
+    float F = NXR_PL_SSR_F0 + (1.0 - NXR_PL_SSR_F0) * pow(1.0 - ndv, 5.0);
+    float w = min(g * F * fade * NXR_PL_SSR_STRENGTH, NXR_PL_SSR_MAX);
+    if (NXR_PL_DEBUG == 3) w = g * fade;
+    float3 o = mix(hdr, c, w);
+    return select(o, hdr, isnan(o) || isinf(o));
+}
+
+// ---- contact shadows -----------------------------------------------------------------------------
+// Visibility 0..1 of the sun at uv from a short depth march. The sun's view direction comes from its relayed screen
+// position: a direction at infinity projects to ndc (x / (z tan aspect), -y / (z tan)), so l = (ndc.x tan aspect,
+// -ndc.y tan, 1), negated when the game's own test puts the sun behind the camera. Quad-shared as the SSR: each pixel
+// tests every fourth step, and a pixel is shadowed when it or a quad neighbour at its depth found an occluder.
+static inline float nxr_pl_contact(float2 uv, float4 sun, depth2d<float> depth)
+{
+    if (NXR_PL_CS_STRENGTH <= 0.0 || sun.w < 0.5 || depth.get_width() <= 1u) return 1.0;
+    float2 size = float2(depth.get_width(), depth.get_height());
+    float aspect = size.x / size.y;
+    uint2 px = uint2(uv * size);
+    float lane = float((px.x & 1u) + 2u * (px.y & 1u));
+    float raw = depth.sample(nxr_pl_pt, uv, level(0));
+    float z = nxr_pl_z(raw);
+    float occ = 0.0;
+    if (raw > NXR_PL_SKY_DEPTH && z < NXR_PL_CS_MAXZ)
+    {
+        float3 l = float3(sun.x * NXR_PL_TAN_HALF_FOV_Y * aspect, -sun.y * NXR_PL_TAN_HALF_FOV_Y, 1.0);
+        if (!(sun.z > 0.0 && sun.z < 1.0)) l = -l;
+        l = normalize(l);
+        float3 p = nxr_pl_pos(uv, z, aspect);
+        float reach = NXR_PL_CS_REACH * p.z;
+        float jit = nxr_pl_ign(floor(uv * size * 0.5) + float2(31.0, 7.0));
+        for (int k = 0; k < (NXR_PL_CS_STEPS + 3) / 4; k++)
+        {
+            float t = (float(k * 4) + lane + jit) / float(NXR_PL_CS_STEPS);
+            if (t >= 1.0) break;
+            float3 q = p + l * (reach * (0.04 + 0.96 * t));
+            if (q.z < NXR_PL_DEPTH_NEAR * 2.0) break;
+            float2 s = nxr_pl_uv(q, aspect);
+            if (any(s < 0.0) || any(s > 1.0)) break;
+            float d = q.z - nxr_pl_z(depth.sample(nxr_pl_pt, s, level(0)));    // > 0: something nearer covers the ray
+            if (d > 0.0015 * q.z && d < NXR_PL_CS_THICK * q.z) { occ = 1.0 - t * 0.5; break; }
+        }
+        occ *= 1.0 - smoothstep(NXR_PL_CS_MAXZ * 0.6, NXR_PL_CS_MAXZ, z);
+    }
+    float m = 0.0;
+    for (ushort i = 0; i < 4; i++)
+    {
+        float oi = quad_shuffle(occ, i), zi = quad_shuffle(z, i);
+        m = max(m, abs(zi - z) < 0.02 * z ? oi : 0.0);
+    }
+    return 1.0 - m * NXR_PL_CS_STRENGTH;
+}
+
+// ---- all of it -----------------------------------------------------------------------------------
+// has_bloom: 1 when `bloom` is the game's bloom texture (bloom and window shafts use it), 0 otherwise.
+static inline float3 nxr_pl_post(float3 hdr, float2 uv, float exposure, texture2d<float> scene, texture2d<float> bloom, float has_bloom,
+                                 float4 sun, depth2d<float> depth, texture2d<float> gbuf, float sky)
+{
+    float aspect = float(max(scene.get_width(), 1u)) / float(max(scene.get_height(), 1u));
+    float z = depth.get_width() > 1u ? nxr_pl_z(depth.sample(nxr_pl_pt, uv, level(0))) : 1e6;
+    float3 o = hdr * nxr_pl_contact(uv, sun, depth);
+    o = nxr_pl_ssr(o, uv, exposure, scene, depth, gbuf);
+    if (NXR_PL_DEBUG == 1 && gbuf.get_width() > 1u) return float3(gbuf.sample(nxr_pl_pt, uv, level(0)).NXR_PL_GLOSS_CH * 1.5);
+    if (NXR_PL_DEBUG == 2 && gbuf.get_width() > 1u && uv.x < 0.3 && uv.y > 0.6)     // inset: the whole frame at 0.3 size
+    {
+        float2 q = float2(uv.x / 0.3, (uv.y - 0.6) / 0.4) * float2(1.0, 0.4 / 0.3 * 0.3 / 0.4);
+        q.y = (uv.y - 0.6) / 0.3;
+        if (q.y <= 1.0)
+        {
+            float4 t = gbuf.sample(nxr_pl_pt, q, level(0));
+            float3 n = nxr_pl_oct(t.xy);
+            return float3(t.NXR_PL_GLOSS_CH, saturate(n.y), saturate(n.z)) * 1.6;
+        }
+    }
+    if (has_bloom > 0.5)
+    {
+        if (NXR_PL_BLOOM_STRENGTH > 0.0) o += nxr_pl_bloom(bloom, uv) * (NXR_PL_BLOOM_STRENGTH * nxr_pl_unit(NXR_PL_BLOOM_TINT));
+        if (NXR_PL_SHAFT_STRENGTH > 0.0) o += nxr_pl_shafts(bloom, uv, sun, aspect, z, sky);
+    }
+    return o;
+}
