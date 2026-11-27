@@ -236,3 +236,18 @@ animated regions, or a fixed frame count after the load.
 - `DM_PRESENT_UPSCALE=metalfx` on the 1440p preset: starts cleanly, same frame time. It only acts
   when the picture is smaller than its on-screen rectangle (a big window, fullscreen on a 4K
   display); the screenshot hook captures the internal frame, so its look was not judged.
+
+## Shell grass on a real lawn: the visual gate
+
+`tour.py --walk` (stick holds after arrival) walked from the Officers Academy arrival onto the
+courtyard lawn (`runs/w15_grass_1`, shells on, `stand 0`; `runs/w16_nograss_1`, the same walk with
+the plain preset). The route worked first time with frame-counted navigation. On the lawn the shells
+do read as grass at a glance, but:
+- near the camera the blades are vertical smears of the ground texture, not crisp blades (each
+  shell samples the ground's albedo, stretched up the screen), and they are noisy and aliased;
+- at mid distance the shell layers show as horizontal stair-step bands;
+- the stock lawn's painted look (soft patches, flower cards) is buried under the streaks.
+Verdict: fails the visual gate. Off by default (`--experimental-grass` only). What it needs: a
+blade colour of its own (a few palette-matched greens with a tip highlight, not the stretched
+albedo), more shells or a per-pixel ray march between them to kill the banding, and a fade with
+distance.

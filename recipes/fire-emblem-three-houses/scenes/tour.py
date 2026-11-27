@@ -14,6 +14,8 @@ destination is confirmed with A, Left ("Yes"), A, exactly as stable.py does.
                   With a reference `tour_<NAME>.png` in --refs the arrival is found by matching it
                   (like stable.py); without one, by waiting for the map to close and the screen to
                   settle, and the shot is then saved as that reference for later runs.
+--walk KEYS       after the destinations: hold each stick key (LRight~2 walks right for 2 s, RLeft~0.5 turns the
+                  camera) and take `walk_NN.png` after each; with --burst, a burst at the end too.
 --scout KEYS      after the destinations: open the map, and after every key take `scout_<i>_<key>.png`
                   (the label of the point under the cursor), then close the map. Nothing is confirmed.
 --texdump         send `texdump_scene` at each destination after its shot.
@@ -38,6 +40,7 @@ def main():
     ap.add_argument('--texdump', action='store_true'); ap.add_argument('--passdump', action='store_true')
     ap.add_argument('--no-save-refs', action='store_true')
     ap.add_argument('--fpress', action='store_true', help='map navigation by frame-counted presses (needs a host with ~f presses)')
+    ap.add_argument('--walk', default='', help='after the last destination: comma-separated holds such as LRight~2,RLeft~0.5, a shot after each')
     ap.add_argument('--burst', default='', help='N,STEP: after the shot, N frame-counted shots STEP frames apart (needs a host with shotf)')
     a = ap.parse_args()
     d = nxr.run_dir(a.run); refs = Path(a.refs)
@@ -144,6 +147,15 @@ def main():
             press(*lines, wait=0.05); time.sleep(n * step / 30 + 3)
         if a.passdump: press('passdump 1', wait=3)
         if a.texdump: press('texdump_scene', wait=12)
+
+    if a.walk:
+        # free movement after the last destination (wall-clock holds), a screenshot after each step
+        for i, k in enumerate(filter(None, a.walk.split(','))):
+            press(k, wait=float(k.partition('~')[2] or 0.3) + 1.5); look(f'walk_{i:02d}')
+        if a.burst:
+            n, step = (int(x) for x in a.burst.split(','))
+            press(*(['mark'] + [l for i in range(n) for l in (f'shotf {d}/shots/walk_b{i:02d}.png', f'waitframes {step}')]), wait=0.05)
+            time.sleep(n * step / 30 + 3)
 
     if a.scout:
         press('R~0.3', wait=3)
