@@ -135,15 +135,33 @@ def _resample(s):
              f'{s.ind}if ({POM}.w > 0.0) {s.var} = {at.sub(lambda _: args, s.expr)};'], f'{uv}, {gx}, {gy}')
 
 
+def _view_rows(msl, uniforms, name, buf='fp_c3'):
+    """The three float4 rows of world-to-view matrix uniform `name` (reflection: block 0 is the argument buffer's `buf`)
+    → their expressions, or None unless the shader itself reads all three rows there (proof the block is that buffer)."""
+    u = (uniforms or {}).get(name)
+    if not u or buf not in msl.members: return None
+    block, offset, _, count = u
+    if block != 0 or offset < 0 or offset % 16 or count < 3: return None
+    rows = [msl.uniform(buf, offset + 16 * k).removesuffix('.xyzw') for k in range(3)]
+    body = '\n'.join(l for _, l in msl.body())
+    return rows if all(r + '.' in body for r in rows) else None
+
+
 def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal_slot=2, rough_slot=3,
-            pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, grass=False, grass_buffer=27, **_):
+            pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, grass=False, grass_buffer=27,
+            viewport=None, view_matrix=None, light_world=None, uniforms=None, **_):
     """normal / spec / albedo: argument-buffer members of the game's normal map, specular map and albedo (any may be absent).
 
     pom_scale > 0 adds parallax occlusion mapping (the height is the replacement normal map's alpha): the ray is
     marched once, at the top of the body, in the albedo sample's uv, and the albedo, normal and specular samples are
     taken again at the uv it hits. That needs the albedo's coordinate before any of those samples: it is rewritten in
     terms of the shader's inputs and uniforms (Msl.pure_expr). A shader with no albedo sample, or whose albedo
-    coordinate depends on a texture, is patched as without parallax and the report says why (`pom_off`)."""
+    coordinate depends on a texture, is patched as without parallax and the report says why (`pom_off`).
+
+    viewport (w, h): the G-buffer's size, for the view ray the march rebuilds from gl_FragCoord (NXR_POM_VIEWPORT).
+    view_matrix + light_world: the engine's world-to-view uniform (looked up in `uniforms`, the shader's reflection) and a
+    world direction towards the sun; with both, self-shadow follows that sun (`pom_light: world`), else a fixed
+    tangent-space light (`pom_light: fixed`, with the reason)."""
     def tex2d(m): return bool(m) and m in msl.members and msl.members[m][0] == 'texture2d<float>'
     nh = [(s, comps(s.type, s.swizzle, s.var, 'xy')) for s in msl.samples(normal)] if tex2d(normal) else []
     nh = [(s, c) for s, c in nh if c]
@@ -156,6 +174,7 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
     if pom_scale is not None:
         defines.setdefault('NXR_POM_SCALE', str(float(pom_scale)))
         if pom_steps is not None: defines.setdefault('NXR_POM_STEPS', str(int(pom_steps)))
+        if viewport: defines.setdefault('NXR_POM_VIEWPORT', f'float2({float(viewport[0])}, {float(viewport[1])})')
         report.update(pom=False, pom_samples=0)
     base = msl.samples(albedo) if tex2d(albedo) else []
     uv = msl.pure_expr(base[0].coord) if base else None
@@ -187,7 +206,14 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
             if not msl.has_fragcoord:
                 msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
             msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
-            top.append(f'    float4 {POM} = nxr_env_pom(nxr_normal, {AUV if at_albedo else uv}, gl_FragCoord);')
+            rows = _view_rows(msl, uniforms, view_matrix) if view_matrix and light_world else None
+            if rows:
+                lw = ', '.join(repr(float(c)) for c in light_world)
+                top.append(f'    float3 nxr_lv = nxr_pom_light_view(float3({lw}), {", ".join(rows)});')
+                report['pom_light'] = 'world'
+            elif light_world:
+                report['pom_light'] = 'fixed: ' + (f'no {view_matrix} rows read from the uniform buffer' if view_matrix else 'no view_matrix')
+            top.append(f'    float4 {POM} = nxr_env_pom(nxr_normal, {AUV if at_albedo else uv}, gl_FragCoord' + (', nxr_lv);' if rows else ');'))
             seen = set()
             for s in base + others:
                 if s.line in seen: continue

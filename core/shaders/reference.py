@@ -81,22 +81,89 @@ def pom_view(dx, dy, gw, aspect=1.0, min_cos=0.18):
     return e[0] * s, e[1] * s, cos_t
 
 
+def _sub(a, b): return tuple(x - y for x, y in zip(a, b))
+def _scale(a, k): return tuple(x * k for x in a)
+def _dot(a, b): return sum(x * y for x, y in zip(a, b))
+def _cross(a, b): return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def pom_to_uv(d, pu, pv):
+    """A vector in the surface's plane → its uv coordinates through the tangent frame pu = dP/du, pv = dP/dv."""
+    uu, uv, vv = _dot(pu, pu), _dot(pu, pv), _dot(pv, pv)
+    g = uu * vv - uv * uv
+    b = (_dot(pu, d), _dot(pv, d))
+    return ((vv * b[0] - uv * b[1]) / g, (uu * b[1] - uv * b[0]) / g) if g > 0.0 else (0.0, 0.0)
+
+
+def pom_view_exact(frag, gw, dx, dy, viewport=(3840, 2160), tan_half_fov_y=0.4142, min_cos=0.18, scale=0.035, light=None, max_reach=1.5):
+    """nxr_env_pom's NXR_POM_VIEW_EXACT path: the uv the ray travels over the full depth, from the pixel's own ray.
+
+    frag: gl_FragCoord (x, y, w), w = 1 / view depth; gw: the gradient of w in pixels; dx, dy: d(uv)/d(pixel x / y);
+    light: view-space direction towards the light (GL view space: x right, y up, the eye looks down -z), or None.
+    → {'span', 'cos' (unclamped cos of the view angle), 'cos_c', 'lspan', 'lz', 'normal', 'pu', 'pv'} or None where the shader gives up."""
+    det = dx[0] * dy[1] - dy[0] * dx[1]
+    if not abs(det) > 0.0: return None
+    pa = 2.0 * tan_half_fov_y / viewport[1]
+    c = (frag[0] - 0.5 * viewport[0], frag[1] - 0.5 * viewport[1])
+    r = (pa * c[0], -pa * c[1], -1.0)
+    w = frag[2]
+    if not w > 0.0: return None
+    ex = _sub((pa, 0.0, 0.0), _scale(r, gw[0] / w))
+    ey = _sub((0.0, -pa, 0.0), _scale(r, gw[1] / w))
+    pu = _scale(_sub(_scale(ex, dy[1]), _scale(ey, dx[1])), 1.0 / det)
+    pv = _scale(_sub(_scale(ey, dx[0]), _scale(ex, dy[0])), 1.0 / det)
+    v = _scale(r, -1.0 / math.sqrt(_dot(r, r)))
+    n = _cross(ex, ey)
+    nl, pul = math.sqrt(_dot(n, n)), math.sqrt(_dot(pu, pu))
+    if not nl > 0.0 or not pul > 0.0: return None
+    n = _scale(n, (-1.0 if _dot(n, v) < 0.0 else 1.0) / nl)
+    cos_v = min(max(_dot(n, v), 0.0), 1.0)
+    vt = _sub(v, _scale(n, _dot(n, v)))
+    vtl = math.sqrt(_dot(vt, vt))
+    cos_c = min(max(cos_v, min_cos), 1.0)
+    reach = min(math.sqrt(1.0 - cos_c * cos_c) / cos_c, max_reach)
+    depth = scale * pul
+    span = pom_to_uv(_scale(vt, -reach * depth / vtl), pu, pv) if vtl > 1e-7 else (0.0, 0.0)
+    lspan, lz = None, 0.0
+    if light is not None:
+        lz = _dot(light, n)
+        lspan = pom_to_uv(_scale(_sub(light, _scale(n, lz)), depth / max(lz, 0.2)), pu, pv) if lz > 0.0 else (0.0, 0.0)
+    return {'span': span, 'cos': cos_v, 'cos_c': cos_c, 'lspan': lspan, 'lz': lz, 'normal': n, 'pu': pu, 'pv': pv}
+
+
+def _smoothstep(e0, e1, x):
+    t = min(max((x - e0) / (e1 - e0), 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def pom_fade(cos_v, dx, dy, size, fade_cos=(0.15, 0.45), fade_lod=(2.0, 4.0)):
+    """The relief's fade: towards grazing views and with the height map's mip level (size: its width, height)."""
+    tx, ty = (dx[0] * size[0], dx[1] * size[1]), (dy[0] * size[0], dy[1] * size[1])
+    lod = 0.5 * math.log2(max(_dot(tx, tx), _dot(ty, ty), 1e-12))
+    return _smoothstep(*fade_cos, cos_v) * (1.0 - _smoothstep(*fade_lod, lod))
+
+
 def pom_layers(cos_t, steps=16):
     most = min(max(float(steps), 2.0), 32.0)
     return math.ceil(most + (max(most * 0.5, 2.0) - most) * cos_t)
 
 
 def pom_trace(height, uv, view, scale=0.035, steps=16, refine=2, aspect=1.0,
-              shadow_strength=0.35, shadow_steps=4, shadow_soft=0.25, light=(-0.42, -0.42, 0.80)):
-    """March the ray. height(u, v) → 0..1 (1 = top). view: pom_view's result.
+              shadow_strength=0.35, shadow_steps=4, shadow_soft=0.25, light=(-0.42, -0.42, 0.80), exact=None, fade=1.0):
+    """March the ray. height(u, v) → 0..1 (1 = top). view: pom_view's result (vx, vy, cos), or None with
+    exact: pom_view_exact's result (its spans replace the ones made from view and light). fade: pom_fade's result.
     → {'duv': uv offset, 'hit': depth 0..1 where the ray meets the surface, 'shadow': factor, 'samples': height lookups}."""
     n = [0]
 
     def depth(p):
         n[0] += 1
         return 1.0 - height(*p)
-    vx, vy, cos_t = view
-    span = (-(vx / cos_t) * scale, -(vy / cos_t) * scale / aspect)
+    if exact is not None:
+        span, cos_t = exact['span'], exact['cos_c']
+    else:
+        vx, vy, cos_t = view
+        span = (-(vx / cos_t) * scale, -(vy / cos_t) * scale / aspect)
+    span = (span[0] * fade, span[1] * fade)
 
     def at(t): return uv[0] + span[0] * t, uv[1] + span[1] * t
     layer = 1.0 / pom_layers(cos_t, steps)
@@ -116,17 +183,20 @@ def pom_trace(height, uv, view, scale=0.035, steps=16, refine=2, aspect=1.0,
     hit = t0 + (t - t0) * above / (above + under) if above + under > 1e-6 else t
     duv = (span[0] * hit, span[1] * hit)
     shadow = 1.0
-    if shadow_strength > 0.0 and hit > 0.0:
+    if exact is not None and exact['lspan'] is not None: lspan, lz = exact['lspan'], exact['lz']
+    else:
         ln = math.sqrt(sum(c * c for c in light))
         lx, ly, lz = (c / ln for c in light)
         lspan = (lx / max(lz, 0.2) * scale, ly / max(lz, 0.2) * scale / aspect)
+    if shadow_strength > 0.0 and hit > 0.0 and lz > 0.0:
+        lspan = (lspan[0] * fade, lspan[1] * fade)
         occ = 0.0
         for i in range(1, shadow_steps + 1):
             f = i / shadow_steps
             rd = hit * (1.0 - f)
             sd = depth((uv[0] + duv[0] + lspan[0] * (hit - rd), uv[1] + duv[1] + lspan[1] * (hit - rd)))
             occ = max(occ, (rd - sd) * (1.0 - 0.5 * f))
-        shadow = 1.0 - shadow_strength * min(max(occ / shadow_soft, 0.0), 1.0)
+        shadow = 1.0 - fade * shadow_strength * min(max(occ / shadow_soft, 0.0), 1.0)
     return {'duv': duv, 'hit': hit, 'shadow': shadow, 'samples': n[0]}
 
 

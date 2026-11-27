@@ -27,15 +27,23 @@
 // * Where: a G-buffer material. The ray is marched through the height in the replacement normal
 //   map's alpha, in the uv of the game's albedo sample, and the albedo, normal and specular samples
 //   are then taken again at the uv the ray hits. Nothing else in the shader moves.
-// * The view direction is not an input: a G-buffer shader has no eye vector, and its position is
-//   not known in any space with a known camera. It is rebuilt from screen-space derivatives alone.
-//   A surface seen at an angle has its texture squeezed along the tilt direction, so the two
-//   singular values of d(uv)/d(pixel) give cos(view angle) = small / large, and the direction of the
-//   large one is the tilt axis. Which way along that axis the eye lies comes from the gradient of
-//   gl_FragCoord.w (1 / view depth: it grows towards the eye). This assumes square texels on the
-//   surface (the texture's aspect ratio is corrected for; a mesh that stretches its uv reads as
-//   more tilted than it is) and a perspective camera (an orthographic pass has no depth gradient,
-//   so it gets no parallax).
+// * The view direction is not an input: a G-buffer shader has no eye vector and no position. It is
+//   rebuilt per pixel from gl_FragCoord with a known pinhole camera (NXR_POM_VIEW_EXACT 1, the default):
+//   the pixel's ray in view space is r = (a (x - W/2), -a (y - H/2), -1), a = 2 tan(fov_y / 2) / H
+//   (NXR_POM_TAN_HALF_FOV_Y, NXR_POM_VIEWPORT; upper-left window origin). gl_FragCoord.w is 1 / view
+//   depth, so the surface point is P = r / w, and its screen derivatives dP/dx, dP/dy follow from r and
+//   the gradient of w; the uv's own derivatives turn those into dP/du and dP/dv. That is the surface's
+//   exact tangent frame and the exact eye vector, on the pixel's own ray: near the frame's edges a wall
+//   that faces the camera gets the parallax its oblique view calls for. Nothing about the scene's units
+//   is needed (the common 1 / w drops out). Only a wrong field of view or viewport makes it approximate,
+//   and then by the error in the ray's angle, not by the whole of it.
+//   NXR_POM_VIEW_EXACT 0 keeps the camera-free estimate: the two singular values of d(uv)/d(pixel)
+//   give cos(view angle) = small / large, the large one's direction is the tilt axis, and the gradient
+//   of gl_FragCoord.w says which way along it the eye lies. It assumes square texels (the texture's
+//   aspect ratio is corrected for) and measures the tilt against the camera's axis, not the pixel's ray.
+//   The footprint estimate gives an orthographic pass (no depth gradient) no parallax; the exact path
+//   assumes the G-buffer's camera is a perspective one (a wall square to the view has no depth gradient
+//   either, and it is exactly the case the camera term is for).
 // * The offset is returned in pixels, not uv, so it can be carried to a sample that uses another
 //   uv set of the same surface: nxr_pom_shift moves any coordinate by that many pixels along its
 //   own derivatives. For the albedo's own uv this is exactly the ray's uv offset.
@@ -43,10 +51,20 @@
 //   smallest mip level → w = 0 and the caller keeps every stock sample: the shader computes what it
 //   did without parallax. The gate reads the smallest level because block compression moves single
 //   texels of a real height map as far as 255; the 1x1 level is the map's average.
-// * Self-shadow: a second, short march from the hit point towards NXR_POM_LIGHT_TS, a fixed
-//   tangent-space direction (x along +u, y along +v, z out of the surface). The G-buffer pass has
-//   no light vector, so this is not the scene's sun: it darkens the deep side of a crevice by a
-//   fixed convention, like baked occlusion. The factor multiplies the albedo.
+// * Fade: a ray's sideways travel per unit of depth is capped (NXR_POM_MAX_REACH), so an oblique view
+//   gets shallower relief instead of long smears along the view direction (the fur-like fringes on
+//   cobble edges). The relief then fades out towards grazing views (NXR_POM_FADE_COS) and where the
+//   height map is minified past its own detail (NXR_POM_FADE_LOD, in mip levels of the replacement
+//   map): a distant floor would otherwise step its layers through texels a pixel cannot resolve (round
+//   cobbles turn to lumps, and it shimmers as the camera moves). Fully faded → w = 0: far and grazing
+//   surfaces keep the replacement normal map only, and skip the march.
+// * Self-shadow: a second, short march from the hit point towards the light. With the light argument
+//   (a view-space direction towards the light, length > 0) it is that light, carried into the
+//   surface's tangent frame; a surface facing away from it gets none (the deferred pass already has it
+//   dark). The patcher passes the scene's sun this way when the shader has its world-to-view matrix
+//   (FE3H: mWV) and the recipe gives the sun's world direction. Without it, NXR_POM_LIGHT_TS, a fixed
+//   tangent-space direction (x along +u, y along +v, z out of the surface): a fixed convention, like
+//   baked occlusion. The factor multiplies the albedo.
 //
 // Tunables:
 #ifndef NXR_POM_SCALE
@@ -62,8 +80,26 @@
 #define NXR_POM_FLAT 0.99             // smallest-mip alpha at or above this: no height map
 #endif
 #ifndef NXR_POM_MIN_COS
-#define NXR_POM_MIN_COS 0.18          // the view angle stops steepening here (about 80 degrees): relief keeps its
-#endif                                // depth at grazing angles instead of fading out, and the ray stays 5.5 x scale long at most
+#define NXR_POM_MIN_COS 0.18          // the ray stops steepening here (about 80 degrees): it stays 5.5 x scale long at most
+#endif
+#ifndef NXR_POM_VIEW_EXACT
+#define NXR_POM_VIEW_EXACT 1          // 1 = view ray from gl_FragCoord and the camera below, 0 = from the uv footprint alone
+#endif
+#ifndef NXR_POM_TAN_HALF_FOV_Y
+#define NXR_POM_TAN_HALF_FOV_Y 0.4142 // tan(vertical fov / 2) of the camera drawing the G-buffer (0.4142 = 45 degrees)
+#endif
+#ifndef NXR_POM_VIEWPORT
+#define NXR_POM_VIEWPORT float2(3840.0, 2160.0)   // the G-buffer's size in pixels (gl_FragCoord's range)
+#endif
+#ifndef NXR_POM_FADE_COS
+#define NXR_POM_FADE_COS float2(0.15, 0.45)       // cos(view angle): no relief at or below x, full at or above y
+#endif
+#ifndef NXR_POM_FADE_LOD
+#define NXR_POM_FADE_LOD float2(2.0, 4.0)         // height map mip level: full relief at or below x, none at or above y
+#endif
+#ifndef NXR_POM_MAX_REACH
+#define NXR_POM_MAX_REACH 1.5         // most uv a ray moves sideways per unit of depth (tan of the view angle, capped):
+#endif                                // past about 56 degrees the relief gets shallower instead of smearing along the view
 #ifndef NXR_POM_SHADOW_STRENGTH
 #define NXR_POM_SHADOW_STRENGTH 0.35  // 0 = no self-shadow (and no samples spent on it)
 #endif
@@ -180,9 +216,26 @@ static inline float nxr_pom_height(texture2d<float> normal_map, float2 uv, float
     return normal_map.sample(nxr_env_smp, uv, gradient2d(dx, dy)).w;
 }
 
-// uv: the albedo sample's coordinate. frag: gl_FragCoord.
+// The world direction towards a light, in view space, through the rows of a world-to-view matrix (their xyz).
+static inline float3 nxr_pom_light_view(float3 world, float4 r0, float4 r1, float4 r2)
+{
+    float3 l = float3(dot(r0.xyz, world), dot(r1.xyz, world), dot(r2.xyz, world));
+    float n = length(l);
+    return n > 0.0 ? l / n : float3(0.0);
+}
+
+// A vector in the surface's plane → its uv coordinates, through the tangent frame pu = dP/du, pv = dP/dv.
+static inline float2 nxr_pom_to_uv(float3 d, float3 pu, float3 pv)
+{
+    float uu = dot(pu, pu), uv = dot(pu, pv), vv = dot(pv, pv);
+    float g = uu * vv - uv * uv;
+    float2 b = float2(dot(pu, d), dot(pv, d));
+    return g > 0.0 ? float2(vv * b.x - uv * b.y, uu * b.y - uv * b.x) / g : float2(0.0);
+}
+
+// uv: the albedo sample's coordinate. frag: gl_FragCoord. light: view-space direction towards the light, or 0 for NXR_POM_LIGHT_TS.
 // → xy: the parallax offset in pixels, z: self-shadow factor (1 = lit), w: 1 when parallax ran, 0 = keep the stock samples.
-static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 frag)
+static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 frag, float3 light)
 {
     const float4 off = float4(0.0, 0.0, 1.0, 0.0);
     float2 dx = dfdx(uv), dy = dfdy(uv);
@@ -190,29 +243,76 @@ static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 
     if (float(NXR_POM_SCALE) <= 0.0 || normal_map.get_width() <= 1) return off;
     float last = float(normal_map.get_num_mip_levels() - 1);
     if (normal_map.sample(nxr_env_smp, uv, level(last)).w >= float(NXR_POM_FLAT)) return off;
-
-    // The view direction in texture space, from the squeeze of the uv footprint.
     float2 asp = float2(1.0, float(normal_map.get_height()) / float(normal_map.get_width()));
+    float det = dx.x * dy.y - dy.x * dx.y;
+    if (!(abs(det) > 0.0)) return off;
+
+    float2 span, lspan = float2(0.0);                                          // uv travelled over the full depth: view ray, light ray
+    float cos_v, lz = 0.0;                                                     // cos(view angle), cos(light angle)
+#if NXR_POM_VIEW_EXACT
+    // The pixel's ray at view depth 1, P = r / w, and P's screen derivatives without their common 1 / w.
+    float pa = 2.0 * float(NXR_POM_TAN_HALF_FOV_Y) / float(NXR_POM_VIEWPORT.y);
+    float2 c = frag.xy - 0.5 * float2(NXR_POM_VIEWPORT);
+    float3 r = float3(pa * c.x, -pa * c.y, -1.0);
+    if (!(frag.w > 0.0)) return off;                                          // (a G-buffer camera is a perspective one)
+    float3 ex = float3(pa, 0.0, 0.0) - r * (gw.x / frag.w);
+    float3 ey = float3(0.0, -pa, 0.0) - r * (gw.y / frag.w);
+    float3 pu = (ex * dy.y - ey * dx.y) / det, pv = (ey * dx.x - ex * dy.x) / det;   // dP/du, dP/dv: the tangent frame
+    float3 v = normalize(-r), n = cross(ex, ey);
+    float nl = length(n), pul = length(pu);
+    if (!(nl > 0.0) || !(pul > 0.0)) return off;
+    n = dot(n, v) < 0.0 ? -n / nl : n / nl;                                    // out of the surface, towards the eye
+    cos_v = saturate(dot(n, v));
+    float3 vt = v - n * dot(n, v);                                             // the eye's side, along the surface
+    float vtl = length(vt);
+    float cos_c = clamp(cos_v, float(NXR_POM_MIN_COS), 1.0);
+    float reach = min(sqrt(1.0 - cos_c * cos_c) / cos_c, float(NXR_POM_MAX_REACH));
+    float depth = float(NXR_POM_SCALE) * pul;                                  // the relief's depth, in the frame's units
+    span = vtl > 1e-7 ? nxr_pom_to_uv(-vt * (reach * depth / vtl), pu, pv) : float2(0.0);
+    if (dot(light, light) > 0.0)
+    {
+        lz = dot(light, n);
+        if (lz > 0.0) lspan = nxr_pom_to_uv((light - n * lz) * (depth / max(lz, 0.2)), pu, pv);
+    }
+#else
+    // The view direction in texture space, from the squeeze of the uv footprint.
     float2 ax = dx * asp, ay = dy * asp;
     float k = max(max(abs(ax.x), abs(ax.y)), max(abs(ay.x), abs(ay.y)));
-    float det = dx.x * dy.y - dy.x * dx.y;
-    if (!(k > 0.0) || !(abs(det) > 0.0)) return off;
+    if (!(k > 0.0)) return off;
     ax /= k; ay /= k;
     float m00 = ax.x * ax.x + ay.x * ay.x, m01 = ax.x * ax.y + ay.x * ay.y, m11 = ax.y * ax.y + ay.y * ay.y;
     float mean = 0.5 * (m00 + m11);
     float spread = sqrt(max(mean * mean - (m00 * m11 - m01 * m01), 0.0));
     float l1 = mean + spread, l2 = max(mean - spread, 0.0);
-    float cos_t = clamp(sqrt(l2 / l1), float(NXR_POM_MIN_COS), 1.0);
+    cos_v = sqrt(l2 / l1);
+    float cos_c = clamp(cos_v, float(NXR_POM_MIN_COS), 1.0);
     float2 e = (m00 >= m11) ? float2(l1 - m11, m01) : float2(m01, l1 - m00);   // the large axis: where the surface tilts
     float el = length(e);
     e = el > 0.0 ? e / el : float2(1.0, 0.0);
     float toward = dot(e, ax * gw.x + ay * gw.y);                               // > 0: the eye is on the +e side
-    float2 view_xy = e * (sqrt(1.0 - cos_t * cos_t) * (toward > 0.0 ? 1.0 : (toward < 0.0 ? -1.0 : 0.0)));
+    float reach = min(sqrt(1.0 - cos_c * cos_c) / cos_c, float(NXR_POM_MAX_REACH));
+    span = -e * (reach * (toward > 0.0 ? 1.0 : (toward < 0.0 ? -1.0 : 0.0))) * float(NXR_POM_SCALE) / asp;
+    light = float3(0.0);
+#endif
+    if (!(dot(light, light) > 0.0))
+    {
+        float3 l = normalize(NXR_POM_LIGHT_TS);
+        lz = l.z;
+        lspan = (l.xy / max(l.z, 0.2)) * float(NXR_POM_SCALE) / asp;
+    }
+
+    // Fade towards grazing views and with the height map's minification (its mip level at this footprint).
+    float2 tx = dx * float(normal_map.get_width()), ty = dy * float(normal_map.get_height());
+    float lod = 0.5 * log2(max(max(dot(tx, tx), dot(ty, ty)), 1e-12));
+    float fade = smoothstep(float(NXR_POM_FADE_COS.x), float(NXR_POM_FADE_COS.y), cos_v)
+               * (1.0 - smoothstep(float(NXR_POM_FADE_LOD.x), float(NXR_POM_FADE_LOD.y), lod));
+    if (!(fade > 0.0)) return off;
+    span *= fade;
+    float cos_l = clamp(cos_v, float(NXR_POM_MIN_COS), 1.0);
 
     // Steep parallax: step the ray down through the layers until it is under the surface.
-    float2 span = -(view_xy / cos_t) * float(NXR_POM_SCALE) / asp;              // uv travelled over the full depth
     float most = clamp(float(NXR_POM_STEPS), 2.0, 32.0);
-    float layer = 1.0 / ceil(mix(most, max(most * 0.5, 2.0), cos_t));
+    float layer = 1.0 / ceil(mix(most, max(most * 0.5, 2.0), cos_l));
     float t = 0.0, d = 1.0 - nxr_pom_height(normal_map, uv, dx, dy), t0 = 0.0, d0 = d;
     for (int i = 0; i < 32 && t < d && t < 1.0; ++i)
     {
@@ -234,10 +334,9 @@ static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 
 
     // Soft self-shadow: from the hit point up towards the light; the higher the surface stands over the ray, the darker.
     float shadow = 1.0;
-    if (float(NXR_POM_SHADOW_STRENGTH) > 0.0 && hit > 0.0)
+    if (float(NXR_POM_SHADOW_STRENGTH) > 0.0 && hit > 0.0 && lz > 0.0)
     {
-        float3 l = normalize(NXR_POM_LIGHT_TS);
-        float2 lspan = (l.xy / max(l.z, 0.2)) * float(NXR_POM_SCALE) / asp;
+        lspan *= fade;
         float occ = 0.0;
         for (int i = 1; i <= int(NXR_POM_SHADOW_STEPS); ++i)
         {
@@ -246,11 +345,16 @@ static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 
             float sd = 1.0 - nxr_pom_height(normal_map, uv + duv + lspan * (hit - rd), dx, dy);
             occ = max(occ, (rd - sd) * (1.0 - 0.5 * f));                        // near blockers count more
         }
-        shadow = 1.0 - float(NXR_POM_SHADOW_STRENGTH) * saturate(occ / float(NXR_POM_SHADOW_SOFT));
+        shadow = 1.0 - fade * float(NXR_POM_SHADOW_STRENGTH) * saturate(occ / float(NXR_POM_SHADOW_SOFT));
     }
     // uv offset → pixels (the inverse of [dx dy]), so another uv set of the same surface can follow.
     float2 px = float2(dy.y * duv.x - dy.x * duv.y, dx.x * duv.y - dx.y * duv.x) / det;
     return float4(px, shadow, 1.0);
+}
+
+static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 frag)
+{
+    return nxr_env_pom(normal_map, uv, frag, float3(0.0));
 }
 
 // A texture coordinate moved by the parallax offset. gx, gy: dfdx / dfdy of that coordinate.

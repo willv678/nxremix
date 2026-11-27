@@ -109,3 +109,33 @@ is `nxremix.py run --experimental-grass` only.
 count 1 to 3 frames late (it logs a red line); bursts of `shotf` with a pair picked by the minimap
 region absorb that. Stable, Phase 2 cache: 21 of 65 overrides bound in the arrival frame (albedo
 21, normal 20, roughness 20), all 65 matched a game texture during the run.
+
+## Parallax: the pixel's own view ray, the sun, and a fade (offline)
+
+The G-buffer shaders have no position input, but they have what the ray needs. `gl_FragCoord.w` is
+1 / view depth (the projection's clip w is the view depth), so with the camera's field of view and the
+G-buffer's size each pixel's view-space point is known up to the depth, its screen derivatives give
+dP/dx and dP/dy, and the uv derivatives turn those into dP/du and dP/dv: the exact tangent frame and
+eye vector. `nxr_env_pom` now uses that (`NXR_POM_VIEW_EXACT 1`); the footprint-only estimate stays
+behind `NXR_POM_VIEW_EXACT 0`. A wall square to the camera at the frame's edge now gets the parallax of
+its real oblique view (34 degrees off-axis at a 1080p corner with a 45 degree lens); before it read as
+head-on.
+
+Field of view: three `DM_NVN_CBDUMP` captures (`dumps/3d_scene/{B,C3,C3b}_cb`) hold the first world
+G-buffer draw's vertex block (`mW2P`) and pixel block (`mWV`); `mW2P * inverse(mWV)` is a clean
+projection with P00 1.5455, P11 2.7475 and clip w = -z, so tan(fov_y / 2) = 0.36397 (40.0 degrees,
+16:9). The deferred lighting pass's `mV2W` is exactly `inverse(mWV)` and its `mP2W` gives the same
+lens. GTAO's `NXR_TAN_HALF_FOV_Y` default (0.4142) is therefore about 14% wide for this camera.
+The G-buffer's size comes from the binary: `nxremix.py apply --shaders` writes it into the set
+(`viewport.json`), and `run` flags a set built for another render size.
+
+Sun: the same lighting pass's `litDir[0]` is (-0.433, -0.500, -0.750), used negated, so the sun is
+30 degrees up. 96 of the 96 parallax shaders read `mWV` from `fp_c3` at the reflected rows, so the
+recipe's `light_world` is carried into view space and then the reconstructed tangent frame: crevices
+darken on the side away from the scene's sun instead of a fixed uv direction. One daylight camera;
+other times of day keep that direction.
+
+Fade (the Marketplace cobbles' smeared fringes and far lumps): a ray's sideways travel per unit depth
+is capped (`NXR_POM_MAX_REACH` 1.5, about 56 degrees), the relief fades out between cos 0.45 and 0.15
+of the view angle and between mip 2 and 4 of the replacement height map; fully faded surfaces keep
+the normal map only and skip the march. Not yet seen live.
