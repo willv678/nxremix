@@ -88,8 +88,19 @@ without the basicsr package. Tiled, so 4K outputs fit in memory.
 Normals are multi-scale gradients of the height; roughness is a rough base with crevices rougher
 and raised, bright areas glossier. All filtering wraps (FFT).
 
+**Height** for parallax occlusion mapping is the same field, smoothed by about one source texel and
+stretched from its 1st..99th percentile to 0..0.97, in the normal map's alpha (`pbr.height_unorm`).
+`env_pbr_sample.metal` marches a ray through it. A texture with no relief keeps alpha 1.0, which the
+shader reads as "no height map" and leaves alone; `--no-height` or a rule's `height: false` does the
+same on purpose. The shader's test reads the map's smallest mip level, not the texel under the
+pixel: measured on the synthetic cobblestone, ASTC 4x4 moves single height texels by up to 62 levels
+and BC7 by up to 93 (mean 4 to 8), and some decode to 255, while the 1x1 level holds the map's
+average (123 and 148 there, against 255 for a map without height). Sharing
+the block with the height also costs the normal some accuracy: mean xy error 3.3 to 4.9 levels
+without height, 4.0 to 7.0 with it (ASTC 4x4, same textures).
+
 Rules entries can carry per-texture keys: `skip: true`, `scale: N`, `normal_strength: F`,
-`rough_base: F`. Mark an entry `source: manual` and reclassification keeps it.
+`rough_base: F`, `height: false`. Mark an entry `source: manual` and reclassification keeps it.
 
 ## Override contract (checked against Track 3)
 
@@ -108,7 +119,7 @@ PNGs: `hash width height levels nvn_format(hex) metal_format(decimal) srgb`, app
 | File | When | Content |
 |---|---|---|
 | `{hash}_albedo.ktx2` | every classified texture | sRGB color + straight alpha |
-| `{hash}_normal.ktx2` | `ENV_PBR` | fragment texture slot 2. Tangent-space normal, RGB = n * 0.5 + 0.5, OpenGL convention (+Y up / green up), A = 1 (the host's stand-in has A = 0) |
+| `{hash}_normal.ktx2` | `ENV_PBR` | fragment texture slot 2. Tangent-space normal, RGB = n * 0.5 + 0.5, OpenGL convention (+Y up / green up). A = height for parallax occlusion mapping: 1 is the top of the surface, lower is deeper, stored in 0..0.97. A = 1 everywhere means no height (a flat texture, `--no-height`, and every map written before this channel); the host's stand-in is 1x1 with A = 0 |
 | `{hash}_rough.ktx2` | `ENV_PBR` | fragment texture slot 3. Roughness in R (0 smooth, 1 rough), A = 1 |
 
 Size: source x scale (default 4, capped so no side exceeds 4096). Every file carries a full mip
@@ -156,6 +167,7 @@ gradient, named by xxHash64 like real dumps. They cover KTX2 layout against the 
 alignment, level order) with decoding through an independent decoder (`texture2ddecoder`), mip
 filtering, contact sheet layout and determinism, VLM answer parsing and rules merging, the
 heuristic classifier, the source lock, UI alpha handling, tiling, normal direction and roughness,
+the height channel through every normal format and every mip level (and alpha 255 for maps without one),
 ESRGAN tiling and checkpoint key layout (random weights; real weights only if cached), the
 learned PBR plumbing with a stand-in depth function plus its fallback (the real model only if
 cached), Track 3's loader checks on every output and the interop set, `manifest.tsv` handling, and

@@ -68,14 +68,14 @@ def metal_check(text, min_os='26.0'):
 
 
 def run(title, extract, library, roles, patches, main_bin=None, only=None, compile_=False, out=None, progress=None):
-    """→ {patch id: {'selected', 'patched', 'skipped': {reason: n}, 'compile_errors': {key: text}, 'keys': [...]}} and {key: patched text}."""
+    """→ {patch id: {'selected', 'patched', 'skipped': {reason: n}, 'notes': {note: n}, 'compile_errors': {key: text}, 'keys': [...]}} and {key: patched text}."""
     lib = nxn.Library(library)
     src = ktgl_reflect.Sources(extract, main_bin)
     smap = nxn.read_shader_map(title)
     texts, report = {}, {}
     for patch in patches['patches']:
         if only and patch['id'] not in only: continue
-        rep = report[patch['id']] = {'selected': 0, 'patched': 0, 'skipped': Counter(), 'compile_errors': {}, 'keys': [], 'hooks': Counter()}
+        rep = report[patch['id']] = {'selected': 0, 'patched': 0, 'skipped': Counter(), 'compile_errors': {}, 'keys': [], 'hooks': Counter(), 'notes': Counter()}
         for key, role in roles['shaders'].items():
             sel = patch['select']
             if not selected({k: v for k, v in sel.items() if 'samplers' not in k}, key, role, {}): continue
@@ -92,6 +92,7 @@ def run(title, extract, library, roles, patches, main_bin=None, only=None, compi
             texts[key] = text; rep['patched'] += 1; rep['keys'].append(key)
             for k, v in r.items():
                 if isinstance(v, (bool, int)): rep['hooks'][k] += int(v)
+                elif isinstance(v, str): rep['notes'][f'{k}: {v}'] += 1     # why a patcher left an optional part out
             if progress: progress(patch['id'], key)
     if compile_:
         owner = {k: pid for pid, rep in report.items() for k in rep['keys']}
@@ -117,6 +118,7 @@ def main():
     for pid, r in report.items():
         print(f'{pid}: selected {r["selected"]}, patched {r["patched"]}, hooks {dict(r["hooks"])}' + (f', compile errors {len(r["compile_errors"])}' if a.compile else ''))
         for why, n in r['skipped'].most_common(): print(f'    skipped {n}: {why}')
+        for why, n in r['notes'].most_common(): print(f'    {n} with {why}')
         for key, err in list(r['compile_errors'].items())[:3]: print(f'    {key}: {err}')
         bad += len(r['compile_errors'])
     print(f'{len(texts)} shader(s) patched' + (f', written to {a.out}' if a.out else ', nothing written (no --out)') + (f'; all compile' if a.compile and not bad else ''))

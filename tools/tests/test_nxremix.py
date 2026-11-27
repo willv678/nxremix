@@ -1,0 +1,399 @@
+"""Offline tests for tools/nxremix.py. No game, no host, nothing started.
+
+    python3 -m unittest discover -s tools/tests
+
+The app is a stand-in built in a temporary folder: a blank image of the binary's size with the
+recipe's stock words planted at its sites, an empty font folder and a placeholder shader image.
+The recipe is the real one (recipes/fire-emblem-three-houses), so its game.json, its resolution
+profile and its shadow table are what is exercised. Shader patching and building are replaced by
+recording stand-ins (they need the game's build and the Metal compiler; core/tests covers them).
+Process start is replaced too: a test that reaches subprocess.Popen without asking for it fails.
+"""
+import argparse, contextlib, io, json, os, struct, sys, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(REPO / 'tools'), str(REPO)]
+import nxremix                                                   # noqa: E402
+import nxr                                                       # noqa: E402
+from core.res_scaler import patcher as res_patcher               # noqa: E402
+from core.res_scaler.tiers import NAMED                          # noqa: E402
+
+GAME = 'fire-emblem-three-houses'
+RECIPE = REPO / 'recipes' / GAME
+CFG = json.loads((RECIPE / 'game.json').read_text())
+PROFILE = nxremix.load_module(RECIPE / CFG['res_profile']).PROFILE
+SHADOW = nxremix.load_module(RECIPE / CFG['shadows']['module'])
+POOL_MB = {'1080p': None, '1440p': 4096, '1800p': 4352, '4k': 6144}     # python3 -m core.res_scaler --tiers
+
+
+def stock_image() -> bytearray:
+    data = bytearray(PROFILE.file_size)
+    for s in PROFILE.sites: struct.pack_into('<Q' if s.width == 8 else '<I', data, s.offset, s.stock)
+    for off, (_, stock, _) in SHADOW.GROUPS[CFG['shadows']['group']].items(): data[off:off + len(stock) // 2] = bytes.fromhex(stock)
+    return data
+
+
+def make_app(root: Path) -> Path:
+    app = root / 'Game.app'
+    res = app / 'Contents/Resources'
+    (res / 'dm/font').mkdir(parents=True); (res / 'msl').mkdir(); (app / 'Contents/MacOS').mkdir()
+    (res / 'dm' / CFG['binary']).write_bytes(stock_image())
+    (res / 'dm/shader_map.tsv').write_text('package\tindex\tstage\tkey\tsource\n')
+    (res / 'msl' / f'b-{CFG["chain"]}.img').write_bytes(b'stock shader image')
+    (app / 'Contents/MacOS/dmhost').write_text('#!/bin/sh\n')
+    return app
+
+
+class Case(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._app_tmp = tempfile.TemporaryDirectory()
+        cls.app = make_app(Path(cls._app_tmp.name))
+        cls.stock = (cls.app / 'Contents/Resources/dm' / CFG['binary']).read_bytes()
+
+    @classmethod
+    def tearDownClass(cls): cls._app_tmp.cleanup()
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(); self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+        self.work = self.tmp / 'work'
+        self.host = self.tmp / 'hooks/dmhost'; self.host.parent.mkdir(); self.host.write_text('#!/bin/sh\n')
+        p = mock.patch.object(nxremix.subprocess, 'Popen', side_effect=AssertionError('a process was started')); p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(nxremix.subprocess, 'run', side_effect=AssertionError('a tool was run')); p.start(); self.addCleanup(p.stop)
+
+    def game(self, **kw):
+        g = nxremix.Game(GAME, **{'work': self.work, 'app': self.app, 'host': self.host, **kw})
+        g.patched, g.built = [], []
+
+        def patch(ids, out):
+            g.patched.append(list(ids))
+            texts = {f'{i:016x}': f'// patched with {", ".join(ids)}\n' for i in range(1, 1 + 2 * len(ids))}
+            for k, t in texts.items(): (out / f'{k}_b.metal').write_text(t)
+            return texts
+
+        def build(key, msl, out):
+            g.built.append(key); (out / f'{key}_b.metallib').write_bytes(b'lib:' + msl.read_bytes())
+        g.patch_shaders, g.build_shader = patch, build
+        return g
+
+    def cli(self, *args, expect=0):
+        """Run the command line → its stdout. The stand-in app, work folder and host are passed for it."""
+        argv = [*args, '--game', GAME, '--work', str(self.work), '--app', str(self.app), '--host', str(self.host)]
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err): rc = nxremix.main(argv)
+        self.assertEqual(rc, expect, out.getvalue() + err.getvalue())
+        return out.getvalue() + err.getvalue()
+
+    def tree(self, root=None):
+        root = root or self.tmp
+        return sorted(str(p.relative_to(root)) for p in root.rglob('*'))
+
+
+class Binary(Case):
+    def test_apply_is_idempotent_and_keeps_the_stock_file_once(self):
+        g = self.game()
+        self.assertEqual(g.apply_binary('4k', 2048), 30)             # 25 words of res + pools + output + ui2d, 5 of the shadow group
+        first = g.binary.read_bytes()
+        self.assertNotEqual(first, self.stock)
+        self.assertEqual(g.backup.read_bytes(), self.stock)          # kept from the app's file, before the first write
+        kept = (g.backup.stat().st_mtime_ns, g.backup.stat().st_ino)
+        self.assertEqual(g.apply_binary('4k', 2048), 0)              # the same again: nothing to write
+        self.assertEqual(g.binary.read_bytes(), first)
+        self.assertEqual((g.backup.stat().st_mtime_ns, g.backup.stat().st_ino), kept)   # never written again, even with a patched copy beside it
+        self.assertEqual(g.backup.read_bytes(), self.stock)
+        self.assertEqual((self.app / 'Contents/Resources/dm' / CFG['binary']).read_bytes(), self.stock)   # the app is only read
+        self.assertEqual(g.state()['stock_sha256'], nxremix.sha256(g.backup))
+
+    def test_every_tier_reads_back_and_matches_a_fresh_apply(self):
+        fresh = {}
+        for res in nxremix.RES_CHOICES:
+            g = self.game(work=self.tmp / f'w-{res}')
+            g.apply_binary(res)
+            b = g.binary_state()
+            self.assertEqual((b['res'], b['app_pool_mb'], b['shadows'], b['problems']), (NAMED[res], POOL_MB[res], 1024, []), res)
+            fresh[res] = g.binary.read_bytes()
+        self.assertEqual(fresh['1080p'], self.stock)
+        g = self.game()
+        for res in ('4k', '1440p', '1800p', '4k', '1080p'):          # walking between tiers lands on the same bytes as going there from stock
+            g.apply_binary(res)
+            self.assertEqual(g.binary.read_bytes(), fresh[res], res)
+
+    def test_shadow_sizes_are_independent_of_the_render_size(self):
+        g = self.game()
+        g.apply_binary('1440p', 4096)
+        self.assertEqual((g.binary_state()['res'], g.binary_state()['shadows']), ((2560, 1440), 4096))
+        self.assertEqual(g.apply_binary(shadows=2048), 5)
+        self.assertEqual((g.binary_state()['res'], g.binary_state()['shadows']), ((2560, 1440), 2048))
+        self.assertEqual(g.apply_binary(shadows=1024), 5); self.assertEqual(g.apply_binary(shadows=1024), 0)
+        self.assertEqual(g.apply_binary('1080p'), 25)
+        self.assertEqual(g.binary.read_bytes(), self.stock)
+
+    def test_unknown_bytes_change_nothing(self):
+        g = self.game(); g.ensure_clone()
+        data = bytearray(g.binary.read_bytes()); struct.pack_into('<I', data, PROFILE.sites[0].offset, 0x12345678); g.binary.write_bytes(data)
+        with self.assertRaises(nxremix.RemixError) as e: g.apply_binary('4k', 2048)
+        self.assertIn('unknown bytes', str(e.exception))
+        self.assertEqual(g.binary.read_bytes(), bytes(data))        # all or nothing: the shadow words were not written either
+        self.assertTrue(g.binary_state()['problems'])
+        with self.assertRaises(nxremix.RemixError): self.game().apply_binary(shadows=512)
+
+    def test_revert_is_byte_exact_and_idempotent(self):
+        g = self.game()
+        self.assertFalse(g.revert_binary())                          # nothing applied yet: nothing to do, nothing created
+        self.assertFalse(g.cli.exists())
+        g.apply_binary('1800p', 4096)
+        self.assertTrue(g.revert_binary())
+        self.assertEqual(g.binary.read_bytes(), self.stock)
+        self.assertFalse(g.revert_binary())
+        self.assertEqual(g.binary_state()['res'], (1920, 1080))
+        g.apply_binary('4k')
+        g.backup.write_bytes(b'not the stock file')                  # a kept copy that changed is not trusted
+        with self.assertRaises(nxremix.RemixError): g.revert_binary()
+
+    def test_dry_run_plans_without_writing(self):
+        g = self.game()
+        self.assertEqual(g.apply_binary('4k', 2048, dry_run=True), 30)
+        self.assertFalse(self.work.exists())                         # no copy, no backup, no state
+        g.apply_binary('1440p')
+        before = self.tree(self.work), g.binary.read_bytes()
+        self.assertEqual(g.apply_binary('4k', 4096, dry_run=True), 23)   # 18 size-dependent words (the 7 of ui2d are the same at every size) + 5 shadow words
+        self.assertEqual((self.tree(self.work), g.binary.read_bytes()), before)
+
+    def test_write_targets_are_guarded(self):
+        g = self.game()
+        for bad in (self.app / 'Contents/Resources/dm/x', REPO / 'out/x', nxremix.REAL_DATA / '0100/save', g.build / 'shader/x'):
+            with self.assertRaises(nxremix.RemixError): g.guard(bad)
+        self.assertEqual(g.guard(self.work / 'cli/dm'), (self.work / 'cli/dm').resolve())
+        with self.assertRaises(nxremix.RemixError): self.game(work=REPO / 'scratch-work').apply_binary('4k')
+        self.assertFalse((REPO / 'scratch-work').exists())
+
+
+class Shaders(Case):
+    def test_sets_patch_build_and_rebuild_only_what_changed(self):
+        g = self.game()
+        r = g.apply_shaders('phase1')
+        self.assertEqual(g.patched, [['agx_hdr', 'gtao', 'char_npr']])
+        self.assertEqual((r['shaders'], r['built'], len(g.built)), (6, 6, 6))
+        lib = g.msl_dir('phase1') / f'b-{CFG["chain"]}'
+        self.assertEqual(len(list(lib.glob('*_b.metallib'))), 6)
+        img = g.msl_dir('phase1') / f'b-{CFG["chain"]}.img'
+        self.assertTrue(img.is_symlink()); self.assertEqual(img.read_bytes(), b'stock shader image')    # the rest comes from the stock image
+        self.assertEqual(g.state()['shaders'], 'phase1')
+        self.assertEqual(g.apply_shaders('phase1')['built'], 0)      # same source: nothing rebuilt
+        self.assertEqual(len(g.built), 6)
+        (lib / f'{1:016x}_b.metallib').unlink()                      # a missing library is built again
+        self.assertEqual(g.apply_shaders('phase1')['built'], 1)
+        r = g.apply_shaders('agx')                                   # another set has its own folder
+        self.assertEqual((g.patched[-1], r['shaders'], g.state()['shaders']), (['agx_hdr'], 2, 'agx'))
+        self.assertTrue((g.msl_dir('phase1') / f'b-{CFG["chain"]}').is_dir())
+        with self.assertRaises(nxremix.RemixError): g.apply_shaders('nope')
+
+    def test_a_shader_dropped_from_the_set_goes_back_to_stock(self):
+        g = self.game(); g.apply_shaders('phase1')
+        patch = g.patch_shaders
+        g.patch_shaders = lambda ids, out: dict(list(patch(ids, out).items())[:4])
+        g.apply_shaders('phase1')
+        lib = g.msl_dir('phase1') / f'b-{CFG["chain"]}'
+        self.assertEqual(sorted(p.name[:16] for p in lib.glob('*_b.metallib')), [f'{i:016x}' for i in range(1, 5)])
+
+    def test_stock_and_dry_run_touch_nothing(self):
+        g = self.game()
+        self.assertEqual(g.apply_shaders('phase2', dry_run=True)['patches'], ['agx_hdr', 'gtao', 'char_npr', 'env_pbr'])
+        self.assertEqual((g.patched, g.built, self.work.exists()), ([], [], False))
+        self.assertEqual(g.msl_dir(), self.app / 'Contents/Resources/msl')
+        g.apply_shaders('stock')
+        self.assertEqual((g.patched, g.built, g.state()['shaders']), ([], [], 'stock'))
+
+    def test_recipe_sets_name_real_patches(self):
+        ids = {p['id'] for p in json.loads((RECIPE / CFG['shaders']['patches']).read_text())['patches']}
+        for name, members in CFG['shaders']['sets'].items(): self.assertLessEqual(set(members), ids, name)
+        self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2'])
+        g = self.game()
+        self.assertEqual((g.needs_hooks('stock'), g.needs_hooks('agx'), g.needs_hooks('phase1'), g.needs_hooks('phase2')),
+                         ([], [], ['gtao'], ['gtao', 'env_pbr']))
+
+
+class Run(Case):
+    def plan(self, g=None, **kw): return (g or self.game()).run_plan(**kw)
+
+    def test_dry_run_across_resolution_tiers(self):
+        """The pool the host is started with follows the bytes in the binary, tier by tier; the recipe's switches are always there."""
+        for res in nxremix.RES_CHOICES:
+            self.cli('apply', '--res', res)
+            before = self.tree()
+            out = self.cli('run', '--dry-run')
+            self.assertEqual(self.tree(), before, res)                                   # no run folder, no file
+            p = self.plan()
+            self.assertEqual(p['cmd'], [str(self.host), str(self.work / 'cli/dm')])
+            self.assertEqual(p['env'].get('DM_APP_POOL_MB'), None if POOL_MB[res] is None else str(POOL_MB[res]), res)
+            self.assertEqual((p['env']['DM_NVN_ANISO'], p['env']['DM_EXPOSE_SCENE_DEPTH'], p['problems']), ('16', '1', []))
+            self.assertIn('dry run: nothing started, nothing written', out)
+            self.assertIn(f'cmd  {self.host} {self.work / "cli/dm"}', out)
+            for k, v in p['env'].items(): self.assertIn(f' {k}={v}\n', out)             # the printed environment is the whole one
+            (self.assertNotIn if POOL_MB[res] is None else self.assertIn)('DM_APP_POOL_MB=', out)
+            (self.assertIn if POOL_MB[res] is None else self.assertNotIn)('stock render size: DM_APP_POOL_MB not set', out)
+        self.assertFalse((self.work / 'runs').exists())
+
+    def test_pool_follows_the_bytes_not_the_state_file(self):
+        g = self.game(); g.apply_binary('4k')
+        res_patcher.patch_file(PROFILE, g.binary, res_patcher.target_for(PROFILE, 2560, 1440), PROFILE.default_groups)   # changed behind the tool's back
+        self.assertEqual(self.plan(g)['env']['DM_APP_POOL_MB'], '4096')
+        res_patcher.patch_file(PROFILE, g.binary, None, ('pools',))                      # render size without its pools
+        p = self.plan(g)
+        self.assertTrue(any('pools' in x for x in p['problems']), p['problems'])
+        self.cli('run', '--dry-run', expect=1)
+
+    def test_before_any_apply_it_is_the_stock_game(self):
+        p = self.plan()
+        self.assertEqual(p['cmd'], [str(self.host), str(self.app / 'Contents/Resources/dm')])
+        self.assertEqual(p['env']['DM_MSL_DIR'], str(self.app / 'Contents/Resources/msl'))
+        self.assertNotIn('DM_APP_POOL_MB', p['env']); self.assertNotIn('DM_TEX_OVERRIDE_DIR', p['env'])
+        self.assertEqual(p['problems'], []); self.assertFalse(self.work.exists())
+
+    def test_missing_cache_falls_back(self):
+        g = self.game()
+        p = self.plan(g)
+        self.assertNotIn('DM_TEX_OVERRIDE_DIR', p['env'])
+        self.assertTrue(any('no texture cache' in n and 'DM_TEX_OVERRIDE_DIR not set' in n for n in p['notes']))
+        self.assertEqual(p['problems'], [])                                             # a missing cache is not an error
+        g.cache.mkdir(parents=True)                                                     # an empty folder is still no cache
+        (g.cache / 'cache_manifest.json').write_text('{}'); (g.cache / 'notes.txt').write_text('x')
+        self.assertNotIn('DM_TEX_OVERRIDE_DIR', self.plan(g)['env'])
+        self.assertEqual(g.cache_state()['exists'], False)
+        (g.cache / '0123456789abcdef_albedo.ktx2').write_bytes(b'k'); (g.cache / '0123456789abcdef_normal.ktx2').write_bytes(b'k')
+        p = self.plan(g)
+        self.assertEqual(p['env']['DM_TEX_OVERRIDE_DIR'], str(g.cache))
+        self.assertEqual(g.cache_state()['files'], {'albedo': 1, 'normal': 1, 'rough': 0})
+        self.assertFalse(any('no texture cache' in n for n in p['notes']))
+        other = self.tmp / 'elsewhere'; other.mkdir(); (other / 'fedcba9876543210_rough.ktx2').write_bytes(b'k')
+        self.assertEqual(self.plan(self.game(cache=other))['env']['DM_TEX_OVERRIDE_DIR'], str(other))    # --cache
+        self.assertNotIn('DM_TEX_OVERRIDE_DIR', self.plan(self.game(cache=self.tmp / 'missing'))['env'])
+
+    def test_shader_set_picks_the_library_folder(self):
+        g = self.game(); g.apply_shaders('phase1')
+        self.assertEqual(self.plan(g)['env']['DM_MSL_DIR'], str(self.work / 'cli/shaders/phase1/msl'))
+        import shutil
+        shutil.rmtree(g.msl_dir('phase1') / f'b-{CFG["chain"]}')                      # the set is active but its libraries are gone
+        self.assertTrue(any('phase1' in x and 'apply --shaders' in x for x in self.plan(g)['problems']))
+        g.save_state(shaders='stock')
+        self.assertEqual(self.plan(g)['env']['DM_MSL_DIR'], str(self.app / 'Contents/Resources/msl'))
+
+    def test_host_fallback_only_for_a_stock_setup(self):
+        gone = self.tmp / 'nowhere/dmhost'
+        p = self.plan(self.game(host=gone))
+        self.assertEqual((p['cmd'][0], p['problems']), (str(self.app / 'Contents/MacOS/dmhost'), []))   # stock everything: the app's own host will do
+        g = self.game(host=gone); g.apply_binary('4k')
+        self.assertTrue(any('not found' in x for x in self.plan(g)['problems']))        # DM_APP_POOL_MB needs the hooks host
+        g = self.game(host=gone, work=self.tmp / 'w2'); g.apply_shaders('phase1')
+        self.assertTrue(any('gtao' in x for x in self.plan(g)['problems']))             # so does a shader that declares the hook slots
+
+    def test_environment_matches_nxr_start(self):
+        """nxr.py start is the launcher the live runs used. With the same options, every variable it sets is set here to the
+        same value (this tool adds the recipe's switches and the pool on top)."""
+        g = self.game(); g.apply_binary('4k'); g.apply_shaders('agx')
+        (self.work / 'seed/save').mkdir(parents=True); (self.work / 'seed/save/slot').write_text('seed')
+        res = self.app / 'Contents'
+        got = {}
+
+        def popen(cmd, **kw):
+            got.update(cmd=cmd, env=kw['env'], cwd=kw['cwd']); kw['stdout'].close(); return argparse.Namespace(pid=4194000)
+        with mock.patch.multiple(nxr, APP=res, RES=res / 'Resources', WORK=self.work, SEED=self.work / 'seed/save', RUNS=self.work / 'runs'), \
+                mock.patch.object(nxr.subprocess, 'Popen', popen), contextlib.redirect_stdout(io.StringIO()):
+            nxr.cmd_start(argparse.Namespace(run='nxremix', new_save=False, msl=str(g.msl_dir()), host=str(self.host), dm=str(g.clone), keys=None, shot=None,
+                                             window=False, wallclock=False, env=[]))
+        theirs = dict(l.split('=', 1) for l in (self.work / 'runs/nxremix/env.txt').read_text().splitlines())
+        theirs = {k: v for k, v in theirs.items() if k not in os.environ or os.environ[k] != v}          # only what nxr set itself
+        p = g.run_plan('nxremix', window=False, detclock=True, mute=True)
+        self.assertEqual([str(c) for c in got['cmd']], p['cmd'])
+        self.assertEqual(str(got['cwd']), p['cwd'])
+        self.assertGreater(len(theirs), 15)
+        for k, v in theirs.items(): self.assertEqual(p['env'].get(k), v, k)
+        self.assertEqual(set(p['env']) - set(theirs), {'DM_APP_POOL_MB', 'DM_NVN_ANISO', 'DM_EXPOSE_SCENE_DEPTH'})
+
+    def test_start_is_sandboxed(self):
+        g = self.game(); g.apply_binary('4k')
+        with self.assertRaises(nxremix.RemixError) as e: g.run()                      # no seed save: nothing started, no run folder
+        self.assertIn('seed', str(e.exception)); self.assertFalse((self.work / 'runs').exists())
+        (self.work / 'seed/save').mkdir(parents=True); (self.work / 'seed/save/slot').write_text('seed')
+        got = {}
+
+        def popen(cmd, **kw):
+            got.update(cmd=cmd, **kw); return argparse.Namespace(pid=4194001)
+        with mock.patch.object(nxremix.subprocess, 'Popen', popen): pid = g.run(extra_env=['DM_X=1'])
+        d = self.work / 'runs/nxremix'
+        self.assertEqual((pid, (d / 'pid').read_text(), (d / 'save/slot').read_text()), (4194001, '4194001', 'seed'))
+        self.assertEqual(got['cmd'], [str(self.host), str(g.clone)]); self.assertTrue(got['start_new_session'])
+        env = got['env']
+        self.assertEqual((env['DM_APP_POOL_MB'], env['DM_NVN_ANISO'], env['DM_EXPOSE_SCENE_DEPTH'], env['DM_SAVE_SYNC'], env['DM_X']), ('6144', '16', '1', '0', '1'))
+        for k in ('DM_ROOT', 'DM_SAVE', 'DM_TEMP', 'DM_SYSTEM_DIR', 'DM_ALBUM_DIR', 'DM_CTL'):
+            self.assertTrue(Path(env[k]).resolve().is_relative_to(d.resolve()), k)       # every path the host writes is in the run folder
+        self.assertFalse(any(str(nxremix.REAL_DATA) in v for v in env.values()))
+        self.assertNotIn('DM_SAVE_SYNC_CHOICE', env)
+        self.assertEqual((d / 'host.txt').read_text(), f'{self.host}\n')               # nxr.py's files, so its ctl / shot / stop work on the run
+        self.assertIn('DM_APP_POOL_MB=6144\n', (d / 'env.txt').read_text())
+        self.assertEqual((self.work / 'seed/save/slot').read_text(), 'seed')
+        self.assertFalse(g.stop())                                                     # that pid is not a process
+        with self.assertRaises(nxremix.RemixError): self.game().run_plan(extra_env=['broken']) and self.game().run(extra_env=['broken'])
+
+
+class CommandLine(Case):
+    def test_apply_status_revert_round_trip(self):
+        out = self.cli('status')
+        self.assertIn('binary   stock: 1920x1080 (1080p), shadow map 1024', out); self.assertIn('not made yet', out)
+        self.assertFalse(self.work.exists())                                             # status only reads
+        out = self.cli('apply', '--res', '4k', '--shadows', '2048', '--dry-run')
+        self.assertIn('binary: would write 30 word(s)', out); self.assertFalse(self.work.exists())
+        out = self.cli('apply', '--res', '4k', '--shadows', '2048')
+        self.assertIn('binary: wrote 30 word(s)', out); self.assertIn('now: 3840x2160 (4k), shadow map 2048, shaders `stock`; run sets DM_APP_POOL_MB=6144', out)
+        self.assertIn('binary: already in that state, nothing written', self.cli('apply', '--res', '4k', '--shadows', '2048'))
+        s = json.loads(self.cli('status', '--json'))
+        self.assertEqual((s['res'], s['shadows'], s['app_pool_mb'], s['binary_is_stock'], s['shaders'], s['clone_made'], s['backup_kept']),
+                         ([3840, 2160], 2048, 6144, False, 'stock', True, True))
+        self.assertEqual(s['groups'], {'res': '3840x2160', 'pools': 'patched', 'output': '3840x2160', 'ui2d': 'patched', 'text': 'stock'})
+        self.assertEqual(s['run']['env']['DM_APP_POOL_MB'], '6144'); self.assertEqual(s['cache']['exists'], False)
+        out = self.cli('status')
+        self.assertIn('binary   patched: 3840x2160 (4k), shadow map 2048', out); self.assertIn('run      DM_APP_POOL_MB=6144 DM_NVN_ANISO=16 DM_EXPOSE_SCENE_DEPTH=1', out)
+        self.assertIn('binary: stock restored', self.cli('revert'))
+        self.assertEqual((self.work / 'cli/dm' / CFG['binary']).read_bytes(), self.stock)
+        out = self.cli('revert')
+        self.assertIn('binary: already stock, nothing written', out); self.assertIn('shaders: already stock', out)
+        s = json.loads(self.cli('status', '--json'))
+        self.assertEqual((s['res'], s['shadows'], s['app_pool_mb'], s['binary_is_stock']), ([1920, 1080], 1024, None, True))
+
+    def test_revert_parts_and_purge(self):
+        g = self.game(); g.apply_binary('1440p'); g.apply_shaders('phase1')
+        self.assertIn('`phase1` → stock', self.cli('revert', '--shaders'))
+        self.assertEqual(self.game().binary_state()['res'], (2560, 1440))               # --shaders left the binary alone
+        self.assertTrue((self.work / 'cli/shaders/phase1').is_dir())                     # and kept the built set for next time
+        self.cli('revert', '--binary')
+        self.assertEqual(g.binary.read_bytes(), self.stock)
+        self.cli('revert', '--purge')
+        self.assertFalse((self.work / 'cli/shaders').exists()); self.assertTrue(g.backup.is_file())
+
+    def test_refusals(self):
+        self.assertIn('nothing to apply', self.cli('apply', expect=1))
+        self.assertIn('no shader set `fancy`', self.cli('apply', '--shaders', 'fancy', expect=1))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err): rc = nxremix.main(['status', '--game', 'no-such-game'])
+        self.assertEqual(rc, 1); self.assertIn('no recipe `no-such-game`', err.getvalue()); self.assertIn(GAME, err.getvalue())
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()): nxremix.main(['apply', '--game', GAME, '--res', '720p'])
+        self.assertIn('not running', self.cli('stop'))
+
+    def test_real_recipe_paths_are_only_read(self):
+        """With the recipe's own paths (the real app and work folder, when they are on this machine) status and a dry run
+        read and print; they create nothing."""
+        g = nxremix.Game(GAME)
+        if not (g.res / 'dm' / CFG['binary']).is_file(): self.skipTest('the app is not installed here')
+        before = g.cli.exists(), (g.work / 'runs/nxremix').exists()
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            nxremix.main(['status', '--game', GAME]); nxremix.main(['run', '--game', GAME, '--dry-run'])
+        self.assertEqual((g.cli.exists(), (g.work / 'runs/nxremix').exists()), before)
+        self.assertIn('DM_NVN_ANISO=16', out.getvalue())
+
+
+if __name__ == '__main__':
+    unittest.main()

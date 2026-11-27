@@ -116,12 +116,14 @@ def rgb_resize(rgb: np.ndarray, w: int, h: int) -> np.ndarray:
 
 
 def synthesize(albedo_srgb: np.ndarray, depth_fn: DepthFn, strength: float = 2.0, flip_y: bool = False,
-               px_scale: float = 1.0, rough_base: float = 0.78, mix: float = 0.7) -> tuple[np.ndarray, np.ndarray]:
-    """Same outputs as pbr.synthesize, with height = mix * learned + (1 - mix) * luminance detail."""
+               px_scale: float = 1.0, rough_base: float = 0.78, mix: float = 0.7, height: bool = False):
+    """Same outputs as pbr.synthesize (height=True adds the 0..HEIGHT_MAX height for the normal map's
+    alpha), with height = mix * learned + (1 - mix) * luminance detail."""
     rgb = albedo_srgb[..., :3]
     hl = learned_height(rgb, depth_fn)
     hd = pbr.height_from_albedo(rgb)
     hgt = mix * hl + (1 - mix) * hd
     hgt /= max(float(hgt.std()), 1e-6)
     n = pbr.normal_from_height(hgt, strength, flip_y=flip_y, px_scale=px_scale)
-    return n * 0.5 + 0.5, pbr.roughness_from(hgt, rgb, base=rough_base, px_scale=px_scale)
+    out = (n * 0.5 + 0.5, pbr.roughness_from(hgt, rgb, base=rough_base, px_scale=px_scale))
+    return (*out, pbr.height_unorm(hgt, px_scale)) if height else out

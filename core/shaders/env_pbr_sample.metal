@@ -17,11 +17,65 @@
 //   the game's own sample.
 // * Replacement normal map: tangent space, x right / y up (OpenGL convention), stored as
 //   xy * 0.5 + 0.5 in RG (BC5 or RGB both work; z is rebuilt by the game or ignored).
+//   Alpha is the height for parallax occlusion mapping (below): 1 = top of the surface, lower =
+//   deeper. Alpha 1.0 means "no height": maps written before the channel existed, and flat ones.
 // * Replacement roughness map: linear roughness in R, 0 = mirror, 1 = matte.
 // * The game's normal sample is taken as xy * 0.5 + 0.5 in the two channels the patcher passes;
 //   its gloss channel as 1 - roughness (define NXR_ENV_STOCK_IS_ROUGHNESS when it stores roughness).
 //
+// Parallax occlusion mapping (nxr_env_pom, nxr_pom_shift):
+// * Where: a G-buffer material. The ray is marched through the height in the replacement normal
+//   map's alpha, in the uv of the game's albedo sample, and the albedo, normal and specular samples
+//   are then taken again at the uv the ray hits. Nothing else in the shader moves.
+// * The view direction is not an input: a G-buffer shader has no eye vector, and its position is
+//   not known in any space with a known camera. It is rebuilt from screen-space derivatives alone.
+//   A surface seen at an angle has its texture squeezed along the tilt direction, so the two
+//   singular values of d(uv)/d(pixel) give cos(view angle) = small / large, and the direction of the
+//   large one is the tilt axis. Which way along that axis the eye lies comes from the gradient of
+//   gl_FragCoord.w (1 / view depth: it grows towards the eye). This assumes square texels on the
+//   surface (the texture's aspect ratio is corrected for; a mesh that stretches its uv reads as
+//   more tilted than it is) and a perspective camera (an orthographic pass has no depth gradient,
+//   so it gets no parallax).
+// * The offset is returned in pixels, not uv, so it can be carried to a sample that uses another
+//   uv set of the same surface: nxr_pom_shift moves any coordinate by that many pixels along its
+//   own derivatives. For the albedo's own uv this is exactly the ray's uv offset.
+// * Gate: get_width() <= 1 (stand-in), NXR_POM_SCALE <= 0, or alpha >= NXR_POM_FLAT in the map's
+//   smallest mip level → w = 0 and the caller keeps every stock sample: the shader computes what it
+//   did without parallax. The gate reads the smallest level because block compression moves single
+//   texels of a real height map as far as 255; the 1x1 level is the map's average.
+// * Self-shadow: a second, short march from the hit point towards NXR_POM_LIGHT_TS, a fixed
+//   tangent-space direction (x along +u, y along +v, z out of the surface). The G-buffer pass has
+//   no light vector, so this is not the scene's sun: it darkens the deep side of a crevice by a
+//   fixed convention, like baked occlusion. The factor multiplies the albedo.
+//
 // Tunables:
+#ifndef NXR_POM_SCALE
+#define NXR_POM_SCALE 0.035           // depth of the relief, in units of the texture's width (u). 0 = off
+#endif
+#ifndef NXR_POM_STEPS
+#define NXR_POM_STEPS 16              // layers at a grazing view; half of it facing the surface (2..32)
+#endif
+#ifndef NXR_POM_REFINE
+#define NXR_POM_REFINE 2              // bisections between the last two layers, before the linear step
+#endif
+#ifndef NXR_POM_FLAT
+#define NXR_POM_FLAT 0.99             // smallest-mip alpha at or above this: no height map
+#endif
+#ifndef NXR_POM_MIN_COS
+#define NXR_POM_MIN_COS 0.18          // the view angle stops steepening here (about 80 degrees): relief keeps its
+#endif                                // depth at grazing angles instead of fading out, and the ray stays 5.5 x scale long at most
+#ifndef NXR_POM_SHADOW_STRENGTH
+#define NXR_POM_SHADOW_STRENGTH 0.35  // 0 = no self-shadow (and no samples spent on it)
+#endif
+#ifndef NXR_POM_SHADOW_STEPS
+#define NXR_POM_SHADOW_STEPS 4
+#endif
+#ifndef NXR_POM_SHADOW_SOFT
+#define NXR_POM_SHADOW_SOFT 0.25      // a blocker this far (in depth) above the light ray shadows fully
+#endif
+#ifndef NXR_POM_LIGHT_TS
+#define NXR_POM_LIGHT_TS float3(-0.42, -0.42, 0.80)
+#endif
 #ifndef NXR_ENV_NORMAL_STRENGTH
 #define NXR_ENV_NORMAL_STRENGTH 1.0   // 0 = keep the game's normal, 1 = the replacement
 #endif
@@ -56,4 +110,112 @@ static inline float nxr_env_gloss(float stock, texture2d<float> rough_map, float
     float v = 1.0 - rough;
 #endif
     return mix(stock, v, float(NXR_ENV_ROUGH_STRENGTH));
+}
+
+// The same two, at a coordinate moved by parallax: gx, gy are the derivatives of the unmoved coordinate, so the mip
+// level is the surface's own and does not jump where the offset does.
+static inline float2 nxr_env_normal(float2 stock_xy, texture2d<float> normal_map, float2 uv, float2 gx, float2 gy)
+{
+    if (normal_map.get_width() <= 1) return stock_xy;
+    float2 n = normal_map.sample(nxr_env_smp, uv, gradient2d(gx, gy)).xy;
+#ifdef NXR_ENV_NORMAL_FLIP_Y
+    n.y = 1.0 - n.y;
+#endif
+    return mix(stock_xy, n, float(NXR_ENV_NORMAL_STRENGTH));
+}
+
+static inline float nxr_env_gloss(float stock, texture2d<float> rough_map, float2 uv, float2 gx, float2 gy)
+{
+    if (rough_map.get_width() <= 1) return stock;
+    float rough = max(rough_map.sample(nxr_env_smp, uv, gradient2d(gx, gy)).x, float(NXR_ENV_ROUGH_MIN));
+#ifdef NXR_ENV_STOCK_IS_ROUGHNESS
+    float v = rough;
+#else
+    float v = 1.0 - rough;
+#endif
+    return mix(stock, v, float(NXR_ENV_ROUGH_STRENGTH));
+}
+
+static inline float nxr_pom_height(texture2d<float> normal_map, float2 uv, float2 dx, float2 dy)
+{
+    return normal_map.sample(nxr_env_smp, uv, gradient2d(dx, dy)).w;
+}
+
+// uv: the albedo sample's coordinate. frag: gl_FragCoord.
+// → xy: the parallax offset in pixels, z: self-shadow factor (1 = lit), w: 1 when parallax ran, 0 = keep the stock samples.
+static inline float4 nxr_env_pom(texture2d<float> normal_map, float2 uv, float4 frag)
+{
+    const float4 off = float4(0.0, 0.0, 1.0, 0.0);
+    float2 dx = dfdx(uv), dy = dfdy(uv);
+    float2 gw = float2(dfdx(frag.w), dfdy(frag.w));
+    if (float(NXR_POM_SCALE) <= 0.0 || normal_map.get_width() <= 1) return off;
+    float last = float(normal_map.get_num_mip_levels() - 1);
+    if (normal_map.sample(nxr_env_smp, uv, level(last)).w >= float(NXR_POM_FLAT)) return off;
+
+    // The view direction in texture space, from the squeeze of the uv footprint.
+    float2 asp = float2(1.0, float(normal_map.get_height()) / float(normal_map.get_width()));
+    float2 ax = dx * asp, ay = dy * asp;
+    float k = max(max(abs(ax.x), abs(ax.y)), max(abs(ay.x), abs(ay.y)));
+    float det = dx.x * dy.y - dy.x * dx.y;
+    if (!(k > 0.0) || !(abs(det) > 0.0)) return off;
+    ax /= k; ay /= k;
+    float m00 = ax.x * ax.x + ay.x * ay.x, m01 = ax.x * ax.y + ay.x * ay.y, m11 = ax.y * ax.y + ay.y * ay.y;
+    float mean = 0.5 * (m00 + m11);
+    float spread = sqrt(max(mean * mean - (m00 * m11 - m01 * m01), 0.0));
+    float l1 = mean + spread, l2 = max(mean - spread, 0.0);
+    float cos_t = clamp(sqrt(l2 / l1), float(NXR_POM_MIN_COS), 1.0);
+    float2 e = (m00 >= m11) ? float2(l1 - m11, m01) : float2(m01, l1 - m00);   // the large axis: where the surface tilts
+    float el = length(e);
+    e = el > 0.0 ? e / el : float2(1.0, 0.0);
+    float toward = dot(e, ax * gw.x + ay * gw.y);                               // > 0: the eye is on the +e side
+    float2 view_xy = e * (sqrt(1.0 - cos_t * cos_t) * (toward > 0.0 ? 1.0 : (toward < 0.0 ? -1.0 : 0.0)));
+
+    // Steep parallax: step the ray down through the layers until it is under the surface.
+    float2 span = -(view_xy / cos_t) * float(NXR_POM_SCALE) / asp;              // uv travelled over the full depth
+    float most = clamp(float(NXR_POM_STEPS), 2.0, 32.0);
+    float layer = 1.0 / ceil(mix(most, max(most * 0.5, 2.0), cos_t));
+    float t = 0.0, d = 1.0 - nxr_pom_height(normal_map, uv, dx, dy), t0 = 0.0, d0 = d;
+    for (int i = 0; i < 32 && t < d && t < 1.0; ++i)
+    {
+        t0 = t; d0 = d;
+        t = min(t + layer, 1.0);
+        d = 1.0 - nxr_pom_height(normal_map, uv + span * t, dx, dy);
+    }
+    // Refinement: bisect between the last layer above the surface and the first one under it, then
+    // take the point where a straight surface between the two would cross the ray.
+    for (int i = 0; i < int(NXR_POM_REFINE); ++i)
+    {
+        float tm = 0.5 * (t0 + t);
+        float dm = 1.0 - nxr_pom_height(normal_map, uv + span * tm, dx, dy);
+        if (tm >= dm) { t = tm; d = dm; } else { t0 = tm; d0 = dm; }
+    }
+    float above = max(d0 - t0, 0.0), under = max(t - d, 0.0);
+    float hit = (above + under) > 1e-6 ? mix(t0, t, above / (above + under)) : t;
+    float2 duv = span * hit;
+
+    // Soft self-shadow: from the hit point up towards the light; the higher the surface stands over the ray, the darker.
+    float shadow = 1.0;
+    if (float(NXR_POM_SHADOW_STRENGTH) > 0.0 && hit > 0.0)
+    {
+        float3 l = normalize(NXR_POM_LIGHT_TS);
+        float2 lspan = (l.xy / max(l.z, 0.2)) * float(NXR_POM_SCALE) / asp;
+        float occ = 0.0;
+        for (int i = 1; i <= int(NXR_POM_SHADOW_STEPS); ++i)
+        {
+            float f = float(i) / float(NXR_POM_SHADOW_STEPS);
+            float rd = hit * (1.0 - f);                                          // the light ray's depth there
+            float sd = 1.0 - nxr_pom_height(normal_map, uv + duv + lspan * (hit - rd), dx, dy);
+            occ = max(occ, (rd - sd) * (1.0 - 0.5 * f));                        // near blockers count more
+        }
+        shadow = 1.0 - float(NXR_POM_SHADOW_STRENGTH) * saturate(occ / float(NXR_POM_SHADOW_SOFT));
+    }
+    // uv offset → pixels (the inverse of [dx dy]), so another uv set of the same surface can follow.
+    float2 px = float2(dy.y * duv.x - dy.x * duv.y, dx.x * duv.y - dx.y * duv.x) / det;
+    return float4(px, shadow, 1.0);
+}
+
+// A texture coordinate moved by the parallax offset. gx, gy: dfdx / dfdy of that coordinate.
+static inline float2 nxr_pom_shift(float2 coord, float2 gx, float2 gy, float4 pom)
+{
+    return pom.w > 0.0 ? coord + gx * pom.x + gy * pom.y : coord;
 }
