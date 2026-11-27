@@ -149,6 +149,37 @@ each level aligned to lcm(block bytes, 4). One basic DFD block. Key/value data: 
 `NXRemix.normal=tangent,opengl+y` on normal maps. Writes are atomic (temp file + rename), so a
 running game never reads half a file.
 
+## Hero materials (`hero.py`, `lit_preview.py`)
+
+For the few surfaces that dominate a scene, `hero.py` builds candidate PBR sets beside the cache,
+one override folder per variant (`<out>/crafted/`, `<out>/cc0/`), same file contract and sizes as
+`build_pbr_cache.py`, plus `hero_manifest.json` (settings, seam ratios, CC0 source and licence).
+Merge chosen files into a copy of the cache to A/B them live. To ship crafted, give the texture's
+rule `hero: crafted` (plus any crafted keys) in texture_rules.yaml: `build_pbr_cache.py` then builds
+it through the same pipeline in a normal incremental build.
+
+```sh
+R=recipes/fire-emblem-three-houses
+$PY core/assets/hero.py fetch   $R/hero_materials.yaml $W/cc0          # CC0 maps, never into the repo
+$PY core/assets/hero.py build   $W/texdump_scene $R/hero_materials.yaml $W/pbr-hero --variant crafted --rules $R/texture_rules.yaml
+$PY core/assets/hero.py build   $W/texdump_scene $R/hero_materials.yaml $W/pbr-hero --variant cc0 --cc0-dir $W/cc0
+$PY core/assets/hero.py preview $W/texdump_scene $W/pbr-hero $W/report/hero --cache $W/pbr-cache
+```
+
+- `crafted`: the game's own texture. ESRGAN albedo locked to the source, colour speckle smoothed
+  (luminance kept), light AO bake, optional luminance-only micro grain. Height from Depth Anything at
+  518 and about 1036 px, each run four times on half-tile-shifted wrap-padded copies blended with
+  sin^2/cos^2 weights (now in `pbr_learned.learned_height`, shared by every learned texture: the
+  model's view-centred bowl used to become a ridge along the tile border, height alpha about 0.8 at
+  the border against 0.34 mean on the cobbles), plus luminance detail and a fine band, with relief
+  broader than 16 source texels removed. Wood can smear fine relief along the grain (`grain_dir`).
+  Roughness: tops smooth, crevices and grime rough, stretched to `[rough_lo, rough_hi]`.
+- `cc0`: a CC0 material (Poly Haven) tiled `cc0_repeat` times, histogram-matched to the game
+  albedo, each detail octave's strength matched to the game's upscale, the game's low frequencies
+  put back. The recipe names the source, author, URL and licence; no pixels.
+- `lit_preview.py`: sun at 35 degrees, GGX, height-field shadows and AO, 2x2 tiles slanted and top
+  down, a 1:1 crop where four tiles meet, and the maps. Same exposure for every column.
+
 ## Legal split
 
 Contact sheets, dumps and caches are game-derived and stay in the work folder; the tools refuse

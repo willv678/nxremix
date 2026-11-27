@@ -11,7 +11,8 @@ through transformers. Downloaded once into the Hugging Face cache, then used off
 
 Tiling: the model knows nothing about wrap-around, so it sees the texture padded with its own
 opposite edges, and its output is then made exactly periodic (Moisan's periodic plus smooth
-decomposition), so tiling textures still give tiling maps. The low frequencies of depth (a camera
+decomposition) by blending four half-tile-shifted passes (see learned_height), so tiling textures
+still give tiling maps with no ridge at the tile border. The low frequencies of depth (a camera
 tilt the model imagines over a flat photo) are removed the same way as in the Sobel path.
 """
 from __future__ import annotations
@@ -87,27 +88,61 @@ def remove_plane(d: np.ndarray) -> np.ndarray:
     return (d - (A @ coef).reshape(h, w)).astype(np.float32)
 
 
-def learned_height(rgb: np.ndarray, depth_fn: DepthFn, wrap: bool = True, detail_sigma_frac: float = 1 / 8,
-                   model_px: int = 518) -> np.ndarray:
-    """Zero-mean, unit-spread height from the depth model, at the image's size."""
-    h, w = rgb.shape[:2]
-    p = max(4, min(h, w) // 4) if wrap else 0
-    src = np.pad(rgb, ((p, p), (p, p), (0, 0)), mode='wrap') if p else rgb
+def remove_poly(d: np.ndarray, degree: int = 3) -> np.ndarray:
+    """Subtract the least-squares 2D polynomial of the given degree (fitted on a subsample)."""
+    h, w = d.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    x = (xx.ravel() / w - 0.5) * 2
+    y = (yy.ravel() / h - 0.5) * 2
+    A = np.stack([x ** i * y ** j for i in range(degree + 1) for j in range(degree + 1 - i)], 1)
+    step = max(1, (h * w) // 65536)
+    coef, *_ = np.linalg.lstsq(A[::step], d.ravel()[::step].astype(np.float64), rcond=None)
+    return (d - (A @ coef).reshape(h, w)).astype(np.float32)
+
+
+def _depth_at(src: np.ndarray, depth_fn: DepthFn, model_px: int) -> np.ndarray:
+    """The model's depth for src (any size), back at src's size."""
     ph, pw = src.shape[:2]
-    # Feed the model at about its training size: big textures down, small ones up.
     s = model_px / max(ph, pw)
     feed = rgb_resize(src, max(14, round(pw * s)), max(14, round(ph * s)))
     d = depth_fn(feed).astype(np.float32)
-    d = np.asarray(Image.fromarray(d).resize((pw, ph), Image.BICUBIC), np.float32)
-    if p:
-        d = d[p:p + h, p:p + w]
-    d = remove_plane(d)                    # the tilted ground plane a depth model sees in any photo
-    if p:
-        d = periodic_component(d)
+    return np.asarray(Image.fromarray(d).resize((pw, ph), Image.BICUBIC), np.float32)
+
+
+def _unit(x: np.ndarray) -> np.ndarray:
+    x = x - float(x.mean())
+    sd = float(x.std())
+    return (x / sd if sd > 1e-8 else x * 0).astype(np.float32)
+
+
+def learned_height(rgb: np.ndarray, depth_fn: DepthFn, wrap: bool = True, detail_sigma_frac: float = 1 / 8,
+                   model_px: int = 518) -> np.ndarray:
+    """Zero-mean, unit-spread height from the depth model, at the image's size.
+
+    A depth model shown a flat texture imagines a bowl or a tilt centred on its view. One pass,
+    made periodic, turns that bowl into a ridge along the tile border (measured on FE3H cobbles:
+    stored height about 0.82 at the border against 0.34 on average), a visible line at every tile
+    edge. With wrap, the model sees the wrap-padded texture four times, shifted by half a tile in
+    x, y and both; each pass loses a cubic and is weighted sin^2 / cos^2 per axis around its own
+    view centre. The weights sum to 1, so the blend is seamless and no pass is used near the edge
+    of what it saw."""
+    h, w = rgb.shape[:2]
+    if not wrap:
+        d = _unit(remove_poly(_depth_at(rgb, depth_fn, model_px)))
+    else:
+        p = max(4, min(h, w) // 4)
+        ax = np.sin(np.pi * (np.arange(w) + 0.5) / w) ** 2
+        ay = np.sin(np.pi * (np.arange(h) + 0.5) / h) ** 2
+        wgt = (ay[:, None] * ax[None, :]).astype(np.float32)
+        d = np.zeros((h, w), np.float32)
+        for sy in (0, h // 2):
+            for sx in (0, w // 2):
+                src = np.pad(np.roll(rgb, (sy, sx), (0, 1)), ((p, p), (p, p), (0, 0)), mode='wrap')
+                dp = _depth_at(src, depth_fn, model_px)[p:p + h, p:p + w]
+                d += np.roll(wgt * _unit(remove_poly(dp)), (-sy, -sx), (0, 1))
     sigma = max(2.0, detail_sigma_frac * min(h, w))
     d = d - pbr.gaussian_wrap(d, sigma)
-    sd = float(d.std())
-    return (d / sd if sd > 1e-6 else d * 0).astype(np.float32)
+    return _unit(d)
 
 
 def rgb_resize(rgb: np.ndarray, w: int, h: int) -> np.ndarray:
