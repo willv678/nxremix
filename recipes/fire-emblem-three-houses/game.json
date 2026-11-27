@@ -7,8 +7,8 @@
  "build": "~/games/FE3H-nxnative/010055D009F78000_build",
  "extract": "extract/v327680",
  "chain": "ac039319bdb1",
- "nxnative": "~/dev/nxnative/.claude/worktrees/nxremix-overnight",
- "host": "~/dev/nxnative/.claude/worktrees/nxremix-overnight/dm/host/gen/010055D009F78000/dmhost",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxremix-grass2",
+ "host": "~/dev/nxnative/.claude/worktrees/nxremix-grass2/dm/host/gen/010055D009F78000/dmhost",
  "binary": "main.patched.bin",
  "res_profile": "fe3h_120.py",
  "shadows": {
