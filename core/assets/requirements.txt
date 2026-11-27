@@ -1,0 +1,10 @@
+# Core: contact sheets, heuristic classification, Lanczos upscale, PBR synthesis, KTX2 packing.
+# Versions are the ones the tests passed with (Python 3.12, macOS arm64, 2026-11-26).
+numpy==2.5.5
+pillow==13.0.0
+pyyaml==6.0.4
+xxhash==4.1.0
+astc-encoder-py==0.1.12
+etcpak==0.9.15
+texture2ddecoder==1.0.6
+pytest==9.2.0
