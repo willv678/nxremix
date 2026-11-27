@@ -91,8 +91,10 @@ Parallax is the biggest single cost (about 10 ms at 4K).
   (a lawn mesh under the floor); a depth bias fixed it. Round 1 on the real courtyard lawn failed
   the visual gate (vertical smears, layer banding). Round 2 (root-coloured painted blades, no
   banding, distance fade) passes it live on open lawns: see `runs/w18_grass2_1/shots/walk_00.png`.
-  One artifact remains: a row of black blades at a paving step edge by the Academy doorway (the
-  buried lawn's black baked light; `runs/w20_lawn_on_1/shots/walk_00.png`). It is a toggle,
+  A row of black blades at a paving step edge (the buried lawn's black baked light,
+  `runs/w20_lawn_on_1/shots/walk_00.png`) led to round 3: no blades where the root's baked light is
+  black. Live, the paving that grew spikes before is clean (`runs/w21_lawn_on_1`); that exact step
+  edge was not re-framed. It is a toggle,
   not the default (about 4 ms at 4K; three scenes checked):
   `apply --game fire-emblem-three-houses --shaders phase3g`, then `run --game fire-emblem-three-houses --grass`.
 - **Bloom**: the module widens the game's own bloom, and these daylight scenes have none to widen.

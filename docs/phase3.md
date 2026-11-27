@@ -325,3 +325,9 @@ Offline (`grass_preview dark=6`: the ground nearer than 6 m has a baked light of
 blade pixels stand over the lit lawn without the test, none with it, and no other pixel changes.
 The real shader with a light map of 0.03 or 0: no blade pixel; with 0.8: the same 131,728 as before.
 
+
+Round 3 (`grass4`): a shell fragment whose root's baked light (G-buffer target 2 `y`) is under 0.06
+is discarded, so a lawn buried under a floor grows nothing. Live (`runs/w21_lawn_on_1`, grass on):
+the Officers Academy paving that grew spikes in rounds 1 and 2 is clean on arrival; the open lawn by
+the bench is clean. The walk ended by the hedge, not at the doorway step edge of `w20_lawn_on_1`, so
+that exact edge was not re-framed.
