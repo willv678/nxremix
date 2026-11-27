@@ -148,6 +148,19 @@ class Crafted(unittest.TestCase):
         across = float(np.abs(np.diff(h, axis=0)).mean())
         self.assertLess(along, 0.7 * across)
 
+    def test_flat_tops_removes_pits_on_tops_only(self):
+        rgb = self.albedo0[..., :3]
+        hgt = hero.crafted_height(rgb, 4.0)
+        flat = hero.flatten_tops(hgt, 4.0, 1.0)
+        body = pbr.gaussian_wrap(hgt, 10.0)
+        top = body > np.percentile(body, 70)
+        low = body < np.percentile(body, 15)
+        fine = lambda x: x - pbr.gaussian_wrap(x, 10.0)  # noqa: E731
+        self.assertLess(float(fine(flat)[top].std()), 0.5 * float(fine(hgt)[top].std()))
+        self.assertGreater(float(fine(flat)[low].std()), 0.5 * float(fine(hgt)[low].std()))
+        self.assertLess(hero.seam_ratio(flat), 1.8)
+        self.assertIs(hero.flatten_tops(hgt, 4.0, 0.0), hgt)
+
     def test_micro_grain_is_luminance_only(self):
         rgb = self.albedo0[..., :3]
         out, g = hero.micro_grain(rgb, 4.0, 1.0, 0)
