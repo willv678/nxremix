@@ -91,8 +91,10 @@ class Resolve(unittest.TestCase):
         src = resolve_pass().replace(fixtures.tex(1), fixtures.tex(1) + '\n' + fixtures.tex(3))      # a G-buffer texture beside the map and the depth
         t, r = pcss.apply(src, **ARGS)
         self.assertTrue(r['split']); self.assertIn('#define NXR_PCSS_QUAD_SPLIT 1\n', t)
+        self.assertIn('#define NXR_PCSS_BLOCKER_TAPS 12\n#define NXR_PCSS_PCF_TAPS 20\n#define NXR_PCSS_QUAD_SPLIT 1\n', t)
         t, r = pcss.apply(src, defines={'NXR_PCSS_QUAD_SPLIT': '0', 'NXR_PCSS_QUAD': '1'}, **ARGS)         # the recipe's word wins
         self.assertIn('#define NXR_PCSS_QUAD_SPLIT 0\n', t)
+        self.assertNotIn('#define NXR_PCSS_PCF_TAPS 20', t)
         t, r = pcss.apply(resolve_pass(), **ARGS)
         self.assertNotIn('split', r); self.assertNotIn('#define NXR_PCSS_QUAD_SPLIT', t.split('// env_pcss')[0])
 

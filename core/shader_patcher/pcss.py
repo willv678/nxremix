@@ -13,7 +13,7 @@ Two hooks, either or both in one shader, found by structure:
   are read from the uniform buffer at the offsets the shader's reflection gives. With the scene depth and the
   projection-to-world matrix the call also gets the view depth, for the distance LOD. A shader with other textures than
   the map and the depth is a lighting pass at the full render size: it gets NXR_PCSS_QUAD_SPLIT (unless the recipe
-  sets it), the resolve's tap count per 2x2 quad instead of per pixel.
+  sets it) with DIRECT_TAPS: one disk a 2x2 quad, a quarter of its taps a pixel.
 
 * filter: a shader that reads the resolved shadow buffer (the deferred lighting passes) gets
   `v = nxr_pcss_filter(buffer, uv, v);` after each top-level sample of it. When env_light's shadow power is in
@@ -27,6 +27,9 @@ import re
 
 from .msl import PatchError, SET
 
+# Tap counts a 2x2 quad for a full-size pass in split mode (3 search and 5 filter gathers a pixel): the most that stayed
+# under 1 ms at 4K in the preview (docs/pcss_handoff.md, section 4).
+DIRECT_TAPS = {'NXR_PCSS_BLOCKER_TAPS': '12', 'NXR_PCSS_PCF_TAPS': '20'}
 C3 = r'\(\*' + re.escape(SET) + r'\.{buf}\)\._m0\[{row}\]'
 
 
@@ -126,6 +129,8 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
             # disk a 2x2 quad, a quarter of its taps a pixel (what the half-size resolve costs, and its grain pooled).
             if any(ty.startswith(('texture', 'depth')) and m not in (shadow_map, depth) for m, (ty, _) in msl.members.items()):
                 defines.setdefault('NXR_PCSS_QUAD_SPLIT', '1'); report['split'] = True
+                if defines['NXR_PCSS_QUAD_SPLIT'] not in ('0', '0.0'):
+                    for k, v in DIRECT_TAPS.items(): defines.setdefault(k, v)
     if filter and shadow and shadow in msl.members and msl.members[shadow][0] == 'texture2d<float>':
         tex = msl.texture(shadow)[0]
         for s in msl.samples(shadow):
