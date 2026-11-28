@@ -173,6 +173,30 @@ env_pbr_grass in place of env_pbr_p5, with `DM_SHELL_GRASS=1` / `run --grass`); 
 Next: press the save-list keys with `DM_KEYS`-style held presses of a known length and read the cursor from two frames a
 second apart, or start from a seed whose last-used file is File 2.
 
+### Half-resolution GTAO in a host pass (`gtao_half`, nxnative `350ef43a`)
+
+A second proposed host hook, `DM_NXR_HALF_KERNEL=<file>` (branch `nxremix-gbuf`, commit `350ef43a`, on top of
+`5ec33c0e`; also adds `dispatchThreads` to the deferred-encoding recorder): the host compiles a compute kernel of ours
+at start (`nxr_half`, written by `core/shader_patcher/half_kernel.py` into the set folder by `nxremix.py apply`; `run`
+sets the switch), runs it once a frame on the scene depth into a half-size RGBA16Float texture, and binds that in
+fragment texture slot 5. `gtao_half` reads it with a depth-aware upsample (four texels, bilinear times depth match) and
+falls back to quad GTAO on the stand-in. Set `phase5h`.
+
+Live (Cathedral, Academy at 4K): it runs every frame, 1920x1080, no `[RED]` line, and the AO looks as before. But it is
+**slower**: 33.6 against 28.8 ms (Cathedral), 39.1 against 35.1 ms (Academy). The dispatch (full two-slice GTAO at half
+size) costs 3.4 ms, and it fires 0.8 ms into the frame, before the G-buffer pass: the trigger (the first pass that opens
+while a scene depth is held and does not attach it) meets a pass ahead of the G-buffer, so the AO is one frame old. The
+composite only lost about 1 ms (quad GTAO was cheaper than its 5 ms share suggested). Not used: the recipe stays on quad
+GTAO. To make it pay: trigger on the end of the scene-depth pass, and a cheaper kernel (one slice and a smaller radius
+at half size; it can afford more taps than the composite but not 3.4 ms of them).
+
+### Shell grass on Phase 5
+
+`phase5g` with `DM_SHELL_GRASS=1` on the Officers Academy (`runs/p5G_academy`): the host draws shells for six tagged lawn
+textures, and the frame goes from 35.6 to 49.2 ms at 4K (+13.6 ms; Phase 3 measured about 4 ms on its own scene). No
+reachable arrival camera looks at a lawn (the Academy's arrival shows paving; a camera turn did not register in the
+grass run), so it was not judged by eye. At this cost, with nothing to see from the tour cameras, it stays off.
+
 ### Offline suites
 
 core (99, with `test_post_light.py`), res_scaler 32, critic 42, CLI 30, assets 143: all pass.

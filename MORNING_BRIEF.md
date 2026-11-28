@@ -84,9 +84,18 @@ Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase
 - Run limit: boot to the save list takes about 150 s, so each run had a 360-600 s hard limit instead of 120-180 s. The
   run wrapper never kills another session's game: it refuses to start while any `dmhost` runs and kills only its own.
 
+## Also tried today, not adopted
+
+- **Half-resolution GTAO in a host pass** (nxnative `350ef43a`, `DM_NXR_HALF_KERNEL`, set `phase5h`): works live, but is
+  slower (Cathedral 33.6 against 28.8 ms): the 3.4 ms kernel fires before the G-buffer pass (one frame old) and the
+  composite only gave back about 1 ms. Fix: trigger at the end of the depth pass, cheaper kernel. Details in
+  `docs/phase5.md`.
+- **Shell grass** (`phase5g`, `DM_SHELL_GRASS=1`) on the Academy: +13.6 ms at 4K for lawns no arrival camera shows.
+  Off.
+
 ## Next
 
-1. A host-side half-resolution GTAO pass (the largest remaining composite cost).
+1. Make the half-size pass pay: fire it at the end of the depth pass, one slice at half size.
 2. Battlefield: save-list selection with presses of a known length, or a seed whose last file is File 2.
 3. Tame the SSR grain on the side marble (a thicker hit window or a 2x2 blur of the hit mask).
 

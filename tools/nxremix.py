@@ -312,6 +312,11 @@ class Game:
             done[key] = digest; built += 1
             write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
         write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
+        half = next((p for p in self.patches['patches'] if p['id'] in ids and 'half_slot' in p.get('params', {})), None)
+        if half:                                                                # the compute kernel the host runs for it (our code)
+            from core.shader_patcher.half_kernel import kernel_text
+            write_atomic(d / 'half_kernel.metal', kernel_text(half.get('defines')).encode())
+        else: (d / 'half_kernel.metal').unlink(missing_ok=True)
         vp = next((p['params']['viewport'] for p in self.patches_for_viewport()['patches'] if p['id'] in ids and 'viewport' in p.get('params', {})), None)
         if vp: write_atomic(d / 'viewport.json', (json.dumps(vp) + '\n').encode())
         elif (d / 'viewport.json').exists(): (d / 'viewport.json').unlink()
@@ -375,6 +380,10 @@ class Game:
             if not cache['exists']: problems.append(f'--experimental-grass: no texture cache in {cache["dir"]} (the host reads grass.tsv from DM_TEX_OVERRIDE_DIR)')
             env['DM_SHELL_GRASS'] = '1'
             notes.append(f'shell grass on: run copies {self.set_dir(shaders) / "grass.tsv"} to {Path(cache["dir"]) / "grass.tsv"}; needs a host with the shell depth bias and the register mask (nxnative nxremix-grass2)')
+        hk = self.set_dir(shaders) / 'half_kernel.metal' if self.sets.get(shaders) else None
+        if hk and hk.is_file():
+            env['DM_NXR_HALF_KERNEL'] = hk                                      # the set's half-size pass (gtao_half), slot 5
+            notes.append(f'half-size pass: {hk} (nxnative DM_NXR_HALF_KERNEL, needs the nxremix-gbuf host)')
         if window: env.update(DM_WINDOW='1', DM_FOCUS_KEEP='1')
         if detclock: env.update(DM_DETCLOCK='16666667', DM_DETCLOCK_PACE='1')
         if mute: env['DM_AUDIO'] = '0'

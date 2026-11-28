@@ -100,7 +100,7 @@ static inline float nxr_ign(float2 pixel)   // interleaved gradient noise, 0..1
 
 // Visibility 0..1 at uv. lane >= 0 (quad mode): only slice `lane` of four, with the quad's shared noise, and the
 // visibility is returned before NXR_GTAO_POWER (nxr_gtao_quad applies it after the quad's average).
-static inline float nxr_gtao(depth2d<float> depth, float2 uv, float lane = -1.0)
+static inline float nxr_gtao(depth2d<float> depth, float2 uv, float lane = -1.0)   // lane -2: all slices, before the power
 {
     if (depth.get_width() <= 1) return 1.0;
     float raw = nxr_raw_depth(depth, uv);
@@ -120,7 +120,7 @@ static inline float nxr_gtao(depth2d<float> depth, float2 uv, float lane = -1.0)
     float falloff_mul = -1.0 / max(radius - falloff_from, 1e-6);
     float falloff_add = radius / max(radius - falloff_from, 1e-6);
     float2 pixel = uv * size;
-    float noise_dir = lane >= 0.0 ? nxr_ign(floor(pixel * 0.5)) : nxr_ign(pixel);
+    float noise_dir = lane >= 0.0 ? nxr_ign(floor(pixel * 0.5)) : nxr_ign(pixel);   // lane -2: the half-size kernel
     float noise_step = nxr_ign(pixel + float2(17.0, 43.0));
     const float pi = 3.14159265;
     float visibility = 0.0;
@@ -160,7 +160,7 @@ static inline float nxr_gtao(depth2d<float> depth, float2 uv, float lane = -1.0)
         visibility += pn_len * (arc0 + arc1);
     }
     visibility = saturate(visibility / float(slices));
-    return lane >= 0.0 ? visibility : pow(visibility, float(NXR_GTAO_POWER));
+    return lane >= 0.0 || lane < -1.5 ? visibility : pow(visibility, float(NXR_GTAO_POWER));
 }
 
 // Quad mode: must be reached by all four pixels of the quad (top-level control flow of the fragment function).
@@ -182,11 +182,58 @@ static inline float nxr_gtao_quad(depth2d<float> depth, float2 uv)
     return pow(saturate(vis), float(NXR_GTAO_POWER));
 }
 
+// Half-resolution mode (nxnative DM_NXR_HALF_KERNEL, fragment texture slot 5): the host ran `nxr_half` (below, in the
+// kernel file core/shader_patcher/half_kernel.py writes) on the scene depth before the lighting pass, so `hres` holds
+// (visibility before NXR_GTAO_POWER, linear z) at half size. The composite takes the four nearest half-size texels,
+// weighted bilinearly and by how close their depth is to the pixel's own (no AO bleeding across edges).
+#ifndef NXR_GTAO_HALF_DEPTH
+#define NXR_GTAO_HALF_DEPTH 0.03    // a half-size texel counts fully within this fraction of the pixel's distance
+#endif
+static inline float nxr_gtao_from_half(texture2d<float> hres, depth2d<float> depth, float2 uv)
+{
+    float z = nxr_linear_z(nxr_raw_depth(depth, uv));
+    float2 hs = float2(hres.get_width(), hres.get_height());
+    float2 p = uv * hs - 0.5, f = fract(p);
+    int2 b = int2(floor(p));
+    float acc = 0.0, ws = 0.0;
+    for (int j = 0; j < 2; j++)
+        for (int i = 0; i < 2; i++)
+        {
+            int2 q = clamp(b + int2(i, j), int2(0), int2(hs) - 1);
+            float2 t = hres.read(uint2(q)).xy;
+            float w = (i ? f.x : 1.0 - f.x) * (j ? f.y : 1.0 - f.y) + 1e-4;
+            w *= max(1.0 - abs(t.y - z) / (NXR_GTAO_HALF_DEPTH * z), 0.0);
+            acc += t.x * w; ws += w;
+        }
+    float v = ws > 1e-3 ? acc / ws : nxr_gtao(depth, uv, 0.0);                 // no matching texel: one slice here
+    return pow(saturate(v), float(NXR_GTAO_POWER));
+}
+
+// The host's kernel: one half-size texel = full GTAO (all slices) at its centre, before the power, and its linear z.
+static inline void nxr_gtao_half_texel(depth2d<float> depth, texture2d<float, access::write> out, uint2 gid)
+{
+    if (gid.x >= out.get_width() || gid.y >= out.get_height()) return;
+    float2 uv = (float2(gid) * 2.0 + 1.0) / float2(depth.get_width(), depth.get_height());
+    float raw = nxr_raw_depth(depth, uv);
+    float v = nxr_gtao(depth, uv, -2.0);
+    out.write(float4(v, nxr_linear_z(raw), 0.0, 1.0), gid);
+}
+
 // Visibility for a pixel, computed once: `cached` below 0 means not computed yet.
 static inline float nxr_gtao_once(float cached, depth2d<float> depth, float2 uv)
 {
     if (cached >= 0.0) return cached;
     if (NXR_GTAO_STRENGTH <= 0.0) return 1.0;
+    if (NXR_GTAO_QUAD) return nxr_gtao_quad(depth, uv);
+    return nxr_gtao(depth, uv);
+}
+
+// The same with the host's half-size result in `hres` (slot 5): used when it is real, else as nxr_gtao_once.
+static inline float nxr_gtao_once_h(float cached, depth2d<float> depth, texture2d<float> hres, float2 uv)
+{
+    if (cached >= 0.0) return cached;
+    if (NXR_GTAO_STRENGTH <= 0.0) return 1.0;
+    if (hres.get_width() > 1u) return nxr_gtao_from_half(hres, depth, uv);    // the same for the whole frame: uniform
     if (NXR_GTAO_QUAD) return nxr_gtao_quad(depth, uv);
     return nxr_gtao(depth, uv);
 }

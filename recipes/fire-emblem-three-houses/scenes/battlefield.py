@@ -27,7 +27,7 @@ import nxr
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('run'); ap.add_argument('--refs', default=str(nxr.WORK / 'refs')); ap.add_argument('--thresh', type=float, default=12)
-    ap.add_argument('--row-ref', default='save_row_file2.png', help='crop of the save-list row to load (its text panel)'); ap.add_argument('--settle', type=int, default=240); ap.add_argument('--burst', default='')
+    ap.add_argument('--taps', type=int, default=0, help='Up taps to try when the list does not open on File 2 (unreliable)'); ap.add_argument('--row-ref', default='save_row_file2.png', help='crop of the save-list row to load (its text panel)'); ap.add_argument('--settle', type=int, default=240); ap.add_argument('--burst', default='')
     ap.add_argument('--arrive-thresh', type=float, default=25)
     a = ap.parse_args()
     d = nxr.run_dir(a.run); refs = Path(a.refs)
@@ -94,11 +94,13 @@ def main():
         score = min(float(np.abs(edges(im[t + dy:t + dy + 24, 200:560]) - ref).mean()) for dy in range(4, 14))
         print(f'save list step {step}: cursor slot {TOPS.index(t)}, row score {score:.3f}', flush=True)
         return score < 0.03
-    done = False
-    for step in range(60):
-        if on_row(step): done = True; break
-        press(('Up' if step < 30 else 'Down') + '~0.08', wait=2.0)               # a short tap: 0.2 s auto-repeats
-    if not done: sys.exit('could not select the save row')
+    # The list does not take injected presses reliably (a tap jumps rows, then nothing moves it), but it often opens
+    # with File 2 selected: load only then; otherwise stop here and let the caller start another run (--taps tries).
+    done = on_row(0)
+    for step in range(1, a.taps + 1):
+        if done: break
+        press('Up~0.08', wait=2.0); done = on_row(step)
+    if not done: sys.exit('the save list did not open on File 2')
     print(f'save row {a.row_ref} selected', flush=True)
     press('A~0.3', wait=3)
     wait_ref('battle_prep.png', 90, a.arrive_thresh); look('prep')

@@ -152,6 +152,17 @@
     "sun_post_p5",
     "sun_relay",
     "bloom_bright"
+   ],
+   "phase5h": [
+    "agx_hdr",
+    "gtao_half",
+    "char_npr_p5",
+    "env_pbr_p5",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_p5",
+    "sun_relay",
+    "bloom_bright"
    ]
   }
  },

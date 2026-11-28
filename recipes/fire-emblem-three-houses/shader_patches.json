@@ -640,6 +640,37 @@
    "needs_host": "nxnative hooks host started with DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2 / {hash}_rough.ktx2). On a host started with none of the hook switches slots 2 and 3 do not exist: do not load this patch there.",
    "status": "Phase 5 (docs/phase5.md)",
    "camera": "Parallax view ray: rebuilt per pixel from gl_FragCoord, gl_FragCoord.w (1 / view depth) and the camera. tan(fov_y / 2) = 0.36397 (40.0 degrees): the exploration camera's projection, P = mW2P * inverse(mWV) from the G-buffer draw's vertex and pixel uniform blocks in three DM_NVN_CBDUMP captures (P00 1.5455, P11 2.7475, clip w = view depth), and the same from the deferred lighting pass's mP2W. viewport is the G-buffer's size: tools/nxremix.py sets it to the binary's render size when it builds a set. Self-shadow light: litDir[0] of the deferred lighting pass in the same captures, negated (world direction towards the sun, 30 degrees up), carried to view space through each shader's own mWV (world to view, c3 rows 0 to 2 in most world G-buffer shaders; its inverse is the lighting pass's mV2W). The captures are one daylight Monastery camera; another time of day or a cutscene camera with another field of view makes these approximate, not wrong-way-round."
+  },
+  {
+   "id": "gtao_half",
+   "patcher": "scene_ao",
+   "what": "gtao from a half-size pass the host runs: nxnative DM_NXR_HALF_KERNEL runs core/shader_patcher/half_kernel.py's `nxr_half` (full two-slice GTAO per half-size texel, with its depth) once a frame before the lighting pass and binds the result in fragment texture slot 5; the composite upsamples it by depth (nxr_gtao_from_half). Falls back to quad GTAO when slot 5 holds the 1x1 stand-in.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene"
+   },
+   "params": {
+    "depth_slot": 1,
+    "half_slot": 5
+   },
+   "defines": {
+    "NXR_GTAO_RADIUS": "0.12",
+    "NXR_GTAO_STRENGTH": "1.0",
+    "NXR_GTAO_POWER": "1.6",
+    "NXR_GTAO_QUAD": "1",
+    "NXR_GTAO_STEPS": "3"
+   },
+   "needs_host": "nxnative nxremix-gbuf with DM_EXPOSE_SCENE_DEPTH=1 and DM_NXR_HALF_KERNEL=<the set's half_kernel.metal>: slot 5 exists only then. Do not load this patch on a host without it.",
+   "status": "Phase 5 (docs/phase5.md)"
   }
  ]
 }

@@ -78,7 +78,7 @@ def filmic_to_agx(msl, defines=None, **_):
 
 
 # ---- scene AO -------------------------------------------------------------------------------
-def scene_ao(msl, scene, depth_slot=1, defines=None, max_hooks=4, **_):
+def scene_ao(msl, scene, depth_slot=1, half_slot=None, defines=None, max_hooks=4, **_):
     """scene: the argument-buffer member of the HDR scene colour texture."""
     hooks = [(s, comps(s.type, s.swizzle, s.var, 'xyz')) for s in msl.samples(scene)]
     hooks = [(s, c) for s, c in hooks if c and msl.members[scene][0] == 'texture2d<float>']
@@ -89,8 +89,10 @@ def scene_ao(msl, scene, depth_slot=1, defines=None, max_hooks=4, **_):
     msl.add_module('gtao', module_text('gtao.metal', defines))
     msl.add_entry_param('depth2d<float> nxr_scene_depth', f'[[texture({depth_slot})]]')
     msl.insert_after(msl.body_first, ['    float nxr_vis = -1.0;'])   # one AO evaluation a pixel, shared by every scene sample
+    if half_slot is not None: msl.add_entry_param('texture2d<float> nxr_half', f'[[texture({half_slot})]]')
+    once = 'nxr_gtao_once(nxr_vis, nxr_scene_depth, ' if half_slot is None else 'nxr_gtao_once_h(nxr_vis, nxr_scene_depth, nxr_half, '
     for s, c in hooks:
-        msl.insert_after(s.line, [f'{s.ind}nxr_vis = nxr_gtao_once(nxr_vis, nxr_scene_depth, {s.coord});',
+        msl.insert_after(s.line, [f'{s.ind}nxr_vis = {once}{s.coord});',
                                   f'{s.ind}{c} = nxr_gtao_shade({c}, nxr_vis);'])
     return {'hooks': len(hooks)}
 
