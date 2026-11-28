@@ -1,0 +1,49 @@
+{
+ "note": "Artifacts the site is built from. {work} is the game's work folder (outside the repo), {repo} this checkout. Nothing here is game data: paths, hashes and labels only.",
+ "work": "~/games/FE3H-nxnative/010055D009F78000-work/nxremix",
+ "showcase": "{work}/report/morning_showcase",
+ "videos": ["{work}/report/site_video"],
+ "hero": "stable-stock",
+ "bench": [
+  {"file": "{repo}/MORNING_BRIEF.md", "label": "MORNING_BRIEF.md"},
+  {"file": "{repo}/docs/phase4.md", "label": "docs/phase4.md"},
+  {"file": "{repo}/docs/phase3.md", "label": "docs/phase3.md", "tier_phase": 3}
+ ],
+ "profiles": [
+  {"phase": 4, "scene": "Cathedral", "res": "4K", "log": "{work}/runs/p5_prof_cathedral/log.txt",
+   "note": "Shader set phase4.",
+   "without": [
+    {"name": "sun bloom at full size", "log": "{work}/runs/p5_x_nobloom_cathedral/log.txt"},
+    {"name": "GTAO at full size", "log": "{work}/runs/p5_x_nogtao_cathedral/log.txt"}
+   ]},
+  {"phase": 5, "scene": "Cathedral", "res": "4K", "log": "{work}/runs/p5v5_cathedral/log.txt",
+   "note": "Shader set p5d, one step before the final set (the final adds the steeper parallax taper)."},
+  {"phase": 5, "scene": "Marketplace", "res": "4K", "log": "{work}/runs/p5v5_marketplace/log.txt",
+   "note": "Shader set p5d, one step before the final set."},
+  {"phase": 5, "scene": "Stable", "res": "4K", "log": "{work}/runs/p5v5_stable/log.txt",
+   "note": "Shader set p5d, one step before the final set."},
+  {"phase": 5, "scene": "Officers Academy", "res": "4K", "log": "{work}/runs/p5e_academy/log.txt",
+   "note": "Shader set p5e, the final Phase 5 set."},
+  {"phase": 5, "scene": "Greenhouse", "res": "4K", "log": "{work}/runs/p5e_greenhouse/log.txt",
+   "note": "Shader set p5e, the final Phase 5 set."}
+ ],
+ "gate": {
+  "mask": "{repo}/recipes/fire-emblem-three-houses/ui_masks.json",
+  "mask_scene": "explore_hud",
+  "pairs": [
+   {"scene": "Stable", "stock": "{work}/runs/w17_base_stable/shots/stable_b*.png", "candidate": "{work}/runs/p5F_stable/shots/stable_b*.png"},
+   {"scene": "Marketplace", "stock": "{work}/runs/w24_stockshaders_fullenv_marketplace/shots/marketplace_b*.png", "candidate": "{work}/runs/p5F_marketplace/shots/marketplace_b*.png"},
+   {"scene": "Greenhouse", "stock": "{work}/runs/w24_stockshaders_fullenv_greenhouse/shots/greenhouse_b*.png", "candidate": "{work}/runs/p5F_greenhouse/shots/greenhouse_b*.png"},
+   {"scene": "Officers Academy", "stock": "{work}/runs/w27_base_academy/shots/academy_b*.png", "candidate": "{work}/runs/p5F_academy/shots/academy_b*.png"},
+   {"scene": "Cathedral", "stock": "{work}/runs/w27_base_cathedral/shots/cathedral_b*.png", "candidate": "{work}/runs/p5F_cathedral/shots/cathedral_b*.png"}
+  ]
+ },
+ "textures": [
+  {"hash": "429e52d5b770946b", "name": "Marketplace cobbles", "stock": "{work}/texdump_marketplace/{hash}.png", "cache": "{work}/pbr-cache-p5",
+   "note": "The Phase 4 hybrid set, kept in the Phase 5 cache because it measured sharper live than its replacement."},
+  {"hash": "29e236d0782216ff", "name": "Cathedral marble", "stock": "{work}/texdump_cathedral/{hash}.png", "cache": "{work}/pbr-cache-p5",
+   "note": "Its low roughness is what lets the reflection pass find the aisle."},
+  {"hash": "7abe3fb532b8965d", "name": "Greenhouse flagstones", "stock": "{work}/texdump_greenhouse/{hash}.png", "cache": "{work}/pbr-cache-p5",
+   "note": ""}
+ ]
+}
