@@ -144,6 +144,22 @@ while that worktree is on this Mac.
   two modules both default are four that `env_hextile` shares with `env_pbr_sample` on purpose, with the same
   values.
 
+**Cross-check without the checker.** `verify_sets` was written in this session, so its "0 problems" was checked two
+other ways on the patched files of `phase6` and `phase6g` (written to a scratch folder with `--out`):
+
+- The compiler is the first authority: a function, struct or sampler defined twice with one signature is a Metal
+  error, and macro redefinition was made one. All 264 shaders of each set compile.
+- A plain `grep` over the same files, with no use of the checker's code: on the `fragment` lines every hook index
+  carries one name (texture 1 `nxr_scene_depth`, 2 `nxr_normal`, 3 `nxr_rough`, 4 `nxr_scene_gbuf`, buffer 27
+  `nxr_grass_c` in `phase6g` only) and no entry point uses an index twice. It finds four names defined twice in
+  one shader: `nxr_env_normal`, `nxr_env_gloss`, `nxr_env_pom` (119 shaders) and `nxr_fol_sin` (76, `phase6g`).
+  Each pair sits inside one module and is a deliberate overload (with and without explicit gradients or a light;
+  `float` and `float2`). The first three are `env_pbr_sample.metal` as it is on `main`. No name is defined by two
+  different modules, and no `NXR_` macro has two values outside an `#ifndef` guard.
+- The checker was fed three faults on a real `phase6` composite and reported each: a second module defining
+  `nxr_gtao_shade` (the compiler rejects it too), a second default for `NXR_GTAO_RADIUS`, and `nxr_scene_gbuf`
+  moved onto texture 1 (declared twice, and off its contract index).
+
 **Phase 5 is byte-identical.** The patched MSL of `phase3g`, `phase4`, `phase5`, `phase5g` and `phase5h`, hashed
 over every shader, is the same from this branch as from `main`'s code at `b2077e3`.
 
