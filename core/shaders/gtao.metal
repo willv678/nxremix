@@ -43,6 +43,9 @@
 #ifndef NXR_GTAO_QUAD
 #define NXR_GTAO_QUAD 0             // 1: each pixel of a 2x2 quad marches one of four slice directions and the quad shares
 #endif                              // the results (quad_shuffle, depth-weighted): four directions for the cost of one
+#ifndef NXR_GTAO_HALF_SLICES
+#define NXR_GTAO_HALF_SLICES NXR_GTAO_SLICES   // slices a half-size texel takes in the host's kernel
+#endif
 #ifndef NXR_GTAO_QUAD_DEPTH
 #define NXR_GTAO_QUAD_DEPTH 0.03    // a quad neighbour counts fully within this fraction of the pixel's distance
 #endif
@@ -124,10 +127,10 @@ static inline float nxr_gtao(depth2d<float> depth, float2 uv, float lane = -1.0)
     float noise_step = nxr_ign(pixel + float2(17.0, 43.0));
     const float pi = 3.14159265;
     float visibility = 0.0;
-    const int slices = lane >= 0.0 ? 1 : NXR_GTAO_SLICES;
+    const int slices = lane >= 0.0 ? 1 : lane < -1.5 ? NXR_GTAO_HALF_SLICES : NXR_GTAO_SLICES;
     for (int s = 0; s < slices; s++)
     {
-        float phi = lane >= 0.0 ? (lane + noise_dir) * 0.25 * pi : (float(s) + noise_dir) / float(NXR_GTAO_SLICES) * pi;
+        float phi = lane >= 0.0 ? (lane + noise_dir) * 0.25 * pi : (float(s) + noise_dir) / float(slices) * pi;
         float2 omega = float2(cos(phi), sin(phi));
         float3 dir = float3(omega, 0.0);
         float3 ortho = dir - dot(dir, v) * v;
@@ -193,16 +196,16 @@ static inline float nxr_gtao_from_half(texture2d<float> hres, depth2d<float> dep
 {
     float z = nxr_linear_z(nxr_raw_depth(depth, uv));
     float2 hs = float2(hres.get_width(), hres.get_height());
-    float2 p = uv * hs - 0.5, f = fract(p);
-    int2 b = int2(floor(p));
+    float2 p = uv * hs - 0.5;
+    int2 b = int2(round(p));
     float acc = 0.0, ws = 0.0;
-    for (int j = 0; j < 2; j++)
-        for (int i = 0; i < 2; i++)
+    for (int j = -1; j <= 1; j++)                                              // 3x3 around the nearest texel: the kernel's
+        for (int i = -1; i <= 1; i++)                                          // noise averages out, edges keep by depth
         {
             int2 q = clamp(b + int2(i, j), int2(0), int2(hs) - 1);
             float2 t = hres.read(uint2(q)).xy;
-            float w = (i ? f.x : 1.0 - f.x) * (j ? f.y : 1.0 - f.y) + 1e-4;
-            w *= max(1.0 - abs(t.y - z) / (NXR_GTAO_HALF_DEPTH * z), 0.0);
+            float2 dd = float2(q) - p;
+            float w = exp(-0.8 * dot(dd, dd)) * max(1.0 - abs(t.y - z) / (NXR_GTAO_HALF_DEPTH * z), 0.0);
             acc += t.x * w; ws += w;
         }
     float v = ws > 1e-3 ? acc / ws : nxr_gtao(depth, uv, 0.0);                 // no matching texel: one slice here

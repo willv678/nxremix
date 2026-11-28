@@ -86,16 +86,16 @@ Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase
 
 ## Also tried today, not adopted
 
-- **Half-resolution GTAO in a host pass** (nxnative `350ef43a`, `DM_NXR_HALF_KERNEL`, set `phase5h`): works live, but is
-  slower (Cathedral 33.6 against 28.8 ms): the 3.4 ms kernel fires before the G-buffer pass (one frame old) and the
-  composite only gave back about 1 ms. Fix: trigger at the end of the depth pass, cheaper kernel. Details in
-  `docs/phase5.md`.
-- **Shell grass** (`phase5g`, `DM_SHELL_GRASS=1`) on the Academy: +13.6 ms at 4K for lawns no arrival camera shows.
-  Off.
+- **Half-resolution GTAO in a host pass** (nxnative `350ef43a` + `a675ffeb`, `DM_NXR_HALF_KERNEL`, set `phase5h`): the
+  host now runs our kernel right after the G-buffer pass (0.9-2 ms) and the composite reads it from slot 5. One slice:
+  26.7 ms in the Cathedral (from 28.8) but a cross-hatch on the floor; two slices and a 3x3 filter: clean except faint
+  streaks, and 28.8 ms. No faster than the quad-shared GTAO at equal quality, so not adopted.
+- **Shell grass** (`phase5g`, `run --grass`): works on Phase 5 (blades on the Academy lawn, no artifacts, UI gate 0) but
+  costs +13.6 ms at 4K. Opt-in.
 
 ## Next
 
-1. Make the half-size pass pay: fire it at the end of the depth pass, one slice at half size.
+1. Make the half-size pass pay: temporal accumulation (keep last frame's AO, reproject by depth) on top of the fixed trigger.
 2. Battlefield: save-list selection with presses of a known length, or a seed whose last file is File 2.
 3. Tame the SSR grain on the side marble (a thicker hit window or a 2x2 blur of the hit mask).
 

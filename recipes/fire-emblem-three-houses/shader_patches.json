@@ -667,7 +667,8 @@
     "NXR_GTAO_STRENGTH": "1.0",
     "NXR_GTAO_POWER": "1.6",
     "NXR_GTAO_QUAD": "1",
-    "NXR_GTAO_STEPS": "3"
+    "NXR_GTAO_STEPS": "3",
+    "NXR_GTAO_HALF_SLICES": "2"
    },
    "needs_host": "nxnative nxremix-gbuf with DM_EXPOSE_SCENE_DEPTH=1 and DM_NXR_HALF_KERNEL=<the set's half_kernel.metal>: slot 5 exists only then. Do not load this patch on a host without it.",
    "status": "Phase 5 (docs/phase5.md)"
