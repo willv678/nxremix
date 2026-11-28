@@ -300,3 +300,15 @@ static inline float3 nxr_ssgi_bounce(float3 hdr, float2 uv, float exposure, text
     if (NXR_SSGI_DEBUG == 1) return b;
     return hdr + b;
 }
+
+// The same with the gather done by the host at half size (nxnative DM_HALF_RES_SSGI, fragment texture slot 7, read with
+// core/shaders/half_gi_read.metal): `gathered` is that read times the composite's exposure, so it is in the units
+// nxr_ssgi_gather returns (the host reads the lit scene as it is and does not know the adapted exposure). The receiver's
+// side is nxr_ssgi_apply, unchanged: the same gates, albedo and cap, so NXR_SSGI_STRENGTH <= 1 keeps its energy bound.
+static inline float3 nxr_ssgi_bounce_from(float3 hdr, float3 gathered, float2 uv, depth2d<float> depth, float sky)
+{
+    if (NXR_SSGI_STRENGTH <= 0.0 || depth.get_width() <= 1u) return hdr;
+    float3 b = nxr_ssgi_apply(hdr, gathered, nxr_gi_z(depth.sample(nxr_gi_pt, uv, level(0))), sky);
+    if (NXR_SSGI_DEBUG == 1) return b;
+    return hdr + b;
+}

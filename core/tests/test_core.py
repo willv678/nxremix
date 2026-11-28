@@ -795,7 +795,7 @@ class Fe3hOffline(unittest.TestCase):
                                                     # Phase 6's patches (variants of the same hooks; core/tests/test_phase6_sets.py has them)
                                                     'sun_post_ag', 'adaptive_grade', 'grade_key', 'ssgi_bounce', 'env_sky_clouds', 'env_sky_clouds_lite', 'env_sky_clouds_quad',
                                                     'env_sky_clouds_march', 'char_npr_p6', 'backlit_wrap_p6', 'env_pbr_hex', 'env_pbr_foliage', 'env_pbr_foliage_p6', 'gtao_p6h',
-                                                    'char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen', 'water_surface_p6', 'water_light_p6', 'pcss')])   # alternatives, never with the patch they replace (Phase 5's: test_post_light.py)
+                                                    'char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen', 'water_surface_p6', 'water_light_p6', 'pcss', 'ssgi_bounce_half')])   # alternatives, never with the patch they replace (Phase 5's: test_post_light.py)
 
     def test_shell_grass_goes_to_the_shaders_whose_colour_is_one_albedo(self):
         """env_pbr_grass patches what env_pbr does; the hook goes to the G-buffer shaders whose colour target is sStage0 alone, at

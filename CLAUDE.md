@@ -28,8 +28,8 @@ key rim; recipe host is nxnative `nxremix-gbuf` (`DM_EXPOSE_SCENE_GBUF`, propose
 (v5 Nano sets, two Marketplace sets from p4); sets `phase5` (4K, 28-38 fps), `phase5_1800p` (41-48 fps, MetalFX to 4K) and `phase5_1440p` (60 fps). Battlefield
 route (`scenes/battlefield.py`) stops at the save list. Per-pass GPU time: `DM_NVN_GPUPROF=every:300`.
 Phase 6 staged offline, not run live (`docs/phase6_staging_ready.md`): sets `phase6`, `phase6_1800p`, `phase6_1440p` (sky clouds,
-backlit character rim, hex-tiling, scene-adaptive grade), `phase6g` (Foliage V2), `phase6_fast` / `phase6g_fast` (half-size AO with the camera
-block and history on nxnative `nxremix-p6-host`; `phase6h` is AO only), optional `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_pcss`. Phase 5's sets are unchanged. Check a whole set offline with
+backlit character rim, hex-tiling, scene-adaptive grade), `phase6g` (Foliage V2), `phase6_fast` / `phase6g_fast` (half-size AO, camera block, history and
+half-size bounce on nxnative `nxremix-p6-host`; `phase6h` is AO only), `phase6_nopcss` (the same without the PCSS shadows), optional `phase6_gi`, `phase6_ng`, `phase6_water`. Phase 5's sets are unchanged. Check a whole set offline with
 `python3 -m core.shader_patcher.verify_sets`.
 
 ## Tools

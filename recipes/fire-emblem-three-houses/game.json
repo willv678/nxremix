@@ -171,6 +171,7 @@
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
@@ -185,6 +186,7 @@
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
@@ -199,6 +201,7 @@
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
@@ -213,6 +216,7 @@
     "env_pbr_foliage_p6",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
@@ -227,6 +231,7 @@
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
@@ -241,6 +246,7 @@
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
@@ -256,6 +262,7 @@
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
@@ -274,6 +281,7 @@
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
@@ -290,12 +298,14 @@
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
     "adaptive_grade",
     "grade_key",
-    "env_sky_clouds_quad"
+    "env_sky_clouds_quad",
+    "ssgi_bounce_half"
    ],
    "phase6g_fast": [
     "agx_hdr",
@@ -304,14 +314,16 @@
     "env_pbr_foliage_p6",
     "bloom_warm",
     "env_light_p5",
+    "pcss",
     "sun_post_ag",
     "sun_relay",
     "bloom_bright",
     "adaptive_grade",
     "grade_key",
-    "env_sky_clouds_quad"
+    "env_sky_clouds_quad",
+    "ssgi_bounce_half"
    ],
-   "phase6_pcss": [
+   "phase6_nopcss": [
     "agx_hdr",
     "gtao_p5",
     "char_npr_p6",
@@ -323,8 +335,7 @@
     "bloom_bright",
     "adaptive_grade",
     "grade_key",
-    "env_sky_clouds_quad",
-    "pcss"
+    "env_sky_clouds_quad"
    ]
   },
   "set_host": {
@@ -344,19 +355,23 @@
    "phase6_fast": {
     "DM_HALF_RES_AO": "1",
     "DM_HALF_RES_AO_FS": "1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599",
-    "DM_HALF_RES_AO_TUNE": "radius=0.12,power=1.6",
+    "DM_HALF_RES_AO_TUNE": "radius=0.12,power=1.6,fov=0.36397",
     "DM_CAMERA_BLOCK": "1",
     "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
-    "DM_HALF_RES_TEMPORAL": "1"
+    "DM_HALF_RES_TEMPORAL": "1",
+    "DM_HALF_RES_SSGI": "1",
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667"
    },
    "phase6g_fast": {
     "DM_HALF_RES_AO": "1",
     "DM_HALF_RES_AO_FS": "1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599",
-    "DM_HALF_RES_AO_TUNE": "radius=0.12,power=1.6",
+    "DM_HALF_RES_AO_TUNE": "radius=0.12,power=1.6,fov=0.36397",
     "DM_CAMERA_BLOCK": "1",
     "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
     "DM_HALF_RES_TEMPORAL": "1",
-    "DM_SHELL_GRASS_LAYERS": "10"
+    "DM_SHELL_GRASS_LAYERS": "10",
+    "DM_HALF_RES_SSGI": "1",
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667"
    }
   }
  },

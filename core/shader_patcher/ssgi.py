@@ -24,7 +24,11 @@ SUN = re.compile(r'^    float3 nxr_sun_hdr = nxr_sun_post\((.*)\);$')
 HDR = re.compile(r'^float3\((_\d+), (_\d+), (_\d+)\)$')
 
 
-def ssgi_bounce(msl, camera_buffer=None, defines=None, **_):
+def ssgi_bounce(msl, camera_buffer=None, half_gi_slot=None, defines=None, **_):
+    """half_gi_slot: the fragment texture slot of the host's half-size bounce (nxnative DM_HALF_RES_SSGI on the
+    nxremix-p6-host branch, slot 7). The gather then is one bilinear read of it (core/shaders/half_gi_read.metal) in
+    place of the rays, and the receiver's side (nxr_ssgi_apply) is as before. While the slot holds the host's 1x1
+    stand-in there is no bounce: the composite does not fall back to its own rays, which cost a tier (docs/fx_lab_handoff.md)."""
     from .patchers import module_text
     body = msl.body()
     sky = next((i for i, l in body if SKY.match(l)), None)
@@ -38,6 +42,19 @@ def ssgi_bounce(msl, camera_buffer=None, defines=None, **_):
     coord, exposure, scene = args[1], args[2], args[3]
     has_gbuf = any(p.split()[-1] == 'nxr_scene_gbuf' for p in msl.body_params)
     d = dict(defines or {})
+    if half_gi_slot is not None:
+        if camera_buffer is not None: raise PatchError('half_gi_slot and camera_buffer: the host gathers with its own camera, the composite needs none')
+        msl.add_module('ssgi_bounce', module_text(MODULE, d))
+        msl.add_module('half_gi_read', module_text('half_gi_read.metal'))
+        msl.add_entry_param('texture2d<float> nxr_half_gi', f'[[texture({int(half_gi_slot)})]]')
+        if not msl.has_fragcoord:
+            msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
+        msl.insert_after(sky, [
+            f'    float3 nxr_gi_hdr = float3({r}, {g}, {b});',
+            f'    if (nxr_half_gi_has(nxr_half_gi)) nxr_gi_hdr = nxr_ssgi_bounce_from(nxr_gi_hdr, nxr_half_gi_read(nxr_half_gi, gl_FragCoord.xy) * {exposure}, '
+            f'{coord}, nxr_scene_depth, nxr_pl_sky);',
+            f'    {r} = nxr_gi_hdr.x;', f'    {g} = nxr_gi_hdr.y;', f'    {b} = nxr_gi_hdr.z;'])
+        return {'bounce': True, 'gbuf': has_gbuf, 'view': False, 'half_gi': True}
     if not has_gbuf: d['NXR_SSGI_GBUF'] = '0'                                     # the scene texture stands in: never read as normals
     view, has_view = 'float3x3(1.0)', '0.0'
     if camera_buffer is not None:

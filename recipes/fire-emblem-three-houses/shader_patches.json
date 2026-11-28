@@ -1267,15 +1267,13 @@
   {
    "id": "pcss",
    "patcher": "pcss",
-   "what": "Contact-hardening sun shadows (core/shaders/env_pcss.metal): PCSS in the screen-space shadow resolve and a penumbra-aware filter on the shadow buffer read. Selected by key: the eight shaders the patcher takes (the shadow resolve, the world lighting permutations that sample the map or the shadow buffer, and the character lighting that reads the buffer). The three character permutations with their own 64-sample filter and no cascade rectangle are left out; the patcher refuses them (docs/pcss_handoff.md, section 3).",
+   "what": "Contact-hardening sun shadows (core/shaders/env_pcss.metal): PCSS in the screen-space shadow resolve and a penumbra-aware filter on the shadow buffer read. Selected by key: the six shaders the patcher takes with full_size off (the shadow resolve and the lighting permutations that read the shadow buffer). The five that sample the map at the full render size stay stock; the patcher leaves them alone unless a second entry names them with params.full_size true (docs/pcss_handoff.md, section 5).",
    "select": {
     "keys": [
      "094a2d11253f126c",
      "1ee0c80f1898d47c",
      "29e98c0cf34da3f1",
-     "43013c895452930d",
      "7b35ad356a867f43",
-     "eb1eed7f602631ad",
      "ed28c12e694a22ff",
      "f54830a75e07e14a"
     ],
@@ -1300,7 +1298,33 @@
     "depth": "sDepth"
    },
    "defines": {},
-   "status": "offline (docs/pcss_handoff.md): compiles in every permutation, not seen live; only in the optional set phase6_pcss. Assumes the 4096 shadow map"
+   "status": "offline (docs/pcss_handoff.md): compiles in every permutation, not seen live. Assumes the 4096 shadow map. Goes after env_light_p5",
+   "params": {
+    "full_size": false
+   }
+  },
+  {
+   "id": "ssgi_bounce_half",
+   "patcher": "ssgi_bounce",
+   "what": "ssgi_bounce with the gather done by the host at half size (nxnative DM_HALF_RES_SSGI, fragment texture slot 7, RGBA16Float: RGB the gathered radiance, A the frames accumulated), read with one bilinear tap through core/shaders/half_gi_read.metal and multiplied by the composite's exposure; the receiver's side (nxr_ssgi_apply: gates, albedo, cap) is ssgi_bounce's. No bounce while slot 7 holds the 1x1 stand-in. Use instead of ssgi_bounce. Follows sun_post_p5 or sun_post_ag (post_light) in a set.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "params": {
+    "half_gi_slot": 7
+   },
+   "defines": {
+    "NXR_SSGI_STRENGTH": "1.0"
+   },
+   "needs_host": "nxnative branch worktree-nxremix-p6-host at 48b3fabc or later (dmhost-ac039319bdb1) started with DM_EXPOSE_SCENE_DEPTH=1, DM_HALF_RES_AO=1, DM_CAMERA_BLOCK=1 and DM_HALF_RES_SSGI=1: the fragment texture table has slot 7 only then. Do not load this patch on any other host.",
+   "status": "compiles offline on the three composites; the host's pick of the lit scene has never run on a real frame (nxnative docs/phase6_host_handoff.md, section 4); not run in the game"
   }
  ]
 }

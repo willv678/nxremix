@@ -1,4 +1,4 @@
-# Phase 6 staging: ready to merge (2026-11-28, offline integration track, round 2)
+# Phase 6 staging: ready to merge (2026-11-28, offline integration track, final pickup)
 
 Branch `worktree-p6-staging` in `~/dev/nx-remix-p6-staging`, branched from `main` at `b2077e3`. `main` is an
 ancestor, so the merge is a fast-forward. Nothing was pushed.
@@ -25,10 +25,13 @@ Eleven branches, each a `--no-ff` merge with no conflict (no file is touched by 
 | `worktree-foliage-v2` | `2b5dd84` | `foliage_v2`, patcher `env_pbr_foliage` |
 | `worktree-char-nextgen` | `4514bea` | `char_nextgen`, `char_tag` (committed at 23:45, after the first eight were in) |
 | `worktree-water` | `e103cc4` | `env_water_p6`, `water_surface`, `water_light` (first merged at `5e2d45e`; its two later commits merged in round 2) |
-| `worktree-pcss-shadows` | `c544aa6` | `env_pcss`, patcher `pcss` (round 2) |
+| `worktree-pcss-shadows` | `aaa4616` | `env_pcss`, patcher `pcss` (first merged at `c544aa6` in round 2; four later commits in the final pickup) |
 
 Round 2 found `worktree-char-nextgen` still at `4514bea` (already in), `worktree-water` two commits ahead with a
-clean worktree, and `worktree-pcss-shadows` with one clean commit. All three worktrees were clean when merged.
+clean worktree, and `worktree-pcss-shadows` with one clean commit. The final pickup merged `worktree-pcss-shadows`
+again at `aaa4616`. That branch had registered `pcss` in `patchers.py` itself, on the two lines after the
+`sun_post` registration where this branch has its Phase 6 block, so the merge conflicted there. Resolved by keeping
+both: the Phase 6 registrations, then `pcss` once. All 22 patchers are registered (a test lists them).
 
 ## 2. What was wired
 
@@ -47,37 +50,45 @@ Each handoff held back a few edits. They are all made.
   `env_pbr_hex` underneath. Without it the patcher is what the handoff describes.
 - `gtao_p6h`: `gtao_p5` reading the host's half-size occlusion (section 5).
 
-`pcss` is the handoff's entry with one change: it is selected by key, the eight shaders the patcher takes. The
-handoff's selection also matched three character permutations that the patcher refuses by design, and `apply`
-stops on a refused shader, so a set with that entry could not have been built.
+`pcss` is the handoff's entry (section 5 of `docs/pcss_handoff.md`) with `"params": {"full_size": false}` written
+out and one change: it is selected by key, the six shaders the patcher takes with `full_size` off (the shadow
+resolve and the lighting permutations that read the shadow buffer). The handoff's selection also reaches the five
+shaders that sample the map at the full render size; the patcher leaves those stock and reports them as skipped,
+and `apply` stops on a skipped shader, so a set with the unnarrowed entry could not be built. The five stay stock
+either way. To try them, the handoff's second entry (their keys, `full_size` true) is the way.
 
-`apply` runs a set's patches in the file's order, not the set's. `sun_post_ag` sits directly after `sun_post_p5`
-so the composite keeps Phase 5's order; the character and water entries sit behind the patches they chain after.
+`ssgi_bounce_half` is `ssgi_bounce` with the gather read from the host's slot 7 (section 5).
 
 **Shader sets** (`game.json`). Every Phase 3, 4 and 5 set is unchanged.
 
 | set | what | for |
 |---|---|---|
-| `phase6` | `agx_hdr`, `gtao_p5`, `char_npr_p6`, `env_pbr_hex`, `bloom_warm`, `env_light_p5`, `sun_post_ag`, `sun_relay`, `bloom_bright`, `adaptive_grade`, `grade_key`, `env_sky_clouds_quad` | 4K |
+| `phase6` | `agx_hdr`, `gtao_p5`, `char_npr_p6`, `env_pbr_hex`, `bloom_warm`, `env_light_p5`, `pcss`, `sun_post_ag`, `sun_relay`, `bloom_bright`, `adaptive_grade`, `grade_key`, `env_sky_clouds_quad` | 4K |
 | `phase6_1800p` | the same list | 1800p (its own built folder, as the Phase 5 tiers) |
 | `phase6_1440p` | the same with `env_sky_clouds` (per pixel, with cirrus) for `env_sky_clouds_quad` | 1440p |
 | `phase6g` | `phase6` with `env_pbr_foliage_p6` for `env_pbr_hex` | grass; run with `--experimental-grass` |
-| `phase6_fast` | `phase6` with `gtao_p6h` for `gtao_p5`, on the pinned host with the camera block and the half-size history | section 5 |
-| `phase6g_fast` | `phase6g` with `gtao_p6h` for `gtao_p5`, the same host and switches | section 5; run with `--experimental-grass` |
-| `phase6h` | the same shaders as `phase6_fast`, half-size AO only (no camera block, no history) | the step before `phase6_fast` if it misbehaves |
-| `phase6_gi` | `phase6` + `ssgi_bounce` | optional; estimated 4 to 6 ms at 4K |
+| `phase6_fast` | `phase6` with `gtao_p6h` for `gtao_p5`, plus `ssgi_bounce_half`; on the pinned host with half-size AO, the camera block, the history and the half-size bounce | section 5 |
+| `phase6g_fast` | `phase6g` with the same two changes, the same host and switches | section 5; run with `--experimental-grass` |
+| `phase6h` | `phase6` with `gtao_p6h` for `gtao_p5`; half-size AO only (no camera block, no history, no bounce) | the step before `phase6_fast` |
+| `phase6_nopcss` | `phase6` without `pcss` | the A/B for the shadows, which nobody has seen live |
+| `phase6_gi` | `phase6` + `ssgi_bounce` (the composite's own rays) | optional; estimated 4 to 6 ms at 4K |
 | `phase6_ng` | `phase6` + the three `char_ng_tag_*` + `char_nextgen` | optional; see section 7 |
 | `phase6_water` | `phase6` + `water_surface_p6` + `water_light_p6` | optional; see section 7 |
-| `phase6_pcss` | `phase6` + `pcss` | optional; assumes the 4096 shadow map; see section 7 |
+
+`pcss` sits right after `env_light_p5` in every `phase6*` set but `phase6_nopcss`, and in no Phase 3, 4 or 5 set.
+The brief named `phase6`, `phase6g`, `phase6_fast` and `phase6g_fast`. The other `phase6*` sets are defined as
+`phase6` at another tier or `phase6` plus one thing, so they follow it: a `phase6_1800p` without the shadows would
+no longer be `phase6` at 1800p, and the live state is 1800p. Round 2's `phase6_pcss` is gone; `phase6_nopcss`
+replaces it as the comparison.
 
 Three new keys in `game.json` carry what a set needs beyond its patches, so no flag has to be remembered:
 
-- `shaders.set_env`: `phase6h`, `phase6_fast` and `phase6g_fast` add `DM_HALF_RES_AO=1`, `DM_HALF_RES_AO_FS` (the
-  three composite keys) and `DM_HALF_RES_AO_TUNE=radius=0.12,power=1.6` (the recipe's GTAO radius and power; the
-  host's own slices, steps and field of view). The two fast sets also add `DM_CAMERA_BLOCK=1`,
-  `DM_CAMERA_BLOCK_TABLE={recipe}/camera_uniforms.tsv` and `DM_HALF_RES_TEMPORAL=1`. `{recipe}` becomes this
-  recipe's folder when the run is planned, and a table that is not there is a problem `run` reports. `phase6g` and
-  `phase6g_fast` add `DM_SHELL_GRASS_LAYERS=10`.
+- `shaders.set_env`: `phase6h`, `phase6_fast` and `phase6g_fast` add `DM_HALF_RES_AO=1` and `DM_HALF_RES_AO_FS`
+  (the three composite keys). `phase6h` adds `DM_HALF_RES_AO_TUNE=radius=0.12,power=1.6` (the recipe's GTAO radius
+  and power). The two fast sets add `DM_HALF_RES_AO_TUNE=radius=0.12,power=1.6,fov=0.36397`, `DM_CAMERA_BLOCK=1`,
+  `DM_CAMERA_BLOCK_TABLE={recipe}/camera_uniforms.tsv`, `DM_HALF_RES_TEMPORAL=1`, `DM_HALF_RES_SSGI=1` and
+  `DM_HALF_RES_SSGI_TUNE=zoff=0.0001667`. `{recipe}` becomes this recipe's folder when the run is planned, and a
+  table that is not there is a problem `run` reports. `phase6g` and `phase6g_fast` add `DM_SHELL_GRASS_LAYERS=10`.
 - `shaders.set_host`: `phase6h`, `phase6_fast` and `phase6g_fast` start on
   `~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1` unless
   `--host` is given. Every other set uses the recipe's `host` (`nxremix-gbuf`) as before.
@@ -118,33 +129,36 @@ for one) cannot turn skin or hair into a mirror. `core/tests/test_ssr_char_guard
 - with the recipe's gloss range (0.55 to 0.8, above the guard) the output is the same with and without the guard
   for thirteen gloss values across the range: no world pixel loses a reflection.
 
-**Slot contract**: `core/shaders/slots.json` now lists texture slots 4, 5 and 6 and fragment buffers 26 and 27. `core/shaders/half_ao_read.metal` is
+**Slot contract**: `core/shaders/slots.json` now lists texture slots 4 to 7 and fragment buffers 26 and 27.
+`core/shaders/half_gi_read.metal` is nxnative's `dm/gfx/nvn/nvn_remix_gi.metal` (commit `48b3fabc`), copied as
+`half_ao_read.metal` was; a test compares each with the host's file. `core/shaders/half_ao_read.metal` is
 nxnative's `dm/gfx/nvn/nvn_remix_ao.metal` (commit `57544e57`) copied as its handoff asks; a test compares the two
 while that worktree is on this Mac.
 
 ## 3. Compile and collision check
 
 `python3 -m core.shader_patcher.verify_sets` (new) patches every shader of a set from the build's library as
-`apply` would, at the 4K viewport, and checks each result. Run on all eleven sets, three compiler processes, 87 s:
+`apply` would, at the 4K viewport, and checks each result. Run on all eleven sets at the final commit, three
+compiler processes, 100 s:
 
 | set | patches | shaders patched | distinct texts compiled | problems |
 |---|---|---|---|---|
-| `phase6` | 12 | 264 | 242 | 0 |
-| `phase6g` | 12 | 264 | 242 | 0 |
-| `phase6_fast` | 12 | 264 | 242 | 0 |
-| `phase6g_fast` | 12 | 264 | 242 | 0 |
-| `phase6_1800p` | 12 | 264 | 242 | 0 |
-| `phase6_1440p` | 12 | 264 | 242 | 0 |
-| `phase6h` | 12 | 264 | 242 | 0 |
-| `phase6_gi` | 13 | 264 | 242 | 0 |
-| `phase6_ng` | 16 | 330 | 288 | 0 |
-| `phase6_water` | 14 | 265 | 243 | 0 |
-| `phase6_pcss` | 13 | 265 | 243 | 0 |
+| `phase6` | 13 | 265 | 243 | 0 |
+| `phase6g` | 13 | 265 | 243 | 0 |
+| `phase6_fast` | 14 | 265 | 243 | 0 |
+| `phase6g_fast` | 14 | 265 | 243 | 0 |
+| `phase6_1800p` | 13 | 265 | 243 | 0 |
+| `phase6_1440p` | 13 | 265 | 243 | 0 |
+| `phase6h` | 13 | 265 | 243 | 0 |
+| `phase6_nopcss` | 12 | 264 | 242 | 0 |
+| `phase6_gi` | 14 | 265 | 243 | 0 |
+| `phase6_ng` | 17 | 331 | 289 | 0 |
+| `phase6_water` | 15 | 266 | 244 | 0 |
 
-(22 of the 264 shaders have the same text as another, so 242 compiles cover them.) Flags are the chain's
+(22 of the shaders have the same text as another, so 243 compiles cover 265.) Flags are the chain's
 (`apply.METAL`) with macro redefinition made an error. No patch skipped a shader. Per patch in `phase6`:
 `agx_hdr` 3, `gtao_p5` 3, `sun_post_ag` 3, `adaptive_grade` 3, `grade_key` 1, `bloom_warm` 2, `bloom_bright` 1,
-`sun_relay` 1, `env_light_p5` 8, `char_npr_p6` 127, `env_pbr_hex` 119 (96 with the hexagons),
+`sun_relay` 1, `env_light_p5` 8, `pcss` 6, `char_npr_p6` 127, `env_pbr_hex` 119 (96 with the hexagons),
 `env_sky_clouds_quad` 4. In `phase6g`, 76 shaders take Foliage V2.
 
 **Slot map**, read from the entry points of every patched shader:
@@ -157,6 +171,7 @@ while that worktree is on this Mac.
 | texture 4 | `texture2d<float> nxr_scene_gbuf` | the 3 composites (post_light SSR, adaptive_grade, ssgi) | all |
 | texture 5 | `texture2d<float> nxr_half_ao` | the 3 composites | `phase6_fast`, `phase6g_fast`, `phase6h` |
 | texture 6 | `texture2d<float> nxr_half_prev` | nothing | bound by the host in the fast sets, read by no shader |
+| texture 7 | `texture2d<float> nxr_half_gi` | the 3 composites (`ssgi_bounce_half`) | `phase6_fast`, `phase6g_fast` |
 | buffer 26 | `constant nxr_camera& nxr_cam` | nothing | bound by the host in the fast sets, read by no shader |
 | buffer 27 | `constant nxr_grass_params& nxr_grass_c` | the 76 grass shaders | `phase6g`, `phase6g_fast` |
 
@@ -168,10 +183,13 @@ while that worktree is on this Mac.
   different textures on the same index. No set declares both, and the checker fails a set whose switches do not
   match the slot it declares. `DM_HALF_RES_AO_FS` is compared with the shaders that actually read slot 5.
 - Texture 6 and buffer 26 are in the contract and in the fast sets' host switches, and no shader declares them:
-  the history is accumulated by the host and arrives in slot 5, so the composite's read does not change (the
-  host handoff says so). The checker knows both and fails a set that declares one without its switch.
-- Between switches the checker holds the host's own rules: `DM_HALF_RES_TEMPORAL` needs `DM_HALF_RES_AO` and
-  `DM_CAMERA_BLOCK`; `DM_CAMERA_BLOCK` needs `DM_EXPOSE_SCENE_DEPTH` and a table with `mW2P` rows; a set with
+  the history is accumulated by the host and arrives in slot 5, and the bounce is gathered by the host with its
+  own camera and arrives in slot 7, so the composite needs neither (the host handoff says so). The checker knows both and fails a set that declares one without its switch.
+- Slot 7 is declared only where `DM_HALF_RES_SSGI=1` is set, and every shader that reads it is named in
+  `DM_HALF_RES_AO_FS` (the bounce then runs once a frame, before the composite). `pcss` uses no hook slot: it
+  reads the game's own `sShadow`, `sShadowBuffer` and `sDepth`.
+- Between switches the checker holds the host's own rules: `DM_HALF_RES_TEMPORAL` and `DM_HALF_RES_SSGI` each need
+  `DM_HALF_RES_AO` and `DM_CAMERA_BLOCK`; `DM_CAMERA_BLOCK` needs `DM_EXPOSE_SCENE_DEPTH` and a table with `mW2P` rows; a set with
   these switches must start on the `nxremix-p6-host` host. Tests break each rule in a copy of the recipe and
   check the refusal.
 - Symbols: no function, struct, sampler or constant is defined by two modules of one shader. The only tunables
@@ -180,18 +198,18 @@ while that worktree is on this Mac.
 
 **Cross-check without the checker.** `verify_sets` was written in this session, so its "0 problems" was checked two
 other ways on the patched files of `phase6`, `phase6g`, `phase6_fast` and `phase6g_fast` (written to a scratch
-folder with `--out`; repeated in round 2 after the guard and the new merges):
+folder with `--out`; repeated in round 2 and again in the final pickup, on the final shader text):
 
 - The compiler is the first authority: a function, struct or sampler defined twice with one signature is a Metal
   error, and macro redefinition was made one. All 264 shaders of each set compile.
 - A plain `grep` over the same files, with no use of the checker's code: on the `fragment` lines every hook index
   carries one name (texture 1 `nxr_scene_depth`, 2 `nxr_normal`, 3 `nxr_rough`, 4 `nxr_scene_gbuf`, 5
-  `nxr_half_ao` in the two fast sets only, buffer 27 `nxr_grass_c` in the two grass sets only) and no entry point
+  `nxr_half_ao` and 7 `nxr_half_gi` in the two fast sets only, buffer 27 `nxr_grass_c` in the two grass sets only) and no entry point
   uses an index twice. It finds four names defined twice in
   one shader: `nxr_env_normal`, `nxr_env_gloss`, `nxr_env_pom` (119 shaders) and `nxr_fol_sin` (76, the grass sets).
   Each pair sits inside one module and is a deliberate overload (with and without explicit gradients or a light;
-  `float` and `float2`). The first three are `env_pbr_sample.metal` as it is on `main`. No name is defined by two
-  different modules, and no `NXR_` macro has two values outside an `#ifndef` guard.
+  `float` and `float2`). The first three are `env_pbr_sample.metal` as it is on `main`. No function, sampler or struct name is defined by
+  two different modules, and no `NXR_` macro has two values outside an `#ifndef` guard.
 - The checker was fed three faults on a real `phase6` composite and reported each: a second module defining
   `nxr_gtao_shade` (the compiler rejects it too), a second default for `NXR_GTAO_RADIUS`, and `nxr_scene_gbuf`
   moved onto texture 1 (declared twice, and off its contract index).
@@ -214,7 +232,7 @@ path from the environment (both are only read).
 W=~/games/FE3H-nxnative/010055D009F78000-work/nxremix
 export NXR_MAIN_PATCHED=$W/cli/stock/main.patched.bin
 export NXREMIX_FE3H_LIBRARY=~/games/FE3H-nxnative/010055D009F78000_build/shader/cache/b-ac039319bdb1.img
-$W/venv/bin/python -m unittest                                        # core/tests 375, res_scaler 32, scanner 48
+$W/venv/bin/python -m unittest                                        # core/tests 385, res_scaler 32, scanner 48
 $W/venv/bin/python -I -m unittest discover -s tools/tests
 $W/venv/bin/python -m unittest discover -s core/critic/tests
 cd core/assets && ~/dev/nx-remix/core/assets/.venv/bin/python -I -m pytest -q tests
@@ -222,56 +240,94 @@ cd core/assets && ~/dev/nx-remix/core/assets/.venv/bin/python -I -m pytest -q te
 
 | suite | tests | result |
 |---|---|---|
-| `core/tests` + `core/res_scaler/tests` + `core/scanner/tests` | 455 (375 + 32 + 48) | OK, 0 skipped |
+| `core/tests` + `core/res_scaler/tests` + `core/scanner/tests` | 465 (385 + 32 + 48) | OK, 0 skipped |
 | `tools/tests` | 145 | OK, 0 skipped |
 | `core/critic/tests` | 42 | OK, 0 skipped |
 | `core/assets/tests` | 195 | 195 passed |
-| | **837** | 0 failed, 0 skipped |
+| | **847** | 0 failed, 0 skipped |
 
 `tools/tests` includes the Studio browser tests (headless Chrome, 2), `test_metal_replay` and
 `test_video_showcase` (30). Plain `python3 -m unittest` (system Python, no numpy or capstone, no paths set) runs
-the same 455 and skips some of them for those three reasons; nothing fails there either.
+the same 465 and skips some of them for those three reasons; nothing fails there either.
 
 Tests changed because they pinned the state before the wiring, each to the equivalent statement after it:
 `test_phase6` (the proposal's ids were absent from the recipe; now they are in it unchanged),
 `test_adaptive_grade` (no longer adds the proposal twice), `test_core` (its all-patches fixture leaves out the
 Phase 6 alternatives, as it already left out Phase 5's), `test_nxremix_init` (the three lines are in the file,
 not applied in memory), `test_char_nextgen` (in `phase6_ng` only, not in no set), `test_height` (its flat-colour
-texture is built with the guard off; the guard has its own tests). New: `core/tests/test_phase6_sets.py` (29),
+texture is built with the guard off; the guard has its own tests). New: `core/tests/test_phase6_sets.py` (37),
 `core/tests/test_ssr_char_guard.py` (10), a `Phase6` class in `tools/tests/test_nxremix.py` (8), four guard tests
 in the asset suite. The merged branches brought `test_char_nextgen` (29), `test_water` and `test_pcss`.
 
+### Commits on this branch
+
+First-parent history from `main` (`b2077e3`). The head is the commit after the last row: the one that adds the final
+pickup's wiring and this table. The compile table of section 3 and the test table above were run at that head with
+a clean tree. No commit carries a co-author or "Generated with" trailer; nothing is pushed.
+
+| commit | what |
+|---|---|
+| `fa2cf30` | Merge worktree-v1-platform into p6 staging |
+| `72caf77` | Merge worktree-fx-ssgi-motion into p6 staging |
+| `a9d18bd` | Merge worktree-studio-gui into p6 staging |
+| `a0a8321` | Merge worktree-assets-qa into p6 staging |
+| `ec5f9af` | Merge worktree-sky-and-char into p6 staging |
+| `64bd33e` | Merge worktree-hextile into p6 staging |
+| `affc61f` | Merge worktree-adaptive-grade into p6 staging |
+| `c0289fc` | Merge worktree-foliage-v2 into p6 staging |
+| `32b4511` | Phase 6 staging: patchers registered, phase6 sets (phase6, phase6_1800p, phase6_1440p, phase6g, phase6h, phase6_gi), new-game and apply --patches i... |
+| `2624860` | Merge worktree-char-nextgen into p6 staging |
+| `21a67fd` | Merge worktree-water into p6 staging |
+| `904f4b3` | Phase 6 staging: char_nextgen and water registered with optional sets phase6_ng and phase6_water, docs/phase6_staging_ready.md (merged branches, sl... |
+| `95bdf1d` | Phase 6 staging doc: the test gate as one set of commands, 800 tests, none skipped |
+| `eeddf43` | Phase 6 staging doc: collision cross-check by compiler, grep and injected faults |
+| `3f57329` | Merge worktree-water into p6 staging |
+| `dbc9b13` | Merge worktree-pcss-shadows into p6 staging |
+| `e048ca7` | Phase 6 staging round 2: SSR and floor-gate guard for tagged character pixels with a GPU test, phase6_fast and phase6g_fast for the pinned p6 host ... |
+| `7d60431` | Merge worktree-pcss-shadows into p6 staging |
+
 ## 5. The fast sets (`phase6_fast`, `phase6g_fast`) and the pinned host
 
-From nxnative's `docs/phase6_host_handoff.md` at `e88ab50c` (branch `worktree-nxremix-p6-host`, host
-`dmhost-ac039319bdb1`).
+From nxnative's `docs/phase6_host_handoff.md` at `48b3fabc` (branch `worktree-nxremix-p6-host`, three commits past
+`e88ab50c`; host `dmhost-ac039319bdb1`). That worktree is clean, and the pinned binary on disk (00:42) carries
+all the switches below.
 
 | what | switch | binding | used by the recipe's shaders |
 |---|---|---|---|
 | half-size occlusion | `DM_HALF_RES_AO=1` (+ `_FS`, `_TUNE`) | texture 5 `nxr_half_ao` | the 3 composites (`gtao_p6h`) |
-| camera block | `DM_CAMERA_BLOCK=1` + `DM_CAMERA_BLOCK_TABLE` | buffer 26 `nxr_cam` | none; the host's history needs it |
+| camera block | `DM_CAMERA_BLOCK=1` + `DM_CAMERA_BLOCK_TABLE` | buffer 26 `nxr_cam` | none; the host's history and bounce need it |
 | half-size history | `DM_HALF_RES_TEMPORAL=1` | texture 5 becomes the accumulated result; texture 6 `nxr_half_prev` is last frame's | slot 5 as before; slot 6 by none |
+| half-size bounce | `DM_HALF_RES_SSGI=1` (+ `_TUNE=zoff=0.0001667`) | texture 7 `nxr_half_gi` | the 3 composites (`ssgi_bounce_half`) |
 
-- The composite reads the visibility from slot 5 (nine texel fetches, no march) and keeps `nxr_gtao_shade`. Where
-  the handoff's edit falls back to "no occlusion" when the slot holds the 1x1 stand-in, this one falls back to the
-  shader's own quad GTAO, so a frame the host did not compute for looks like `phase6` instead of losing its AO.
-- The table is this repository's `recipes/fire-emblem-three-houses/camera_uniforms.tsv` (121 `mW2P` rows, from
-  the FX lab branch, in the host's row format). The handoff's example points at the FX lab worktree's copy; the
-  two files are the same.
-- **`ssgi_bounce` is not in the fast sets.** The brief asked for it if the latest host commit documents a slot 7.
-  It does not: `e88ab50c`'s slot table ends at texture 6. The host worktree has untracked GI files
-  (`nxr_gi.metal`, `nvn_remix_gi.h`), so that work is in progress and not committed. `ssgi_bounce` stays in
-  `phase6_gi` on the default host, with normals rebuilt from depth. Its `camera_buffer=26` path exists and could
-  be a set of its own once someone wants it; it is not wired here.
-- **The host binary is newer than the commit.** `e88ab50c` is from 23:42; `dmhost-ac039319bdb1` on disk was built
-  at 00:35 with uncommitted changes in that worktree (`nvn_mtl.m`, `nvn_remix.inc`, `nvn_remix_cam.h`, the GI
-  files). It carries the three switches (their names are in the binary), but it is not a build of exactly
-  `e88ab50c`. Ask the host session which build to trust before a run that matters.
-- Nothing on the host side has drawn a game pass: not the half-size occlusion, not the camera capture, not the
-  history. Start with `phase6` on the default host, then `phase6h` (AO only), then `phase6_fast`.
-- What the host handoff says to look at first with the fast set: the log's `DM_CAMERA_BLOCK: block #1 ... eye x y z`
-  (the eye where the camera is, in centimetres) and `block #2 ... usable`; `DM_HALF_RES_AO: run #10` nine frames
-  after `run #1`; one frame of smeared occlusion after a scene change means `DM_CAMERA_BLOCK_CUT` is too loose.
+- **Occlusion.** The composite reads the visibility from slot 5 (nine texel fetches, no march) and keeps
+  `nxr_gtao_shade`. Where the handoff's edit falls back to "no occlusion" when the slot holds the 1x1 stand-in,
+  this one falls back to the shader's own quad GTAO, so a frame the host did not compute for looks like `phase6`.
+- **Bounce.** `ssgi_bounce_half` replaces `ssgi_bounce`'s rays with one bilinear read of slot 7 and keeps its
+  receiver side (`nxr_ssgi_apply`: the gates, the albedo, the cap), as the handoff's edit has it. The read is
+  multiplied by the composite's exposure, because the host reads the lit scene as it is. While slot 7 holds the
+  stand-in there is no bounce: it does not fall back to the composite's own rays, which cost 4 to 6 ms.
+- **`fov=0.36397`** in `DM_HALF_RES_AO_TUNE` is the handoff's setting for the bounce (the exploration camera). It
+  also shapes the host's occlusion normals, so the fast sets' AO is computed with the real field of view while
+  `gtao_p5` and `phase6h` use the module's 0.4142. A small difference in the AO between `phase6h` and
+  `phase6_fast` is expected from that alone.
+- **The bounce cannot be switched off from the environment.** A shader that declares slot 7 needs
+  `DM_HALF_RES_SSGI=1` (the table has eight slots only then). To run without it, use `phase6h`.
+- The table is this repository's `recipes/fire-emblem-three-houses/camera_uniforms.tsv` (121 `mW2P` rows, in the
+  host's row format).
+- **`DM_SHELL_GRASS_CULL` is not wired.** The handoff documents it, but it needs rows in the camera table that give
+  each grass vertex shader's position attribute and `mL2W`, and warns that a wrong row makes lawns near the camera
+  lose blades. The table has `mW2P` rows only, the handoff leaves open whether 21 of the shaders hold world
+  positions, and nothing offline can check a row against a real mesh. Without rows the switch does nothing, so it
+  is left off rather than half on. When someone has the rows: `DM_SHELL_GRASS_CULL=1` in `phase6g_fast`'s
+  `set_env`, `lod 1200 2500 0.55 0.60` in its `grass.set_params`.
+- Nothing on the host side has drawn a game pass: not the occlusion, the camera capture, the history or the
+  bounce. The bounce also depends on the host picking the right texture as the lit scene, which only a real frame
+  shows. Start with `phase6` on the default host, then `phase6h`, then `phase6_fast`.
+- What the host handoff says to read first with the fast set: `DM_CAMERA_BLOCK: block #1 ... eye x y z` (the eye
+  where the camera is, in centimetres) and `block #2 ... usable`; `DM_HALF_RES_AO: run #10` nine frames after
+  `run #1`; `DM_HALF_RES_SSGI: the lit scene is 3840x2160 ... taken before pass P` (check the pass against a
+  `DM_NVN_PASSDUMP`; no such line means slot 7 keeps its stand-in); `NXR_SSGI_DEBUG 1` should show a warm band at
+  the foot of shaded walls beside sunlit ground and nothing on the ground itself.
 
 ## 6. Bring-up checklist for Tab 1
 
@@ -308,9 +364,12 @@ after a `--res` change.
 3. The sky: `DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb`, row 5 should be the sun's colour. Then a frame that looks up:
    the new clouds sit behind the game's own cloud plane and may double up (`NXR_SKY_COVER`).
 4. The rim on faces and cloth (`NXR_BLR_BAND`, `NXR_BLR_STRENGTH`).
-5. `DM_NVN_GPUPROF=every:300` against the Phase 5 numbers. Offline estimates: sky under 1 ms at 4K, grade about
+5. The shadows: the character's shadow sharp at the boots and soft at the head (`phase6_nopcss` is the same set
+   without them; `NXR_PCSS_DEBUG=1` on the resolve shows the penumbra radius). The live shadow map is 4096, which
+   `pcss` assumes.
+6. `DM_NVN_GPUPROF=every:300` against the Phase 5 numbers. Offline estimates: sky under 1 ms at 4K, grade about
    0.4 ms net, hex-tiling nothing until a texture is tagged.
-6. Then, once Will agrees to touch the cache: remove the nine files of the three data maps from `pbr-cache-p5`
+7. Then, once Will agrees to touch the cache: remove the nine files of the three data maps from `pbr-cache-p5`
    (section 2), or build a cache without them.
 
 ## 7. What is not done, and what to know
@@ -318,8 +377,8 @@ after a `--res` change.
 - **Hex-tiling draws nothing new yet.** `env_pbr_hex` reads its tag from the 1x1 mip level of the replacement
   normal map, and no map in any cache carries one. The asset builder does not write it (`hex: free` in a rule is
   the handoff's suggestion; not built). Until it does, `phase6`'s ground is `env_pbr_p5`'s, at 0.1 ms more.
-- **`phase6_ng`, `phase6_water` and `phase6_pcss` are compile-clean and unjudged.** Their handoffs list things to
-  confirm live before a set uses them, so none is in `phase6`:
+- **`phase6_ng` and `phase6_water` are compile-clean and unjudged.** Their handoffs list things to confirm live
+  before a set uses them, so neither is in `phase6`:
   - `char_tag` writes a material id into G-buffer target 1 z. SSR and the grade's floor gate now ignore it by
     rule (section 2). The game's own world lighting pass (`f54830a75e07e14a`) also reads that channel as gloss,
     and that is the game's shader plus `env_light_p5`'s sun specular: whether it ever shades a character pixel
@@ -328,8 +387,9 @@ after a `--res` change.
     and compiles behind `char_npr_p6` on all 71 shaders, but the two have never been looked at together.
   - `water_light_p6` and `env_light_p5` both patch `cc18889aa0fe28b5`, and both add a sun highlight there. The
     water handoff asks for `env_light_p5`'s GGX to be off for that key; that is not done.
-  - `pcss` assumes the 4096 shadow map and an orthographic shadow projection, and softens only the real-time
-    (character) shadow; the handoff's budget split for the two direct world permutations is not made.
+- **`pcss` is in `phase6` on the brief's instruction, unseen.** It softens only the real-time (character) shadow,
+  assumes the 4096 map and an orthographic shadow projection, and its handoff asks for a look at peter-panning
+  (`NXR_PCSS_CASTER_BIAS`) before trusting it. `phase6_nopcss` is there if it has to come out.
 - **`phase6g`: hex-tiling and Foliage V2 have only met in the compiler.** `stand 0.08` is the handoff's
   suggestion for rolling lawns; the Academy's buried lawn was the reason for 0 before.
 - **The data-map guard is in the cache builder, not the classifier.** `classify_mlx.py` works on contact sheets
