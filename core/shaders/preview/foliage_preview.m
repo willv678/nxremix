@@ -15,13 +15,13 @@
 //   foliage_v2_close.png, foliage_v2_mid.png   the Foliage V2 panels alone, for a look at full size
 // Keys:
 //   w, h (1920 x 1080): one panel     tex=<png>: a ground texture in place of the built-in painted lawn (a game file's dump stays outside the repository)
-//   layers (14), reach (0.045): Foliage V2's shells and how far up the screen the last one is; layers3 (10), reach3 (0.03): Phase 3's as shipped     stand (0.08: see the handoff note on curved ground)     tile (3): metres one texture repeat covers
+//   layers (10), reach (0.03): Foliage V2's shells and how far up the screen the last one is; layers3 (10), reach3 (0.03): Phase 3's as shipped     stand (0.08: see the handoff note on curved ground)     tile (3): metres one texture repeat covers
 //   height, density, wind, ao: grass.tsv's values (0.03, 160, 0.12, 0.45)     frame (0): the present counter
 //   sun (16): the sun's height in degrees     fov (0.6981): vertical, radians (the game's 40 degrees)
 //   def=<text>: a line of #defines put before both modules (def='#define NXR_FOL_BALD 0.4'), to try values without editing a module
 //   selftest=1: no pictures; checks that mode 0 is the game's picture bit for bit, that shells draw something and that nothing is drawn past the far
 //                distance (core/tests/test_foliage_v2.py runs it)
-//   bench=1: also draw each variant 6 times at 3840 x 2160 from the close and mid cameras and print the GPU time of a frame (the median)
+//   bench=1: also draw each variant 25 times at 3840 x 2160, taking turns, from the close and mid cameras and print the GPU time of a frame: the fastest (what the shader costs when nothing else has the GPU) and the median
 #import <Metal/Metal.h>
 #import <Foundation/Foundation.h>
 #import <ImageIO/ImageIO.h>
@@ -172,8 +172,8 @@ static int cmp(const void *a, const void *b) { double d = *(const double *)a - *
 
 int main(int argc, char **argv) { @autoreleasepool {
     if (argc < 3) { fprintf(stderr, "foliage_preview <core/shaders folder> <out folder> [key=value ...]\n"); return 2; }
-    int W = (int)opt(argc, argv, "w", 1920), H = (int)opt(argc, argv, "h", 1080), layers = (int)opt(argc, argv, "layers", 14), layers3 = (int)opt(argc, argv, "layers3", 10);
-    float frame = (float)opt(argc, argv, "frame", 0), reach = (float)opt(argc, argv, "reach", 0.045), reach3 = (float)opt(argc, argv, "reach3", 0.03);
+    int W = (int)opt(argc, argv, "w", 1920), H = (int)opt(argc, argv, "h", 1080), layers = (int)opt(argc, argv, "layers", 10), layers3 = (int)opt(argc, argv, "layers3", 10);
+    float frame = (float)opt(argc, argv, "frame", 0), reach = (float)opt(argc, argv, "reach", 0.03), reach3 = (float)opt(argc, argv, "reach3", 0.03);
     Scene sc = {0}; sc.dev = MTLCreateSystemDefaultDevice(); if (!sc.dev) { fprintf(stderr, "no Metal device\n"); return 1; }
     sc.q = [sc.dev newCommandQueue]; sc.fov = (float)opt(argc, argv, "fov", 0.6981); sc.sun_el = (float)(opt(argc, argv, "sun", 16) * M_PI / 180); sc.tile = (float)opt(argc, argv, "tile", 3); sc.stand = (float)opt(argc, argv, "stand", 0.08);
     sc.base = (nxr_grass_params){.height = (float)opt(argc, argv, "height", 0.03), .density = (float)opt(argc, argv, "density", 160), .wind = (float)opt(argc, argv, "wind", 0.12), .ao = (float)opt(argc, argv, "ao", 0.45)};
@@ -235,15 +235,17 @@ int main(int argc, char **argv) { @autoreleasepool {
     for (int i = 0; i < 3; i++) { draw(&sc, f2, mid, W, H, layers, reach, frame + 25.0f * i, panel); put(sheet, W * 3, panel, W, H, i); }
     ok &= save(argv[2], "foliage_gust.png", sheet, W * 3, H, 3, glab);
     if (opt(argc, argv, "bench", 0) != 0) {
-        enum { BW = 3840, BH = 2160, N = 6 };
+        enum { BW = 3840, BH = 2160, N = 25 };
         Variant b3 = build(&sc, v1, defs(BW, BH), "nxr_grass_albedo(hit, a)"), b2 = build(&sc, v2, defs(BW, BH), "nxr_foliage_albedo(hit, a, l)");
         struct { const char *name; Variant v; int layers; float reach; } run[4] = {{"stock ground", b3, 0, reach3}, {"phase 3 shells", b3, layers3, reach3}, {"foliage v2", b2, layers, reach}, {"foliage v2, phase 3's shells", b2, layers3, reach3}};
         const Cam cams[2] = {close_, mid}; const char *cn[2] = {"close", "mid"};
-        printf("GPU time of one %d x %d frame of this scene, median of %d (ms):\n", BW, BH, N);
-        for (int c = 0; c < 2; c++) for (int r = 0; r < 4; r++) {
-            double ms[N]; draw(&sc, run[r].v, cams[c], BW, BH, run[r].layers, run[r].reach, frame, NULL);
-            for (int k = 0; k < N; k++) ms[k] = draw(&sc, run[r].v, cams[c], BW, BH, run[r].layers, run[r].reach, frame, NULL);
-            qsort(ms, N, sizeof ms[0], cmp); printf("  %-5s %-34s %2d shells  %7.2f\n", cn[c], run[r].name, run[r].layers, (ms[N / 2 - 1] + ms[N / 2]) * 0.5);
+        printf("GPU time of one %d x %d frame of this scene over %d rounds (ms): the fastest, the median, and the fastest as a multiple of Phase 3's\n", BW, BH, N);
+        // the variants take turns, round after round, so that whatever else the GPU is doing falls on all of them alike
+        static double ms[2][4][N];
+        for (int k = -1; k < N; k++) for (int c = 0; c < 2; c++) for (int r = 0; r < 4; r++) { double t = draw(&sc, run[r].v, cams[c], BW, BH, run[r].layers, run[r].reach, frame, NULL); if (k >= 0) ms[c][r][k] = t; }
+        for (int c = 0; c < 2; c++) {
+            double med[4]; for (int r = 0; r < 4; r++) { qsort(ms[c][r], N, sizeof(double), cmp); med[r] = N % 2 ? ms[c][r][N / 2] : (ms[c][r][N / 2 - 1] + ms[c][r][N / 2]) * 0.5; }
+            for (int r = 0; r < 4; r++) printf("  %-5s %-34s %2d shells  %7.2f  %7.2f   %.2fx phase 3\n", cn[c], run[r].name, run[r].layers, ms[c][r][0], med[r], ms[c][r][0] / ms[c][1][0]);
         }
     }
     free(panel); free(sheet);

@@ -66,9 +66,9 @@ class Module(unittest.TestCase):
     def test_the_four_features_are_in_the_blade(self):
         fn = function('static inline nxr_grass_hit nxr_grass(')
         field = function('static inline nxr_fol_place nxr_fol_field(')
-        self.assertEqual(field.count('nxr_fol_noise('), 2)                                          # two octaves: the field is read by every shell fragment
+        self.assertEqual(field.count('nxr_fol_noise('), 1); self.assertNotRegex(field, r'(?<!_)sin\(')     # one octave of hashes, the rest cheap waves: every shell fragment reads it
         for part in ('o.bare = ', 'o.cover = ', 'o.tall = ', 'o.dry = ', 'o.earth = '): self.assertIn(part, field)
-        self.assertIn('if (here.cover <= 0.004 || g.shift_lo >= len * (here.tall + 0.30)) { o.kill = true; return o; }', fn)   # bare earth, and shells above the tallest blade here
+        self.assertIn('if (here.cover <= 0.004 || g.shift_lo >= len * (here.tall + 0.15)) { o.kill = true; return o; }', fn)   # bare earth, and shells above the tallest blade here
         self.assertIn('for (int b = 0; b < blades; b++)', fn); self.assertIn('float(NXR_FOL_SPLAY)', fn)                     # a fan of blades a cell
         self.assertIn('float(NXR_FOL_TAPER)', fn); self.assertIn('float(NXR_FOL_SLENDER) * own_len * len', fn)               # a point, never a cone
         self.assertEqual(fn.count('albedo.sample('), 1); self.assertLess(fn.index('if (across >= half_px) continue;'), fn.index('albedo.sample('))   # one texture read, on a hit
@@ -76,8 +76,22 @@ class Module(unittest.TestCase):
         self.assertIn('pow(saturate(dot(-lf, vf)), float(NXR_FOL_SSS_POWER))', back); self.assertIn('* hit.thin', back)
         self.assertIn('if (!(ll > 0.0) || !(hit.thin > 0.0)) return float3(1.0);', back)                                     # no light given: no backlight
         wind = function('static inline float2 nxr_fol_wind(')
-        self.assertIn('sin(along * f - phase + warp)', wind)                                                                 # a band that travels down the wind
+        self.assertIn('nxr_fol_sin(along * f - phase + 1.2 * sw.x)', wind)                                                                 # a band that travels down the wind
         self.assertEqual(fn.count('nxr_fol_wind('), 1); self.assertEqual(fn.count('nxr_fol_field('), 1)                      # once a fragment, never a candidate
+
+    def test_a_shell_fragment_is_cheap_until_it_is_on_a_blade(self):
+        """The order that keeps it near shell_grass's cost: far distance, too short on screen, the field's early exit and
+        the wind all come before the loop; in the loop a candidate costs one one-round hash; the view vectors and the
+        texture read wait for a hit."""
+        fn = function('static inline nxr_grass_hit nxr_grass(')
+        order = ['if (dist >= float(NXR_FOL_LOD_FAR))', 'if (!(far > 0.0) || abs(det) < 1e-24 || !(len > 0.0))', 'nxr_fol_field(a0)', 'if (here.cover <= 0.004',
+                 'nxr_fol_wind(a0', 'for (int k = 0;', 'nxr_fol_lattice(cell', 'if (across >= half_px) continue;', 'albedo.sample(', 'o.view = normalize(-ray);']
+        at = [fn.index(x) for x in order]
+        self.assertEqual(at, sorted(at))
+        loop = fn[fn.index('for (int k = 0;'):]
+        self.assertEqual(loop.count('nxr_fol_lattice('), 1); self.assertNotIn('nxr_fol_field(', loop); self.assertNotIn('nxr_fol_wind(', loop); self.assertNotIn('sin(', loop)
+        self.assertNotIn('nxr_grass_hash', MOD)                                                                              # every hash is the one-round one
+        self.assertRegex(MOD, r'#define NXR_FOL_BLADES 1 '); self.assertRegex(MOD, r'#define NXR_GRASS_SUBSTEPS 3 ')
 
 
 class Patcher(unittest.TestCase):
