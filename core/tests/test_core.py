@@ -204,6 +204,60 @@ class Patchers(unittest.TestCase):
         text, rep = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **{**self.POM, 'albedo': None}, grass=True)   # no albedo: nothing to grow blades from
         self.assertIn('grass_off', rep); self.assertNotIn('nxr_grass', text)
 
+    TERRAIN = dict(normal='fp_t_tcb_8', land0='fp_t_tcb_A', land1='fp_t_tcb_C', blend='fp_t_tcb_E')
+
+    def test_shell_grass_on_terrain_layers(self):
+        """A terrain shader has no albedo: its colour is land layers under per-pixel weights. The patcher finds each layer's
+        weight (what multiplies its sample in the colour target) and the hook passes them, each times the host's word on
+        whether that layer's texture is a tagged one, with both layers' uv and texture."""
+        fx = fixtures.terrain_gbuffer()
+        found, line = patchers.terrain_weights(Msl(fx), ['fp_t_tcb_A', 'fp_t_tcb_C'])
+        self.assertEqual([(m, s.var, w) for m, s, w in found], [('fp_t_tcb_A', '_80', '_108'), ('fp_t_tcb_C', '_90', '_106')])
+        self.assertEqual(Msl(fx).lines[line], '    float _108 = _63 * _104;')                   # the last thing the call needs
+        found, _ = patchers.terrain_weights(Msl(fixtures.terrain_gbuffer(far=True)), ['fp_t_tcb_A', 'fp_t_tcb_C'])
+        self.assertEqual([w for _, _, w in found], ['_116', '_118'])                            # the far texture's share is out of both
+        text, rep = patchers.apply(fx, 'env', 'env_pbr', **self.TERRAIN, grass=True, grass_light=[2, 'y'])
+        self.assertTrue(rep['grass']); self.assertTrue(rep['grass_terrain']); self.assertNotIn('grass_off', rep)
+        call = ('    nxr_grass_hit nxr_gh = nxr_grass2(nxr_grass_c, gl_FragCoord, '
+                'select(_403, float2(0.0), isnan(_403)), nxr_grass_weight(nxr_grass_c, 1u) * (_108), spvDescriptorSet0.fp_t_tcb_A, '
+                'select(_405, float2(0.0), isnan(_405)), nxr_grass_weight(nxr_grass_c, 2u) * (_106), spvDescriptorSet0.fp_t_tcb_C);\n'
+                '    if (nxr_gh.kill) discard_fragment();\n')
+        self.assertIn('    float _108 = _63 * _104;\n' + call + '    float _140 = _106 * _92;\n', text)   # once the weights are known, outside any branch
+        end = '    out.m_40.xyz = nxr_grass_albedo(nxr_gh, out.m_40.xyz);\n    if (nxr_grass_unlit(nxr_gh, out.m_44.y)) discard_fragment();\n'
+        self.assertIn('    out.m_44.w = 0.0;\n' + end + '    dm_blend0(out, dm_blend);\n    return out;\n', text)   # the whole colour target: a blade's colour, or the ground under it
+        self.assertIn('constant nxr_grass_params& nxr_grass_c [[buffer(27)]]', text); self.assertIn('float4 gl_FragCoord [[position]]', text)
+        # the rest is the patch without grass: under mode 0 the two calls do nothing
+        plain, prep = patchers.apply(fx, 'env', 'env_pbr', **self.TERRAIN)
+        self.assertNotIn('nxr_grass', plain); self.assertNotIn('grass', prep)
+        strip = self.body_of(text).replace(call, '').replace(end, '').replace(', constant nxr_grass_params& nxr_grass_c [[buffer(27)]]', '').replace(', constant nxr_grass_params& nxr_grass_c', '')
+        strip = strip.replace(', float4 gl_FragCoord [[position]]', '').replace(', float4 gl_FragCoord', '').replace(', gl_FragCoord, nxr_grass_c, nxr_normal)', ', nxr_normal)')
+        self.assertEqual(strip, self.body_of(plain))
+        # one land layer and nothing else in the colour: nxr_grass with that layer's weight
+        one, rep = patchers.apply(fx.replace('    out.m_40.x = _122;', '    out.m_40.x = _82;').replace('    out.m_40.y = _124;', '    out.m_40.y = _84;').replace('    out.m_40.z = _126;', '    out.m_40.z = _86;'),
+                                  'env', 'env_pbr', normal='fp_t_tcb_8', land0='fp_t_tcb_A', grass=True)
+        self.assertTrue(rep['grass_terrain'])
+        self.assertIn('    nxr_grass_hit nxr_gh = nxr_grass(nxr_grass_c, select(_403, float2(0.0), isnan(_403)), float(spvDescriptorSet0.fp_t_tcb_A.get_width()) / float(max(spvDescriptorSet0.fp_t_tcb_A.get_height(), 1u)), '
+                      'gl_FragCoord, nxr_grass_weight(nxr_grass_c, 1u) * (1.0), spvDescriptorSet0.fp_t_tcb_A);\n', one)
+        # the albedo path is not the terrain's: a shader with an albedo is hooked as before, whatever land members are named
+        a, _ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **self.POM, grass=True)
+        b, _ = patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **self.POM, grass=True, land0='fp_t_tcb_A', land1='fp_t_tcb_C', blend='fp_t_tcb_1E')
+        self.assertEqual(a, b)
+
+    def test_shell_grass_leaves_terrain_it_cannot_read(self):
+        """No weight found with confidence, no hook: the shader is patched as without grass and the report says why."""
+        two = ['fp_t_tcb_A', 'fp_t_tcb_C']
+        for fx, kw, why in ((fixtures.terrain_gbuffer(lands=1), {k: v for k, v in self.TERRAIN.items() if k != 'land1'}, 'one land layer under a blend map: a layer drawn on its own, not the ground'),
+                            (fixtures.terrain_gbuffer(branch=True), self.TERRAIN, "a land layer's weight is set in a branch"),
+                            (fixtures.terrain_gbuffer(mixed=True), self.TERRAIN, 'a land layer reaches the colour through more than sums and products'),
+                            (fixtures.terrain_gbuffer().replace('    out.m_40.y = _124;', '    out.m_40.y = _122;'), self.TERRAIN, "a land layer's channels are mixed in the colour"),
+                            (fixtures.terrain_gbuffer().replace('    float _124 = fma(_84, _108, _142);', '    float _124 = fma(_84, _63, _142);'), self.TERRAIN, "a land layer's weight differs between red, green and blue"),
+                            (fixtures.terrain_gbuffer().replace('    float _140 = _106 * _92;', '    float _140 = _106 * _63;'), self.TERRAIN, 'a land layer does not reach the colour target')):
+            text, rep = patchers.apply(fx, 'env', 'env_pbr', **kw, grass=True)
+            self.assertEqual(rep.get('grass_off'), why); self.assertNotIn('grass', rep); self.assertNotIn('grass_terrain', rep)
+            self.assertNotIn('nxr_grass', text); self.assertNotIn('buffer(27)', text)
+            self.assertEqual(self.body_of(text), self.body_of(patchers.apply(fx, 'env', 'env_pbr', **kw)[0]))
+        self.assertEqual(patchers.terrain_weights(Msl(fixtures.terrain_gbuffer(mixed=True)), two)[0], None)
+
     def test_shell_grass_grows_no_blade_from_an_unlit_root(self):
         """grass_light names the output the shader writes its baked light to. A shell fragment computes its root's there, and is
         discarded at the end of the body where that is near black. A channel the shader sets to a literal is no light map."""
@@ -235,8 +289,13 @@ class Patchers(unittest.TestCase):
         h = nxn.NXN / 'dm/gfx/nvn/nvn_remix_grass.h'
         if h.is_file() and 'uint32_t tex; } nxr_grass_params' in h.read_text():
             self.assertIn('typedef struct { uint32_t mode; float shift_hi, shift_lo, up_y, height, density, reach, frame, wind, ao, layer; uint32_t tex; } nxr_grass_params;', h.read_text())
-        self.assertIn('static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, float aspect, float4 frag, float weight, texture2d<float> albedo)', mod)
-        fn = mod[mod.index('static inline nxr_grass_hit nxr_grass('):]
+        # nxr_grass is its derivatives and nxr_grass_at; nxr_grass2 (two layers) takes both layers' derivatives ahead of its choice
+        self.assertIn('static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, float aspect, float4 frag, float weight, texture2d<float> albedo)\n{\n'
+                      '    return nxr_grass_at(g, uv, dfdx(uv), dfdy(uv), dfdy(frag.w), aspect, frag, weight, albedo);\n}\n', mod)
+        two = mod[mod.index('static inline nxr_grass_hit nxr_grass2('):]
+        self.assertLess(two.index('dfdy(frag.w)'), two.index('if (')); self.assertNotIn('dfd', two[two.index('if ('):])
+        fn = mod[mod.index('static inline nxr_grass_hit nxr_grass_at('):]
+        self.assertNotIn('dfd', fn[:fn.index('\n}\n')])
         early = fn[:fn.index('if (g.mode == 0u) return o;')]
         self.assertIn('o.kill = false;', early); self.assertNotIn('.sample(', early); self.assertFalse([l for l in mod.splitlines() if 'discard_fragment' in l.split('//')[0]])    # the caller discards
         alb = mod[mod.index('static inline float3 nxr_grass_albedo('):]
@@ -322,6 +381,16 @@ class Compiles(unittest.TestCase):
                         {'NXR_POM_STEPS': '2', 'NXR_POM_MIN_COS': '0.3', 'NXR_POM_LIGHT_TS': 'float3(0.5, 0.2, 0.84)', 'NXR_ENV_NORMAL_FLIP_Y': '1'},
                         {'NXR_POM_LOD_FAR': '0.0'}, {'NXR_POM_LOD_NEAR': '8.0', 'NXR_POM_LOD_MID': '8.0', 'NXR_POM_LOD_FAR': '8.0', 'NXR_POM_LOD_SHADOW': '8.0', 'NXR_POM_LOD_LAYERS': '2'}):
             self.check('#include <metal_stdlib>\nusing namespace metal;\n' + patchers.module_text('env_pbr_sample.metal', defines) + use)
+
+    def test_shell_grass_compiles(self):
+        """The hook on an albedo, and on terrain layers: two (nxr_grass2), two under a far texture, one (nxr_grass)."""
+        self.check(patchers.apply(fixtures.env_gbuffer(), 'env', 'env_pbr', **Patchers.POM, grass=True, grass_light=[2, 'y'])[0])
+        for f in (fixtures.terrain_gbuffer(), fixtures.terrain_gbuffer(far=True), fixtures.terrain_gbuffer(lands=1), fixtures.terrain_gbuffer(branch=True), fixtures.terrain_gbuffer(mixed=True)):
+            self.check(f)
+        for fx, kw in ((fixtures.terrain_gbuffer(), Patchers.TERRAIN), (fixtures.terrain_gbuffer(far=True), Patchers.TERRAIN),
+                       (fixtures.terrain_gbuffer(far=True), {'normal': 'fp_t_tcb_8', 'land0': 'fp_t_tcb_A'})):
+            text, rep = patchers.apply(fx, 'env', 'env_pbr', **kw, grass=True, grass_light=[2, 'y'])
+            self.assertTrue(rep['grass_terrain']); self.check(text)
 
     def test_modules_alone_and_switched_off(self):
         for name, defines in (('agx_hdr.metal', {'NXR_AGX_MIX': '0.0'}), ('gtao.metal', {'NXR_GTAO_STRENGTH': '0.0', 'NXR_DEPTH_FORWARD_Z': '1'}),
@@ -795,22 +864,79 @@ class Fe3hOffline(unittest.TestCase):
 
     def test_shell_grass_goes_to_the_shaders_whose_colour_is_one_albedo(self):
         """env_pbr_grass patches what env_pbr does; the hook goes to the G-buffer shaders whose colour target is sStage0 alone, at
-        its register. The first live case's shader (the Officers Academy lawn, docs/phase3.md) is one; terrain layers and the
-        multi-material arrays are not, and get the env_pbr patch without it."""
+        its register, and to the terrain shaders (test_shell_grass_on_the_terrain). The first live case's shader (the Officers
+        Academy lawn, docs/phase3.md) is one; the multi-material arrays are not, and get the env_pbr patch without it."""
         rep, texts = apply_mod.run(TITLE, EXTRACT, LIB, self.roles, self.patches, only=['env_pbr_grass'])
         r = rep['env_pbr_grass']
         self.assertEqual((r['selected'], r['patched'], dict(r['skipped'])), (119, 119, {}))
         self.assertEqual(sorted(r['keys']), sorted(self.report['env_pbr']['keys']))
-        self.assertEqual((len(r['grass_keys']), r['hooks']['grass']), (76, 76)); self.assertIn('765f636b8206e97c', r['grass_keys'])
+        self.assertEqual((len(r['grass_keys']), r['hooks']['grass'], r['hooks']['grass_terrain']), (92, 92, 16)); self.assertIn('765f636b8206e97c', r['grass_keys'])
         self.assertEqual({k: n for k, n in r['notes'].items() if k.startswith('grass_off')},
-                         {'grass_off: no albedo coordinate to grow blades from': 23, 'grass_off: the colour target blends other textures with the albedo': 20})
+                         {'grass_off: no albedo coordinate to grow blades from': 4, 'grass_off: the colour target blends other textures with the albedo': 20,
+                          'grass_off: one land layer under a blend map: a layer drawn on its own, not the ground': 3})
+        terrain = self.terrain_keys()
         for key in r['keys']:
             hooked = key in r['grass_keys']
             self.assertEqual('nxr_grass_c [[buffer(27)]]' in texts[key], hooked, key)
-            if hooked: self.assertRegex(texts[key], r'gl_FragCoord, nxr_grass_weight\(nxr_grass_c, \d+u\), spvDescriptorSet0\.fp_t_tcb_[0-9A-F]+\);')
-        self.assertEqual(r['hooks']['grass_light'], 76)                                         # every hooked shader writes a baked light (sLit / sLightMap) to target 2's y
+            if hooked and key not in terrain: self.assertRegex(texts[key], r'gl_FragCoord, nxr_grass_weight\(nxr_grass_c, \d+u\), spvDescriptorSet0\.fp_t_tcb_[0-9A-F]+\);')
+        self.assertEqual(len([k for k in r['grass_keys'] if k not in terrain]), 76)             # the albedo shaders, as before the terrain path
+        self.assertEqual(r['hooks']['grass_light'], 92)                                         # every hooked shader writes a baked light (sLit / sLightMap) to target 2's y
         self.assertIn('    if (nxr_grass_unlit(nxr_gh, out.m_48.y)) discard_fragment();\n    dm_blend0(out, dm_blend);\n    return out;\n', texts['765f636b8206e97c'])
         self.assertIn('nxr_grass_weight(nxr_grass_c, 0u)', texts['765f636b8206e97c'])          # its albedo is fp_t_tcb_8: register 0
+
+    def terrain_keys(self):
+        """The world G-buffer shaders drawn from land layers (sLand0, with or without sLand1 and sBlendMap) → {key: sampler names}."""
+        from core import nxn
+        src, smap = ktgl_reflect.Sources(EXTRACT), nxn.read_shader_map(TITLE)
+        out = {}
+        for key, role in self.roles['shaders'].items():
+            if (role['role'], role.get('sub'), role['stage']) != ('ENV_WORLD', 'gbuffer', 'ps'): continue
+            s = src.describe(smap[key]['source'])['samplers']
+            if 'sLand0' in s: out[key] = s
+        return out
+
+    def test_shell_grass_on_the_terrain(self):
+        """The battlefield ground (technique PBKTF-GbLmOfPtRtt2): 19 shaders. 12 blend sLand0 and sLand1 by sBlendMap and take
+        nxr_grass2 with both layers; 4 have sLand0 alone under a far texture or the layer texture (sRtt) and take nxr_grass with
+        its share; 3 draw one land layer times a blend map channel into the layer texture, not the ground, and take none."""
+        from core import nxn
+        rep, texts = apply_mod.run(TITLE, EXTRACT, LIB, self.roles, self.patches, only=['env_pbr_grass'])
+        r, terrain, lib = rep['env_pbr_grass'], self.terrain_keys(), nxn.Library(LIB)
+        self.assertEqual(len(terrain), 19)
+        two = sorted(k for k, s in terrain.items() if 'sLand1' in s and 'sBlendMap' in s)
+        one = sorted(k for k, s in terrain.items() if 'sLand1' not in s and 'sBlendMap' not in s)
+        off = sorted(k for k, s in terrain.items() if 'sLand1' not in s and 'sBlendMap' in s)
+        self.assertEqual((len(two), len(one), len(off)), (12, 4, 3))
+        self.assertEqual(sorted(k for k in terrain if k in r['grass_keys']), sorted(two + one))
+        reg = lambda s, n: patchers.texture_reg(ktgl_reflect.texture_member(s[n]))     # noqa: E731
+        for k in two + one:
+            s, m = terrain[k], Msl(lib.msl(k))
+            lands = [ktgl_reflect.texture_member(s[n]) for n in ('sLand0', 'sLand1') if n in s]
+            found, line = patchers.terrain_weights(m, lands)
+            self.assertEqual(m.lines[line][:4] + m.lines[line][4:5].strip(), '    ' + m.lines[line][4:5], k)          # a statement of the body's top level
+            for _, smp, w in found:
+                self.assertRegex(w, r'^(_\d+|1\.0)$', k)                                # one scalar of the body (1: the layer is all of the colour)
+                if 'sBlendMap' in s:                                                    # ... that comes from the blend map and from no land sample
+                    d, seen, stack = m.deps(), set(), [w]
+                    while stack:
+                        x = stack.pop()
+                        if x not in seen: seen.add(x); stack.extend(d.get(x, ()))
+                    self.assertTrue(any(x.split('.')[0] == ktgl_reflect.texture_member(s['sBlendMap']) for x in seen), k)
+                    self.assertFalse(any(x.split('.')[0] in lands for x in seen), k)
+                # the colour's red is the layer's red times that weight, in so many words
+                red = re.search(rf'float (_\d+) = {smp.var}\.x;', lib.msl(k))[1]
+                if w != '1.0': self.assertRegex(lib.msl(k), rf'= (fma\({red}, {w}, _\d+\)|{w} \* {red});', k)
+            if k in two:
+                self.assertRegex(texts[k], rf'    nxr_grass_hit nxr_gh = nxr_grass2\(nxr_grass_c, gl_FragCoord, select\((_\d+), float2\(0\.0\), isnan\(\1\)\), nxr_grass_weight\(nxr_grass_c, {reg(s, "sLand0")}u\) \* \(_\d+\), spvDescriptorSet0\.{lands[0]}, '
+                                           rf'select\((_\d+), float2\(0\.0\), isnan\(\2\)\), nxr_grass_weight\(nxr_grass_c, {reg(s, "sLand1")}u\) \* \(_\d+\), spvDescriptorSet0\.{lands[1]}\);\n    if \(nxr_gh\.kill\) discard_fragment\(\);\n')
+            else:
+                self.assertRegex(texts[k], rf'    nxr_grass_hit nxr_gh = nxr_grass\(nxr_grass_c, select\(.*gl_FragCoord, nxr_grass_weight\(nxr_grass_c, {reg(s, "sLand0")}u\) \* \((_\d+|1\.0)\), spvDescriptorSet0\.{lands[0]}\);\n')
+            o = m.outputs[0][1]
+            self.assertEqual(texts[k].count(f'    out.{o}.xyz = nxr_grass_albedo(nxr_gh, out.{o}.xyz);\n'), 1)
+            self.assertLess(texts[k].index(f'    out.{o}.z = '), texts[k].index(f'    out.{o}.xyz = nxr_grass_albedo('))
+        for k in off: self.assertNotIn('nxr_grass', texts[k])
+        if HAVE_METAL:
+            for k in two + one: self.assertEqual(apply_mod.metal_check(texts[k]), '', k)
 
     def test_reflection_matches_the_pass_dump_facts(self):
         """Phase 0 found by pass dump that the composite samples the HDR scene in slot 2, adapted luminance in 3, bloom in 4."""

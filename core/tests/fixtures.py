@@ -127,3 +127,38 @@ def env_gbuffer(normal_first=False, warped=False):
           '    out.m_42.x = _110;', '    out.m_42.y = _112;', '    out.m_42.z = _114;', '    out.m_42.w = 0.0;',
           '    out.m_44.x = 0.0;', '    out.m_44.y = 0.0;', '    out.m_44.z = 0.0;', '    out.m_44.w = 0.0;']
     return shader([tex(0), tex(1), tex(2)], 3, b)
+
+
+def terrain_gbuffer(far=False, lands=2, branch=False, mixed=False):
+    """A terrain material: normal map (slot 0), two land layers (slots 1 and 2, each on its own uv) under two channels of a
+    blend map (slot 3), no albedo of its own. The colour is land0 * w0 + land1 * w1, the weights the blend map's channels over
+    their sum, as sums and products of scalars.
+    far: a third texture (slot 4) is faded in by an input, and takes its share from both weights.
+    lands=1: one land layer times a blend map channel (a layer drawn on its own).
+    branch: a weight is set again inside a branch. mixed: the layers are blended by mix()."""
+    b = ['    float _51 = in.m_39.x;', '    float _53 = in.m_39.y;', '    float _55 = in.m_39.z;', '    float _57 = in.m_39.w;',
+         '    float2 _401 = float2(_51, _53);', sample('_61', 3, '_401', 'yz', 'float2'), '    float _63 = _61.x;', '    float _65 = _61.y;',
+         '    float2 _403 = float2(_55, _57);', sample('_70', 0, '_403', 'xyw', 'float3'), sample('_80', 1, '_403', 'xyzw', 'float4'),
+         '    float _82 = _80.x;', '    float _84 = _80.y;', '    float _86 = _80.z;']
+    if lands == 1:
+        b += ['    float _122 = _82 * _65;', '    float _124 = _84 * _65;', '    float _126 = _86 * _65;']
+    else:
+        b += ['    float2 _405 = float2(_57, _55);', sample('_90', 2, '_405', 'xyzw', 'float4'),
+              '    float _92 = _90.x;', '    float _94 = _90.y;', '    float _96 = _90.z;',
+              '    float _100 = _63 + _65;', '    float _102 = _100 + 0.0009765625;', '    float _104 = 1.0 / _102;',
+              '    float _106 = _65 * _104;', '    float _108 = _63 * _104;']
+        w0, w1 = '_108', '_106'
+        if branch: b += ['    if (_63 > 0.5)', '    {', '        _108 = 1.0;', '    }']
+        if far:
+            b += [sample('_110', 4, '_401', 'xyz', 'float3'), '    float _112 = -_108;', '    float _114 = -_106;',
+                  '    float _116 = fma(_51, _112, _108);', '    float _118 = fma(_51, _114, _106);']
+            w0, w1 = '_116', '_118'
+        for k, (a, c) in enumerate((('_82', '_92'), ('_84', '_94'), ('_86', '_96'))):
+            if mixed: b.append(f'    float _{122 + 2 * k} = mix({a}, {c}, {w1});')
+            else: b += [f'    float _{140 + 2 * k} = {w1} * {c};', f'    float _{122 + 2 * k} = fma({a}, {w0}, _{140 + 2 * k});']
+            if far: b += [f'    float _{150 + 2 * k} = fma(_110.{"xyz"[k]}, _51, _{122 + 2 * k});']
+    o = (150, 152, 154) if far and lands == 2 else (122, 124, 126)
+    b += [f'    out.m_40.x = _{o[0]};', f'    out.m_40.y = _{o[1]};', f'    out.m_40.z = _{o[2]};', '    out.m_40.w = 0.0;',
+          '    out.m_42.x = _70.x;', '    out.m_42.y = _70.y;', '    out.m_42.z = 0.0;', '    out.m_42.w = 0.0;',
+          '    out.m_44.x = 0.0;', '    out.m_44.y = _70.z;', '    out.m_44.z = 0.0;', '    out.m_44.w = 0.0;']
+    return shader([tex(0), tex(1), tex(2), tex(3), tex(4)], 3, b)

@@ -137,10 +137,12 @@ The fix has two parts:
   drawn its ground ten more times, moved up. Values (`height`, `stand`, ...) are in `game.json`
   `grass`.
 
-Open: the 20 multi-material shaders (`sStage0` under `sMMArray` layers and a mask) and the 19
-terrain shaders (`sLand0` / `sLand1` / `sBlendMap`) blend their colour from several textures. They
-would need the blend's weight per pixel as the module's `weight`; no pattern finds it in the
-translated code, so they get no shells. No run has shown a tagged texture in one of them.
+Open: the 20 multi-material shaders (`sStage0` under `sMMArray` layers and a mask) blend their colour
+from several textures and get no shells. The terrain shaders (`sLand0` / `sLand1` / `sBlendMap`) have
+had a hook since Phase 5 (16 of 19; `terrain_weights` traces each land sample's per-pixel weight back
+from the colour target, `nxr_grass2` grows blades in the layer with the larger tagged share): the
+battlefield ground in docs/phase5.md. The 3 single-layer terrain shaders that only draw a layer into
+the `sRtt` texture stay without.
 
 ## Frame-counted DM_CTL, override coverage (nxnative `nxremix-ctl`)
 

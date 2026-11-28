@@ -14,6 +14,8 @@
 // reg is the NVN texture register of that albedo (the translator names its argument-buffer member fp_t_tcb_<8 + 2 * reg, in hex>): the draw binds a tagged texture
 // somewhere among its 2D textures, and only where it is the one this albedo is read from is the surface grass. weight (0..1) is how much of the surface is: a shader
 // that blends its albedo with other layers multiplies its blend weight in. Blades thin out as it falls and none is left at 0; the ground is darkened in proportion.
+// A terrain shader (no one albedo: land layers under a blend map) calls nxr_grass with its one layer's share of the colour as the weight, or nxr_grass2 with two
+// layers, where the shares are known, and passes its whole colour target through nxr_grass_albedo at the end of its body.
 // With the constants of mode 0 (every draw that gets no shells) nxr_grass asks for no discard and nxr_grass_albedo returns the albedo it was given, bit for bit.
 //
 // The shader must run only on a host started with at least one of the hook switches (DM_EXPOSE_SCENE_DEPTH, DM_TEX_DUMP_DIR, DM_TEX_OVERRIDE_DIR): such a host keeps
@@ -164,13 +166,11 @@ static inline float2 nxr_grass_bend(float2 a, float phase, float wind)
          + float2(sin(phase + a.x * 9.0 + a.y * 4.0), cos(phase * 0.83 + a.y * 7.0 - a.x * 3.0)) * wind;
 }
 
-// Call it outside any branch: it takes derivatives. aspect: the albedo texture's width / height. weight: how much of the surface is grass here, 0..1.
-// albedo: the texture the surface's colour is read from, at uv
-static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, float aspect, float4 frag, float weight, texture2d<float> albedo)
+// nxr_grass with the derivatives it takes handed in (gx, gy: d(uv)/d(pixel) along the target's x and y; wy: dfdy(frag.w)), so a caller that chooses its uv per
+// pixel (nxr_grass2) can take them outside the choice. It takes none itself and may be called inside a branch
+static inline nxr_grass_hit nxr_grass_at(constant nxr_grass_params& g, float2 uv, float2 gx, float2 gy, float wy, float aspect, float4 frag, float weight, texture2d<float> albedo)
 {
     nxr_grass_hit o; o.mode = g.mode; o.kill = false; o.shade = 1.0; o.colour = float3(0.0); o.blend = 0.0;
-    float2 gx = dfdx(uv), gy = dfdy(uv);
-    float wy = dfdy(frag.w);
     if (g.mode == 0u) return o;
     weight = clamp(weight, 0.0, 1.0);
     if (!(weight > 0.0)) { o.kill = g.mode != 1u; o.mode = 0u; return o; }   // no grass here: the draw's own surface as it was, and nothing of its shells
@@ -260,4 +260,23 @@ static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, f
     }
     o.kill = true;
     return o;
+}
+
+// Call it outside any branch: it takes derivatives. aspect: the albedo texture's width / height. weight: how much of the surface is grass here, 0..1.
+// albedo: the texture the surface's colour is read from, at uv
+static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, float aspect, float4 frag, float weight, texture2d<float> albedo)
+{
+    return nxr_grass_at(g, uv, dfdx(uv), dfdy(uv), dfdy(frag.w), aspect, frag, weight, albedo);
+}
+
+// The same for a surface whose colour is two layers under a per-pixel blend (terrain: two land textures and a blend map), each layer with its own uv and texture.
+// w0, w1: each layer's share of the colour here (0..1) times its nxr_grass_weight, so a layer whose texture is not a tagged one counts 0. The surface is grass
+// by their sum; the blades stand in the uv of the layer with the larger share, and take their colour from its texture. Call it outside any branch
+static inline nxr_grass_hit nxr_grass2(constant nxr_grass_params& g, float4 frag, float2 uv0, float w0, texture2d<float> albedo0, float2 uv1, float w1, texture2d<float> albedo1)
+{
+    float2 gx0 = dfdx(uv0), gy0 = dfdy(uv0), gx1 = dfdx(uv1), gy1 = dfdy(uv1);
+    float wy = dfdy(frag.w);
+    float weight = max(w0, 0.0) + max(w1, 0.0);
+    if (w1 > w0) return nxr_grass_at(g, uv1, gx1, gy1, wy, float(albedo1.get_width()) / float(max(albedo1.get_height(), 1u)), frag, weight, albedo1);
+    return nxr_grass_at(g, uv0, gx0, gy0, wy, float(albedo0.get_width()) / float(max(albedo0.get_height(), 1u)), frag, weight, albedo0);
 }

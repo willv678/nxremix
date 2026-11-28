@@ -152,7 +152,7 @@
   {
    "id": "env_pbr_grass",
    "patcher": "env_pbr",
-   "what": "env_pbr plus the fragment side of nxnative DM_SHELL_GRASS (core/shaders/shell_grass.metal): grass draws the host repeats as shells become blades of grass where the tagged texture is the shader's albedo; every other draw computes what env_pbr does. Only shaders whose colour target is the albedo alone take the hook (the report's grass / grass_off); nxremix.py apply names them in the set's grass.tsv. Use instead of env_pbr, never with it.",
+   "what": "env_pbr plus the fragment side of nxnative DM_SHELL_GRASS (core/shaders/shell_grass.metal): grass draws the host repeats as shells become blades of grass where the tagged texture is the shader's albedo; every other draw computes what env_pbr does. Shaders whose colour target is the albedo alone take the hook, and the terrain shaders (sLand0 / sLand1 under sBlendMap, no sStage0) take it with each land layer's per-pixel share of the colour as the weight (the report's grass / grass_terrain / grass_off); nxremix.py apply names them in the set's grass.tsv. Use instead of env_pbr, never with it.",
    "select": {
     "role": "ENV_WORLD",
     "sub": "gbuffer",
@@ -165,7 +165,10 @@
    "members": {
     "normal": "sNMap",
     "spec": "sSpMap",
-    "albedo": "sStage0"
+    "albedo": "sStage0",
+    "land0": "sLand0",
+    "land1": "sLand1",
+    "blend": "sBlendMap"
    },
    "params": {
     "gloss_channel": "x",

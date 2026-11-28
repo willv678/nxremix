@@ -9,16 +9,18 @@ and reports what it did. Applying the same patch twice is refused by its mark.
     char_npr        character lighting: warm ramp, silhouette rim, metal specular
     env_pbr         environment G-buffer materials: replacement normal / roughness maps (texture slots 2 / 3) when bound,
                     parallax occlusion mapping from the height in the normal map's alpha, and (grass=True) the fragment
-                    side of nxnative's shell grass where the albedo alone makes the colour target
+                    side of nxnative's shell grass where the albedo alone makes the colour target, or land layers
+                    under weights that are found (terrain)
 """
 import re
 from pathlib import Path
 
-from .msl import Msl, PatchError, SET
+from .msl import Msl, PatchError, SET, call_args, split_args
 
 SHADERS = Path(__file__).resolve().parent.parent / 'shaders'
 _C = re.compile  # noqa: N816
 _FLOAT = r'(?P<v>_\d+)'
+_VAR_RE = re.compile(r'\b_\d+\b')
 
 
 def module_text(name, defines=None):
@@ -148,13 +150,173 @@ def grass_hook(msl, albedo):
     The host repeats a draw as shells when any of its 2D textures is a tagged one, and tells the shader which registers
     hold one. That is enough to place blades only where the surface's colour is the tagged texture when the colour
     target is made from the albedo alone: the weight is then 1 or 0 for the whole draw. A shader that blends other
-    textures into its colour (terrain layers, multi-material arrays under a mask) would need the blend's weight per
-    pixel, which no pattern here finds: it gets no hook, and the recipe's grass.tsv names only the shaders that have one."""
+    textures into its colour needs the blend's weight per pixel: terrain layers have their own way in (terrain_hook);
+    multi-material arrays under a mask get no hook, and the recipe's grass.tsv names only the shaders that have one."""
     reg = texture_reg(albedo)
     if reg is None or reg > 31: return None, 'the albedo texture has no register the host can name'
     others = colour_sources(msl) - {albedo}
     if others: return None, 'the colour target blends other textures with the albedo'
     return reg, None
+
+
+_LAND = '\0L'          # a land layer's sample channel as a factor of a term: '\0L<layer>.<channel>'
+_NUMBER = re.compile(r'-?\d+(?:\.\d+)?(?:e[+-]?\d+)?')
+
+
+def _top_split(e, op):
+    """`e` cut at each ` op ` outside brackets."""
+    out, depth, at, i = [], 0, 0, 0
+    while i < len(e):
+        if e[i] in '([': depth += 1
+        elif e[i] in ')]': depth -= 1
+        elif depth == 0 and e.startswith(op, i): out.append(e[at:i]); i += len(op); at = i; continue
+        i += 1
+    return out + [e[at:]]
+
+
+def _whole_call(e, name):
+    """The arguments of `name(...)` when that call is all of `e`, else None."""
+    if not e.startswith(name + '('): return None
+    args, end = call_args(e, len(name))
+    return split_args(args) if end == len(e) else None
+
+
+def _padd(a, b, k=1.0):
+    out = dict(a)
+    for t, c in b.items():
+        out[t] = out.get(t, 0.0) + k * c
+        if out[t] == 0.0: del out[t]
+    return out
+
+
+def _pmul(a, b):
+    out = {}
+    for ta, ca in a.items():
+        for tb, cb in b.items():
+            t = tuple(sorted(ta + tb)); out[t] = out.get(t, 0.0) + ca * cb
+            if out[t] == 0.0: del out[t]
+    return out
+
+
+def terrain_weights(msl, lands, index=0):
+    """How much of colour output `index` each land layer is, per pixel → ([(member, Sample, weight expression)], line the
+    last thing they need is defined on), or (None, why not).
+
+    A terrain shader blends its land layers into the colour target as a sum of products, written out by the translator in
+    fma / * / + over scalars: colour.c = land0.c * w0 + land1.c * w1 + (whatever else: a far texture, a layer drawn before).
+    The body's statements from the colour target back to the land samples are multiplied out into that sum; a layer's weight
+    is what multiplies its sample, and must be the same expression for red, green and blue. It is found whatever the weights
+    are made of (which blend map channels, a far fade, another layer in the normaliser) as long as they are scalars the body
+    assigns once, outside any branch. Anything else (a land sample that reaches the colour through a branch, a division, a
+    function) gives no weight, and the shader gets no hook."""
+    if index not in msl.outputs or msl.outputs[index][0] != 'float4': return None, 'no float colour target'
+    out_name = msl.outputs[index][1]
+    samples = []
+    for m in lands:
+        s = msl.samples(m)
+        if len(s) != 1 or sum(f'{SET}.{m}.sample(' in l for _, l in msl.body()) != 1 or s[0].ind != '    ':
+            return None, 'a land layer is not sampled once, outside any branch'
+        if any(c not in s[0].swizzle for c in 'xyz'): return None, 'a land layer is not sampled for its colour'
+        if texture_reg(m) is None or texture_reg(m) > 31: return None, 'a land texture has no register the host can name'
+        samples.append(s[0])
+    land_var = {s.var: i for i, s in enumerate(samples)}
+    defs, where = {}, {}
+    for i, l in msl.body():
+        m = re.match(r'^(\s*)(?:[\w<>]+ )?(_\d+) = (.*);$', l)
+        if not m: continue
+        defs[m[2]] = None if m[2] in defs else m[3]                       # None: assigned more than once
+        where[m[2]] = (i, m[1] == '    ')
+    deps = msl.deps()
+    on_land = {}
+
+    def from_land(v):
+        if v not in on_land:
+            seen, stack = set(), [v]
+            while stack:
+                x = stack.pop()
+                if x in seen: continue
+                seen.add(x); stack.extend(deps.get(x, ()))
+            on_land[v] = bool(seen & set(land_var)) or any(x.split('.')[0] in lands for x in seen)
+        return on_land[v]
+
+    memo = {}
+
+    def var(v, depth):
+        if v in land_var: raise PatchError('a land sample is used whole')
+        if not from_land(v): return {(v,): 1.0}
+        if defs.get(v) is None or depth > 64: raise PatchError('a land layer reaches the colour through a branch')
+        if v not in memo: memo[v] = poly(defs[v], depth + 1)
+        return memo[v]
+
+    def poly(e, depth):
+        e = e.strip()
+        while e.startswith('(') and call_args(e, 0)[1] == len(e): e = e[1:-1].strip()
+        if _NUMBER.fullmatch(e): return {(): float(e)} if float(e) != 0.0 else {}
+        if re.fullmatch(r'_\d+', e): return var(e, depth)
+        c = re.fullmatch(r'(_\d+)\.([xyzw])', e)
+        if c and c[1] in land_var:
+            sw = samples[land_var[c[1]]].swizzle
+            if 'xyzw'.index(c[2]) >= len(sw): raise PatchError('a land sample component that was not fetched')
+            return {(f'{_LAND}{land_var[c[1]]}.{sw["xyzw".index(c[2])]}',): 1.0}
+        if (a := _whole_call(e, 'fma')) and len(a) == 3: return _padd(_pmul(poly(a[0], depth), poly(a[1], depth)), poly(a[2], depth))
+        for name, op in (('spvFAdd', '+'), ('spvFSub', '-'), ('spvFMul', '*')):
+            if (a := _whole_call(e, name)) and len(a) == 2:
+                x, y = poly(a[0], depth), poly(a[1], depth)
+                return _pmul(x, y) if op == '*' else _padd(x, y, 1.0 if op == '+' else -1.0)
+        for op in (' + ', ' - ', ' * '):
+            parts = _top_split(e, op)
+            if len(parts) < 2: continue
+            acc = poly(parts[0], depth)
+            for p in parts[1:]:
+                acc = _pmul(acc, poly(p, depth)) if op == ' * ' else _padd(acc, poly(p, depth), 1.0 if op == ' + ' else -1.0)
+            return acc
+        if e.startswith('-'): return _padd({}, poly(e[1:], depth), -1.0)
+        if any(v in land_var or from_land(v) for v in _VAR_RE.findall(e)):
+            raise PatchError('a land layer reaches the colour through more than sums and products')
+        return {(f'({e})',): 1.0}                                         # a uniform, an input, a quotient of other things: one factor
+
+    weights = [None] * len(lands)
+    try:
+        for ch in 'xyz':
+            w = [m[1] for _, l in msl.body() if (m := re.match(rf'^    out\.{out_name}\.{ch} = (.*);$', l))]
+            if len(w) != 1 or sum(bool(re.match(rf'^\s*out\.{out_name}(\.{ch})? = ', l)) for _, l in msl.body()) != 1:
+                raise PatchError('the colour target is not written once, outside any branch')
+            got = [{} for _ in lands]
+            for term, coef in poly(w[0], 0).items():
+                layer = [f for f in term if f.startswith(_LAND)]
+                if not layer: continue                                    # the colour's other parts
+                if len(layer) > 1: raise PatchError('land samples multiply each other in the colour')
+                i, c = int(layer[0][len(_LAND):].split('.')[0]), layer[0][-1]
+                if c != ch: raise PatchError("a land layer's channels are mixed in the colour")
+                rest = tuple(f for f in term if f != layer[0])
+                got[i][rest] = got[i].get(rest, 0.0) + coef
+            for i, g in enumerate(got):
+                if not g: raise PatchError('a land layer does not reach the colour target')
+                if weights[i] is None: weights[i] = g
+                elif weights[i] != g: raise PatchError("a land layer's weight differs between red, green and blue")
+    except PatchError as e:
+        return None, str(e)
+    last = max(s.line for s in samples)
+    exprs = []
+    for g in weights:
+        for term in g:
+            for v in {v for f in term for v in _VAR_RE.findall(f)}:
+                if defs.get(v) is None or not where[v][1]: return None, "a land layer's weight is set in a branch"
+                last = max(last, where[v][0])
+        exprs.append(' + '.join((' * '.join(term) if coef == 1.0 and term else ' * '.join((repr(coef),) + term)) for term, coef in sorted(g.items())))
+    return [(m, s, x) for m, s, x in zip(lands, samples, exprs)], last
+
+
+def terrain_hook(msl, lands, blend):
+    """Whether a terrain G-buffer shader (no one albedo: land layers under a blend map) can take shell grass →
+    ((layers with their weights, line), None) or (None, why not). One or two land layers: nxr_grass or nxr_grass2."""
+    if len(lands) > 2: return None, 'more than two land layers'
+    if blend and len(lands) < 2:
+        # one land layer times a blend map channel is a layer drawn on its own, to the texture another pass lays over the
+        # ground (FE3H's sRtt): its colour is not the ground's, and its shells would be drawn into that texture
+        return None, 'one land layer under a blend map: a layer drawn on its own, not the ground'
+    found, line = terrain_weights(msl, lands)
+    return ((found, line), None) if found else (None, line)
 
 
 def _resample(s):
@@ -184,7 +346,7 @@ def _view_rows(msl, uniforms, name, buf='fp_c3'):
 
 def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal_slot=2, rough_slot=3,
             pom_scale=None, pom_steps=None, defines=None, albedo_uv=True, grass=False, grass_buffer=27, grass_light=None, grass_dark=None,
-            viewport=None, view_matrix=None, light_world=None, uniforms=None, pom_lod=None, **_):
+            viewport=None, view_matrix=None, light_world=None, uniforms=None, pom_lod=None, land0=None, land1=None, blend=None, **_):
     """normal / spec / albedo: argument-buffer members of the game's normal map, specular map and albedo (any may be absent).
 
     pom_scale > 0 adds parallax occlusion mapping (the height is the replacement normal map's alpha): the ray is
@@ -197,6 +359,10 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
     view_matrix + light_world: the engine's world-to-view uniform (looked up in `uniforms`, the shader's reflection) and a
     world direction towards the sun; with both, self-shadow follows that sun (`pom_light: world`), else a fixed
     tangent-space light (`pom_light: fixed`, with the reason).
+
+    land0 / land1 / blend: a terrain shader's land layer textures and its blend map (any may be absent). With grass=True
+    a shader that has no albedo to take the hook at gets it from its land layers where their per-pixel weights in the
+    colour target are found (terrain_weights): `grass_terrain` in the report, else `grass_off` says why not.
 
     pom_lod [near, mid, far] (metres of view depth, optional 4th: where self-shadow ends, default mid): full layers up to
     near, falling to NXR_POM_LOD_LAYERS by mid, the relief fading out from mid to far and no parallax past far. Absent:
@@ -241,7 +407,31 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
     # Buffer 27 exists only on a host with the grass hook: use these shaders only there. A shader left without the hook
     # (grass_off) must get no shells: the host takes the hooked shaders' keys from grass.tsv's `fs` rows (tools/nxremix.py).
     greg, gwhy = grass_hook(msl, albedo) if grass and at_albedo else (None, 'no albedo coordinate to grow blades from')
-    if grass and greg is None: report['grass_off'] = gwhy
+    # A terrain shader has no one albedo: its colour is land layers under per-pixel weights. Where those are found the hook goes
+    # in further down the body, once they are known (still outside any branch): the weight is each layer's share of the colour
+    # where the host says that layer's texture is a tagged one, the blades stand in that layer's uv and take its texture's colour
+    # (of two tagged layers, the one with the larger share at the pixel), and the colour target as a whole goes through
+    # nxr_grass_albedo at the end of the body. Mode 0: no discard, the colour as it was.
+    lands = [m for m in (land0, land1) if tex2d(m)]
+    terrain = None
+    if grass and greg is None and lands and not base:
+        terrain, twhy = terrain_hook(msl, lands, blend if tex2d(blend) else None)
+        if terrain is None: gwhy = twhy
+    if grass and greg is None and terrain is None: report['grass_off'] = gwhy
+    if terrain is not None:
+        layers, line = terrain
+        if not msl.has_fragcoord:
+            msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
+        msl.add_entry_param('constant nxr_grass_params& nxr_grass_c', f'[[buffer({int(grass_buffer)})]]')
+        part = [(s.coord, f'nxr_grass_weight(nxr_grass_c, {texture_reg(m)}u) * ({w})', msl.texture(m)[0]) for m, s, w in layers]
+        if len(part) == 1:
+            uv_, w_, tex_ = part[0]
+            call = f'nxr_grass(nxr_grass_c, {uv_}, float({tex_}.get_width()) / float(max({tex_}.get_height(), 1u)), gl_FragCoord, {w_}, {tex_})'
+        else: call = 'nxr_grass2(nxr_grass_c, gl_FragCoord, ' + ', '.join(', '.join(x) for x in part) + ')'
+        msl.insert_after(line, [f'    nxr_grass_hit nxr_gh = {call};', '    if (nxr_gh.kill) discard_fragment();'])
+        o = msl.outputs[0][1]
+        msl.insert_before_return([f'    out.{o}.xyz = nxr_grass_albedo(nxr_gh, out.{o}.xyz);'])
+        report['grass'] = report['grass_terrain'] = True
     if grass and greg is not None:
         if not msl.has_fragcoord:
             msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
