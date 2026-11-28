@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<style>{{CSS}}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="NXRemix, top of page"><span class="brand-mark" aria-hidden="true"></span>NXRemix</a>
+    <nav aria-label="Sections">
+      <a href="#compare">Compare</a>
+      <a href="#budget">Frame budget</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#gate">HUD proof</a>
+      <a href="#materials">Materials</a>
+      <a href="#switch2">Switch 2</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero wrap" id="top">
+  <p class="eyebrow">Fire Emblem: Three Houses on Apple Silicon</p>
+  <h1>Remaster a Switch game by rewriting what it renders with, not by filtering what it rendered.</h1>
+  <p class="lede">nxnative runs Switch games as native Mac apps and translates every shader to Metal ahead of time. That turns a console renderer into source code. NXRemix patches the lighting and materials in that source, swaps textures by content hash, raises the render size in the game's own binary, and then proves on the same frame that the HUD did not change by one pixel.</p>
+
+  <div id="compare" class="compare">
+    <div class="wipe" id="hero-wipe" tabindex="0" role="slider" aria-label="Before and after wipe" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50% stock, 50% remastered" style="aspect-ratio:{{HERO_ASPECT}}">
+      {{HERO_IMG}}
+      <span class="wipe-tag wipe-l" id="hero-l"></span><span class="wipe-tag wipe-r" id="hero-r"></span>
+      <div class="wipe-bar" aria-hidden="true"><i></i></div>
+    </div>
+    <div class="compare-ctl">
+      <div class="chips" id="hero-scenes" role="group" aria-label="Scene"></div>
+      <div class="seg" id="hero-pairs" role="group" aria-label="Compare against"></div>
+      <div class="seg" id="hero-mode" role="group" aria-label="Still or motion" hidden>
+        <button type="button" data-mode="still" aria-pressed="true">Still</button>
+        <button type="button" data-mode="video" aria-pressed="false">Motion</button>
+      </div>
+      <div class="transport" id="hero-transport" hidden>
+        <button type="button" id="hero-play" aria-pressed="false">Play</button>
+        <button type="button" id="hero-slow" aria-pressed="false" title="Half speed">0.5&times;</button>
+        <span class="mono dim" id="hero-frame"></span>
+      </div>
+    </div>
+    <p class="note" id="hero-note"></p>
+    <p class="keys dim">Drag the bar, or focus the picture and use the arrow keys (Shift for bigger steps, Home and End for either side). In motion: Space plays and pauses, S toggles half speed.</p>
+    <div class="crops" id="hero-crops"></div>
+  </div>
+
+  <dl class="stats">{{STATS}}</dl>
+</section>
+
+<section class="band" id="budget">
+  <div class="wrap">
+    <p class="eyebrow">Frame budget</p>
+    <h2>Where the GPU time goes, phase by phase</h2>
+    <p class="lede">Every bar is a measured whole-frame median on an Apple M2 Pro, read from the phase reports. Where the host's per-pass profiler (<code>DM_NVN_GPUPROF</code>) was running, the bar is split by pass from the raw log. Select any segment to see what that pass does and what NXRemix changes in it.</p>
+
+    <div class="filters">
+      <div class="chips" id="budget-scenes" role="group" aria-label="Scene"></div>
+    </div>
+    <div class="split">
+      <figure class="card chart-card">
+        <figcaption><b id="chart-title">GPU ms per frame</b><span class="dim" id="chart-sub"></span></figcaption>
+        <div class="legend" id="chart-legend"></div>
+        <div id="chart" class="chart"></div>
+        <div class="tip" id="tip" role="status" hidden></div>
+        <details class="table-view">
+          <summary>Table view: every benchmark point</summary>
+          <div class="scroll">{{BENCH_TABLE}}</div>
+        </details>
+      </figure>
+      <aside class="card detail" id="detail" aria-live="polite"></aside>
+    </div>
+
+    <h3>One frame, pass by pass</h3>
+    <p class="lede small">A single profiled frame as a flame chart: the frame, its passes in the order the GPU ran them, and each encoder. Width is GPU time.</p>
+    <div class="filters"><div class="chips" id="flame-profiles" role="group" aria-label="Profiled run"></div></div>
+    <div class="card"><div class="scroll"><div id="flame" class="flame"></div></div><p class="dim small" id="flame-note"></p></div>
+
+    <div class="cols3 lessons">
+      <div><h4>The cost was the taps, not the geometry</h4><p>In Phase 4 the composite took 17.6 ms of a 32.9 ms frame. An 18-tap bloom disk 130 px wide and AO slices 300 px long, at full size, miss the texture cache at 4K. Parallax, the feature everyone suspects, is inside a 4.6 ms pass.</p></div>
+      <div><h4>Do the wide work small, or share it</h4><p>Bloom and shafts now read the game's own quarter-size chain. GTAO, reflections, contact shadows and the sky test share work across each 2x2 quad. Phase 5 added three effects and gave back about 9 ms.</p></div>
+      <div><h4>What was not reached</h4><p>Native 4K at 40 to 60 fps. The game's own G-buffer and lighting take 15 to 19 ms in the widest scene before any post. 1800p scaled to a 4K display runs at 41 to 48 fps; 1440p holds 60.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="pipeline">
+  <p class="eyebrow">Technical deep dive</p>
+  <h2>Everything is added inside passes the game already runs</h2>
+  <p class="lede">There is no new render pass. A patch only inserts lines into a translated shader, found by structure so one patcher covers every permutation of a material. With its strength at 0, the patched shader computes what the stock one did. Select a stage.</p>
+  <div class="split">
+    <div class="card"><div id="pipe" class="pipe"></div></div>
+    <aside class="card detail" id="pipe-detail" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section class="band" id="gate">
+  <div class="wrap">
+    <p class="eyebrow">HUD integrity</p>
+    <h2>Zero changed pixels is a test, not a claim</h2>
+    <p class="lede">A remaster that shifts the HUD by one level is wrong, and no aggregate metric notices. So the gate is an identity test on a region. Stock and remastered frames are captured from the same save under a deterministic clock, on the same patched binary, and every channel of every pixel inside the HUD boxes must match. The crops below are lossless and were recounted when this page was built.</p>
+    <div id="gate-body"></div>
+  </div>
+</section>
+
+<section class="wrap" id="materials">
+  <p class="eyebrow">Materials</p>
+  <h2>From one flat texture to a PBR set with relief</h2>
+  <p class="lede">Each game texture is identified by a hash of its own bytes, computed while the game uploads it, so nothing of the game is in the recipe. Offline, the dumped texture is classified, upscaled and turned into albedo, normal, height and roughness maps, stored as ASTC in KTX2. The host binds them when that hash is drawn; the height in the normal map's alpha is what parallax marches.</p>
+  <div id="tex-body"></div>
+</section>
+
+<section class="band" id="switch2">
+  <div class="wrap">
+    <p class="eyebrow">Roadmap</p>
+    <h2>Switch 2: Fire Emblem: Fortune's Weave</h2>
+    <p class="lede">A plan, written from the code and documents of both projects. <strong>Nothing here has been run.</strong> nxnative already boots Fortune's Weave on a Mac to its first battle map: all 16,888 shaders translate through the same offline chain, and the game's DLSS call is answered by a MetalFX temporal scaler.</p>
+
+    <div class="s2-flow" role="img" aria-label="Fortune's Weave frame: game code and NVN2 shaders render at 1024 by 576, the game's DLSS call is answered by MetalFX and outputs 2048 by 1152, then UI and present. NXRemix modules would attach before or after the scaler; which side the tonemap sits on is unknown.">
+      <div class="s2-node"><b>Game code + NVN2 shaders</b><span>Ampere machine code, translated to the same Metal shape</span></div>
+      <div class="s2-node"><b>G-buffer, lighting</b><span>1024&times;576 on the battle map, about 12 ms of GPU</span><em class="s2-q">env_pbr, gtao here see a low-res, jittered image</em></div>
+      <div class="s2-node s2-key"><b>DLSS, answered by MetalFX</b><span>colour, depth and motion vectors in, 2048&times;1152 out</span></div>
+      <div class="s2-node"><b>Tonemap, composite</b><span>placement relative to the scaler: unknown</span><em class="s2-q">agx_hdr, post effects here see full size, no jitter</em></div>
+      <div class="s2-node s2-lock"><b>UI</b><span>same 0-pixel gate, new mask</span></div>
+    </div>
+
+    <div class="cols3 s2-cols">
+      <div class="card s2-carries"><h4>Carries as is</h4><ul>
+        <li>Recipe format and CLI</li>
+        <li>All-or-nothing binary patch engine</li>
+        <li>Critic and the strict UI gate</li>
+        <li>Texture classifier and the KTX2 PBR factory</li>
+        <li>Content-hash texture hooks, if the upload path matches</li>
+        <li>Pass-dump classifier and deterministic clock</li>
+      </ul></div>
+      <div class="card s2-variant"><h4>Needs a Switch 2 variant</h4><ul>
+        <li>The shader patchers: Ampere-translated shaders read textures through bindless handle tables, so hooks may have to come from the handle slot and a pass dump. The largest risk.</li>
+        <li>Shader roles at 12 times the scale (16,888 against 1,372): pass- and path-first</li>
+        <li>Resolution: the knob is likely the DLSS input and output size, not a 1080p constant</li>
+        <li>HUD mask and art-direction rubric</li>
+      </ul></div>
+      <div class="card s2-unknown"><h4>Unknown until it runs</h4><ul>
+        <li>Whether fragment slots 1 to 4 are free beside the translator's own tables</li>
+        <li>Texture formats, and streamed mips changing a hash between loads</li>
+        <li>Which side of the scaler the tonemap sits on</li>
+        <li>Frame budget: 12 ms of a 16.7 ms frame is already spent</li>
+        <li>Mesh shaders, HDR output, the reactive mask's effect on swapped textures</li>
+      </ul></div>
+    </div>
+
+    <h3>First steps</h3>
+    <ol class="steps">
+      <li><b>Host and chain.</b> Confirm the hooks host boots the game to the first map; pin the shader chain version in the recipe.</li>
+      <li><b>One repeatable frame.</b> A scene script, the deterministic clock, a stock baseline with pass and uniform dumps.</li>
+      <li><b>Pass map.</b> Find the G-buffer, lighting, the scaler, tonemap, bloom and UI; check the depth convention.</li>
+      <li><b>Hook smoke test.</b> Does slot 1 hold a real depth, and how many of the frame's textures hash?</li>
+      <li><b>One module.</b> <code>agx_hdr</code> alone: one composite shader, easy to judge. Then GTAO.</li>
+      <li><b>Resolution.</b> Host side first, through the scaler's output size. Binary sites only after that.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap" id="honest">
+  <p class="eyebrow">How it stays honest</p>
+  <div class="cols3">
+    <div><h4>Same frame, twice</h4><p>Stock and candidate come from the same seed save under a fixed clock step and random seed, with frame-counted input, and are compared by a deterministic tool.</p></div>
+    <div><h4>Reversible</h4><p>The stock binary is kept once and restored byte for byte. Shader sets are folders. The installed game and its real save are only ever read.</p></div>
+    <div><h4>No game files in the recipe</h4><p>A recipe holds shader keys, offsets, hashes and rules. Someone with their own copy of the game rebuilds the remaster from it. The frames on this page are captures, kept outside the repository.</p></div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap foot">
+  <p>NXRemix is MIT licensed and contains no game files. It needs your own legally obtained copy of each game. Not affiliated with Nintendo, Intelligent Systems or Koei Tecmo.</p>
+  <p class="dim">This page is one static file plus media, built by <code>tools/build_site.py</code> from capture reports, benchmark tables and profiler logs. No trackers, no external requests.</p>
+</footer>
+
+<script type="application/json" id="data">{{DATA}}</script>
+<script>{{JS}}</script>
+</body>
+</html>
