@@ -72,7 +72,9 @@ and under the player. The near aisle reflects mostly what is above the frame, wh
 A short march towards the sun over the scene depth (reach 3% of the pixel's distance, 12 steps quad-shared, occluder
 thickness 1.2%, only within 30 m). The sun's view direction comes from its relayed screen position: a direction at
 infinity projects to ndc (x / (z tan aspect), -y / (z tan)), negated when the sun is behind the camera. Strength 0.5.
-On the Stable the sawhorse and the kerb sit on the paving; no halo or acne at 4K.
+Judged at full size on the Stable (sawhorse, kerb), Marketplace (bench and table legs, post base) and Greenhouse
+(pot base, kerb foot): grounded, no halo or acne; a fine dither shows on vertical faces where the occlusion is partial
+(the quad-shared march).
 
 ## 7. GTAO, quad-shared
 
@@ -128,6 +130,10 @@ parallax taper saved about 0.5 ms more. 40 to 60 fps at native 4K was not reache
 (5 to 12 ms by scene), the world lighting pass (4 to 7 ms) and about 10 ms of composite, of which GTAO is about 5.
 The next cuts would be GTAO at a true lower resolution (a host pass) and the env_light pass.
 
+At 1800p (`phase5_1800p`, MetalFX to a 4K screen): Officers Academy 24.7 ms (41 fps), Marketplace 22.0 ms (45),
+Cathedral 20.7 ms (48): 4K output at 40+ fps with the full look. Why native 4K cannot get there from our side alone: in
+the Academy the game's G-buffer and world lighting passes take 15-19 ms at 4K before any post.
+
 At 1440p (`phase5_1440p`, the same look; GPU median): Marketplace 14.5 ms, Officers Academy 15.9 ms, Cathedral 13.2 ms:
 60 fps in all three (Phase 4 at 1440p: 16.5 and 18.5 ms, the Academy at 54 fps).
 
@@ -138,8 +144,9 @@ kept, here sunlit leaves through glass).
 ### Strict UI gate
 
 `core/critic/compare.py --strict-ui --ui-tol 0`, recipe mask, 4K stock shaders against Phase 5, best pair over
-frame-counted bursts: **0 of 368,401 HUD pixels changed, max difference 0** on the Stable, the Marketplace and the
-Greenhouse (final set `phase5` and `pbr-cache-p5`, runs `p5F_*`). A 10-frame burst at 6-frame steps once missed the
+frame-counted bursts: **0 of 368,401 HUD pixels changed, max difference 0** on all five scenes: Stable, Marketplace,
+Greenhouse (against `w17_base_stable`, `w24_stockshaders_fullenv_*`) and Officers Academy, Cathedral (against
+`w27_base_*`); final set `phase5` and `pbr-cache-p5`, runs `p5F_*`. A 10-frame burst at 6-frame steps once missed the
 minimap's pulse phase in the Greenhouse (2,851 pixels, max 2, all in the minimap boxes); a 20-frame burst at 3-frame
 steps finds the matching phase.
 
@@ -157,9 +164,9 @@ planks are as good or better. Full-resolution GTAO against the quad mode on v5: 
 ### Battlefield and shell grass
 
 Not reached. `scenes/battlefield.py` boots to the save list every time, but selecting File 2 (Remire Village,
-Preparations) was not reliable in six runs: the list opens on a varying row (File 2 or File 3), scrolls and wraps
-(AUTOSAVE <-> File 25); 0.2 s holds moved the cursor two rows or seemingly the wrong way, and frame-counted `Up~f4` /
-`Down~f4` presses did not move it at all. Row detection itself works (the purple frame's slot, and the first text line
+Preparations) failed in nine runs: the list opens on a varying row; from File 3 a single 0.08 s Up tap jumps three rows
+to AUTOSAVE and then neither Up nor Down moves it; 0.2 s holds jump several rows; frame-counted presses (with and without
+`mark`) do nothing. The menu does not take the host's injected presses as the map does: an input-layer question. Row detection itself works (the purple frame's slot, and the first text line
 of File 2 matched by its edges, which survive the selected panel's gold tint). One run that pressed Up blindly loaded
 another save instead (sandbox copy; nothing saved). A grass set for it is built and named in the recipe (`phase5g`:
 env_pbr_grass in place of env_pbr_p5, with `DM_SHELL_GRASS=1` / `run --grass`); it has not been judged live in Phase 5.

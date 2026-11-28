@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Drive a started FE3H run from boot to the Remire Village battle-prep map view (a sunlit battlefield) and capture it.
 
-STATUS (2026-11-27): does not reach the map yet. Boot to the save list is reliable; picking File 2 there is not: the list
-opens on a varying row, scrolls and wraps, 0.2 s holds moved the cursor erratically (two rows, or the wrong way, as far
-as screenshots show) and frame-counted `~f4` presses did not move it at all. docs/phase5.md, Battlefield.
+Save-list presses are 0.08 s taps: 0.2 s holds auto-repeat (about three rows a press), and frame-counted presses did not
+move this list at all. docs/phase5.md, Battlefield.
 
   battlefield.py <run> [--refs <dir>] [--row-ref save_row_file2.png] [--settle 240] [--burst N,STEP] [--thresh 12]
 
@@ -98,13 +97,13 @@ def main():
     done = False
     for step in range(60):
         if on_row(step): done = True; break
-        press('Up~f4' if step < 30 else 'Down~f4', wait=2.2)
+        press(('Up' if step < 30 else 'Down') + '~0.08', wait=2.0)               # a short tap: 0.2 s auto-repeats
     if not done: sys.exit('could not select the save row')
     print(f'save row {a.row_ref} selected', flush=True)
     press('A~0.3', wait=3)
     wait_ref('battle_prep.png', 90, a.arrive_thresh); look('prep')
     print('battle prep', flush=True)
-    press('Left~0.2', wait=1.2); press('A~0.2', wait=1.0)
+    press('mark', 'Left~f6', 'waitframes 40', 'A~f6', 'waitframes 10', wait=0.02); time.sleep(3.0)
     wait_ref('prep_map.png', 30, a.arrive_thresh)
     f0 = frame(); t1 = time.time()
     while f0 is not None and frame() < f0 + a.settle:

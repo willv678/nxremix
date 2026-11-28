@@ -4,22 +4,17 @@
 
 ```
 cd ~/dev/nx-remix
-python3 tools/nxremix.py run --game fire-emblem-three-houses
-```
-
-That starts FE3H on the **4K Phase 5 preset** (applied now: `--res 4k --shaders phase5`, cache `pbr-cache-p5`, host
-nxnative `nxremix-gbuf`), windowed, with sound, 28 to 38 fps. Sandbox copy of the seed save; nothing is kept. Stop with
-`python3 tools/nxremix.py stop --game fire-emblem-three-houses`. (Launched and stopped once through this exact command
-to check it.)
-
-For **60 fps** (the same look at 1440p, MetalFX-scaled on a 4K screen):
-
-```
-python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1440p --shaders phase5_1440p
 python3 tools/nxremix.py run --game fire-emblem-three-houses --env DM_PRESENT_UPSCALE=metalfx
 ```
 
-Back to 4K: `apply --res 4k --shaders phase5`. Phase 4 is still there: `--shaders phase4`.
+That starts FE3H on the **Phase 5 preset at 1800p, MetalFX-scaled to a 4K screen** (applied now: `--res 1800p --shaders
+phase5_1800p`, cache `pbr-cache-p5`, host nxnative `nxremix-gbuf`), windowed, with sound: **41 to 48 fps** in the three
+heaviest scenes. (MetalFX acts when the window is larger than the picture: fullscreen on a 4K display.) Sandbox copy of
+the seed save; nothing is kept. Stop with `python3 tools/nxremix.py stop --game fire-emblem-three-houses`.
+
+Native 4K (28 to 38 fps): `python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 4k --shaders phase5`,
+then `run` as above (launched and stopped once through this exact path to check it). A locked 60: `--res 1440p --shaders
+phase5_1440p`. Phase 4 is still there: `--shaders phase4`.
 
 ## The showcase
 
@@ -49,35 +44,43 @@ Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase
 
 ## Checks
 
-- **Strict UI gate, zero tolerance: 0 of 368,401 HUD pixels changed, max difference 0** on the Stable, Marketplace
-  and Greenhouse (final set and cache against 4K stock shaders, best pair over frame-counted bursts).
+- **Strict UI gate, zero tolerance: 0 of 368,401 HUD pixels changed, max difference 0** on all five scenes (Stable,
+  Marketplace, Greenhouse, Officers Academy, Cathedral; final set and cache against 4K stock shaders, best pair over
+  frame-counted bursts).
+- Contact shadows judged at full size on the Stable (sawhorse, kerb), Marketplace (bench and table legs, post base) and
+  Greenhouse (pot base, kerb foot): grounded, no halo or acne; a fine dither shows on vertical faces where the
+  occlusion is partial.
 - Offline suites green: core 99 (new `test_post_light.py`), res_scaler 32, critic 42, CLI 30, assets 143.
 - About 45 live runs today; only the four stock `[RED]` shader-reflection lines, no crash.
 
 ## Performance (GPU ms, median over 240 frames after arrival)
 
-| scene | Phase 4 4K | Phase 5 4K | Phase 5 1440p |
-|---|---|---|---|
-| Stable | 36.8 (27 fps) | 26.1 (38) | |
-| Marketplace | 39.0 (26) | 30.7 (33) | 14.5 (60) |
-| Greenhouse | 41.1 (24) | 32.7 (31) | |
-| Officers Academy | 44.4 (23) | 35.1 (28) | 15.9 (60) |
-| Cathedral | 35.4 (28) | 28.8 (35) | 13.2 (60) |
+| scene | Phase 4 4K | Phase 5 4K | Phase 5 1800p | Phase 5 1440p |
+|---|---|---|---|---|
+| Stable | 36.8 (27 fps) | 26.1 (38) | | |
+| Marketplace | 39.0 (26) | 30.7 (33) | 22.0 (45) | 14.5 (60) |
+| Greenhouse | 41.1 (24) | 32.7 (31) | | |
+| Officers Academy | 44.4 (23) | 35.1 (28) | 24.7 (41) | 15.9 (60) |
+| Cathedral | 35.4 (28) | 28.8 (35) | 20.7 (48) | 13.2 (60) |
 
 ## Honest notes
 
-- **4K at 40-60 fps was not reached.** Phase 5 is about 9 ms faster than Phase 4 with more on screen, but 4K sits at
-  28-38 fps. What is left: G-buffer 5-12 ms by scene, world lighting 4-7 ms, composite about 10 ms (GTAO about 5).
-  A true lower-resolution GTAO pass (host side) and the lighting pass are the next cuts. 1440p is a locked 60.
+- **Native 4K at 40-60 fps was not reached; 4K output at 41-48 fps was** (1800p rendered, MetalFX to the 4K screen). Native
+  4K is about 9 ms faster than Phase 4 but sits at 28-38 fps: the G-buffer (5-12 ms by scene) and world lighting
+  (4-7 ms) alone are 15-19 ms in the Academy at 4K, before any post, so native 4K at 40 fps would need the game's own
+  passes cut, not only ours. A host-side lower-resolution GTAO pass is the next cut of ours. 1440p is a locked 60.
 - **"Half-res post" was done without a new host pass**: the bloom and the shafts use the game's own quarter-size chain;
   GTAO, SSR, contact shadows and the sky test share work across each 2x2 quad. A real half-size render target would
   need a host change; it was not needed for these.
-- **Battlefield not reached.** The new route boots to the save list every time, but picking File 2 there failed in six
-  runs (the list opens on a varying row and wraps; held presses moved the cursor unpredictably, frame-counted presses
-  not at all). A shell-grass set for it is ready (`phase5g`) but was not judged live.
+- **Battlefield not reached.** The route boots to the save list every time, but the list does not take the host's
+  injected presses the way the map does: from File 3 a single 0.08 s Up tap jumps three rows to AUTOSAVE, and after that
+  neither Up nor Down moves it; 0.2 s holds jump several rows; frame-counted presses do nothing (nine runs, per-step
+  frames in `runs/p5g_battlefield/shots/savelist_NN.png`). That is an input-layer question for nxnative. A shell-grass
+  set for it is ready (`phase5g`) but was not judged live.
 - **v5 textures**: good on walls, flagstones, the Cathedral marble and planks; the Marketplace cobbles and paving read
   softer than the Phase 4 sets, so those two stay on p4.
-- Nits: faint dotted grain in the SSR on the Cathedral's side marble; Greenhouse shafts read slightly green.
+- Nits: faint dotted grain in the SSR on the Cathedral's side marble; a fine contact-shadow dither on some vertical faces;
+  Greenhouse shafts read slightly green.
 - Run limit: boot to the save list takes about 150 s, so each run had a 360-600 s hard limit instead of 120-180 s. The
   run wrapper never kills another session's game: it refuses to start while any `dmhost` runs and kills only its own.
 
