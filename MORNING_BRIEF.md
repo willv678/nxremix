@@ -76,8 +76,9 @@ Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase
   Teutates), not the Remire save (the save list ignores injected presses). 44 fps at 1800p, HUD panels pixel-identical.
   It caught a real regression: the red enemy previews turned grey (Phase 5's character key rim plus AgX); fixed with a
   red guard, checked live.
-- **Shell grass on the battlefield**: its ground textures are now tagged, but the terrain is drawn by a multi-material
-  shader the grass hook does not take, so no blades there yet. On the monastery lawn it works (+13.6 ms at 4K, opt-in).
+- **Shell grass on the battlefield**: the ground textures are tagged and the terrain shaders now take the grass hook
+  (16 of 19), and the host draws the shells (+4.9 ms), but from the battle map's steep camera no blades show: shells move
+  up the screen, which only works for eye-level cameras. On the monastery lawn it works (+13.6 ms at 4K, opt-in).
 - **v5 textures**: good on walls, flagstones, the Cathedral marble and planks; the Marketplace cobbles and paving read
   softer than the Phase 4 sets, so those two stay on p4.
 - Nits: faint dotted grain in the SSR on the Cathedral's side marble; a fine contact-shadow dither on some vertical faces;
@@ -97,7 +98,7 @@ Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase
 ## Next
 
 1. Make the half-size pass pay: temporal accumulation (keep last frame's AO, reproject by depth) on top of the fixed trigger.
-2. Shell grass on the battlefield: the grass hook in the multi-material terrain shader.
+2. Shell grass for steep cameras (battle maps): shells offset along the surface normal instead of up the screen.
 3. Tame the SSR grain on the side marble (a thicker hit window or a 2x2 blur of the hit mask).
 
 Game-derived outputs: `~/games/FE3H-nxnative/010055D009F78000-work/nxremix/` (`runs/p5*`, `p5/`, `report/p5/`,

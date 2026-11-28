@@ -183,11 +183,14 @@ forward character shaders also skip it on translucent output (`char_npr_p5f`, al
 are red again, and Byleth keeps the rim.
 
 **Shell grass.** The battlefield's ground textures were dumped (`texdump_scene` at the prep map) and four tagged as grass
-in `texture_rules.yaml` (`b759099b086616e6`, `889fa5b7692dec4a`, `db607b948b04c6ad`, `c3a06381d3fdcdef`, skip: no PBR
-maps). The host sees them in use, and the frame costs 0.3 ms more, but no blades grow: the battlefield draws its ground
-with a multi-material (splat) terrain shader, which `env_pbr_grass` does not hook. On the monastery lawn the same set
-draws blades (Academy, gated at 0) at +13.6 ms at 4K. Grass on the battlefield needs the grass hook in the terrain
-shader. Opt-in either way (`phase5g`, `run --grass`).
+in `texture_rules.yaml` (`b759099b086616e6`, `889fa5b7692dec4a`, `db607b948b04c6ad`, `c3a06381d3fdcdef`; skip: no PBR
+maps). The ground is drawn by FE3H's terrain technique (two land layers under a blend map), which had no grass hook; it
+has one now (commit `b8906fa`, 16 of 19 terrain shaders, docs/phase3.md). Live on the battlefield the host draws the
+shells (+4.9 ms at 1800p; +6.0 ms with blades 0.08 high), but no blades show: the shells are moved whole pixels up the
+screen, which builds blades for the monastery's eye-level cameras and not for the battle map's steep, near top-down
+one (the ground only turns a little softer and more matte). Grass on battle maps needs shells offset along the surface
+normal or a steep-camera mode. On the monastery lawn it draws blades (Academy, gated at 0) at +13.6 ms at 4K. Opt-in
+(`phase5g`, `run --grass`).
 
 ### Half-resolution GTAO in a host pass (`gtao_half`, nxnative `350ef43a` + `a675ffeb`)
 
