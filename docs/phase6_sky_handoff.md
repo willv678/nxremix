@@ -311,8 +311,19 @@ Browser check, in headless Chrome (a throwaway profile, driven over the DevTools
   the middle to 30% moved the wipe to 30. A screenshot of the page was looked at: labels, bar, controls and the two
   halves are where they should be.
 
-Not checked: Safari and Firefox (Firefox is not installed; automating Safari needs its Remote Automation setting turned
-on, which was left alone), and a clip long enough to stall while buffering.
+The same two pages in WebKit 27.2 (Safari's engine; Playwright's test build, headless, installed in a scratch folder):
+
+- The synthetic 30 fps pair: three loop wraps in 8 seconds without a pause, at most 1.4 ms apart, 0 resyncs; S, Space
+  and Right as in Chrome (paused on frame 65 at 2.1833 s on both, stepped to 2.2167 s on both); a pointer drag to 25%
+  moved the wipe to 25.
+- The real 4K pair at 6 fps: three wraps without a pause, 0 resyncs, pause and step on the same frame centres, but the
+  two videos ran 30 ms apart on the median and 58 ms at worst. That is inside half a frame at 6 fps (83 ms), so no
+  resync was due; at 30 fps it would be past half a frame (16.7 ms) and the page's resync would have to act. **A 4K
+  pair at 30 fps in Safari is the case to watch**: if the resync counter climbs there, encode with `--height 1440`.
+
+Not checked: Safari itself (automating it needs its Remote Automation setting turned on, which was left alone), Firefox
+(not installed; Playwright's Firefox build did not launch from the scratch folder, and clearing its quarantine flag was
+refused by this session's permission rules, so it was left), and a clip long enough to stall while buffering.
 
 ## 7. What to check live first
 
