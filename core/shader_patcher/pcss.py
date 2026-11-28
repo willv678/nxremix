@@ -4,13 +4,17 @@ Two hooks, either or both in one shader, found by structure:
 
 * resolve: a shader that carries a world position into the shadow map's space with the world-to-shadow matrices
   (FE3H: the SDW screen-space shadow resolve, and the deferred lighting permutations that sample sShadow
-  themselves) ends its filter in `1 - 0.25 * (four lookups) * fade`, which the translator writes as
-  `float X = fma(sum_times_fade, -0.25, base);`. Right after that statement X is set again to
+  themselves) ends its filter in `base - (four lookups) * fade / 4`, which the translator writes as
+  `float X = fma(sum_times_fade, -0.25, base);` (the character lighting permutations that sample the map take sixteen
+  lookups of one cascade with no rectangle: `-0.0625`, and the whole texture). Right after that statement X is set again to
   `base - nxr_pcss(...)`. The game's sixteen samples then feed nothing and the compiler drops them. The position
   in each cascade's space is the last term of the matrix product (`fma(w, mW2S[c] row 3 . component, ..)`, one
   top-level statement a component); the matrix scale, the cascade plane, the fade plane and the cascade rectangles
   are read from the uniform buffer at the offsets the shader's reflection gives. With the scene depth and the
-  projection-to-world matrix the call also gets the view depth, for the distance LOD.
+  projection-to-world matrix the call also gets the view depth, for the distance LOD. A shader with other textures than
+  the map and the depth is a lighting pass at the full render size: it is left stock (the patch is refused with the
+  reason) unless the recipe passes `full_size`; then it gets NXR_PCSS_QUAD_SPLIT with DIRECT_TAPS (one disk a 2x2
+  quad, a quarter of its taps a pixel), unless the recipe's defines say otherwise.
 
 * filter: a shader that reads the resolved shadow buffer (the deferred lighting passes) gets
   `v = nxr_pcss_filter(buffer, uv, v);` after each top-level sample of it. When env_light's shadow power is in
@@ -24,6 +28,9 @@ import re
 
 from .msl import PatchError, SET
 
+# Tap counts a 2x2 quad for a full-size pass in split mode (3 search and 5 filter gathers a pixel): the most that stayed
+# under 1 ms at 4K in the preview (docs/pcss_handoff.md, section 4).
+DIRECT_TAPS = {'NXR_PCSS_BLOCKER_TAPS': '12', 'NXR_PCSS_PCF_TAPS': '20'}
 C3 = r'\(\*' + re.escape(SET) + r'\.{buf}\)\._m0\[{row}\]'
 
 
@@ -67,14 +74,14 @@ def find_resolve(msl, shadow_map, uniforms, buf='fp_c3'):
     if buf not in msl.members: raise PatchError(f'no uniform buffer `{buf}`')
     mat, of, fade = _rows(uniforms, 'mW2S'), _rows(uniforms, 'vSMOf'), _rows(uniforms, 'sdplane')
     if mat is None: raise PatchError('no world-to-shadow matrix (mW2S) in the pixel shader: the shadow coordinate comes from the vertex shader')
-    if of is None or fade is None: raise PatchError('no cascade rectangle (vSMOf) or fade plane (sdplane) uniform')
+    if fade is None: raise PatchError('no fade plane (sdplane) uniform')
     s0 = _last_terms(msl, buf, mat + 3)
     if not s0: raise PatchError('the shadow-space position (last term of mW2S[0]) was not found')
-    two = (uniforms['mW2S'][3] >= 2 and (uniforms.get('vSMOf') or [0, 0, 0, 0])[3] >= 2 and _rows(uniforms, 'vS2VZ') is not None)
+    two = (of is not None and uniforms['mW2S'][3] >= 2 and uniforms['vSMOf'][3] >= 2 and _rows(uniforms, 'vS2VZ') is not None)
     s1 = _last_terms(msl, buf, mat + 7) if two else None
-    hooks = [(i, m) for i, l in msl.body() if (m := re.match(r'^(?P<ind>\s*)float (?P<var>_\d+) = fma\((?P<sum>_\d+), -0\.25, (?P<base>[^;]+)\);$', l))]
+    hooks = [(i, m) for i, l in msl.body() if (m := re.match(r'^(?P<ind>\s*)float (?P<var>_\d+) = fma\((?P<sum>_\d+), -0\.(?:25|0625), (?P<base>[^;]+)\);$', l))]
     hooks = [(i, m) for i, m in hooks if _reaches(msl, m['sum'], shadow_map)]
-    if len(hooks) != 1: raise PatchError(f'{len(hooks)} statements of the form 1 - 0.25 * shadow sum (need exactly one)')
+    if len(hooks) != 1: raise PatchError(f'{len(hooks)} statements of the form base - shadow sum / 4 or / 16 (need exactly one)')
     line, m = hooks[0]
     if m['ind'] != '    ': raise PatchError('the shadow sum is not at the body\'s top level (the call takes screen derivatives)')
     return {'line': line, 'var': m['var'], 'base': m['base'], 's0': s0, 's1': s1, 'mat': mat, 'of': of, 'fade': fade,
@@ -91,15 +98,24 @@ def _viewz(msl, depth, uniforms, buf):
     return None
 
 
-def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=None, buf='fp_c3', resolve=True, filter=True, **_):  # noqa: A002
+FULL_SIZE_OFF = 'the shadow map is sampled at the full render size with no buffer filter after it: left stock (full_size)'
+
+
+def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=None, buf='fp_c3', resolve=True, filter=True, full_size=False, **_):  # noqa: A002
     """shadow_map: the shadow map (sShadow); shadow: the resolved shadow buffer (sShadowBuffer); depth: the scene
     depth (sDepth). Argument-buffer members, any may be absent. uniforms: the shader's reflection."""
     from .patchers import module_text
     report = {'resolve': False, 'filter_hooks': 0}
+    defines = dict(defines or {})
     why = None
     if resolve and shadow_map and shadow_map in msl.members:
         try: h = find_resolve(msl, shadow_map, uniforms, buf)
         except PatchError as e: h, why = None, str(e)
+        # A lighting pass that samples the map itself (it has other textures than the map and the depth) runs at the full
+        # render size with nothing to filter it afterwards: PCSS there is grainy inside the budget and clean only at about
+        # 2 ms at 4K (docs/pcss_handoff.md, section 4). Left stock unless the recipe says full_size.
+        direct = any(ty.startswith(('texture', 'depth')) and m not in (shadow_map, depth) for m, (ty, _) in msl.members.items())
+        if h and direct and not full_size: h, why = None, FULL_SIZE_OFF
         if h:
             if not msl.has_fragcoord:
                 msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
@@ -108,6 +124,7 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
             s1 = h['s1'] or h['s0']
             vz = _viewz(msl, depth, uniforms, buf)
             ind = '    '
+            rect0 = r(h['of']) if h['of'] is not None else 'float4(1.0, 1.0, 0.0, 0.0)'     # no cascade rectangle: the whole texture
             msl.insert_after(h['line'], [
                 f'{ind}float4 nxr_ps0 = float4({", ".join(h["s0"])}), nxr_ps1 = float4({", ".join(s1)});',
                 f'{ind}float3 nxr_pp0 = nxr_ps0.xyz / nxr_ps0.w, nxr_pp1 = nxr_ps1.xyz / nxr_ps1.w;',
@@ -115,8 +132,12 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
                 f'dfdx(nxr_pp0), dfdy(nxr_pp0), dfdx(nxr_pp1), dfdy(nxr_pp1), '
                 f'nxr_pcss_scale({r(m0)}, {r(m0 + 1)}, {r(m0 + 2)}), nxr_pcss_scale({r(m1)}, {r(m1 + 1)}, {r(m1 + 2)}), '
                 f'{r(h["split"]) if h["split"] is not None else "float4(0.0, 0.0, 0.0, -1.0)"}, {r(h["fade"])}, '
-                f'{r(h["of"])}, {r(h["of"] + 1) if h["s1"] else r(h["of"])}, gl_FragCoord.xy, {vz or "-1.0"});'])
+                f'{rect0}, {r(h["of"] + 1) if h["s1"] else rect0}, gl_FragCoord.xy, {vz or "-1.0"});'])
             report.update(resolve=True, cascades=2 if h['s1'] else 1, lod=bool(vz))
+            if direct:                                                # one disk a 2x2 quad, a quarter of its taps a pixel
+                defines.setdefault('NXR_PCSS_QUAD_SPLIT', '1'); report['split'] = True
+                if defines['NXR_PCSS_QUAD_SPLIT'] not in ('0', '0.0'):
+                    for k, v in DIRECT_TAPS.items(): defines.setdefault(k, v)
     if filter and shadow and shadow in msl.members and msl.members[shadow][0] == 'texture2d<float>':
         tex = msl.texture(shadow)[0]
         for s in msl.samples(shadow):
@@ -130,14 +151,7 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
     return report
 
 
-def register():
-    """Add `pcss` to the patcher table (core/shader_patcher/patchers.py PATCHERS), so a recipe's shader_patches.json can
-    name it. docs/pcss_handoff.md has the two lines that make this permanent."""
-    from . import patchers
-    patchers.PATCHERS.setdefault('pcss', pcss)
-    return patchers
-
-
 def apply(text, patch_id='pcss', **params):
-    """Patch one shader's MSL → (new text, report), as patchers.apply does for a registered patcher."""
-    return register().apply(text, patch_id, 'pcss', **params)
+    """Patch one shader's MSL → (new text, report): patchers.apply with this patcher."""
+    from . import patchers
+    return patchers.apply(text, patch_id, 'pcss', **params)

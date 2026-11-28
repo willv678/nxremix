@@ -79,8 +79,29 @@ class Resolve(unittest.TestCase):
         self.assertIn('nxr_ps1 = float4(_194, _200, _206, _210);', t)
         self.assertIn(f'nxr_pcss_scale({C3}[0], {C3}[1], {C3}[2]), nxr_pcss_scale({C3}[0], {C3}[1], {C3}[2]), float4(0.0, 0.0, 0.0, -1.0), {C3}[13], {C3}[8], {C3}[8], ', t)
 
+    def test_no_cascade_rectangle_and_sixteen_lookups(self):
+        """The character lighting form: one matrix, no vSMOf, base - sum / 16."""
+        u = {k: v for k, v in UNIFORMS.items() if k not in ('vSMOf', 'vS2VZ')}; u['mW2S'] = [0, 0, 50, 1]
+        t, r = pcss.apply(resolve_pass(cascades=False).replace('-0.25, 1.0)', '-0.0625, 1.0)'), **{**ARGS, 'uniforms': u})
+        self.assertEqual(r['cascades'], 1)
+        self.assertIn(f'float4(0.0, 0.0, 0.0, -1.0), {C3}[13], float4(1.0, 1.0, 0.0, 0.0), float4(1.0, 1.0, 0.0, 0.0), ', t)
+        if HAVE_METAL: self.assertEqual(apply_mod.metal_check(t), '')
+
+    def test_a_full_size_lighting_pass_splits_the_taps_over_the_quad(self):
+        src = resolve_pass().replace(fixtures.tex(1), fixtures.tex(1) + '\n' + fixtures.tex(3))      # a G-buffer texture beside the map and the depth
+        with self.assertRaises(PatchError) as e: pcss.apply(src, **ARGS)                                      # by default such a pass is left stock
+        self.assertEqual(str(e.exception), pcss.FULL_SIZE_OFF)
+        t, r = pcss.apply(src, full_size=True, **ARGS)
+        self.assertTrue(r['split']); self.assertIn('#define NXR_PCSS_QUAD_SPLIT 1\n', t)
+        self.assertIn('#define NXR_PCSS_BLOCKER_TAPS 12\n#define NXR_PCSS_PCF_TAPS 20\n#define NXR_PCSS_QUAD_SPLIT 1\n', t)
+        t, r = pcss.apply(src, full_size=True, defines={'NXR_PCSS_QUAD_SPLIT': '0', 'NXR_PCSS_QUAD': '1'}, **ARGS)         # the recipe's word wins
+        self.assertIn('#define NXR_PCSS_QUAD_SPLIT 0\n', t)
+        self.assertNotIn('#define NXR_PCSS_PCF_TAPS 20', t)
+        t, r = pcss.apply(resolve_pass(), **ARGS)
+        self.assertNotIn('split', r); self.assertNotIn('#define NXR_PCSS_QUAD_SPLIT', t.split('// env_pcss')[0])
+
     def test_no_depth_means_no_lod(self):
-        t, r = pcss.apply(resolve_pass(), **{**ARGS, 'depth': None})
+        t, r = pcss.apply(resolve_pass(), full_size=True, **{**ARGS, 'depth': None})    # an unnamed depth texture reads as a lighting pass
         self.assertFalse(r['lod'])
         self.assertIn('gl_FragCoord.xy, -1.0);', t)
 
@@ -92,7 +113,7 @@ class Resolve(unittest.TestCase):
 
     def test_refusals(self):
         cases = [(resolve_pass(), {**ARGS, 'uniforms': {k: v for k, v in UNIFORMS.items() if k != 'mW2S'}}, 'vertex shader'),     # a forward-lit material
-                 (resolve_pass(), {**ARGS, 'uniforms': {k: v for k, v in UNIFORMS.items() if k != 'vSMOf'}}, 'vSMOf'),
+                 (resolve_pass(), {**ARGS, 'uniforms': {k: v for k, v in UNIFORMS.items() if k != 'sdplane'}}, 'sdplane'),
                  (resolve_pass(nested=True), ARGS, 'top level'),
                  (resolve_pass().replace('-0.25, 1.0)', '-0.5, 1.0)'), ARGS, '0 statements'),
                  (resolve_pass(), {**ARGS, 'shadow_map': 'fp_t_tcb_A'}, 'no sample of the shadow map'),                                             # the depth texture is not the map
@@ -104,11 +125,11 @@ class Resolve(unittest.TestCase):
     @unittest.skipUnless(HAVE_METAL, 'no Metal compiler')
     def test_compiles_with_every_switch(self):
         self.assertEqual(apply_mod.metal_check(resolve_pass()), '')
-        for d in ({}, {'NXR_PCSS_QUAD': '1'}, {'NXR_PCSS_QUAD_SEARCH': '0'}, {'NXR_PCSS_DEBUG': '1'}, {'NXR_PCSS_NOISE': '1'}, {'NXR_PCSS_NOISE': '2'},
+        for d in ({}, {'NXR_PCSS_QUAD': '1'}, {'NXR_PCSS_QUAD_SPLIT': '1'}, {'NXR_PCSS_QUAD_SEARCH': '0'}, {'NXR_PCSS_DEBUG': '1'}, {'NXR_PCSS_NOISE': '1'}, {'NXR_PCSS_NOISE': '2'},
                   {'NXR_PCSS_PCF_TAPS': '12', 'NXR_PCSS_BLOCKER_TAPS': '6', 'NXR_PCSS_CASTER_BIAS': '0.005', 'NXR_PCSS_LIGHT_SIZE': '0.05'}):
             t, _ = pcss.apply(resolve_pass(), defines=d, **ARGS)
             self.assertEqual(apply_mod.metal_check(t), '', d)
-        t, _ = pcss.apply(resolve_pass(cascades=False), **{**ARGS, 'uniforms': {**UNIFORMS, 'mW2S': [0, 0, 50, 1]}, 'depth': None})
+        t, _ = pcss.apply(resolve_pass(cascades=False), full_size=True, **{**ARGS, 'uniforms': {**UNIFORMS, 'mW2S': [0, 0, 50, 1]}, 'depth': None})
         self.assertEqual(apply_mod.metal_check(t), '')
 
 
@@ -169,17 +190,19 @@ class Fe3hOffline(unittest.TestCase):
     RESOLVE = '7b35ad356a867f43'                                              # SDW: the screen-space shadow resolve
     DIRECT = ['43013c895452930d', 'eb1eed7f602631ad']                         # world lighting permutations that sample sShadow themselves
     BUFFER = ['29e98c0cf34da3f1', 'f54830a75e07e14a']                         # world lighting permutations that read sShadowBuffer
+    CHAR_BUFFER = ['094a2d11253f126c', '1ee0c80f1898d47c', 'ed28c12e694a22ff']   # character lighting permutations that read sShadowBuffer
+    CHAR_DIRECT = ['64bb2637b1f817dd', '6ab9e62354140bd4', '756d5a555222a632']   # and those that sample sShadow themselves (16 lookups)
     NONE = ['90bd0c5affa59a89', 'ae006b18bf27a78b', 'cc18889aa0fe28b5', 'f95e5feb0da000e2']   # no real-time shadow at all
 
     @classmethod
     def setUpClass(cls):
         import os
         os.environ.setdefault('DM_GAME', TITLE)
-        pcss.register()
         cls.roles = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_roles.json').read_text())
         recipe = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())
         cls.p5 = next(p for p in recipe['patches'] if p['id'] == 'env_light_p5')
         cls.report, cls.texts = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, {'patches': [ENTRY]})
+        cls.full_report, cls.full = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, {'patches': [{**ENTRY, 'params': {'full_size': True}}]})
         cls.stacked_report, cls.stacked = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, {'patches': [cls.p5, ENTRY]})
 
     def world_light_keys(self):
@@ -188,25 +211,33 @@ class Fe3hOffline(unittest.TestCase):
     def test_every_world_lighting_permutation_is_accounted_for(self):
         self.assertEqual(self.world_light_keys(), sorted(self.DIRECT + self.BUFFER + self.NONE))
         r = self.report['pcss']
-        for k in self.DIRECT + self.BUFFER + [self.RESOLVE]: self.assertIn(k, r['keys'])
-        for k in self.NONE: self.assertNotIn(k, r['keys'])                      # not selected: neither sampler
-        # the three character lighting permutations that sample the map themselves use another filter (64 samples, no cascade rectangle)
-        self.assertEqual(dict(r['skipped']), {'no cascade rectangle (vSMOf) or fade plane (sdplane) uniform': 3})
+        for k in self.BUFFER + [self.RESOLVE]: self.assertIn(k, r['keys'])
+        for k in self.NONE + self.DIRECT: self.assertNotIn(k, r['keys'])        # NONE: not selected (neither sampler). DIRECT: left stock
+        self.assertEqual(dict(r['skipped']), {pcss.FULL_SIZE_OFF: 5})           # two world and three character permutations
+        self.assertEqual(sorted(self.full_report['pcss']['keys']), sorted(self.DIRECT + self.BUFFER + self.CHAR_BUFFER + self.CHAR_DIRECT + [self.RESOLVE]))
 
     def test_hooks(self):
         r = self.report['pcss']
         chars = [k for k in r['keys'] if self.roles['shaders'][k]['role'] == 'CHAR_CEL']
-        self.assertEqual(len(chars), 3)                                         # the character lighting passes read the buffer too
-        self.assertEqual((r['selected'], r['patched']), (11, 8))
-        self.assertEqual(r['hooks']['resolve'], 3); self.assertEqual(r['hooks']['lod'], 3); self.assertEqual(r['hooks']['filter_hooks'], 5)
+        self.assertEqual(sorted(chars), sorted(self.CHAR_BUFFER))
+        self.assertEqual((r['selected'], r['patched']), (11, 6))
+        self.assertEqual(r['hooks']['resolve'], 1); self.assertEqual(r['hooks']['lod'], 1); self.assertEqual(r['hooks']['filter_hooks'], 5)
+        self.assertNotIn('split', r['hooks'])
+        f = self.full_report['pcss']                                            # full_size: every full-size sampler of the map too
+        self.assertEqual((f['patched'], f['hooks']['resolve'], f['hooks']['split'], dict(f['skipped'])), (11, 6, 5, {}))
+        self.assertNotIn('#define NXR_PCSS_QUAD_SPLIT 1', self.texts[self.RESOLVE])
         t = self.texts[self.RESOLVE]
         self.assertIn('float4 nxr_ps0 = float4(_194, _200, _206, _210), nxr_ps1 = float4(_276, _262, _393, _246);', t)
         self.assertIn(f'{C3}[10], {C3}[13], {C3}[8], {C3}[9], gl_FragCoord.xy, nxr_pcss_viewz(_100, {C3}[16].w, {C3}[17].w));', t)
         self.assertIn('    _1061 = 1.0 - nxr_pcss(spvDescriptorSet0.fp_t_tcb_8, ', t)
         for k in self.DIRECT:
-            self.assertRegex(self.texts[k], rf'\n    (_\d+) = _\d+ - nxr_pcss\(spvDescriptorSet0\.fp_t_tcb_8, .*{re.escape(C3)}\[19\], {re.escape(C3)}\[22\], {re.escape(C3)}\[17\], {re.escape(C3)}\[18\], ')
+            self.assertRegex(self.full[k], rf'\n    (_\d+) = _\d+ - nxr_pcss\(spvDescriptorSet0\.fp_t_tcb_8, .*{re.escape(C3)}\[19\], {re.escape(C3)}\[22\], {re.escape(C3)}\[17\], {re.escape(C3)}\[18\], ')
         self.assertIn(f'    _782 = nxr_pcss_filter(spvDescriptorSet0.fp_t_tcb_16, {UV}, _782);', self.texts['f54830a75e07e14a'])
-        for k in chars: self.assertEqual(self.texts[k].count(' = nxr_pcss_filter('), 1)
+        for k in self.CHAR_BUFFER: self.assertEqual(self.texts[k].count(' = nxr_pcss_filter('), 1)
+        for k in self.CHAR_DIRECT:                                              # sixteen lookups of one cascade, no rectangle: base - sum / 16
+            self.assertRegex(self.full[k], r'\n    (_\d+) = [^;\n]+ - nxr_pcss\(spvDescriptorSet0\.fp_t_tcb_8, .*float4\(0\.0, 0\.0, 0\.0, -1\.0\), [^;]+, float4\(1\.0, 1\.0, 0\.0, 0\.0\), float4\(1\.0, 1\.0, 0\.0, 0\.0\), ')
+            self.assertIn('#define NXR_PCSS_QUAD_SPLIT 1', self.full[k])
+        for k in self.DIRECT: self.assertIn('#define NXR_PCSS_QUAD_SPLIT 1', self.full[k])
 
     def test_world_lighting_permutations_without_a_shadow_are_refused(self):
         from core import nxn
@@ -226,10 +257,10 @@ class Fe3hOffline(unittest.TestCase):
         alone (stock, so the list of eight is whole)."""
         from core import nxn
         lib = nxn.Library(str(LIB) + '.img')
-        todo = {f'pcss {k}': t for k, t in self.texts.items()}
+        todo = {f'pcss {k}': t for k, t in self.full.items()}                   # full_size: the six of the default set and the five it leaves stock
         todo.update({f'env_light_p5 + pcss {k}': t for k, t in self.stacked.items() if k in self.world_light_keys()})
         todo.update({f'stock {k}': lib.msl(k) for k in self.NONE})
-        self.assertEqual(len(todo), 8 + 8 + 4)
+        self.assertEqual(len(todo), 11 + 8 + 4)
         for name, text in todo.items(): self.assertEqual(apply_mod.metal_check(text), '', name)
 
 
