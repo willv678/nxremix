@@ -1,0 +1,12 @@
+{
+ "note": "Water P6 (offline track, not yet in game.json or shader_patches.json). Applied by core/shader_patcher/water.py; see docs/water_handoff.md. Sampler names are the engine's own.",
+ "patches": [
+  {"id": "water_surface_p6", "patcher": "water_surface", "module": "core/shaders/env_water_p6.metal",
+   "select": {"role": "ENV_WORLD", "sub": "gbuffer", "stage": "ps", "has_samplers": ["sRiverNormalMap"]},
+   "members": {"normal": "sRiverNormalMap"},
+   "params": {"gloss_channel": "z"}},
+  {"id": "water_light_p6", "patcher": "water_light", "module": "core/shaders/env_water_p6.metal",
+   "select": {"role": "ENV_WORLD", "sub": "deferred_light", "stage": "ps", "has_samplers": ["sRefractionMap"]},
+   "members": {"refr": "sRefractionMap", "gbuf1": "sGBuf1", "gbuf2": "sGBuf2"}}
+ ]
+}
