@@ -318,8 +318,11 @@ The same two pages in WebKit 27.2 (Safari's engine; Playwright's test build, hea
   moved the wipe to 25.
 - The real 4K pair at 6 fps: three wraps without a pause, 0 resyncs, pause and step on the same frame centres, but the
   two videos ran 30 ms apart on the median and 58 ms at worst. That is inside half a frame at 6 fps (83 ms), so no
-  resync was due; at 30 fps it would be past half a frame (16.7 ms) and the page's resync would have to act. **A 4K
-  pair at 30 fps in Safari is the case to watch**: if the resync counter climbs there, encode with `--height 1440`.
+  resync was due. The offset is a fraction of a frame at any rate, as the next case shows.
+- A synthetic 3840 x 2160 pair at 30 fps, 90 frames (12 to 15 MB a side), in both engines: three wraps in 8 seconds
+  without a pause, 0 resyncs, the two videos at most 7.2 ms apart in WebKit and 7.1 ms in Chrome (half a frame is
+  16.7 ms), pause on the same frame centre. If a heavier real clip does push the resync counter up, `--height 1440`
+  is the way down.
 
 Not checked: Safari itself (automating it needs its Remote Automation setting turned on, which was left alone), Firefox
 (not installed; Playwright's Firefox build did not launch from the scratch folder, and clearing its quarantine flag was
