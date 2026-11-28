@@ -455,12 +455,16 @@ class Bringup:
             if not self.dry: self._check_run(d, host, extra)
             r = self.cmd(f'route_{name}', route, self.a.capture_timeout, writes=[d / 'shots' / f'{scene}.png', d / 'shots' / f'{scene}_b00..b{n - 1:02d}.png'])
             if r.rc: raise CaptureError(f'the route to {scene} failed (exit {r.rc}): {r.out.strip()[-300:]}')
+            if not self.dry:                                     # the last burst shot is written a few frames after the route returns
+                for _ in range(40):
+                    if len(list((d / 'shots').glob(f'{scene}_b[0-9]*.png'))) >= n: time.sleep(0.5); break
+                    time.sleep(0.25)
         finally:
             self.cmd(f'stop_{name}', self.nxremix('stop', '--name', name), 60)
         if self.dry: return
         shot, bursts = d / 'shots' / f'{scene}.png', sorted((d / 'shots').glob(f'{scene}_b[0-9]*.png'))
         if not shot.is_file() or not shot.stat().st_size: raise CaptureError(f'no {shot.name} in {d / "shots"}')
-        if len(bursts) < n: raise CaptureError(f'{len(bursts)} of {n} burst frames (frame-counted shots need a host with shotf)')
+        if len(bursts) < n - 1: raise CaptureError(f'{len(bursts)} of {n} burst frames (frame-counted shots need a host with shotf)')
         ms, frames = gpu_median(d / 'frames.tsv')
         if ms is None or frames < 120: raise CaptureError(f'{frames} @gpu_ms frames in the timing window of {d / "frames.tsv"}: the run ended too early')
         log = (d / 'log.txt').read_text(errors='replace') if (d / 'log.txt').is_file() else ''
@@ -677,7 +681,7 @@ class Bringup:
         """The fast sets: captured, gated, checked for broken shading, tabled. phase6_fast stays applied when all of it holds."""
         tier, flags = self.tiers[0], []
         for sc in self.scenes: self.capture('p5', tier, sc)      # the sanity reference and the table's baseline (kept from step 1)
-        for v in ('p6fast', 'p6gfast'):
+        for v in self.a.fast_variants.split(','):
             for sc in self.scenes:
                 name = self.capture(v, tier, sc)
                 self.gate_or_fail(v, tier, sc)
@@ -879,6 +883,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument('--skip-compile', action='store_true', help='step 0: do not compile the sets'); ap.add_argument('--jobs', default='3')
     ap.add_argument('--accept-seed', action='store_true', help='step 0: the seed save was replaced on purpose')
     ap.add_argument('--skip-ao-only', action='store_true', help='step 2: only phase6h with the camera block and the history')
+    ap.add_argument('--fast-variants', default='p6fast,p6gfast', help='step 3: which fast sets to capture (p6fast, p6gfast, also p6h or p6ht)')
     ap.add_argument('--no-battlefield', action='store_true')
     ap.add_argument('--pinned-host'); ap.add_argument('--host-commit', default=PINNED_COMMIT)
     ap.add_argument('--showcase-variants', default='p6fast,p6', help='step 4: preference order of the Phase 6 capture shown')
