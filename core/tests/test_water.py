@@ -33,7 +33,7 @@ def surface(uv='zw', outs=3):
     return fixtures.shader([fixtures.tex(0)], outs, b).replace('    float4 m_39 [[user(locn1)]];', IN2)
 
 
-def light(nv=True, refraction=True):
+def light(nv=True, refraction=True, power=True):
     """G-buffer fetches (registers 4 / 5 / 6), the sun's N.L chain and half-vector terms, N.V and (1 - N.V)^5, two
     reflection weights, and the refraction branch: a sample of the refraction map (register 1), exp2 extinction, three
     channels mixed and copied out, specular added after."""
@@ -54,7 +54,8 @@ def light(nv=True, refraction=True):
           '    float _2021 = _2005 * 5.0;', '    float _2027 = exp2(_2021);', '    float _2073 = fma(_2027, _123, _166.w);', '    float _2075 = fma(_2027, _123, 0.0);',
           f'    float _1246 = _460 * {C3}[3].x;', f'    float _1248 = _460 * {C3}[3].y;', f'    float _1252 = _460 * {C3}[3].z;',
           '    float _2125 = _166.x * _1246;', '    float _2129 = _166.y * _1248;', '    float _2131 = _166.z * _1252;',
-          '    float _2133 = fma(_2073, 0.5, _508 * _145);', '    float _2127 = _2075 * 0.5;', '    float _2135 = _2075 * 0.6;',
+          '    float _2133 = fma(_2073, 0.5, _508 * _145);', '    float _2127 = _2075 * 0.5;', '    float _438 = fma(_123, 10.0, 1.0);',
+          '    float _522 = exp2(_438);' if power else '    float _522 = _438;', '    float _2135 = fma(_2075, 0.6, _522 * 0.001);',
           '    bool _2069 = _147 > 0.0;', '    float _2137 = _2131;', '    float _2139 = _2125;', '    float _2141 = _2129;']
     if refraction:
         b += ['    if (_2069)', '    {', '        float2 _5885 = float2(_93, _95) * 0.001;', '    ' + fixtures.sample('_2301', 1, '_5885', 'xyz', 'float3'),
@@ -102,7 +103,7 @@ class Surface(unittest.TestCase):
     def test_uv_from_another_half_has_no_second_set(self):
         t, r = patchers.apply(surface(uv='xy'), 'ws', 'water_surface', **S_ARGS)
         self.assertFalse(r['second_uv'])
-        self.assertIn('nxr_water_ripple(_210, float2(0.0), ', t)
+        self.assertIn('nxr_water_ripple(_210, (float2(-_210.y, _210.x) * 1.37), ', t)
 
     def test_refusals(self):
         for text, args, why in ((surface(), {}, 'no water normal map'), (surface(outs=1), S_ARGS, 'not a G-buffer'),
@@ -114,7 +115,7 @@ class Surface(unittest.TestCase):
     @unittest.skipUnless(HAVE_METAL, 'no Metal compiler')
     def test_compiles_clean(self):
         self.assertEqual(check(surface()), (0, []))
-        for d in (None, {'NXR_WATER_RIPPLE': '0.0'}, {'NXR_WATER_FREQ_A': '30.0', 'NXR_WATER_BEND': '0.0', 'NXR_WATER_TEX_KEEP': '1.0'}, {'NXR_WATER_OCTAVES': '4'}, {'NXR_WATER_OCTAVES': '2'}):
+        for d in (None, {'NXR_WATER_RIPPLE': '0.0'}, {'NXR_WATER_FREQ_A': '30.0', 'NXR_WATER_WANDER': '0.0', 'NXR_WATER_TEX_KEEP': '1.0'}, {'NXR_WATER_OCTAVES': '8'}, {'NXR_WATER_OCTAVES': '6'}, {'NXR_WATER_OCTAVES': '4'}, {'NXR_WATER_OCTAVES': '2'}, {'NXR_WATER_LACUNARITY': '1.9'}):
             self.assertEqual(check(patchers.apply(surface(), 'ws', 'water_surface', defines=d, **S_ARGS)[0]), (0, []), d)
         self.assertEqual(check(patchers.apply(surface(uv='xy'), 'ws', 'water_surface', **S_ARGS)[0]), (0, []))
 
@@ -122,10 +123,12 @@ class Surface(unittest.TestCase):
 class Light(unittest.TestCase):
     def test_hooks(self):
         t, r = patchers.apply(light(), 'wl', 'water_light', **L_ARGS)
-        self.assertEqual(r, {'fresnel': 2, 'body': True, 'transparency': True, 'gloss': True})
+        self.assertEqual(r, {'fresnel': 2, 'body': True, 'transparency': True, 'power': True})
         lines = t.split('\n')
+        i = lines.index('    float nxr_w_f = nxr_water_schlick(_829);')
+        self.assertEqual(lines[i - 1], '    float _829 = precise::clamp(_827, 0.0, 1.0);')
         for v in ('_2073', '_2075'):
-            i = lines.index(f'    {v} = nxr_water_fresnel({v}, _829);')
+            i = lines.index(f'    {v} = nxr_water_fresnel({v}, nxr_w_f);')
             self.assertTrue(lines[i - 1].startswith(f'    float {v} = fma(_2027, '))
         i = lines.index('    if (_2069)')
         self.assertEqual(lines[i - 2:i], ['    float nxr_w_od = -1.0;', '    float3 nxr_w_refr = float3(0.0);'])
@@ -133,7 +136,7 @@ class Light(unittest.TestCase):
         self.assertEqual(lines[i + 1:i + 4], ['        nxr_w_od = precise::max(-_2319, 0.0);', '        nxr_w_refr = _2301.xyz;', '    }'])
         i = lines.index('    float _2355 = _2141;')
         self.assertEqual(lines[i + 1], '    float3 nxr_w = nxr_water_body(float3(_2353, _2355, _2351), float3(_2125, _2129, _2131), nxr_w_refr, nxr_w_od, _143.y, '
-                         f'float3(_336, _346, _348), float3(_448, _454, _480), _829, -{C3}[0].xyz, {C3}[3].xyz, float3(_2133, _2127, _2135), _117.z);')
+                         f'_829, nxr_w_f, dot(float3(_448, _454, _480), -{C3}[0].xyz), _460, {C3}[3].xyz, float3(_2133, _2127, _2135), _522);')
         self.assertEqual(lines[i + 2:i + 6], ['    _2353 = nxr_w.x;', '    _2355 = nxr_w.y;', '    _2351 = nxr_w.z;', '    float _2397 = _2135 + _2351;'])
         with self.assertRaises(PatchError): patchers.apply(t, 'wl', 'water_light', **L_ARGS)
 
@@ -144,8 +147,12 @@ class Light(unittest.TestCase):
 
     def test_optional_members_and_uniform_rows(self):
         t, r = patchers.apply(light(), 'wl', 'water_light', refr='fp_t_tcb_A', uniforms={'litDir': [0, 0, 39, 3], 'litCol': [0, 48, 39, 3]})
-        self.assertEqual((r['transparency'], r['gloss']), (False, False))
-        self.assertIn(f'nxr_w_od, 1.0, float3(', t); self.assertIn('float3(_2133, _2127, _2135), 1.0);', t)
+        self.assertEqual((r['transparency'], r['power']), (False, True))
+        self.assertIn('nxr_w_od, 1.0, _829, ', t)
+        t, r = patchers.apply(light(power=False), 'wl', 'water_light', **L_ARGS)            # no specular power in the body: made from the gloss
+        self.assertFalse(r['power']); self.assertIn('float3(_2133, _2127, _2135), exp2(fma(_117.z, 10.0, 1.0)));', t)
+        t, r = patchers.apply(light(power=False), 'wl', 'water_light', refr='fp_t_tcb_A')
+        self.assertIn('float3(_2133, _2127, _2135), 1.0e9);', t)
 
     def test_refusals(self):
         for text, args, why in ((light(), {}, 'no refraction map'), (light(nv=False), L_ARGS, 'no clamped N.V'),
@@ -160,7 +167,7 @@ class Light(unittest.TestCase):
     @unittest.skipUnless(HAVE_METAL, 'no Metal compiler')
     def test_compiles_clean(self):
         self.assertEqual(check(light()), (0, []))
-        for d in (None, {'NXR_WATER_STRENGTH': '0.0'}, {'NXR_WATER_ABSORB': 'float3(1.0)', 'NXR_WATER_SUN': '0.0', 'NXR_WATER_FRESNEL': '0.0'}):
+        for d in (None, {'NXR_WATER_STRENGTH': '0.0'}, {'NXR_WATER_ABSORB': 'float3(1.0)', 'NXR_WATER_SUN': '0.0', 'NXR_WATER_FRESNEL': '0.0'}, {'NXR_WATER_SUN_EPS': '1.0e-9'}):
             self.assertEqual(check(patchers.apply(light(), 'wl', 'water_light', defines=d, **L_ARGS)[0]), (0, []), d)
 
     @unittest.skipUnless(HAVE_METAL, 'no Metal compiler')
@@ -203,14 +210,14 @@ class Formulas(unittest.TestCase):
         self.assertAlmostEqual(sum(g) / len(g), 0.0, places=6)                               # no tilt
         self.assertAlmostEqual(g[0], 0.0, places=2); self.assertAlmostEqual(g[-1], 0.0, places=2)   # continuous where the period wraps
         self.assertAlmostEqual(sum(x * x for x in g) / len(g), 0.45, places=2)               # the variance the gloss gets back
-        self.assertIn('float g = -6.98771 * x * m * m;', MODULE); self.assertIn('slope * slope * 0.45 * (1.0 - w * w)', MODULE)
-        code = re.sub(r'//.*', '', MODULE.split('// ---- lighting')[0].split('struct nxr_water_rip')[1].split('static inline float nxr_water_gloss')[0])
-        self.assertNotRegex(code, r'\b(sin|cos|sincos|exp|exp2|pow)\(')                      # the ripples have no trigonometry and no exponential
+        self.assertIn('push = m * m;', MODULE); self.assertIn('grad += (d * -6.98771) * (sw * x * push);', MODULE); self.assertIn('max(total - kept, 0.0) * (0.45 * float(NXR_WATER_RIPPLE))', MODULE)
+        code = re.sub(r'//.*', '', MODULE.split('// ---- lighting')[0].split('struct nxr_water_rip')[1])
+        self.assertNotRegex(code, r'\b(sin|cos|sincos|exp|exp2|log2|pow|sqrt|normalize)\(')   # the surface part: no trigonometry, exponential or root
         s = default('NXR_WATER_AA')
-        w = lambda px: max(1 - s * s * (2 * math.pi / px) ** 2 / 6, 0.0) ** 3                # noqa: E731  an octave `px` pixels long
-        self.assertEqual(w(2), 0.0); self.assertEqual(w(2.5), 0.0); self.assertGreater(w(8), 0.7); self.assertGreater(w(16), 0.9)
-        for px in (3, 4, 6, 8, 16, 64): self.assertLessEqual(w(px), math.exp(-0.5 * s * s * (2 * math.pi / px) ** 2))   # never keeps more than the Gaussian
-        self.assertIn('saturate(1.0 - dot(q, (k * k / 6.0) * float3(d.x * d.x, 2.0 * d.x * d.y, d.y * d.y)))', MODULE)
+        w = lambda px: max(1 - s * s * (2 * math.pi / px) ** 2 / 2, 0.0)                # noqa: E731  an octave `px` pixels long
+        self.assertEqual(w(2), 0.0); self.assertEqual(w(4), 0.0); self.assertGreater(w(8), 0.68); self.assertGreater(w(16), 0.9)
+        for px in (4.5, 6, 8, 16, 64): self.assertLessEqual(w(px), math.exp(-0.5 * s * s * (2 * math.pi / px) ** 2))   # never keeps more than the Gaussian
+        self.assertIn('max(1.0 - dot(q, (k * k / 2.0) * float3(d.x * d.x, 2.0 * d.x * d.y, d.y * d.y)), 0.0)', MODULE)
 
     def test_footprint_form(self):
         ux, uy, d = (0.013, -0.004), (0.002, 0.021), (0.46656, 0.88449)
@@ -223,35 +230,62 @@ class Formulas(unittest.TestCase):
         d = [(float(a), float(b)) for a, b in re.findall(r'nxr_water_octave\(\w+, \w+, float2\((-?[\d.]+), (-?[\d.]+)\)', MODULE)]
         self.assertEqual(len(d), 8)
         for x, y in d: self.assertAlmostEqual(math.hypot(x, y), 1.0, places=3)
+        freqs = re.findall(r'nxr_water_octave\(uvn, qa, float2\([^)]*\), (.+?), s', MODULE)
+        lac = default('NXR_WATER_LACUNARITY')
+        vals = [eval(f.replace('fa', '1.0').replace('NXR_WATER_LACUNARITY', str(lac))) for f in freqs]
+        self.assertEqual(vals, sorted(vals))                                                 # ascending: an octave is pushed only by a coarser one
         ang = sorted(math.atan2(y, x) % math.pi for x, y in d)                              # a wave and its opposite are one direction
         self.assertGreater(min(b - a for a, b in zip(ang, ang[1:])), 0.3)
 
-    def test_toksvig_gloss(self):
-        def gloss(g, lost):
-            p = 2 ** (10 * g + 1)                                                            # the lighting pass's specular power
-            self.assertAlmostEqual(g - 0.1 * math.log2(1 + p * lost), (math.log2(p / (1 + p * lost)) - 1) * 0.1)   # Toksvig: p / (1 + p var), back to a gloss
-            return max(g - 0.1 * math.log2(1 + p * lost), 0.0) if lost > 0 else g
-        self.assertEqual(gloss(0.85, 0.0), 0.85)
-        self.assertLess(gloss(0.85, 0.002), 0.85); self.assertLess(gloss(0.85, 0.02), gloss(0.85, 0.002))
-        self.assertGreaterEqual(gloss(0.05, 10.0), 0.0)
-        self.assertAlmostEqual(gloss(0.85, 1e-9), 0.85, places=4)                            # continuous at nothing lost
+    def test_gloss_follows_toksvig(self):
+        k = default('NXR_WATER_TOKSVIG')
+        fit = lambda g, lost: g * (1 - 0.66 * k * lost / (lost + 0.0085))                    # noqa: E731
+        toksvig = lambda g, lost: g - 0.1 * math.log2(1 + 2 ** (10 * g + 1) * lost)          # noqa: E731  p / (1 + p var), back to a gloss
+        self.assertEqual(fit(0.85, 0.0), 0.85)
+        for lost in (0.0005, 0.001, 0.003, 0.005, 0.01, 0.02, 0.03): self.assertAlmostEqual(fit(0.85, lost), toksvig(0.85, lost), delta=0.025)
+        for g in (0.3, 0.6, 0.85, 1.0):
+            vals = [fit(g, x) for x in (0.0, 0.001, 0.01, 0.1, 10.0)]
+            self.assertEqual(vals, sorted(vals, reverse=True)); self.assertGreater(vals[-1], 0.0)   # monotone, never negative
+        self.assertIn('return gloss * (1.0 - (0.66 * float(NXR_WATER_TOKSVIG)) * lost / (lost + 0.0085));', MODULE)
 
     def test_absorption_is_emerald_and_clear_when_shallow(self):
         a = default('NXR_WATER_ABSORB')
-        t = lambda od: tuple(2 ** (-od * k) for k in a)                                      # noqa: E731
+
+        t = lambda od: tuple(2 ** (-od * k) for k in a)                                      # noqa: E731  the game's exp2(-od), per channel
+        self.assertIn('float3 t = exp2(-od * NXR_WATER_ABSORB);', MODULE)
         self.assertEqual(t(0.0), (1.0, 1.0, 1.0))                                            # no water in the way: the refracted scene as it is
         r, g, b = t(1.0)
         self.assertTrue(g > b > r)                                                           # red goes first, green last
         self.assertLess(max(t(8.0)), 0.02)                                                   # deep: the deep colour alone
         deep = default('NXR_WATER_DEEP')
-        self.assertAlmostEqual(0.2126 * deep[0] + 0.7152 * deep[1] + 0.0722 * deep[2], 1.0, delta=0.06)   # a hue, not a brightness change
+        self.assertAlmostEqual(0.2126 * deep[0] + 0.7152 * deep[1] + 0.0722 * deep[2], 1.0, delta=0.06)   # a tint, not a brightness change
         self.assertTrue(deep[1] > deep[2] > deep[0])
+
+    def test_glitter_cosines(self):
+        """N.H^2 and V.H^2 from N.V, N.L and V.L alone, as nxr_water_glitter takes them."""
+        norm = lambda a: tuple(x / math.sqrt(sum(y * y for y in a)) for x in a)              # noqa: E731
+        dot = lambda a, b: sum(x * y for x, y in zip(a, b))                                  # noqa: E731
+        for n, v, l in (((0.05, 1.0, -0.08), (0.1, 0.3, -0.95), (0.22, 0.40, 0.89)), ((0.0, 1.0, 0.0), (0.6, 0.7, 0.2), (-0.3, 0.5, 0.8))):
+            n, v, l = norm(n), norm(v), norm(l)
+            h = norm(tuple(a + b for a, b in zip(v, l)))
+            hh = 2 + 2 * dot(v, l)
+            self.assertAlmostEqual((dot(n, v) + dot(n, l)) ** 2 / hh, dot(n, h) ** 2, places=12)
+            self.assertAlmostEqual(hh / 4, dot(v, h) ** 2, places=12)
+        # and the folded GGX: alpha^2 / (pi d^2) with d = N.H^2 (alpha^2 - 1) + 1 equals c p hh^2 / (pi m^2), m = (N.V + N.L)^2 (c - p) + hh p
+        c, p, s, hh = 0.7, 726.0, 1.31, 3.2
+        a2, nh2 = c / p, s * s / hh
+        self.assertAlmostEqual(a2 / (math.pi * (nh2 * (a2 - 1) + 1) ** 2), c * p * hh * hh / (math.pi * (s * s * (c - p) + hh * p) ** 2), places=9)
+        self.assertAlmostEqual(0.0795775, 1 / (4 * math.pi), places=6)                       # Kelemen's 1 / 4 with D's 1 / pi
+        self.assertIn('float m = fma(s * s, c - p, hh * p);', MODULE)
+        # the early out: with F, N.L <= 1 and V.H^2 >= 0.05 the highlight is at most (c / (4 pi 0.05)) p hh^2 / m^2 = 1.59155 c p hh^2 / m^2
+        self.assertAlmostEqual(1.59155, 1 / (4 * math.pi * 0.05), places=4)
+        self.assertIn('if (m * m > (c * 1.59155 / float(NXR_WATER_SUN_EPS)) * p * (hh * hh)) return 0.0;', MODULE)
 
     def test_strength_zero_is_stock_by_construction(self):
         self.assertIn('return mix(body, total - spec, float(NXR_WATER_STRENGTH));', MODULE)
         self.assertIn('float(NXR_WATER_FRESNEL) * float(NXR_WATER_STRENGTH));', MODULE)
         self.assertIn('r.xz = stock_xz - float(NXR_WATER_RIPPLE) * (', MODULE)
-        self.assertIn('return lost > 0.0 ? g : gloss;', MODULE)
+        self.assertIn('r.lost = max(total - kept, 0.0) * (0.45 * float(NXR_WATER_RIPPLE));', MODULE)       # lost 0: nxr_water_gloss returns the gloss
 
 
 class Recipe(unittest.TestCase):
@@ -281,7 +315,7 @@ class WaterFe3h(unittest.TestCase):
         self.assertEqual(r['water_light_p6']['keys'], ['cc18889aa0fe28b5'])
         for pid in r: self.assertEqual(sum(r[pid]['skipped'].values()), 0, (pid, r[pid]['skipped']))
         self.assertEqual(r['water_surface_p6']['hooks']['second_uv'], 1)
-        self.assertEqual(r['water_light_p6']['hooks'], {'fresnel': 2, 'body': 1, 'transparency': 1, 'gloss': 1})
+        self.assertEqual(r['water_light_p6']['hooks'], {'fresnel': 2, 'body': 1, 'transparency': 1, 'power': 1})
 
     def test_on_top_of_env_light(self):
         el = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())

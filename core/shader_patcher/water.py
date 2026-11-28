@@ -84,7 +84,7 @@ def water_surface(msl, normal=None, gloss_channel='z', defines=None, **_):
     uvn = cm[1] if cm else s.coord
     pure = msl.pure_expr(uvn) or ''
     im = re.fullmatch(r'\(*float2\(\(?in\.(m_\d+)\.z\)?, \(?in\.\1\.w\)?\)+', pure)
-    uvs = f'in.{im[1]}.xy' if im else 'float2(0.0)'
+    uvs = f'in.{im[1]}.xy' if im else f'(float2(-{uvn}.y, {uvn}.x) * 1.37)'     # no second set: layer B on the first, turned a quarter
     out1 = f'out.{msl.outputs[1][1]}.{gloss_channel}'
     if not any(re.match(rf'^\s*{re.escape(out1)} = ', l) for _, l in msl.body()): raise PatchError(f'no write of {out1}')
     msl.add_module('env_water_p6', patchers.module_text(MODULE, defines))
@@ -157,8 +157,9 @@ def find_refraction(msl, d, refr):
 
 
 def water_light(msl, refr=None, gbuf1=None, gbuf2=None, uniforms=None, defines=None, **_):
-    """refr: the refraction map's argument-buffer member. gbuf1: G-buffer target 1 (its z is the gloss; without it the sun
-    glitter keeps its floor roughness). gbuf2: G-buffer target 2 (its y is the water's transparency; without it the edge
+    """refr: the refraction map's argument-buffer member. gbuf1: G-buffer target 1 (its z is the gloss). The sun glitter
+    takes the pass's own specular power, exp2(fma(gloss, 10.0, 1.0)), where the body has it, makes it from the gloss
+    otherwise, and keeps its floor roughness without either. gbuf2: G-buffer target 2 (its y is the water's transparency; without it the edge
     fade works on the optical depth alone)."""
     if 0 not in msl.outputs: raise PatchError('no colour output 0')
     if not refr or refr not in msl.members: raise PatchError('no refraction map')
@@ -173,20 +174,25 @@ def water_light(msl, refr=None, gbuf1=None, gbuf2=None, uniforms=None, defines=N
     if not fres: raise PatchError('no (1 - N.V)^5 reflection weight')
     r = find_refraction(msl, d, refr)
     if any(line > r['if_line'] for _, line in fres): raise PatchError('a reflection weight is made after the refraction branch')
-    transp, gloss = _fetch(msl, gbuf2, 'y') or '1.0', _fetch(msl, gbuf1, 'z') or '1.0'
+    transp, gloss = _fetch(msl, gbuf2, 'y') or '1.0', _fetch(msl, gbuf1, 'z')
+    power = next((v for v, (line, ind, _, e) in d.items() if ind == TOP and line < r['if_line'] and (m := re.fullmatch(r'exp2\((_\d+)\)', e))
+                  and m[1] in d and re.fullmatch(r'fma\(_\d+, 10\.0, 1\.0\)', d[m[1]][3])), None)
+    stock_power = bool(power)
+    if not power: power = f'exp2(fma({gloss}, 10.0, 1.0))' if gloss else '1.0e9'
     c3 = f'(*{SET}.fp_c3)._m0'
     s = r['sample']
     rgb = patchers.comps(s.type, s.swizzle, s.var, 'xyz')
     v3 = lambda m: 'float3(' + ', '.join(m[c] for c in 'xyz') + ')'                              # noqa: E731
     msl.add_module('env_water_p6', patchers.module_text(MODULE, defines))
-    for var, line in fres: msl.insert_after(line, [f'{TOP}{var} = nxr_water_fresnel({var}, {nv});'])
+    msl.insert_after(d[nv][0], [f'{TOP}float nxr_w_f = nxr_water_schlick({nv});'])
+    for var, line in fres: msl.insert_after(line, [f'{TOP}{var} = nxr_water_fresnel({var}, nxr_w_f);'])
     msl.insert_after(r['if_line'] - 1, [f'{TOP}float nxr_w_od = -1.0;', f'{TOP}float3 nxr_w_refr = float3(0.0);'])
     msl.insert_after(r['last_assign'], [f'{TOP * 2}nxr_w_od = precise::max(-{r["exponent"]}, 0.0);', f'{TOP * 2}nxr_w_refr = {rgb};'])
     msl.insert_after(r['hook'], [
-        f'{TOP}float3 nxr_w = nxr_water_body({v3(r["phi"])}, {v3(r["lit"])}, nxr_w_refr, nxr_w_od, {transp}, float3({", ".join(t["n"])}), '
-        f'float3({", ".join(t["v"])}), {nv}, -{c3}[{dir_row}].xyz, {c3}[{col_row}].xyz, {v3(r["spec"])}, {gloss});',
+        f'{TOP}float3 nxr_w = nxr_water_body({v3(r["phi"])}, {v3(r["lit"])}, nxr_w_refr, nxr_w_od, {transp}, {nv}, nxr_w_f, '
+        f'dot(float3({", ".join(t["v"])}), -{c3}[{dir_row}].xyz), {t["ndl"]}, {c3}[{col_row}].xyz, {v3(r["spec"])}, {power});',
         *[f'{TOP}{r["phi"][c]} = nxr_w.{c};' for c in 'xyz']])
-    return {'fresnel': len(fres), 'body': True, 'transparency': transp != '1.0', 'gloss': gloss != '1.0'}
+    return {'fresnel': len(fres), 'body': True, 'transparency': transp != '1.0', 'power': stock_power}
 
 
 patchers.PATCHERS.update(water_surface=water_surface, water_light=water_light)
