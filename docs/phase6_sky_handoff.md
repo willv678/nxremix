@@ -299,12 +299,20 @@ Tests: `<work>/venv/bin/python -I tools/tests/test_video_showcase.py`, 30 tests 
 output decodes to its own index on both sides; frame counts, sizes, pixel format, no audio, no B-frames; the page's sync
 functions and its logic run under node against a stub DOM.
 
-Browser check: a 90-frame, 30 fps synthetic pair built with `--autoplay`, opened in headless Chrome (a throwaway
-profile, driven over the DevTools protocol; not part of the test suite). It played through more than two loop wraps
-without stopping; over 80 samples in 8 seconds the two videos were at most 1.2 ms apart (half a frame is 16.7 ms) with
-0 resyncs; S set both to 0.5x; Space paused both on the same frame centre (1.850 s, frame 55); Right stepped both one
-frame, Shift+Left ten back; 1 moved the wipe to 100. `requestVideoFrameCallback` was in use. Not checked: Safari and
-Firefox, a clip heavy enough to stall, and the page as a person sees it (layout, dragging the bar with a pointer).
+Browser check, in headless Chrome (a throwaway profile, driven over the DevTools protocol; not part of the test suite):
+
+- A 90-frame, 30 fps synthetic pair built with `--autoplay` played through more than two loop wraps without stopping;
+  over 80 samples in 8 seconds the two videos were at most 1.2 ms apart (half a frame is 16.7 ms) with 0 resyncs; S set
+  both to 0.5x; Space paused both on the same frame centre (1.850 s, frame 55); Right stepped both one frame,
+  Shift+Left ten back; 1 moved the wipe to 100. `requestVideoFrameCallback` was in use.
+- A real pair at 3840 x 2160: two existing 12-frame Stable bursts from the work folder (`w3_base4k_stable` against
+  `p5F_stable`, `--fps 6`), written to a scratch folder. Four loops without stopping, at most 23 ms apart (half a frame
+  is 83 ms), 0 resyncs, pause and step on the same frame centres, and a drag of the bar with real pointer events from
+  the middle to 30% moved the wipe to 30. A screenshot of the page was looked at: labels, bar, controls and the two
+  halves are where they should be.
+
+Not checked: Safari and Firefox (Firefox is not installed; automating Safari needs its Remote Automation setting turned
+on, which was left alone), and a clip long enough to stall while buffering.
 
 ## 7. What to check live first
 
@@ -323,7 +331,10 @@ Firefox, a clip heavy enough to stall, and the page as a person sees it (layout,
    `NXR_BLR_BAND`'s first value; if interiors glow, raise `NXR_BLR_SUN_LIT`'s first value.
 6. **Reversed-Z in the character pass.** `nxr_blr_edge` assumes what `char_npr_upgrade` assumes (near 1, sky 0).
 7. **Strict UI gate.** Nothing here draws after the composite, but run it as always.
-8. The cloud look was judged only on a made-up stand-in sky in `sky_preview`. The stock sky's real colours will change
+8. The cloud look was judged only on a made-up stand-in sky in `sky_preview`, and it could not have been judged on
+   the real one offline: no dump holds the sky pass's uniform values, and the capture scenes on disk barely show sky
+   (the Stable's arrival frame has none, the Marketplace's a sliver over the wall). A run that looks up is the first
+   thing to do: the route's camera turn (`--walk RRight~...`) with a pitch, or a scene with open sky. The stock sky's real colours will change
    it; `NXR_SKY_LIGHT`, `NXR_SKY_AMBIENT` and `NXR_SKY_LINING` are the three to move.
 
 ## 8. State
