@@ -12,8 +12,9 @@ Two hooks, either or both in one shader, found by structure:
   top-level statement a component); the matrix scale, the cascade plane, the fade plane and the cascade rectangles
   are read from the uniform buffer at the offsets the shader's reflection gives. With the scene depth and the
   projection-to-world matrix the call also gets the view depth, for the distance LOD. A shader with other textures than
-  the map and the depth is a lighting pass at the full render size: it gets NXR_PCSS_QUAD_SPLIT (unless the recipe
-  sets it) with DIRECT_TAPS: one disk a 2x2 quad, a quarter of its taps a pixel.
+  the map and the depth is a lighting pass at the full render size: it is left stock (the patch is refused with the
+  reason) unless the recipe passes `full_size`; then it gets NXR_PCSS_QUAD_SPLIT with DIRECT_TAPS (one disk a 2x2
+  quad, a quarter of its taps a pixel), unless the recipe's defines say otherwise.
 
 * filter: a shader that reads the resolved shadow buffer (the deferred lighting passes) gets
   `v = nxr_pcss_filter(buffer, uv, v);` after each top-level sample of it. When env_light's shadow power is in
@@ -97,7 +98,10 @@ def _viewz(msl, depth, uniforms, buf):
     return None
 
 
-def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=None, buf='fp_c3', resolve=True, filter=True, **_):  # noqa: A002
+FULL_SIZE_OFF = 'the shadow map is sampled at the full render size with no buffer filter after it: left stock (full_size)'
+
+
+def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=None, buf='fp_c3', resolve=True, filter=True, full_size=False, **_):  # noqa: A002
     """shadow_map: the shadow map (sShadow); shadow: the resolved shadow buffer (sShadowBuffer); depth: the scene
     depth (sDepth). Argument-buffer members, any may be absent. uniforms: the shader's reflection."""
     from .patchers import module_text
@@ -107,6 +111,11 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
     if resolve and shadow_map and shadow_map in msl.members:
         try: h = find_resolve(msl, shadow_map, uniforms, buf)
         except PatchError as e: h, why = None, str(e)
+        # A lighting pass that samples the map itself (it has other textures than the map and the depth) runs at the full
+        # render size with nothing to filter it afterwards: PCSS there is grainy inside the budget and clean only at about
+        # 2 ms at 4K (docs/pcss_handoff.md, section 4). Left stock unless the recipe says full_size.
+        direct = any(ty.startswith(('texture', 'depth')) and m not in (shadow_map, depth) for m, (ty, _) in msl.members.items())
+        if h and direct and not full_size: h, why = None, FULL_SIZE_OFF
         if h:
             if not msl.has_fragcoord:
                 msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
@@ -125,9 +134,7 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
                 f'{r(h["split"]) if h["split"] is not None else "float4(0.0, 0.0, 0.0, -1.0)"}, {r(h["fade"])}, '
                 f'{rect0}, {r(h["of"] + 1) if h["s1"] else rect0}, gl_FragCoord.xy, {vz or "-1.0"});'])
             report.update(resolve=True, cascades=2 if h['s1'] else 1, lod=bool(vz))
-            # A lighting pass that samples the map itself runs at the full render size with no buffer filter after it: one
-            # disk a 2x2 quad, a quarter of its taps a pixel (what the half-size resolve costs, and its grain pooled).
-            if any(ty.startswith(('texture', 'depth')) and m not in (shadow_map, depth) for m, (ty, _) in msl.members.items()):
+            if direct:                                                # one disk a 2x2 quad, a quarter of its taps a pixel
                 defines.setdefault('NXR_PCSS_QUAD_SPLIT', '1'); report['split'] = True
                 if defines['NXR_PCSS_QUAD_SPLIT'] not in ('0', '0.0'):
                     for k, v in DIRECT_TAPS.items(): defines.setdefault(k, v)
@@ -144,14 +151,7 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
     return report
 
 
-def register():
-    """Add `pcss` to the patcher table (core/shader_patcher/patchers.py PATCHERS), so a recipe's shader_patches.json can
-    name it. docs/pcss_handoff.md has the two lines that make this permanent."""
-    from . import patchers
-    patchers.PATCHERS.setdefault('pcss', pcss)
-    return patchers
-
-
 def apply(text, patch_id='pcss', **params):
-    """Patch one shader's MSL → (new text, report), as patchers.apply does for a registered patcher."""
-    return register().apply(text, patch_id, 'pcss', **params)
+    """Patch one shader's MSL → (new text, report): patchers.apply with this patcher."""
+    from . import patchers
+    return patchers.apply(text, patch_id, 'pcss', **params)

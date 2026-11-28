@@ -336,6 +336,8 @@ from .env_light import env_light  # noqa: E402
 PATCHERS['env_light'] = env_light
 from .sun_post import bloom_bright, sun_post, sun_relay  # noqa: E402
 PATCHERS.update(sun_post=sun_post, sun_relay=sun_relay, bloom_bright=bloom_bright)
+from .pcss import pcss  # noqa: E402
+PATCHERS['pcss'] = pcss
 
 
 def apply(text, patch_id, patcher, **params):

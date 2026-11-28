@@ -4,9 +4,9 @@ Branch `worktree-pcss-shadows`. Everything here was done offline: the game was n
 (`game.json`, `shader_patches.json`), `MORNING_BRIEF.md` and `docs/phase5.md` are untouched. Nothing has been
 seen in a live frame. The wiring at the end is what the live track applies.
 
-New files: `core/shaders/env_pcss.metal`, `core/shader_patcher/pcss.py`, `core/shader_patcher/apply_pcss.py`,
-`core/shaders/preview/pcss_preview.m`,
-`core/tests/test_pcss.py`, this note.
+New files: `core/shaders/env_pcss.metal`, `core/shader_patcher/pcss.py`, `core/shaders/preview/pcss_preview.m`,
+`core/tests/test_pcss.py`, this note. One existing file changed, on Will's word (2026-11-28): two lines in
+`core/shader_patcher/patchers.py` that put `pcss` in the patcher table.
 
 ## 1. What the game does (read from the translated shaders and three uniform dumps)
 
@@ -84,9 +84,9 @@ steps; and the 2x2 dither is still visible in it.
    (26 m) the whole thing is four bilinear lookups over the pixel's footprint and no search.
 
 **Full-size passes.** A lighting pass that samples the map itself runs at the render size and has no buffer
-filter after it. `NXR_PCSS_QUAD_SPLIT` gives it one disk a 2x2 quad: each pixel takes a quarter of the taps
-(search and filter) and the quad pools both, so the tap counts are per quad. The patcher sets it for those shaders
-by itself, with 12 search and 20 filter gathers a quad (3 and 5 a pixel).
+filter after it. Will's decision (2026-11-28): those five shaders stay stock. The module still has the mode for
+them (`NXR_PCSS_QUAD_SPLIT`: one disk a 2x2 quad, each pixel a quarter of the taps, the quad pooling both), and the
+patcher applies it when a recipe entry passes `"params": {"full_size": true}`; section 4 has why it is off.
 
 `nxr_pcss_filter(buffer, uv, s)` goes on the shadow buffer read. A 3x3-texel box placed continuously (4 gathers;
 interleaved gradient noise is even over any 3x3 block), taken in proportion to how much of the box is penumbra:
@@ -105,20 +105,21 @@ One patcher, two hooks, found by structure (reflection gives the uniform rows):
   depth comes from the scene depth fetch and `mP2W`. The game's sixteen samples then feed nothing.
 - **filter**: after each top-level float sample of the shadow buffer, `v = nxr_pcss_filter(buffer, uv, v);`.
 
-Against FE3H's stock MSL (`Fe3hOffline` in the tests): 11 shaders selected, 11 patched, none skipped.
+Against FE3H's stock MSL (`Fe3hOffline` in the tests): 11 shaders selected, 6 patched, 5 left stock with the
+reason "sampled at the full render size".
 
-| hook | shaders |
+| | shaders |
 |---|---|
-| resolve (half size) | the SDW resolve |
-| resolve, taps split over the quad (full size) | the two direct world permutations, the three direct character permutations |
+| resolve hook (half size) | the SDW resolve |
 | buffer filter | the two buffer-reading world permutations, the three buffer-reading character permutations |
+| left stock (full size) | the two direct world permutations, the three direct character permutations |
+| nothing to patch | the four world permutations with no real-time shadow (not selected) |
 
-The four world permutations with no shadow are not selected, and the patcher refuses them if asked: there is
-nothing in them to patch.
+With `full_size` the five full-size shaders patch too (11 of 11), and that is what the compile check uses.
 
-**Compile check:** all 11 patched shaders; the four patched world lighting shaders again on top of
-`env_light_p5`; the four world lighting shaders the patch leaves alone, stock, so the list of eight is whole. 23
-compiles through `xcrun metal` with the chain's flags, all clean.
+**Compile check:** all 11 shaders with the hook in (the six of the default set and the five full-size ones); the
+four patched world lighting shaders again on top of `env_light_p5`; the four world lighting shaders with no
+shadow, stock, so the list of eight is whole. 23 compiles through `xcrun metal` with the chain's flags, all clean.
 
 ## 4. Preview and measurements (`core/shaders/preview/pcss_preview.m`)
 
@@ -156,39 +157,31 @@ session's game shared this Mac's GPU for much of the session, so each row says h
 | added GPU ms (PCSS - stock) | 1440p | 1800p | 4K | taken |
 |---|---|---|---|---|
 | half-size resolve + buffer filter (what the daylight scenes draw) | 0.25 | 0.39 | **0.54** | quiet, three runs: 0.540, 0.543, 0.566 at 4K |
-| full-size pass as the patcher wires it (split, 12 + 20 a quad) | 0.41 | 0.65 | **0.93** | quiet, three runs: 0.91, 0.93, 0.95 at 4K; 1.16 with the game running |
+| full-size pass with `full_size` (split, 12 + 20 a quad) | 0.41 | 0.65 | **0.93** | quiet, three runs: 0.91, 0.93, 0.95 at 4K; 1.16 with the game running |
 | full-size pass, split, 8 + 10 a quad | 0.31 | 0.48 | 0.74 | quiet, two runs: 0.73, 0.75 at 4K |
 | full-size pass, 8 + 10 taps on every pixel (`NXR_PCSS_QUAD` 1, split off) | 0.83 | 1.21 | 1.98 | game running |
 | half size, map covering 400 cm (the game's framing) | 0.36 | 0.57 | 0.56 | game running |
 | half size, camera 27 m away (past the LOD) | 0.08 | 0.00 | 0.40 | game running |
 
-Both paths the patcher wires are inside the 1.2 ms budget at 4K: 0.54 ms and 0.93 ms. The fourth row is not
-something the patcher emits; it is there because it is the clean-looking full-size option and it costs 2 ms. The
+What the default set adds is the first row: 0.54 ms at 4K, inside the 1.2 ms budget. The full-size rows are
+the options that were weighed for the five full-size shaders before they were left stock. The
 preview puts every pixel on the map; in the game the map is a 3.5 x 4.6 m box and everything off it returns before
 the first tap.
 
-**The full-size path is grainier, and that is a tap-count limit, not a tuning miss.** With nothing to filter it
+**Why the full-size shaders are left stock: grain there is a tap-count limit, not a tuning miss.** With nothing to filter it
 afterwards, its error against a 256-tap picture at that size (wide penumbrae, 8-bit levels rms) is 15.9 at
-8 + 10 a quad, 11.0 at 8 + 16, 9.5 at 12 + 20 (as wired), 8.0 at 12 + 24, and 6.2 with 8 + 10 on every pixel;
+8 + 10 a quad, 11.0 at 8 + 16, 9.5 at 12 + 20 (what `full_size` gives), 8.0 at 12 + 24, and 6.2 with 8 + 10 on every pixel;
 the half-size path with its buffer filter has 2.9. A fixed disk or a smaller turn changes nothing (the error is
-the disk's own steps). Looked at 1:1 as wired (`half=0 D:NXR_PCSS_QUAD_SPLIT=1 D:NXR_PCSS_FILTER=0
+the disk's own steps). Looked at 1:1 (`half=0 D:NXR_PCSS_QUAD_SPLIT=1 D:NXR_PCSS_FILTER=0
 D:NXR_PCSS_PCF_TAPS=20 D:NXR_PCSS_BLOCKER_TAPS=12`): sharp at the boots, soft away from them, no banding, and a
-fine even grain across the penumbra that the half-size path does not show. Usable, not clean. Getting it clean
-inside the budget needs a pass after it (a host hook), which is outside this track. None of the five captured
-scenes draws one of these five shaders.
+fine even grain across the penumbra that the half-size path does not show. Usable, not clean: in budget it is
+grainy, clean it costs 2 ms. Getting both needs a pass after it (a host hook), which is outside this track. None of
+the five captured scenes draws one of these five shaders, so leaving them stock changes nothing seen so far.
 
 ## 5. Wiring (live track)
 
-0. Until step 1 is done, `core/shader_patcher/apply_pcss.py` is `apply.py` with the patcher registered: the
-   same command line. It was run over the real library with `env_light_p5` + `pcss` and `--compile`: 15 shaders
-   patched, 0 compile errors, nothing written. `tools/nxremix.py` builds sets through `apply.py`, so it needs
-   step 1. That edit was left out here on purpose: this track was told to add new files only.
-1. Register the patcher: two lines at the end of the imports in `core/shader_patcher/patchers.py`:
-
-```python
-from .pcss import pcss  # noqa: E402
-PATCHERS['pcss'] = pcss
-```
+1. The patcher is registered (`PATCHERS['pcss']` in `core/shader_patcher/patchers.py`). Run through `apply.py`
+   over the real library with `env_light_p5` + this entry and `--compile`: no compile errors, nothing written.
 
 2. Add to `recipes/fire-emblem-three-houses/shader_patches.json`:
 
@@ -205,9 +198,9 @@ PATCHERS['pcss'] = pcss
 3. In `game.json`, add `"pcss"` to a copy of the `phase5` set **after** `env_light_p5`. Order matters in the two
    buffer-reading shaders: a later patch's lines land nearest the sample, so the filter runs on the buffer's own
    value and `NXR_SHADOW_POW` on its result (a test holds this). The 4096 map (`--shadows 4096`) is assumed.
-4. The direct (full-size) shaders need nothing extra: the patcher gives them `NXR_PCSS_QUAD_SPLIT` and their tap
-   counts. A second entry for them with `"defines": {"NXR_PCSS_QUAD_SPLIT": "0", "NXR_PCSS_QUAD": "1"}` buys a
-   cleaner penumbra for about 2 ms at 4K.
+4. The five full-size shaders are left stock by this entry (reported as skipped, with the reason). To try them:
+   a second entry with `"keys"` for those five and `"params": {"full_size": true}`; add
+   `"defines": {"NXR_PCSS_QUAD_SPLIT": "0", "NXR_PCSS_QUAD": "1"}` for the clean 2 ms version.
 
 Live checks, in order:
 
@@ -229,8 +222,9 @@ Live checks, in order:
 - Only one frustum fit and one cascade were seen. The two-cascade path is wired from the code and compiles; it
   has never had a second matrix to run on.
 - Some timings were taken on a shared GPU (section 4); the two budget rows were not (three quiet runs each).
-- The full-size path is grainier than the half-size path and cannot be made clean inside the budget (section 4).
-- The patcher is not in `patchers.py` (section 5, steps 0 and 1).
+- The five shaders that sample the map at full size keep the game's filter (sections 2 and 4).
+- The budget figures are from the preview scene, not the game: measuring in the game is the live track's first
+  job (`DM_NVN_GPUPROF`).
 - The preview's stock side is a transcription of the game's filter, not the game.
 
 ## 7. Reproduce
