@@ -9,12 +9,12 @@
    "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
    "params": {"lit_dir": "litDir", "lit_col": "litCol"},
    "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
-   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview (core/shaders/preview/sky_preview.m) on a stand-in sky; not run in the game. Offline cost at 4K on an M2 Pro: 0.8 ms with sky on 45% of the frame, 1.7 ms at 80%, 2.2 ms on a frame that is all sky (env_sky_clouds_quad is the one for 4K: 1.0 ms at most). To check live first: that litCol (row 5 of the sky's block, which the stock shader does not read) holds the sun colour (DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb), and how the game's own cloud plane (CLPLN 7e67ac5a72f644b6, drawn after) sits over it."
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview (core/shaders/preview/sky_preview.m) on a stand-in sky; not run in the game. Offline cost at 4K on an M2 Pro: 0.8 ms with sky on 45% of the frame, 1.7 ms at 80%, 2.2 ms on a frame that is all sky (env_sky_clouds_quad is the one for 4K: under 1 ms on any frame). To check live first: that litCol (row 5 of the sky's block, which the stock shader does not read) holds the sun colour (DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb), and how the game's own cloud plane (CLPLN 7e67ac5a72f644b6, drawn after) sits over it."
   },
   {
    "id": "env_sky_clouds_lite",
    "patcher": "sky_clouds",
-   "what": "The cheapest sky patch: env_sky_clouds_quad without the billow carve and the relief (smooth-edged, flat-bodied clouds). Offline at 4K: 0.95 ms on a frame that is all sky, 0.8 ms at 80%. Use instead of env_sky_clouds.",
+   "what": "The cheapest sky patch: env_sky_clouds_quad without the billow carve and the relief (smooth-edged, flat-bodied clouds). Offline at 4K: 0.89 ms on a frame that is all sky, 0.81 ms at 80%. Use instead of env_sky_clouds.",
    "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
    "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": 2},
    "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_NO_CARVE": "1", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
@@ -23,7 +23,7 @@
   {
    "id": "env_sky_clouds_quad",
    "patcher": "sky_clouds",
-   "what": "The sky patch for 4K: env_sky_clouds with the noise split over each 2x2 pixel quad and shared (NXR_SKY_QUAD 2: one noise evaluation a pixel, the three shape octaves and one billow octave; each pixel steps the shape to its own place along the analytic gradient, so outlines stay per-pixel). Carved edges, lobe relief, self-shadow, silver lining and golden horizon are kept; the second billow octave, the finest carve noise and the cirrus are left out. Offline at 4K: 0.6 ms with sky on 45% of the frame, 0.9 ms at 80%, 1.0 ms on a frame that is all sky. Use instead of env_sky_clouds.",
+   "what": "The sky patch for 4K: env_sky_clouds with the noise split over each 2x2 pixel quad and shared (NXR_SKY_QUAD 2: one noise evaluation a pixel, the three shape octaves and one billow octave; each pixel steps the shape to its own place along the analytic gradient, so outlines stay per-pixel). Carved edges, lobe relief, self-shadow, silver lining and golden horizon are kept; the second billow octave, the finest carve noise and the cirrus are left out. Offline at 4K on an M2 Pro: 0.63 ms with sky on 45% of the frame, 0.88 ms at 80%, 0.96 to 0.98 ms on a frame that is all sky. Use instead of env_sky_clouds.",
    "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
    "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": 2},
    "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},

@@ -68,8 +68,8 @@ out.m_29.xyz = nxr_sky_clouds(out.m_29.xyz, in.m_24.xyz, <fp_c3 row 4>.xyz, <fp_
 
 What the module does (all tunables are `NXR_SKY_*`, listed at the top of the file):
 
-- **Golden horizon**: chroma pulled towards `NXR_SKY_GOLD_TINT` near the horizon, more towards the sun's azimuth and
-  more with a low sun; the result is rescaled to the stock luminance, so brightness does not move.
+- **Golden horizon**: chroma pulled towards `NXR_SKY_GOLD_TINT` near the horizon (gone by 30 degrees up), more towards
+  the sun's azimuth and more with a low sun; the result is rescaled to the stock luminance, so brightness does not move.
 - **Cumulus**: one layer on a plane above the camera (world-anchored, perspective to the horizon). Thickness from
   value-noise FBM with billow octaves carving the edges. The noise is evaluated with its analytic gradient and the
   light comes from that gradient, with no extra sample: how the cloud thickens or thins towards the sun gives the
@@ -107,25 +107,28 @@ report. All four SKYPLN shaders take it. Two things learned on the way: a branch
 the work saves nothing on this GPU (the four pixels run together and all pay), and about half of the module's cost is
 not noise but the per-pixel arithmetic of the lighting.
 
-Cost, measured with `sky_preview` at 3840 x 2160 on this Mac (M2 Pro): GPU time of the draw, best of 40 frames, with
-the stand-in sky's own 0.3 ms subtracted. The same numbers came out with the machine idle and with another session's
-game running.
+Cost, measured with `sky_preview` at 3840 x 2160 on this Mac (M2 Pro) with no game running: GPU time of the draw,
+median of 100 frames (the minimum is within 0.01 ms of it), with the stand-in sky's own 0.28 ms subtracted.
 
-| view | sky share of the frame | `env_sky_clouds` | `_quad` | `_lite` | `_march` |
-|---|---|---|---|---|---|
-| horizon in the upper half (pitch -8) | about 45% | 0.8 ms | 0.6 ms | 0.6 ms | 1.2 ms |
-| horizon low in the frame (pitch 12) | about 80% | 1.7 ms | 0.9 ms | 0.8 ms | 2.7 ms |
-| looking 60 degrees up | 100%, mostly cloud | 2.2 ms | 1.03 ms | 0.95 ms | 3.5 ms |
-| looking straight up | 100% | 2.2 ms | 1.00 ms | 0.93 ms | 3.5 ms |
+| view | sky share of the frame | `env_sky_clouds` | `_quad` | `_lite` |
+|---|---|---|---|---|
+| horizon in the upper half (pitch -8) | about 45% | 0.80 ms | 0.63 ms | 0.60 ms |
+| horizon low in the frame (pitch 12) | about 80% | 1.70 ms | 0.88 ms | 0.81 ms |
+| looking 40 degrees up, narrow lens | 100% | 2.15 ms | 0.98 ms | 0.89 ms |
+| looking 60 degrees up | 100%, mostly cloud | 2.15 ms | 0.97 ms | 0.89 ms |
+| looking straight up | 100% | 2.14 ms | 0.96 ms | 0.88 ms |
 
-**Against the 1.0 ms target at 4K:** `env_sky_clouds_quad` is under it on any frame with ground in it (0.9 ms at 80%
-sky) and at it, not under it, on a frame that is nothing but sky (1.00 to 1.03 ms). `env_sky_clouds_lite` is under it
-on every frame (0.95 ms at most). The per-pixel `env_sky_clouds`, which also has the cirrus and the finest carve, meets
-it only with sky on about half the frame or less. What it took: lighting from the noise's analytic gradient in place of
-the march (the first version cost 0.3 ms per megapixel of sky), quad sharing, no gold above view y 0.75, the sun colour
-only where a cloud is, one root for two of the exponentials. Tried and dropped: fewer shape octaves (the clouds turned
-blocky), an integer hash (no faster), sharing by a branch (no faster). At 1440p everything is 2.25 times cheaper. The
-cost in the game needs one `DM_NVN_GPUPROF=every:300` run. To repeat the offline
+(`_march`, measured earlier with a game running: 1.2, 2.7 and 3.5 ms at 45%, 80% and 100%.)
+
+**Against the 1.0 ms target at 4K:** `env_sky_clouds_quad` is under it on every frame measured, by a thin margin where
+the frame is nothing but sky (0.96 to 0.98 ms) and by more as soon as there is ground in it (0.88 ms at 80% sky).
+`env_sky_clouds_lite` has more room (0.89 ms at most). The per-pixel `env_sky_clouds`, which also has the cirrus and
+the finest carve, meets it only with sky on about half the frame or less. What it took: lighting from the noise's
+analytic gradient in place of the march (the first version cost 0.3 ms per megapixel of sky), quad sharing, no gold
+above 30 degrees of elevation (it has faded out by there), the sun colour only where a cloud is, one root for two of
+the exponentials. Tried and dropped: fewer shape octaves (the clouds turned blocky), an integer hash (no faster),
+sharing by a branch (no faster). At 1440p everything is 2.25 times cheaper. These are offline numbers on a stand-in
+sky: the cost in the game needs one `DM_NVN_GPUPROF=every:300` run. To repeat the offline
 measurement:
 
 ```

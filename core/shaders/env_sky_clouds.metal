@@ -224,7 +224,7 @@ static inline float nxr_sky_gold_amount(float3 v, float3 s, float day)
 {
     float low = mix(1.0, float(NXR_SKY_GOLD_HIGH), smoothstep(0.2, 0.7, s.y)) * smoothstep(-0.25, 0.0, s.y);
     float az = 0.4 + 0.6 * saturate(dot(v.xz, s.xz) * rsqrt(max(dot(v.xz, v.xz) * dot(s.xz, s.xz), 1e-8)) * 0.5 + 0.5);   // the azimuths' cosine
-    float up = exp(-max(v.y, 0.0) * float(NXR_SKY_GOLD_FALLOFF)) * (1.0 - smoothstep(0.55, 0.75, v.y));   // and none at all past view y 0.75
+    float up = exp(-max(v.y, 0.0) * float(NXR_SKY_GOLD_FALLOFF)) * (1.0 - smoothstep(0.30, 0.50, v.y));   // and none at all past view y 0.5
     return saturate(float(NXR_SKY_GOLD) * low * az * day * up);
 }
 
@@ -377,7 +377,7 @@ static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, flo
 
     float3 base = max(sky, float3(0.0));
     float3 warm = sky;
-    if (v.y < 0.75) warm = nxr_sky_gold(sky, nxr_sky_gold_amount(v, s, day));        // the gold has faded to nothing by there
+    if (v.y < 0.5) warm = nxr_sky_gold(sky, nxr_sky_gold_amount(v, s, day));         // the gold has faded to nothing by there (30 degrees up)
     if (horizon <= 0.0 || f.on < 0.5) return mix(sky, warm, float(NXR_SKY_STRENGTH));
 
     float lref = nxr_sky_luma(base);
