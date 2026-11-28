@@ -11,7 +11,7 @@ Offline work on branch `worktree-showcase-site`. The game was never started. Not
 | `site/index.html`, `site.css`, `site.js` | The page. No framework, no CDN, no web font. CSS, JS and data are inlined into one `index.html` at build time. |
 | `site/content.json` | The words behind the interactive parts: what each pass does, the phases, the pipeline stages. |
 | `site/inputs.json` | Which artifacts to read: paths with `{work}` and `{repo}`, hashes and labels. No game data. |
-| `tools/tests/test_build_site.py` | 16 tests on synthetic inputs. No game file, no network. |
+| `tools/tests/test_build_site.py` | 18 tests on synthetic inputs. No game file, no network. |
 
 ## Build it
 
@@ -105,7 +105,7 @@ narrower than about 500). Screenshots of both were read section by section.
 ## Tests
 
 ```
-python3 -m unittest discover -s tools/tests -p "test_build_site.py"     # 16 tests; 1 skipped without Pillow
+python3 -m unittest discover -s tools/tests -p "test_build_site.py"     # 18 tests; 3 skipped without Pillow
 ```
 
 They cover the profile parser and classifier on a synthetic log, the composite split, both table shapes, the showcase
@@ -121,3 +121,76 @@ the CLI, and that the page sources hold no URL. `test_showcase.py` in the same f
 - Size: 52 MB, 17 of it the placeholder clip. Only the selected scene's pair loads at first; the rest load on demand.
 - The page names nxnative but does not link anywhere; add the repository links once they are meant to be public.
 - Nothing was pushed.
+
+## The page on willvarner.me (added 2026-11-28)
+
+The showcase now also lives in the portfolio, as a sub-page of the NXRemix project.
+
+- Portfolio repo: `~/dev/calicocactus.github.io` (remote `willv678/portfolio`, Astro, deploys `main` from git).
+- Branch: `feat/nxremix-fe3h`, in its own worktree `~/dev/portfolio-nxremix-fe3h` so the shared checkout on `main`
+  was never switched or edited. One commit, `982b4e8`. Not pushed, not merged.
+- **Route: `/nxremix/fe3h/`** (`src/pages/nxremix/fe3h.astro`). The project page `/nxremix/` links to it with a card
+  after its status paragraph; `←` on the new page goes back to `/nxremix/`. It is not on the home shelf.
+
+**The one command** that refreshes everything on that page, to run after a new capture session:
+
+```
+~/dev/nx-remix/core/assets/.venv/bin/python -I tools/build_site.py \
+    --astro-assets ~/dev/portfolio-nxremix-fe3h/public/projects/nxremix/fe3h
+cd ~/dev/portfolio-nxremix-fe3h && npm run build
+```
+
+It writes two things: web-sized media in that folder, and `src/data/nxremix-fe3h.json` beside it (found from the
+`public/` in the path; `--astro-data` names another place). The page imports the JSON, so the frame times, the flame
+chart, the HUD counts and the slider list all follow the sync. The folder is owned by the tool: files a previous
+sync wrote and this one did not are deleted, anything else in it is left alone.
+
+What a sync writes (5.6 MB today, 28 files):
+
+| file | what | size rule |
+|---|---|---|
+| `<scene>.mp4` | one H.264 file with the two versions stacked, stock on top, 1440x810 each: the form the site's `CompareVideo` plays, so the sides cannot drift. A still is two frames. | a warning is printed over 1 MB |
+| `<scene>.jpg` | the poster: stock left of the divider, remaster right of it | a warning over 300 KB |
+| `hud-<scene>-<box>-{stock,after}.png` | lossless HUD crops for the scenes in `astro.gate_images` (the Stable) | small |
+
+Before pointing it at Phase 6 captures, edit `site/inputs.json`:
+
+- `showcase`: the new `tools/showcase.py` report. Scene names give the file names (`Stable: ...` becomes
+  `stable.mp4`), so the same five names overwrite in place and the page needs no change. A new scene name needs a
+  `<CompareVideo>` added to the page by hand.
+- `gate.pairs`: the new candidate run folders. `profiles`: new `DM_NVN_GPUPROF` logs. The page's flame chart looks up
+  the profile ids `p4-cathedral-4k` and `p5-cathedral-4k`; a Phase 6 profile gets the id `p6-cathedral-4k` and is
+  shown by adding it to the `flame` list at the top of `fe3h.astro`.
+- `astro.clips`: `false` today, so every slider is a still. Set it to `true` and a scene with a pair in a
+  `videos` folder gets its clip instead (stacked the same way). Tried with the placeholder Stable burst: 12 frames,
+  618 KB, plays in the component. It is off because that burst is not good footage.
+- `astro.divider`: where each poster is split. It must equal the first number of that slider's `path` in
+  `fe3h.astro` (the Stable's is 1.0: the slider opens on stock and wipes in).
+
+Why the media is committed and not ignored: the site deploys by building `main` on GitHub, so an ignored folder would
+publish a page with no pictures. What keeps the repo small is that nothing raw goes in: no capture PNG, no 4K frame,
+1440-wide JPEG and MP4 only, inside the portfolio's own size budget.
+
+What was added to the portfolio:
+
+| file | what |
+|---|---|
+| `src/pages/nxremix/fe3h.astro` | the page: five sliders, the write-up, the tables |
+| `src/components/FlameChart.astro` | SVG flame chart of one or more profiled frames on a shared time scale; pick a pass to read about it |
+| `src/components/HudProof.astro` | the HUD crops, a recount in the visitor's browser, the five-scene table |
+| `src/components/PageLink.astro` | a link card, registered for MDX in `[slug].astro` |
+| `src/content/projects/nxremix.mdx` | one line: the card |
+
+Checked: `npm run build` passes (10 pages). In headless Chrome through the preview server, at 1440 light and at an
+emulated 390 phone in dark: no sideways scroll, no element past the right edge, all five videos load at 1440x1620,
+the slider moves from the keyboard input, picking a pass in the flame chart swaps the note, and the HUD strip
+recounted **0 of 368,401** in the browser. Both screenshots were read section by section; the two tables were
+reshaped for the phone after that.
+
+Left for Will:
+
+- The `/nxremix/` write-up, its status line (`phase 1 in progress`) and its home-card blurb still describe Phase 1
+  and mockups. Only the link card was added; rewriting his page was not asked for.
+- The standalone build's stacked bar chart, pipeline diagram and material tiles were not ported. The flame chart and
+  the timing table carry the performance story on the portfolio page.
+- Not checked on that page: Safari, Firefox, a real phone, Lighthouse.

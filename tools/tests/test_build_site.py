@@ -330,5 +330,62 @@ class Mask(unittest.TestCase):
         self.assertEqual([x["section"] for x in out.skipped], ["gate"])
 
 
+
+@unittest.skipUnless(bs.pil() and shutil.which("ffmpeg"), "Pillow and ffmpeg needed")
+class Astro(unittest.TestCase):
+    def setUp(self):
+        Image, _ = bs.pil()
+        self.tmp = Path(tempfile.mkdtemp(prefix="nxr-site-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        sc = self.tmp / "showcase"
+        (sc / "img").mkdir(parents=True)
+        (sc / "index.html").write_text(SHOWCASE, encoding="utf-8")
+        for n, c in (("s-before.jpg", (200, 0, 0)), ("s-after.jpg", (0, 0, 200)), ("t-before.jpg", (0, 99, 0)), ("t-after.jpg", (9, 9, 9))):
+            Image.new("RGB", (320, 180), c).save(sc / "img" / n)
+        (self.tmp / "bench.md").write_text(BENCH)
+        (self.tmp / "p5.log").write_text(frame(600, 10000))
+        self.inputs = {"work": str(self.tmp), "showcase": "{work}/showcase", "videos": [],
+                       "astro": {"pairs": "stock", "divider": {"stable": 0.25}},
+                       "bench": [{"file": "{work}/bench.md"}],
+                       "profiles": [{"phase": 5, "scene": "Marketplace", "res": "4K", "log": "{work}/p5.log"}]}
+        self.assets = self.tmp / "site" / "public" / "projects" / "nxremix" / "fe3h"
+
+    def test_sync(self):
+        Image, _ = bs.pil()
+        self.assets.mkdir(parents=True)
+        (self.assets / "mine.txt").write_text("not the tool's")
+        r = bs.sync_astro(self.inputs, self.assets)
+        data_path = self.tmp / "site" / "src" / "data" / "nxremix-fe3h.json"
+        self.assertEqual(r["data_path"], data_path.resolve())
+        d = json.loads(data_path.read_text())
+        s, = d["scenes"]                                    # the Phase 4 pair does not match "stock"
+        self.assertEqual((s["slug"], s["src"], s["poster"], s["left"], s["clip"], s["divider"]),
+                         ("stable", "/projects/nxremix/fe3h/stable.mp4", "/projects/nxremix/fe3h/stable.jpg", "stock 1080p", False, 0.25))
+        self.assertEqual(sorted(d["files"]), ["stable.jpg", "stable.mp4"])
+        with Image.open(self.assets / "stable.jpg") as im:
+            self.assertEqual(im.size, (bs.ASTRO_W, bs.ASTRO_H))
+            left, right = im.getpixel((100, 400)), im.getpixel((1000, 400))
+        self.assertGreater(left[0], 150)                    # before, left of the divider at 25%
+        self.assertGreater(right[2], 150)                   # after, right of it
+        probe = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=width,height,nb_read_frames",
+                                "-of", "csv=p=0", str(self.assets / "stable.mp4")], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(probe, f"{bs.ASTRO_W},{bs.ASTRO_H * 2},2")      # the two versions stacked, two frames
+        self.assertEqual(d["profiles"][0]["id"], "p5-marketplace-4k")
+        self.assertIn("composite", d["passes"])
+        self.assertIsNone(d["gate"])
+        # a second sync with another selection removes what the first wrote, and nothing else
+        self.inputs["astro"]["pairs"] = "nothing-matches"
+        d2 = bs.sync_astro(self.inputs, self.assets)["data"]
+        self.assertEqual((d2["scenes"], d2["files"]), ([], {}))
+        self.assertEqual(sorted(f.name for f in self.assets.iterdir()), ["mine.txt"])
+
+    def test_refusals(self):
+        with self.assertRaises(SystemExit):
+            bs.sync_astro(self.inputs, bs.REPO / "public" / "x")
+        with self.assertRaises(SystemExit):
+            bs.sync_astro(self.inputs, self.tmp / "loose")          # no public/ to find the site from
+        self.assertFalse((bs.REPO / "public").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

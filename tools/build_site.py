@@ -3,6 +3,8 @@
 
     python -I tools/build_site.py --out DIR [--inputs site/inputs.json] [--work DIR]
         [--showcase DIR] [--video DIR ...] [--full] [--no-images] [--dump-data]
+    python -I tools/build_site.py --astro-assets <portfolio>/public/projects/nxremix/fe3h
+        [--astro-data <portfolio>/src/data/nxremix-fe3h.json]
 
 Reads the page in site/ (index.html, site.css, site.js, content.json) and the
 artifacts named by site/inputs.json, and writes one deployable folder:
@@ -20,6 +22,14 @@ Inputs (all read only; paths may use {work} and {repo}):
   gate       stock and candidate PNG captures plus the recipe's UI mask
   textures   a dumped texture and its KTX2 PBR set, by content hash
 
+--astro-assets syncs the same artifacts into an Astro site instead (willvarner.me):
+web-sized media in the given public folder, and one JSON file the page imports.
+Each comparison is one MP4 with the two versions stacked (before on top), the
+form the site's CompareVideo component plays, plus a half-and-half poster; a
+scene with a video pair gets its clip, the others a two-frame still. The folder
+is owned by this tool: files a previous sync wrote and this one did not are
+removed. Needs Pillow and ffmpeg. Nothing raw is copied: no PNG capture, no 4K.
+
 The output holds game frames, so the tool refuses to write inside this repo.
 The core needs only the standard library. Pillow is used when present (HUD
 proof crops, crop recompression, texture tiles); numpy and texture2ddecoder
@@ -34,6 +44,7 @@ import math
 import re
 import shutil
 import statistics
+import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -686,6 +697,167 @@ def build_budget(cfg: dict, expand, out: Out) -> dict:
     return {"bench": merge_bench(points), "profiles": profiles}
 
 
+# ---------------------------------------------------------------- Astro sync
+
+ASTRO_W, ASTRO_H = 1440, 810
+FFMPEG_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"]
+
+
+def ffmpeg() -> str:
+    p = shutil.which("ffmpeg") or next((f"{d}/ffmpeg" for d in FFMPEG_DIRS if Path(d, "ffmpeg").is_file()), None)
+    if not p:
+        raise SystemExit("ffmpeg not found: install it (brew install ffmpeg) or put it on PATH")
+    return p
+
+
+def stack_video(before: Path, after: Path, dst: Path, clip: dict | None, crf: int):
+    """One H.264 file, `before` on top of `after`, each ASTRO_W x ASTRO_H. Stills become two frames."""
+    scale = f"scale={ASTRO_W}:{ASTRO_H}:flags=lanczos,setsar=1"
+    if clip:
+        src = ["-i", str(before), "-i", str(after)]
+        tail = ["-r", str(clip["fps"]), "-frames:v", str(clip["frames"])]
+    else:
+        src = ["-loop", "1", "-framerate", "2", "-i", str(before), "-loop", "1", "-framerate", "2", "-i", str(after)]
+        tail = ["-r", "2", "-frames:v", "2"]
+    cmd = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *src, "-filter_complex",
+           f"[0:v]{scale}[a];[1:v]{scale}[b];[a][b]vstack=inputs=2,format=yuvj420p", "-an", "-map_metadata", "-1",
+           "-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-pix_fmt", "yuvj420p", "-color_range", "pc",
+           "-fflags", "+bitexact", "-flags:v", "+bitexact", "-movflags", "+faststart", *tail, str(dst)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(f"ffmpeg failed for {dst.name}: {r.stderr.strip()[-800:]}")
+
+
+def split_poster(before: Path, after: Path, at: float = 0.5):
+    """The still the slider shows before its video loads: `before` left of the divider, `after` right of it."""
+    Image, _ = pil()
+    with Image.open(before) as a, Image.open(after) as b:
+        a = a.convert("RGB").resize((ASTRO_W, ASTRO_H), Image.LANCZOS)
+        b = b.convert("RGB").resize((ASTRO_W, ASTRO_H), Image.LANCZOS)
+    x = round(max(0.0, min(1.0, at)) * ASTRO_W)
+    if x < ASTRO_W:
+        a.paste(b.crop((x, 0, ASTRO_W, ASTRO_H)), (x, 0))
+    return a
+
+
+def sync_astro(inputs: dict, assets_dir, data_path=None, work=None, showcase=None, videos=None) -> dict:
+    """Write the Astro site's media folder and data file. Returns the data."""
+    root = check_out(assets_dir)
+    if not pil():
+        raise SystemExit("--astro-assets needs Pillow (run with the work folder's or the assets venv's python)")
+    if data_path is None:
+        parts = root.parts
+        if "public" not in parts:
+            raise SystemExit("--astro-data is needed when the assets folder is not under a site's public/")
+        site = Path(*parts[:len(parts) - 1 - parts[::-1].index("public")])
+        data_path = site / "src" / "data" / "nxremix-fe3h.json"
+        url = "/" + "/".join(parts[len(site.parts) + 1:])
+    else:
+        url = "/" + "/".join(root.parts[root.parts.index("public") + 1:]) if "public" in root.parts else ""
+    data_path = check_out(data_path)
+    work = str(Path(work or inputs.get("work", ".")).expanduser())
+    cfg = inputs.get("astro", {})
+
+    def expand(s: str) -> str:
+        return str(Path(str(s).replace("{work}", work).replace("{repo}", str(REPO))).expanduser())
+
+    old = []
+    if data_path.is_file():
+        try:
+            old = list(json.loads(data_path.read_text(encoding="utf-8")).get("files", {}))
+        except (ValueError, AttributeError):
+            old = []
+    root.mkdir(parents=True, exist_ok=True)
+    out = Out(root)
+
+    sc_dir = Path(expand(showcase or inputs.get("showcase", "")))
+    if not (sc_dir / "index.html").is_file():
+        raise SystemExit(f"no showcase at {sc_dir}")
+    sc = parse_showcase(sc_dir)
+    clips = {}
+    for v in [Path(expand(x)) for x in (videos if videos is not None else inputs.get("videos", []))]:
+        if (v / "manifest.json").is_file():
+            for item in json.loads((v / "manifest.json").read_text(encoding="utf-8")).get("scenes", []):
+                clips[(item.get("name") or "").strip().lower()] = (v, item)
+    want = re.compile(cfg.get("pairs", "."), re.I)
+    use_clips = cfg.get("clips", True)
+    scenes, seen = [], set()
+    for s in sc["scenes"]:
+        slug = slugify(s["scene"])
+        if not want.search(s["id"] or s["name"]) or slug in seen:
+            continue
+        seen.add(slug)
+        before, after = sc_dir / s["before"], sc_dir / s["after"]
+        clip = clips.get(s["scene"].lower()) if use_clips else None
+        left, right = s["before_label"], s["after_label"]
+        if clip:
+            vdir, item = clip
+            stack_video(vdir / item["files"]["before"][0], vdir / item["files"]["after"][0], out.path(f"{slug}.mp4"),
+                        {"fps": item["fps"], "frames": item["frames"]}, cfg.get("clip_crf", 27))
+            pa, pb = vdir / item["posters"]["before"], vdir / item["posters"]["after"]
+            left, right = item.get("before_label", left), item.get("after_label", right)
+        else:
+            stack_video(before, after, out.path(f"{slug}.mp4"), None, cfg.get("still_crf", 21))
+            pa, pb = before, after
+        out.done(f"{slug}.mp4")
+        at = cfg.get("divider", {}).get(slug, 0.5)
+        out.jpeg(split_poster(pa, pb, at), f"{slug}.jpg", q=cfg.get("poster_q", 74))
+        scenes.append({"slug": slug, "scene": s["scene"], "left": left, "right": right, "note": s["note"],
+                       "src": f"{url}/{slug}.mp4", "poster": f"{url}/{slug}.jpg", "width": ASTRO_W, "height": ASTRO_H,
+                       "divider": at, "clip": bool(clip)})
+
+    budget = build_budget(inputs, expand, out)
+    for p in budget["profiles"]:
+        for k in ("frame_numbers",):
+            p.pop(k, None)
+
+    gate = None
+    gcfg = dict(inputs.get("gate") or {})
+    if gcfg.get("pairs"):
+        Image, _ = pil()
+        mask = json.loads(Path(expand(gcfg["mask"])).read_text(encoding="utf-8"))
+        key = gcfg.get("mask_scene", mask.get("default_scene"))
+        shown = [x.lower() for x in cfg.get("gate_images", [gcfg["pairs"][0]["scene"]])]
+        rows = []
+        for p in gcfg["pairs"]:
+            stocks = sorted(Path(f) for f in glob.glob(expand(p["stock"])))
+            cands = sorted(Path(f) for f in glob.glob(expand(p["candidate"])))
+            res = best_pair(stocks, cands, lambda size: mask_boxes(mask, key, size)) if stocks and cands else None
+            if res is None:
+                out.note("gate", f'{p["scene"]}: no matching captures')
+                continue
+            (changed, mx), s, c, per, tried = res
+            row = {"scene": p["scene"], "size": s["size"], "changed": changed, "max_diff": mx,
+                   "pixels": sum((b["rect"][2] - b["rect"][0]) * (b["rect"][3] - b["rect"][1]) for b in s["boxes"]),
+                   "stock": f'{Path(s["path"]).parent.parent.name}/{s["name"]}',
+                   "candidate": f'{Path(c["path"]).parent.parent.name}/{c["name"]}', "boxes": []}
+            if p["scene"].lower() in shown:
+                sid = slugify(p["scene"])
+                for b, (n, m), cs, cc in zip(s["boxes"], per, s["crops"], c["crops"]):
+                    x0, y0, x1, y1 = b["rect"]
+                    name = slugify(b["name"])
+                    row["boxes"].append({
+                        "name": b["name"].replace("_", " "), "rect": b["rect"], "pixels": (x1 - x0) * (y1 - y0),
+                        "changed": n, "max_diff": m, "width": x1 - x0, "height": y1 - y0,
+                        "stock": f'{url}/{out.png(cs, f"hud-{sid}-{name}-stock.png")}',
+                        "candidate": f'{url}/{out.png(cc, f"hud-{sid}-{name}-after.png")}'})
+            rows.append(row)
+        if rows:
+            gate = {"mask_scene": key, "scenes": rows}
+
+    for f in old:
+        if f not in out.files and (root / f).is_file() and Path(f).name == f:
+            (root / f).unlink()
+    data = {"note": "Written by nx-remix tools/build_site.py --astro-assets. Do not edit: run the sync again.",
+            "base": url, "stats": sc["metrics"], "scenes": scenes, "bench": budget["bench"],
+            "profiles": budget["profiles"], "gate": gate,
+            "passes": json.loads((SITE / "content.json").read_text(encoding="utf-8"))["passes"], "skipped": out.skipped,
+            "files": dict(sorted(out.files.items())), "bytes": sum(out.files.values())}
+    data_path.parent.mkdir(parents=True, exist_ok=True)
+    data_path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return {"data": data, "data_path": data_path, "root": root}
+
+
 # ----------------------------------------------------------------------- page
 
 def e(s) -> str:
@@ -793,7 +965,9 @@ def build(inputs: dict, out_dir, work=None, showcase=None, videos=None, full=Fal
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Build the NXRemix project site from real artifacts.")
-    ap.add_argument("--out", required=True, help="output folder (outside this repo)")
+    ap.add_argument("--out", help="output folder for the standalone site (outside this repo)")
+    ap.add_argument("--astro-assets", help="sync web-sized media into this folder of an Astro site's public/")
+    ap.add_argument("--astro-data", help="the JSON file the Astro page imports (default <site>/src/data/nxremix-fe3h.json)")
     ap.add_argument("--inputs", default=str(SITE / "inputs.json"), help="artifact list (default site/inputs.json)")
     ap.add_argument("--work", help="the game's work folder ({work} in the inputs file)")
     ap.add_argument("--showcase", help="a tools/showcase.py output folder (overrides the inputs file)")
@@ -803,6 +977,19 @@ def main(argv=None):
     ap.add_argument("--dump-data", action="store_true", help="print the page's data as JSON")
     a = ap.parse_args(argv)
     inputs = json.loads(Path(a.inputs).read_text(encoding="utf-8"))
+    if not (a.out or a.astro_assets):
+        ap.error("give --out, --astro-assets, or both")
+    if a.astro_assets:
+        r = sync_astro(inputs, a.astro_assets, a.astro_data, a.work, a.showcase, a.video)
+        d = r["data"]
+        print(f'{r["root"]}  ({len(d["files"])} files, {d["bytes"] / 1e6:.2f} MB), data {r["data_path"]}', file=sys.stderr)
+        for f, n in d["files"].items():
+            if n > (1_000_000 if f.endswith(".mp4") else 300_000):
+                print(f"over the site's size budget: {f} ({n / 1e3:.0f} KB)", file=sys.stderr)
+        for x in d["skipped"]:
+            print(f'skipped {x["section"]}: {x["why"]}', file=sys.stderr)
+        if not a.out:
+            return
     r = build(inputs, a.out, a.work, a.showcase, a.video, a.full, not a.no_images)
     if a.dump_data:
         print(json.dumps(r["data"], indent=1, sort_keys=True))

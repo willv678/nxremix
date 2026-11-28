@@ -4,6 +4,15 @@
  "showcase": "{work}/report/morning_showcase",
  "videos": ["{work}/report/site_video"],
  "hero": "stable-stock",
+ "astro": {
+  "note": "For --astro-assets (willvarner.me). pairs: which showcase pairs become sliders. clips: use a video pair for a scene when one exists. divider: where each poster is split (1.0 = all stock, for a slider that opens with an entrance); the page's path must start at the same value. gate_images: scenes whose lossless HUD crops are copied.",
+  "pairs": "stock",
+  "clips": false,
+  "still_crf": 21,
+  "clip_crf": 27,
+  "divider": {"stable": 1.0, "cathedral": 0.42, "greenhouse": 0.4, "marketplace": 0.5, "officers-academy": 0.5},
+  "gate_images": ["Stable"]
+ },
  "bench": [
   {"file": "{repo}/MORNING_BRIEF.md", "label": "MORNING_BRIEF.md"},
   {"file": "{repo}/docs/phase4.md", "label": "docs/phase4.md"},
