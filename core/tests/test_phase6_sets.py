@@ -19,7 +19,7 @@ RECIPE = REPO / 'recipes/fire-emblem-three-houses'
 POM = dict(normal='fp_t_tcb_C', spec='fp_t_tcb_A', albedo='fp_t_tcb_8', gloss_channel='x', pom_scale=0.015, pom_steps=14, pom_lod=[2.5, 6.0, 10.0])
 HOST_AO = Path.home() / 'dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/gfx/nvn/nvn_remix_ao.metal'
 HOST_GI = HOST_AO.with_name('nvn_remix_gi.metal')
-PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_fast', 'phase6g_fast', 'phase6_nopcss']
+PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss']
 COMPOSITES = ['1abcf3e67b889673', 'b62363f4324d97db', 'd173c968bf96d599']
 
 
@@ -251,19 +251,22 @@ class FastSets(unittest.TestCase):
     def test_the_sets(self):
         s = self.CFG['shaders']['sets']
         self.assertEqual(s['phase6_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6']] + ['ssgi_bounce_half'])
+        self.assertEqual(s['phase6_fast_1440p'], s['phase6_fast'])
         self.assertEqual(s['phase6g_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']] + ['ssgi_bounce_half'])
         self.assertEqual(s['phase6h'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6']])     # the occlusion alone
         for name, ids in s.items(): self.assertFalse('ssgi_bounce' in ids and 'ssgi_bounce_half' in ids, name)
 
     def test_switches_host_and_table(self):
         sh = self.CFG['shaders']
-        for name in ('phase6_fast', 'phase6g_fast'):
+        for name in ('phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'):
             env = sh['set_env'][name]
             self.assertEqual({k: env[k] for k in ('DM_HALF_RES_AO', 'DM_CAMERA_BLOCK', 'DM_HALF_RES_TEMPORAL')}, {'DM_HALF_RES_AO': '1', 'DM_CAMERA_BLOCK': '1', 'DM_HALF_RES_TEMPORAL': '1'})
             self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], '{recipe}/camera_uniforms.tsv')
             self.assertEqual(env['DM_HALF_RES_AO_TUNE'], 'radius=0.12,power=1.6,fov=0.36397')                # the host handoff's section 4: the exploration camera
             self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE']), ('1', 'zoff=0.0001667'))
             self.assertTrue(sh['set_host'][name].endswith('nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1'))
+        self.assertEqual(sh['set_env']['phase6_fast_1440p']['DM_PRESENT_UPSCALE'], 'metalfx')
+        self.assertNotIn('DM_PRESENT_UPSCALE', sh['set_env']['phase6_fast'])
         self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_LAYERS'], '10')
         self.assertEqual(self.CFG['grass']['set_params']['phase6g_fast'], self.CFG['grass']['set_params']['phase6g'])
         self.assertEqual((self.CFG['env']['DM_EXPOSE_SCENE_DEPTH'], self.CFG['env']['DM_EXPOSE_SCENE_GBUF']), ('1', '1'))
@@ -346,14 +349,14 @@ class Fe3h(unittest.TestCase):
                 'texture(4) texture2d<float> nxr_scene_gbuf'}
         for name in ('phase6', 'phase6_1800p', 'phase6_1440p', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_nopcss'): self.assertEqual(set(self.res[name]['slots']), base, name)
         fast = {'texture(5) texture2d<float> nxr_half_ao', 'texture(7) texture2d<float> nxr_half_gi'}
-        self.assertEqual(set(self.res['phase6_fast']['slots']), base | fast)
+        for name in ('phase6_fast', 'phase6_fast_1440p'): self.assertEqual(set(self.res[name]['slots']), base | fast, name)
         self.assertEqual(set(self.res['phase6g_fast']['slots']), base | fast | {'buffer(27) constant nxr_grass_params& nxr_grass_c'})
-        for name in ('phase6_fast', 'phase6g_fast'): self.assertEqual((self.res[name]['modules']['half_gi_read'], self.res[name]['modules']['half_ao_read'], self.res[name]['modules']['ssgi_bounce']), (3, 3, 3), name)
+        for name in ('phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'): self.assertEqual((self.res[name]['modules']['half_gi_read'], self.res[name]['modules']['half_ao_read'], self.res[name]['modules']['ssgi_bounce']), (3, 3, 3), name)
         self.assertEqual(set(self.res['phase6g']['slots']), base | {'buffer(27) constant nxr_grass_params& nxr_grass_c'})
         self.assertEqual(set(self.res['phase6h']['slots']), base | {'texture(5) texture2d<float> nxr_half_ao'})
 
     def test_the_half_ao_switch_names_the_shaders_that_read_slot_5(self):
-        for name in ('phase6h', 'phase6_fast', 'phase6g_fast'):
+        for name in ('phase6h', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'):
             env = json.loads((RECIPE / 'game.json').read_text())['shaders']['set_env'][name]
             self.assertEqual(env['DM_HALF_RES_AO_FS'].split(','), COMPOSITES, name)
         self.assertEqual(self.res['phase6']['modules']['env_pcss'], 6); self.assertNotIn('env_pcss', self.res['phase6_nopcss']['modules'])

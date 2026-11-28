@@ -68,7 +68,7 @@
 #define NXR_SKY_NO_CARVE 0               // 1: no billow carve and no relief (the cheapest clouds: smooth edges, flat bodies)
 #endif
 #ifndef NXR_SKY_SOFT
-#define NXR_SKY_SOFT 0.085               // noise range over which thickness goes 0 to 1 (smaller: harder edges)
+#define NXR_SKY_SOFT 0.10                // noise range over which thickness goes 0 to 1 (smaller: harder edges)
 #endif
 #ifndef NXR_SKY_BILLOW
 #define NXR_SKY_BILLOW 0.24              // how deep the billow octaves carve the edges
@@ -83,16 +83,16 @@
 #define NXR_SKY_AERIAL 0.16              // haze along the layer: clouds fade to the stock sky by exp(-distance * this)
 #endif
 #ifndef NXR_SKY_LIGHT
-#define NXR_SKY_LIGHT 2.3                // sunlit cloud, as a multiple of the stock sky's luminance
+#define NXR_SKY_LIGHT 1.95               // sunlit cloud, as a multiple of the stock sky's luminance
 #endif
 #ifndef NXR_SKY_AMBIENT
 #define NXR_SKY_AMBIENT 0.66             // shaded cloud (sky light only), the same way
 #endif
 #ifndef NXR_SKY_SHADOW
-#define NXR_SKY_SHADOW 2.2               // optical depth towards the sun through a full-thickness cloud
+#define NXR_SKY_SHADOW 1.95              // optical depth towards the sun through a full-thickness cloud
 #endif
 #ifndef NXR_SKY_LINING
-#define NXR_SKY_LINING 4.0               // silver lining at the sun, as a multiple of the stock sky's luminance
+#define NXR_SKY_LINING 3.2               // silver lining at the sun, as a multiple of the stock sky's luminance
 #endif
 #ifndef NXR_SKY_LINING_G
 #define NXR_SKY_LINING_G float2(0.80, 0.45)   // Henyey-Greenstein g of the tight and the wide forward lobe
@@ -101,7 +101,7 @@
 #define NXR_SKY_LINING_WIDE 0.30         // weight of the wide lobe
 #endif
 #ifndef NXR_SKY_RELIEF
-#define NXR_SKY_RELIEF 2.2               // contrast of the lobes inside a cloud (0: flat bodies)
+#define NXR_SKY_RELIEF 1.75              // contrast of the lobes inside a cloud (0: flat bodies)
 #endif
 #ifndef NXR_SKY_WARMTH
 #define NXR_SKY_WARMTH 0.25              // warm bias of the sunlight on clouds whatever the sun's height (a low sun adds its own)
@@ -128,10 +128,10 @@
 #define NXR_SKY_NIGHT 0.45               // at night: what is left of the cloud opacity (sunlit terms and gold go to 0)
 #endif
 #ifndef NXR_SKY_LUMA_MAX
-#define NXR_SKY_LUMA_MAX 5.0             // a cloud pixel is never brighter than this multiple of the stock sky's luminance
+#define NXR_SKY_LUMA_MAX 4.0             // a cloud pixel is never brighter than this multiple of the stock sky's luminance
 #endif
 #ifndef NXR_SKY_LUMA_MIN
-#define NXR_SKY_LUMA_MIN 0.35            // nor darker than this multiple
+#define NXR_SKY_LUMA_MIN 0.42            // nor darker than this multiple
 #endif
 
 static inline float nxr_sky_luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }

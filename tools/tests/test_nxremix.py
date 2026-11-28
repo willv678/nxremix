@@ -252,7 +252,7 @@ class Shaders(Case):
         for name, members in CFG['shaders']['sets'].items(): self.assertLessEqual(set(members), ids, name)
         self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p', 'phase5', 'phase5_1440p', 'phase5g', 'phase5_1800p', 'phase5h',
                           'phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water',
-                          'phase6_fast', 'phase6g_fast', 'phase6_nopcss', 'phase6_live', 'phase6_fast_water'])
+                          'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss', 'phase6_live', 'phase6_fast_water'])
         g = self.game()
         self.assertEqual((g.needs_hooks('stock'), g.needs_hooks('agx'), g.needs_hooks('phase1'), g.needs_hooks('phase2')),
                          ([], [], ['gtao'], ['gtao', 'env_pbr']))
@@ -417,6 +417,7 @@ class Phase6(Case):
         self.assertEqual(s['phase6_ng'], self.P6 + ['char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen'])
         self.assertEqual(s['phase6_water'], self.P6 + ['water_surface_p6', 'water_light_p6'])
         self.assertEqual(s['phase6_nopcss'], [i for i in self.P6 if i != 'pcss']); self.assertEqual(s['phase6_fast'], s['phase6h'] + ['ssgi_bounce_half'])
+        self.assertEqual(s['phase6_fast_1440p'], s['phase6_fast'])
         self.assertEqual(s['phase6g_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']] + ['ssgi_bounce_half'])
         # Phase 5 is what it was (the A/B baseline)
         p5 = ['agx_hdr', 'gtao_p5', 'char_npr_p5', 'char_npr_p5f', 'env_pbr_p5', 'bloom_warm', 'env_light_p5', 'sun_post_p5', 'sun_relay', 'bloom_bright']
@@ -455,9 +456,21 @@ class Phase6(Case):
         self.assertEqual(g.needs_hooks('phase6'), ['gtao_p5', 'env_pbr_hex', 'sun_post_ag'])
         self.assertEqual(g.needs_hooks('phase6_fast'), ['gtao_p6h', 'env_pbr_hex', 'sun_post_ag', 'ssgi_bounce_half'])
 
+    def test_windowed_audio_default_and_fps_flag(self):
+        g = self.game()
+        p = g.run_plan()
+        self.assertEqual(p['env']['DM_AUDIO'], '1')
+        self.assertNotIn('DM_METAL_HUD', p['env']); self.assertNotIn('MTL_HUD_ENABLED', p['env'])
+        self.assertEqual(g.run_plan(mute=True)['env']['DM_AUDIO'], '0')
+        self.assertNotIn('DM_AUDIO', g.run_plan(window=False)['env'])
+        pfps = g.run_plan(fps=True)
+        self.assertEqual((pfps['env']['DM_METAL_HUD'], pfps['env']['MTL_HUD_ENABLED']), ('1', '1'))
+        out = self.cli('run', '--dry-run', '--fps')
+        self.assertIn('DM_AUDIO=1', out); self.assertIn('DM_METAL_HUD=1', out); self.assertIn('MTL_HUD_ENABLED=1', out)
+
     def test_the_fast_sets_start_the_pinned_host_with_the_camera_block_and_the_history(self):
         g = nxremix.Game(GAME, work=self.work, app=self.app)
-        for name in ('phase6_fast', 'phase6g_fast'): self.assertEqual(g.set_host(name).name, 'dmhost-ac039319bdb1', name)
+        for name in ('phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'): self.assertEqual(g.set_host(name).name, 'dmhost-ac039319bdb1', name)
         g = self.game(); g.apply_binary('4k'); g.apply_shaders('phase6_fast')
         plan = g.run_plan(); env = plan['env']
         self.assertEqual((env['DM_HALF_RES_AO'], env['DM_CAMERA_BLOCK'], env['DM_HALF_RES_TEMPORAL'], env['DM_EXPOSE_SCENE_DEPTH'], env['DM_EXPOSE_SCENE_GBUF']), ('1',) * 5)

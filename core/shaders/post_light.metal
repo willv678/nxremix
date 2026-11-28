@@ -105,7 +105,10 @@
 #define NXR_PL_SSR_EDGE 0.08             // uv margin over which reflections fade at the frame edge
 #endif
 #ifndef NXR_PL_SSR_MAX
-#define NXR_PL_SSR_MAX 0.6               // largest blend towards the reflection
+#define NXR_PL_SSR_MAX 0.42              // largest blend towards the reflection
+#endif
+#ifndef NXR_PL_SSR_LUMA_CAP
+#define NXR_PL_SSR_LUMA_CAP 1.6          // soft shoulder above 1.0 luminance on reflected samples so bright sky/wall reflections do not clip water to solid white
 #endif
 #ifndef NXR_PL_CS_STRENGTH
 #define NXR_PL_CS_STRENGTH 0.0           // 0 = no contact shadows
@@ -323,6 +326,12 @@ static inline float3 nxr_pl_ssr(float3 hdr, float2 uv, float exposure, texture2d
     float zr = 1.0 / mix(iz0, iz1, hi), zs = nxr_pl_z(depth.sample(nxr_pl_pt, hs, level(0)));
     if (zr - zs > NXR_PL_SSR_THICK * zs) return hdr;                            // went behind something thin: no hit
     float3 c = max(scene.sample(nxr_pl_lin, hs, level(0)).xyz * exposure, float3(0.0));
+    float clum = nxr_pl_luma(c);
+    if (clum > 1.0 && NXR_PL_SSR_LUMA_CAP > 0.0)
+    {
+        float over = clum - 1.0;
+        c *= (1.0 + over / (1.0 + over / float(NXR_PL_SSR_LUMA_CAP))) / clum;
+    }
     if (NXR_PL_DEBUG == 3) c = float3(3.0, 0.0, 3.0);
     float2 e = min(hs, 1.0 - hs);
     float fade = smoothstep(0.0, NXR_PL_SSR_EDGE, min(e.x, e.y));

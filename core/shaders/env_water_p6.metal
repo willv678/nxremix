@@ -165,7 +165,7 @@ static inline __attribute__((unused)) float nxr_water_gloss(float gloss, float l
 #define NXR_WATER_EDGE 0.14               // thickness (world units) over which reflection and specular fade in from the shore
 #endif
 #ifndef NXR_WATER_SUN
-#define NXR_WATER_SUN 0.3                 // GGX sun glitter, 0: off
+#define NXR_WATER_SUN 0.22                // GGX sun glitter, 0: off
 #endif
 #ifndef NXR_WATER_SUN_TIGHT
 #define NXR_WATER_SUN_TIGHT 0.35          // its GGX alpha^2 as a fraction of what the lighting pass's specular power p gives (2 / (p + 2)): under 1 is a crisper glint
@@ -177,7 +177,7 @@ static inline __attribute__((unused)) float nxr_water_gloss(float gloss, float l
 #define NXR_WATER_SUN_EPS 0.002           // a highlight that cannot reach this (in units of the sun's colour) is not computed; 0: always computed
 #endif
 #ifndef NXR_WATER_SUN_MAX
-#define NXR_WATER_SUN_MAX 16.0            // cap, in units of the sun's colour
+#define NXR_WATER_SUN_MAX 4.0             // cap, in units of the sun's colour
 #endif
 
 static inline __attribute__((unused)) float nxr_water_schlick(float c)

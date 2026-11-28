@@ -106,13 +106,13 @@
 #define NXR_AG_CLARITY_KEY float2(-2.5, 0.5)  // the key it turns around is kept within these stops of the pivot
 #endif
 #ifndef NXR_AG_ROLL_EXT
-#define NXR_AG_ROLL_EXT 0.22              // exterior: share of the slope the highlights lose
+#define NXR_AG_ROLL_EXT 0.30              // exterior: share of the slope the highlights lose
 #endif
 #ifndef NXR_AG_ROLL_INT
 #define NXR_AG_ROLL_INT 0.32              // interior
 #endif
 #ifndef NXR_AG_ROLL_START
-#define NXR_AG_ROLL_START float2(1.6, 1.0)   // stops where the roll-off begins: exterior, interior
+#define NXR_AG_ROLL_START float2(1.25, 1.0)  // stops where the roll-off begins: exterior, interior
 #endif
 #ifndef NXR_AG_ROLL_SOFT
 #define NXR_AG_ROLL_SOFT 1.0              // stops over which it eases in
@@ -159,10 +159,10 @@
 #endif
 // ---- bloom (only with has_bloom 1: the recipe then sets post_light's own bloom strength to 0)
 #ifndef NXR_AG_BLOOM
-#define NXR_AG_BLOOM float3(0.38, 0.55, 0.45)   // weight of the game's bloom texture: exterior, interior, shaded
+#define NXR_AG_BLOOM float3(0.24, 0.45, 0.30)   // weight of the game's bloom texture: exterior, interior, shaded
 #endif
 #ifndef NXR_AG_BLOOM_RESTRAIN
-#define NXR_AG_BLOOM_RESTRAIN 0.6         // the added bloom b becomes b / (1 + this * luminance(b)): a window that floods gets less of it
+#define NXR_AG_BLOOM_RESTRAIN 1.2         // the added bloom b becomes b / (1 + this * luminance(b)): a window or pond that floods gets less of it
 #endif
 #ifndef NXR_AG_BLOOM_R1
 #define NXR_AG_BLOOM_R1 8.0               // ring radius, bloom-texture texels (as post_light)

@@ -379,7 +379,7 @@ class Game:
     def patch_by_id(self, pid) -> dict:
         return next((p for p in self.patches['patches'] if p['id'] == pid), {})
 
-    def run_plan(self, name='nxremix', extra_env=(), window=True, detclock=False, mute=False, grass=False) -> dict:
+    def run_plan(self, name='nxremix', extra_env=(), window=True, detclock=False, mute=False, grass=False, fps=False) -> dict:
         """→ {'cmd', 'cwd', 'env' (the DM_* variables set for the host), 'notes', 'problems'}. Reads only."""
         notes, problems = [], []
         st, b = self.state(), self.binary_state()
@@ -436,6 +436,8 @@ class Game:
         if window: env.update(DM_WINDOW='1', DM_FOCUS_KEEP='1')
         if detclock: env.update(DM_DETCLOCK='16666667', DM_DETCLOCK_PACE='1')
         if mute: env['DM_AUDIO'] = '0'
+        elif window: env['DM_AUDIO'] = '1'
+        if fps: env.update(DM_METAL_HUD='1', MTL_HUD_ENABLED='1')
         for kv in extra_env:
             k, sep, v = kv.partition('=')
             if not sep or not k: problems.append(f'--env {kv}: use KEY=VALUE'); continue
@@ -536,7 +538,7 @@ def cmd_apply(g, a) -> int:
 
 
 def cmd_run(g, a) -> int:
-    kw = dict(extra_env=a.env, window=not a.headless, detclock=a.detclock, mute=a.mute, grass=a.experimental_grass)
+    kw = dict(extra_env=a.env, window=not a.headless, detclock=a.detclock, mute=a.mute, grass=a.experimental_grass, fps=a.fps)
     plan = g.run_plan(a.name, **kw)
     if a.dry_run:
         print_plan(plan); return 1 if plan['problems'] else 0
@@ -606,6 +608,7 @@ def main(argv=None) -> int:
     s.add_argument('--dry-run', action='store_true'); s.add_argument('--name', default='nxremix'); s.add_argument('--env', action='append', default=[])
     s.add_argument('--new-save', action='store_true', help='start with an empty save instead of a copy of the seed save')
     s.add_argument('--headless', action='store_true'); s.add_argument('--detclock', action='store_true'); s.add_argument('--mute', action='store_true')
+    s.add_argument('--fps', action='store_true', help='show live FPS and GPU frame time overlay (DM_METAL_HUD=1, MTL_HUD_ENABLED=1)')
     s.add_argument('--grass', '--experimental-grass', dest='experimental_grass', action='store_true', help='shell grass (DM_SHELL_GRASS=1): painted 3D blades on lawns, about 4 ms at 4K; needs shader set phase3g (docs/phase3.md)')
     s = sub('status', cmd_status); s.add_argument('--json', action='store_true')
     s = sub('revert', cmd_revert)
