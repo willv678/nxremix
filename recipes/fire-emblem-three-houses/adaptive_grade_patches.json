@@ -1,0 +1,106 @@
+{
+ "note": "Proposed patches for the scene-adaptive grade (docs/adaptive_grade_handoff.md). Not loaded by anything yet: to adopt them, register the patchers (core/shader_patcher/adaptive_grade.py), copy these entries into shader_patches.json and the set into game.json. Order matters: adaptive_grade after agx_hdr and sun_post_ag. Nothing here is game data.",
+ "patches": [
+  {
+   "id": "sun_post_ag",
+   "patcher": "sun_post",
+   "what": "sun_post_p5 with its haze and post_light's bloom weight at 0: adaptive_grade does both, weighted by the environment. Use instead of sun_post_p5, with adaptive_grade.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene",
+    "adapted": "smplAdaptedLumLast",
+    "shaft": "smplLightShaftLinWork2",
+    "bloom": "smplBloom"
+   },
+   "params": {
+    "depth_slot": 1,
+    "gbuf_slot": 4,
+    "post_light": true
+   },
+   "defines": {
+    "NXR_SUN_BLOOM_STRENGTH": "0.0",
+    "NXR_SUN_SHAFT_STRENGTH": "0.4",
+    "NXR_SUN_HAZE_STRENGTH": "0.0",
+    "NXR_SUN_HAZE_START": "4500.0",
+    "NXR_SUN_HAZE_END": "20000.0",
+    "NXR_SUN_HAZE_INDOOR": "0.1",
+    "NXR_PL_BLOOM_STRENGTH": "0.0",
+    "NXR_PL_SHAFT_STRENGTH": "0.22",
+    "NXR_PL_SHAFT_OUTDOOR": "0.35",
+    "NXR_PL_SSR_STRENGTH": "2.0",
+    "NXR_PL_GLOSS_MIN": "0.55",
+    "NXR_PL_GLOSS_FULL": "0.8",
+    "NXR_PL_CS_STRENGTH": "0.5"
+   },
+   "needs_host": "nxnative host branch nxremix-gbuf (DM_EXPOSE_SCENE_DEPTH=1 and DM_EXPOSE_SCENE_GBUF=1): slot 1 the scene depth, slot 4 the G-buffer normal + gloss target. On a host without DM_EXPOSE_SCENE_GBUF slot 4 does not exist: do not load this patch there.",
+   "status": "proposed (docs/adaptive_grade_handoff.md): compiles offline, not run live"
+  },
+  {
+   "id": "adaptive_grade",
+   "patcher": "adaptive_grade",
+   "what": "Scene-adaptive grade of the pre-UI composite (core/shaders/adaptive_grade.metal): the HDR after sun_post / post_light is graded by three weights (exterior, interior, shaded) that the shader derives from the frame's mean luminance (relayed by grade_key through the adapted exposure sample) and post_light's sky share; haze and bloom are weighted by them; the tonemapped value is guarded against pure white and pure black.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "adapted": "smplAdaptedLumLast"
+   },
+   "params": {
+    "own_bloom": true
+   },
+   "status": "proposed: compiles offline against the three composite permutations, calibrated offline on eight captured frames, not run live"
+  },
+  {
+   "id": "grade_key",
+   "patcher": "grade_key",
+   "what": "The game's luminance adaptation pass packs the frame's mean scene luminance (its own measurement, smplToneMap / last exposure) into the low bits of the 1x1 adapted exposure (R32Float): the exposure in steps of 1/1024, the key in the fraction. Shaders that do not unpack see an exposure off by 0.05% at most.",
+   "select": {
+    "keys": [
+     "9d57cbd5a45eb396"
+    ],
+    "role": "POST_PRE_UI",
+    "stage": "ps",
+    "has_samplers": [
+     "smplAdaptedLumCur",
+     "smplToneMap"
+    ]
+   },
+   "members": {
+    "cur": "smplAdaptedLumCur",
+    "tone": "smplToneMap"
+   },
+   "status": "proposed: compiles offline, not run live"
+  }
+ ],
+ "sets": {
+  "phase5_ag": [
+   "agx_hdr",
+   "gtao_p5",
+   "char_npr_p5",
+   "env_pbr_p5",
+   "bloom_warm",
+   "env_light_p5",
+   "sun_post_ag",
+   "sun_relay",
+   "bloom_bright",
+   "adaptive_grade",
+   "grade_key"
+  ]
+ }
+}
