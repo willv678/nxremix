@@ -251,7 +251,7 @@ class Shaders(Case):
         ids = {p['id'] for p in json.loads((RECIPE / CFG['shaders']['patches']).read_text())['patches']}
         for name, members in CFG['shaders']['sets'].items(): self.assertLessEqual(set(members), ids, name)
         self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p', 'phase5', 'phase5_1440p', 'phase5g', 'phase5_1800p', 'phase5h',
-                          'phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi'])
+                          'phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water'])
         g = self.game()
         self.assertEqual((g.needs_hooks('stock'), g.needs_hooks('agx'), g.needs_hooks('phase1'), g.needs_hooks('phase2')),
                          ([], [], ['gtao'], ['gtao', 'env_pbr']))
@@ -413,6 +413,8 @@ class Phase6(Case):
         self.assertEqual(s['phase6g'], [('env_pbr_foliage_p6' if i == 'env_pbr_hex' else i) for i in self.P6])
         self.assertEqual(s['phase6h'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in self.P6])
         self.assertEqual(s['phase6_gi'], self.P6 + ['ssgi_bounce'])
+        self.assertEqual(s['phase6_ng'], self.P6 + ['char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen'])
+        self.assertEqual(s['phase6_water'], self.P6 + ['water_surface_p6', 'water_light_p6'])
         # Phase 5 is what it was (the A/B baseline)
         p5 = ['agx_hdr', 'gtao_p5', 'char_npr_p5', 'env_pbr_p5', 'bloom_warm', 'env_light_p5', 'sun_post_p5', 'sun_relay', 'bloom_bright']
         for name in ('phase5', 'phase5_1440p', 'phase5_1800p'): self.assertEqual(s[name], p5, name)
@@ -428,6 +430,8 @@ class Phase6(Case):
         ids = [p['id'] for p in json.loads((RECIPE / CFG['shaders']['patches']).read_text())['patches']]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(ids.index('sun_post_ag'), ids.index('sun_post_p5') + 1)
+        self.assertLess(max(ids.index('char_npr_p5'), ids.index('char_npr_p6')), ids.index('char_nextgen'))      # behind either char_npr
+        self.assertLess(ids.index('env_light_p5'), ids.index('water_light_p6'))
         for later in ('adaptive_grade', 'ssgi_bounce', 'backlit_wrap_p6'): self.assertLess(max(ids.index('agx_hdr'), ids.index('sun_post_ag')), ids.index(later), later)
 
     def test_a_set_brings_its_own_switches_and_host(self):

@@ -248,6 +248,40 @@
     "grade_key",
     "env_sky_clouds_quad",
     "ssgi_bounce"
+   ],
+   "phase6_ng": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p6",
+    "env_pbr_hex",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade",
+    "grade_key",
+    "env_sky_clouds_quad",
+    "char_ng_tag_hair",
+    "char_ng_tag_skin",
+    "char_ng_tag_metal",
+    "char_nextgen"
+   ],
+   "phase6_water": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p6",
+    "env_pbr_hex",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade",
+    "grade_key",
+    "env_sky_clouds_quad",
+    "water_surface_p6",
+    "water_light_p6"
    ]
   },
   "set_host": {

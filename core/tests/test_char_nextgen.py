@@ -182,9 +182,13 @@ class Recipe(unittest.TestCase):
         wide = all_pass({'patches': p})
         self.assertNotIn('has_samplers_any', wide['select']); self.assertTrue(wide['params']['passthrough']); self.assertIn('has_samplers_any', p[3]['select'])
 
-    def test_not_in_any_set_yet(self):
-        game = json.loads((REPO / 'recipes/fire-emblem-three-houses/game.json').read_text())
-        self.assertNotIn('char_nextgen', json.dumps(game)); self.assertNotIn('char_ng_tag', json.dumps(game))
+    def test_only_in_the_opt_in_set(self):
+        """Not judged live yet (docs/char_nextgen_handoff.md, section 6): the Phase 6 merge put the patches in one set of
+        their own, phase6_ng, and in no set a bring-up starts from."""
+        sets = json.loads((REPO / 'recipes/fire-emblem-three-houses/game.json').read_text())['shaders']['sets']
+        ours = {'char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen'}
+        self.assertEqual([name for name, ids in sets.items() if ours & set(ids)], ['phase6_ng'])
+        self.assertLessEqual(ours, set(sets['phase6_ng']))
 
 
 # ---- the module's arithmetic, mirrored (same constants, same order) -------------------------------------------------

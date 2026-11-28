@@ -360,6 +360,8 @@ from . import phase6  # noqa: E402,F401  (registers sky_clouds, char_npr_p6, bac
 from . import adaptive_grade as _adaptive_grade  # noqa: E402,F401  (registers adaptive_grade, grade_key)
 from . import hextile  # noqa: E402,F401  (registers env_pbr_hex)
 from . import foliage_v2  # noqa: E402,F401  (registers env_pbr_foliage)
+from . import char_nextgen  # noqa: E402,F401  (registers char_tag, char_nextgen)
+from . import water  # noqa: E402,F401  (registers water_surface, water_light)
 
 
 def apply(text, patch_id, patcher, **params):

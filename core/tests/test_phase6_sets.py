@@ -18,14 +18,15 @@ from core.tests.test_core import HAVE_GAME, HAVE_METAL, REPO
 RECIPE = REPO / 'recipes/fire-emblem-three-houses'
 POM = dict(normal='fp_t_tcb_C', spec='fp_t_tcb_A', albedo='fp_t_tcb_8', gloss_channel='x', pom_scale=0.015, pom_steps=14, pom_lod=[2.5, 6.0, 10.0])
 HOST_AO = Path.home() / 'dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/gfx/nvn/nvn_remix_ao.metal'
-PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi']
+PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water']
 COMPOSITES = ['1abcf3e67b889673', 'b62363f4324d97db', 'd173c968bf96d599']
 
 
 class Wiring(unittest.TestCase):
     def test_every_patcher_is_registered_by_patchers_itself(self):
         want = {'filmic_to_agx', 'scene_ao', 'char_npr', 'env_pbr', 'bloom_warm', 'env_light', 'sun_post', 'sun_relay', 'bloom_bright',
-                'ssgi_bounce', 'sky_clouds', 'char_npr_p6', 'backlit_wrap', 'adaptive_grade', 'grade_key', 'env_pbr_hex', 'env_pbr_foliage'}
+                'ssgi_bounce', 'sky_clouds', 'char_npr_p6', 'backlit_wrap', 'adaptive_grade', 'grade_key', 'env_pbr_hex', 'env_pbr_foliage',
+                'char_tag', 'char_nextgen', 'water_surface', 'water_light'}
         self.assertEqual(set(patchers.PATCHERS), want)
 
     def test_the_recipe_names_only_registered_patchers_and_known_patches(self):
@@ -39,7 +40,7 @@ class Wiring(unittest.TestCase):
 
     def test_the_proposal_files_are_in_the_recipe_as_they_were(self):
         by = {p['id']: p for p in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']}
-        for f in ('shader_patches_p6.json', 'adaptive_grade_patches.json'):
+        for f in ('shader_patches_p6.json', 'adaptive_grade_patches.json', 'char_nextgen_patches.json', 'water_p6_patches.json'):
             for p in json.loads((RECIPE / f).read_text())['patches']: self.assertEqual(by.get(p['id']), p, (f, p['id']))
 
     def test_a_patch_with_hook_slots_says_which_host(self):
@@ -191,7 +192,11 @@ class Fe3h(unittest.TestCase):
                 'sun_post_ag': [3, 3], 'sun_relay': [1, 1], 'bloom_bright': [1, 1], 'adaptive_grade': [3, 3], 'grade_key': [1, 1], 'env_sky_clouds_quad': [4, 4]}
         self.assertEqual(self.res['phase6']['patches'], want)
         self.assertEqual(self.res['phase6_1800p'], self.res['phase6'])
-        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], 264, name)
+        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 330, 'phase6_water': 265}.get(name, 264), name)
+        ng, wa = self.res['phase6_ng'], self.res['phase6_water']
+        self.assertEqual([ng['patches'][i] for i in ('char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen')], [[44, 44], [10, 10], [12, 12], [71, 71]])
+        self.assertEqual((ng['modules']['char_nextgen'], ng['modules']['char_backlit_rim']), (71, 127))      # behind char_npr_p6, in the same shaders
+        self.assertEqual((wa['patches']['water_surface_p6'], wa['patches']['water_light_p6'], wa['modules']['env_water_p6']), ([1, 1], [1, 1], 2))
         self.assertEqual(self.res['phase6g']['patches']['env_pbr_foliage_p6'], [119, 119])
         self.assertEqual(self.res['phase6h']['patches']['gtao_p6h'], [3, 3]); self.assertEqual(self.res['phase6_gi']['patches']['ssgi_bounce'], [3, 3])
         self.assertEqual((self.res['phase6g']['modules']['foliage_v2'], self.res['phase6g']['modules']['env_hextile']), (76, 96))
@@ -199,7 +204,7 @@ class Fe3h(unittest.TestCase):
     def test_slot_map(self):
         base = {'texture(1) depth2d<float> nxr_scene_depth', 'texture(2) texture2d<float> nxr_normal', 'texture(3) texture2d<float> nxr_rough',
                 'texture(4) texture2d<float> nxr_scene_gbuf'}
-        for name in ('phase6', 'phase6_1800p', 'phase6_1440p', 'phase6_gi'): self.assertEqual(set(self.res[name]['slots']), base, name)
+        for name in ('phase6', 'phase6_1800p', 'phase6_1440p', 'phase6_gi', 'phase6_ng', 'phase6_water'): self.assertEqual(set(self.res[name]['slots']), base, name)
         self.assertEqual(set(self.res['phase6g']['slots']), base | {'buffer(27) constant nxr_grass_params& nxr_grass_c'})
         self.assertEqual(set(self.res['phase6h']['slots']), base | {'texture(5) texture2d<float> nxr_half_ao'})
 
