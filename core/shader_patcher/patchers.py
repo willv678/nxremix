@@ -78,23 +78,40 @@ def filmic_to_agx(msl, defines=None, **_):
 
 
 # ---- scene AO -------------------------------------------------------------------------------
-def scene_ao(msl, scene, depth_slot=1, half_slot=None, defines=None, max_hooks=4, **_):
-    """scene: the argument-buffer member of the HDR scene colour texture."""
+def scene_ao(msl, scene, depth_slot=1, half_slot=None, half_ao_slot=None, defines=None, max_hooks=4, **_):
+    """scene: the argument-buffer member of the HDR scene colour texture.
+
+    half_slot: the slot of the recipe's own half-size kernel (nxnative DM_NXR_HALF_KERNEL, Phase 5's gtao_half).
+    half_ao_slot: the slot of the host's half-size occlusion (nxnative DM_HALF_RES_AO on the nxremix-p6-host branch,
+    slot 5): the visibility is read from it (core/shaders/half_ao_read.metal, 9 fetches, no march) and the shader's own
+    GTAO runs only while the slot holds the host's 1x1 stand-in. Radius, power and steps are then the host's
+    (DM_HALF_RES_AO_TUNE); strength and bright protection stay in nxr_gtao_shade. One of the two at most."""
     hooks = [(s, comps(s.type, s.swizzle, s.var, 'xyz')) for s in msl.samples(scene)]
     hooks = [(s, c) for s, c in hooks if c and msl.members[scene][0] == 'texture2d<float>']
     if not hooks: raise PatchError(f'no rgb sample of the scene texture `{scene}`')
     if len(hooks) > max_hooks: raise PatchError(f'{len(hooks)} scene samples: more than {max_hooks} AO evaluations a pixel')
+    if half_slot is not None and half_ao_slot is not None: raise PatchError('half_slot and half_ao_slot are two hosts\' half-size passes: one of them')
     if str((defines or {}).get('NXR_GTAO_QUAD', '0')) not in ('0', '0.0') and any(s.ind != '    ' for s, _ in hooks):
         raise PatchError('quad GTAO needs every scene sample at the body\'s top level (quad_shuffle in uniform control flow)')
-    msl.add_module('gtao', module_text('gtao.metal', defines))
+    msl.add_module('gtao', module_text('gtao.metal', {k: v for k, v in (defines or {}).items() if not k.startswith('NXR_AO_')}))
     msl.add_entry_param('depth2d<float> nxr_scene_depth', f'[[texture({depth_slot})]]')
     msl.insert_after(msl.body_first, ['    float nxr_vis = -1.0;'])   # one AO evaluation a pixel, shared by every scene sample
     if half_slot is not None: msl.add_entry_param('texture2d<float> nxr_half', f'[[texture({half_slot})]]')
     once = 'nxr_gtao_once(nxr_vis, nxr_scene_depth, ' if half_slot is None else 'nxr_gtao_once_h(nxr_vis, nxr_scene_depth, nxr_half, '
+    if half_ao_slot is not None:
+        msl.add_module('half_ao_read', module_text('half_ao_read.metal', {k: v for k, v in (defines or {}).items() if k.startswith('NXR_AO_')}))
+        msl.add_entry_param('texture2d<float> nxr_half_ao', f'[[texture({int(half_ao_slot)})]]')
+        if not msl.has_fragcoord:
+            msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
     for s, c in hooks:
-        msl.insert_after(s.line, [f'{s.ind}nxr_vis = {once}{s.coord});',
-                                  f'{s.ind}{c} = nxr_gtao_shade({c}, nxr_vis);'])
-    return {'hooks': len(hooks)}
+        if half_ao_slot is not None:    # the slot holds one texture for the whole frame, so the branch is uniform (as nxr_gtao_once_h's)
+            msl.insert_after(s.line, [f'{s.ind}if (nxr_vis < 0.0 && nxr_half_ao_has(nxr_half_ao)) nxr_vis = nxr_half_ao_read(nxr_half_ao, nxr_scene_depth, gl_FragCoord.xy);',
+                                      f'{s.ind}nxr_vis = {once}{s.coord});',
+                                      f'{s.ind}{c} = nxr_gtao_shade({c}, nxr_vis);'])
+        else:
+            msl.insert_after(s.line, [f'{s.ind}nxr_vis = {once}{s.coord});',
+                                      f'{s.ind}{c} = nxr_gtao_shade({c}, nxr_vis);'])
+    return {'hooks': len(hooks), **({'half_ao': True} if half_ao_slot is not None else {})}
 
 
 # ---- character NPR --------------------------------------------------------------------------
@@ -336,6 +353,13 @@ from .env_light import env_light  # noqa: E402
 PATCHERS['env_light'] = env_light
 from .sun_post import bloom_bright, sun_post, sun_relay  # noqa: E402
 PATCHERS.update(sun_post=sun_post, sun_relay=sun_relay, bloom_bright=bloom_bright)
+# Phase 6 (docs/phase6_staging_ready.md). Each module registers its own patchers when imported.
+from .ssgi import ssgi_bounce  # noqa: E402
+PATCHERS['ssgi_bounce'] = ssgi_bounce
+from . import phase6  # noqa: E402,F401  (registers sky_clouds, char_npr_p6, backlit_wrap)
+from . import adaptive_grade as _adaptive_grade  # noqa: E402,F401  (registers adaptive_grade, grade_key)
+from . import hextile  # noqa: E402,F401  (registers env_pbr_hex)
+from . import foliage_v2  # noqa: E402,F401  (registers env_pbr_foliage)
 
 
 def apply(text, patch_id, patcher, **params):

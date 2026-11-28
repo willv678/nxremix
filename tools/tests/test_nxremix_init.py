@@ -217,27 +217,26 @@ class LoadsInNxremix(Case):
         self.assertTrue((self.recipes / 'second/game.json').is_file())
         self.assertEqual(ap.parse_args(['status', '--game', 'x']).cmd, 'status')              # the other commands are untouched
 
-    def test_the_three_lines_apply_to_nxremix_itself(self):
-        """docs/v1_platform_handoff.md gives three lines and the line each goes after. Apply them to the source of
-        tools/nxremix.py in memory (the file is not changed) and drive new-game and status through its own main()."""
+    def test_the_three_lines_are_in_nxremix(self):
+        """docs/v1_platform_handoff.md gave three lines and the line each goes after. They are in tools/nxremix.py since the
+        Phase 6 merge: check each one is there, once, after its anchor, and drive new-game and status through its main()."""
         src = (REPO / 'tools/nxremix.py').read_text()
         edits = (("from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402\n",
                   "sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402\n"),
                  ("    sp = ap.add_subparsers(dest='cmd', required=True)\n", "    nxremix_init.add_subcommand(sp)\n"),
                  ("    a = ap.parse_args(argv)\n", "    if a.cmd == 'new-game': return a.f(a)\n"))
         for after, line in edits:
-            self.assertEqual(src.count(after), 1, f'anchor moved in tools/nxremix.py: {after!r}')
-            src = src.replace(after, after + line)
-        mod = {'__name__': 'nxremix_hooked', '__file__': str(REPO / 'tools/nxremix.py')}
-        exec(compile(src, mod['__file__'], 'exec'), mod)
+            self.assertEqual(src.count(after + line), 1, f'not in tools/nxremix.py after its anchor: {line!r}')
+            self.assertEqual(src.count(line), 1)
+        import nxremix
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = mod['main'](['new-game', '--title', TITLE, '--app', str(self.app), '--shaders', str(self.dump), '--slug', 'hooked',
-                              '--recipes', str(self.recipes), '--nxnative', str(self.nxn), '--jobs', '1'])
+            rc = nxremix.main(['new-game', '--title', TITLE, '--app', str(self.app), '--shaders', str(self.dump), '--slug', 'hooked',
+                               '--recipes', str(self.recipes), '--nxnative', str(self.nxn), '--jobs', '1'])
         self.assertEqual(rc, 0); self.assertIn('wrote', out.getvalue())
         self.assertTrue((self.recipes / 'hooked/shader_roles.json').is_file())
         err = io.StringIO()
-        with contextlib.redirect_stderr(err): rc = mod['main'](['status', '--game', 'no-such-recipe'])
+        with contextlib.redirect_stderr(err): rc = nxremix.main(['status', '--game', 'no-such-recipe'])
         self.assertEqual(rc, 1); self.assertIn('no recipe', err.getvalue())                  # the existing commands behave as before
 
 

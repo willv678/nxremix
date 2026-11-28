@@ -2,11 +2,12 @@
 """nxremix: apply a game's recipe to a copy of its app's game code, and start it.
 
   nxremix.py apply  --game <recipe> [--res 1080p|1440p|1800p|4k] [--shadows 1024|2048|4096]
-                                    [--shaders stock|agx|phase1|phase2] [--dry-run]
+                                    [--shaders stock|agx|phase1|phase2|...] [--patches FILE] [--dry-run]
   nxremix.py run    --game <recipe> [--dry-run] [--name RUN] [--host DMHOST] [--cache DIR] [--env K=V]...
   nxremix.py status --game <recipe> [--json]
   nxremix.py revert --game <recipe> [--binary] [--shaders] [--purge]
   nxremix.py stop   --game <recipe> [--name RUN]
+  nxremix.py new-game --title <id> --app <.app> --shaders <library> ...   (tools/nxremix_init.py: a starter recipe)
 
 <recipe> is a folder name under recipes/ (fire-emblem-three-houses). Everything game-specific comes
 from that folder's game.json: where the app, nxnative's build and the work folder are, which recipe
@@ -28,6 +29,10 @@ apply   binary: all or nothing. Every site must hold its stock word or a word th
         shaders: a named set of the recipe's Metal shader patches (game.json `shaders.sets`),
         applied to the stock MSL and built into libraries with tools/psrebuild.py, one shader at a
         time. Only shaders whose patched source changed are rebuilt.
+          --patches  with --shaders: take the patches from FILE instead of the recipe's shader_patches.json
+                     (a Studio preset, <work>/studio/presets/<name>/shader_patches.json). The recipe's file is
+                     not touched; the set is built in its usual folder, so the next apply without --patches
+                     rebuilds what differs. status names the file while it is in use.
 run     starts the host with DM_APP_POOL_MB matching the binary's render size (read from the bytes,
         not from a note of what was applied), the recipe's switches (FE3H: DM_NVN_ANISO=16,
         DM_EXPOSE_SCENE_DEPTH=1), DM_MSL_DIR for the active shader set, and DM_TEX_OVERRIDE_DIR when
@@ -44,6 +49,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from core.res_scaler import patcher as res_patcher                     # noqa: E402
 from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
+sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
 
 RES_CHOICES = ('1080p', '1440p', '1800p', '4k')
 REAL_DATA = Path.home() / 'Library/Application Support/nxnative'       # real saves: never a write target
@@ -79,7 +85,7 @@ def alive(pid: int) -> bool:
 class Game:
     """One recipe folder plus the places on this machine it points at."""
 
-    def __init__(self, name, recipes=None, work=None, app=None, host=None, cache=None):
+    def __init__(self, name, recipes=None, work=None, app=None, host=None, cache=None, patches=None):
         self.name = name
         self.dir = Path(recipes or REPO / 'recipes') / name
         if not (self.dir / 'game.json').is_file():
@@ -92,6 +98,7 @@ class Game:
         self.work = Path(work or os.environ.get('NXREMIX_WORK') or c['work']).expanduser()
         self.build = Path(c['build']).expanduser()
         self.host = Path(host or c['host']).expanduser()
+        self.host_given = bool(host)
         self.app_host = self.app / 'Contents/MacOS/dmhost'
         self.cache = Path(cache).expanduser() if cache else self.work / c.get('pbr_cache', 'pbr-cache')
         self.cli = self.work / 'cli'
@@ -104,10 +111,35 @@ class Game:
         self.shadow_table = self.shadow_mod.GROUPS[c['shadows']['group']]
         self.sets = c['shaders']['sets']
         self.patches = json.loads((self.dir / c['shaders']['patches']).read_text())
+        self.patches_file = None    # apply --patches: another file with the same shape (a Studio preset)
+        if patches: self.use_patches(patches)
         # hooks a test (or another build path) can replace
         self.patch_shaders = self._patch_shaders
         self.build_shader = self._build_shader
         self.grass_keys = []        # the shaders the last patch_shaders gave the shell-grass hook
+
+    def use_patches(self, path):
+        """Take the shader patches from `path` instead of the recipe's file (same shape). The recipe is not written."""
+        f = Path(path).expanduser().resolve()
+        if not f.is_file(): raise RemixError(f'--patches {path}: no such file')
+        try: doc = json.loads(f.read_text())
+        except ValueError as e: raise RemixError(f'--patches {f}: not JSON ({e})')
+        ps = doc.get('patches') if isinstance(doc, dict) else None
+        if not isinstance(ps, list) or not all(isinstance(p, dict) and p.get('id') and p.get('patcher') for p in ps):
+            raise RemixError(f'--patches {f}: no `patches` list of objects with `id` and `patcher` (the shape of shader_patches.json)')
+        ids = [p['id'] for p in ps]
+        twice = sorted({i for i in ids if ids.count(i) > 1})
+        if twice: raise RemixError(f'--patches {f}: patch id(s) listed twice: {", ".join(twice)}')
+        self.patches, self.patches_file = doc, f
+
+    def set_host(self, name) -> Path:
+        """The host a shader set starts on: --host when given, else game.json `shaders.set_host[<set>]`, else `host`."""
+        h = None if self.host_given else self.cfg['shaders'].get('set_host', {}).get(name)
+        return Path(h).expanduser() if h else self.host
+
+    def set_env(self, name) -> dict:
+        """Host switches one shader set adds to game.json `env` (game.json `shaders.set_env[<set>]`)."""
+        return dict(self.cfg['shaders'].get('set_env', {}).get(name, {}))
 
     # ---- guards ----------------------------------------------------------------------------
     def guard(self, path: Path) -> Path:
@@ -124,7 +156,7 @@ class Game:
         return {'shaders': 'stock', **s}
 
     def save_state(self, **changes):
-        s = {**self.state(), **changes}
+        s = {k: v for k, v in {**self.state(), **changes}.items() if v is not None}    # None removes a key
         self.guard(self.state_path).parent.mkdir(parents=True, exist_ok=True)
         write_atomic(self.state_path, (json.dumps(s, indent=1, sort_keys=True) + '\n').encode())
         return s
@@ -269,13 +301,18 @@ class Game:
         tag = re.escape(c.get('tag', 'ENV_GRASS'))
         return sorted({m[1] for m in re.finditer(r'^\s*"([0-9a-f]{16})":\s*\{[^}\n]*\btag:\s*' + tag + r'\b[^}\n]*\}', f.read_text(), re.M)})
 
-    def grass_tsv(self, keys) -> str:
+    def grass_params(self, name=None) -> dict:
+        """game.json `grass.params`, with `grass.set_params[<set>]` over them for that shader set."""
+        c = self.cfg.get('grass', {})
+        return {**c.get('params', {}), **c.get('set_params', {}).get(name, {})}
+
+    def grass_tsv(self, keys, name=None) -> str:
         """The host's grass.tsv (nxnative docs/nxremix_hooks_proposal.md, Shell grass): the tagged textures, the recipe's
         values, and one `fs` row for each shader that has the hook. The `fs` rows matter: without any the host takes
         every fragment shader to call nxr_grass, and a shader that does not draws its ground again, moved up."""
         rows = ['# written by tools/nxremix.py apply; change the values in the recipe (game.json `grass`), not here']
         rows += self.grass_hashes()
-        rows += [f'{k} {v}' for k, v in self.cfg.get('grass', {}).get('params', {}).items()]
+        rows += [f'{k} {v}' for k, v in self.grass_params(name).items()]
         rows += [f'fs {k}' for k in keys]
         return '\n'.join(rows) + '\n'
 
@@ -288,8 +325,11 @@ class Game:
     def apply_shaders(self, name, dry_run=False) -> dict:
         if name not in self.sets: raise RemixError(f'no shader set `{name}` in {self.dir.name}/game.json (have: {", ".join(self.sets)})')
         ids = self.sets[name]
+        have = {p['id'] for p in self.patches['patches']}
+        missing = [i for i in ids if i not in have]
+        if missing: raise RemixError(f'shader set `{name}` names patch(es) that {self.patches_file or "the recipe"} does not have: {", ".join(missing)}')
         if not ids:
-            if not dry_run: self.save_state(shaders=name)
+            if not dry_run: self.save_state(shaders=name, patches_file=None)
             return {'set': name, 'patches': [], 'shaders': 0, 'built': 0}
         if dry_run: return {'set': name, 'patches': ids, 'shaders': None, 'built': None}
         d = self.guard(self.set_dir(name)); src, lib = d / 'src', d / 'msl' / f'b-{self.chain}'
@@ -297,7 +337,7 @@ class Game:
         self.grass_keys = []
         texts = self.patch_shaders(ids, src)
         if not texts: raise RemixError(f'shader set `{name}` patched no shader')
-        if self.set_has_grass(name) and self.grass_keys and self.grass_hashes(): write_atomic(d / 'grass.tsv', self.grass_tsv(self.grass_keys).encode())
+        if self.set_has_grass(name) and self.grass_keys and self.grass_hashes(): write_atomic(d / 'grass.tsv', self.grass_tsv(self.grass_keys, name).encode())
         else: (d / 'grass.tsv').unlink(missing_ok=True)
         stamp = d / 'built.json'
         done = json.loads(stamp.read_text()) if stamp.is_file() else {}
@@ -323,7 +363,7 @@ class Game:
         # The host reads each library from the folder first and the rest from the stock image beside it.
         img, stock_img = d / 'msl' / f'b-{self.chain}.img', self.res / 'msl' / f'b-{self.chain}.img'
         if not img.exists() and not img.is_symlink(): img.symlink_to(stock_img.resolve())
-        self.save_state(shaders=name)
+        self.save_state(shaders=name, patches_file=str(self.patches_file) if self.patches_file else None)
         return {'set': name, 'patches': ids, 'shaders': len(texts), 'built': built}
 
     # ---- cache -----------------------------------------------------------------------------
@@ -356,7 +396,8 @@ class Game:
                             f'{b["res"][0]}x{b["res"][1]}: run apply --shaders {shaders} again')
         cache, hooks = self.cache_state(), self.needs_hooks(shaders)
         wants_hooks = bool(hooks or b['app_pool_mb'] or cache['exists'])
-        host = self.host
+        host = self.set_host(shaders)
+        if host != self.host: notes.append(f'shader set `{shaders}` starts on its own host (game.json shaders.set_host): {host}')
         if not host.is_file():
             if wants_hooks: problems.append(f'host {host} not found, and this setup needs its switches ({", ".join(hooks) or "DM_APP_POOL_MB / DM_TEX_OVERRIDE_DIR"})')
             else: host = self.app_host; notes.append(f'recipe host not found: using the app\'s own {host} (stock setup, the extra switches are ignored there)')
@@ -365,6 +406,10 @@ class Game:
                'DM_NVN_SHMAP': res / 'dm/shader_map.tsv', 'DM_AOC_DIR': res / 'aoc', 'DM_PSO_BUNDLE': res / 'pso', 'DM_LANG': 'en-US',
                'DM_CTL': d / 'ctl', 'DM_SAVE_SYNC': '0', 'DM_NVN_TSV': d / 'frames.tsv', 'DM_NVN_TSV_CALLS': '0'}
         env.update(self.cfg.get('env', {}))
+        if self.set_env(shaders):
+            env.update(self.set_env(shaders))
+            notes.append(f'shader set `{shaders}` adds ' + ' '.join(f'{k}={v}' for k, v in self.set_env(shaders).items()) + ' (game.json shaders.set_env)')
+        if st.get('patches_file'): notes.append(f'shader set `{shaders}` was built from {st["patches_file"]} (apply --patches), not the recipe\'s patches')
         if b['app_pool_mb']: env['DM_APP_POOL_MB'] = b['app_pool_mb']
         elif b['res']: notes.append('stock render size: DM_APP_POOL_MB not set')
         if cache['exists']: env['DM_TEX_OVERRIDE_DIR'] = cache['dir']
@@ -442,7 +487,7 @@ class Game:
                 'clone': str(self.clone), 'clone_made': self.binary.is_file(), 'backup': str(self.backup), 'backup_kept': self.backup.is_file(),
                 'binary_is_stock': stock if stock is not None else (all(v == 'stock' for v in b['groups'].values()) and b['shadows'] == self.cfg['shadows']['stock']),
                 'res': b['res'], 'groups': b['groups'], 'shadows': b['shadows'], 'app_pool_mb': b['app_pool_mb'],
-                'shaders': st['shaders'], 'shader_patches': self.sets.get(st['shaders'], []),
+                'shaders': st['shaders'], 'shader_patches': self.sets.get(st['shaders'], []), 'patches_file': st.get('patches_file'),
                 'shaders_built': len(json.loads(built.read_text())) if built.is_file() else 0,
                 'needs_hooks_host': self.needs_hooks(st['shaders']), 'cache': cache, 'host': plan['cmd'][0], 'host_found': Path(plan['cmd'][0]).is_file(),
                 'run': plan, 'problems': b['problems']}
@@ -473,7 +518,9 @@ def cmd_apply(g, a) -> int:
         n = g.apply_binary(a.res, a.shadows, a.dry_run)
         if not made: print(f'{"would copy" if a.dry_run else "copied"} {g.res / "dm"} → {g.clone}; stock binary kept at {g.backup}')
         print(f'binary: {verb} {n} word(s)' if n else 'binary: already in that state, nothing written')
+    if a.patches and a.shaders is None: raise RemixError('--patches goes with --shaders (the set to build from that file)')
     if a.shaders is not None:
+        if a.patches: print(f'shaders: patches from {g.patches_file} (the recipe\'s shader_patches.json is not used and not changed)')
         r = g.apply_shaders(a.shaders, a.dry_run)
         if a.dry_run: print(f'shaders: would switch to `{r["set"]}`' + (f' (patches {", ".join(r["patches"])}; built into {g.set_dir(r["set"])})' if r['patches'] else ''))
         else: print(f'shaders: `{r["set"]}`' + (f', {r["shaders"]} shader(s), {r["built"]} built' if r['patches'] else ' (the app\'s own libraries)'))
@@ -506,6 +553,7 @@ def cmd_status(g, a) -> int:
     print(f'binary   {"stock" if s["binary_is_stock"] else "patched"}: {tier_name(s["res"])}, shadow map {s["shadows"]}')
     print('         ' + ', '.join(f'{k}={v}' for k, v in s['groups'].items()))
     print(f'shaders  {s["shaders"]}' + (f': {", ".join(s["shader_patches"])} ({s["shaders_built"]} built)' if s['shader_patches'] else ' (the app\'s own libraries)'))
+    if s.get('patches_file'): print(f'         built from {s["patches_file"]} (apply --patches)')
     c = s['cache']
     print(f'cache    {c["dir"]}: ' + (', '.join(f'{n} {r}' for r, n in c['files'].items()) if c['exists'] else 'none'))
     print(f'host     {s["host"]}' + ('' if s['host_found'] else '  (not found)'))
@@ -522,7 +570,7 @@ def cmd_revert(g, a) -> int:
         print('binary: stock restored from ' + str(g.backup) if g.revert_binary() else 'binary: already stock, nothing written')
     if both or a.shaders:
         was = g.state()['shaders']
-        if g.state_path.is_file() or was != 'stock': g.save_state(shaders='stock')
+        if g.state_path.is_file() or was != 'stock': g.save_state(shaders='stock', patches_file=None)
         print(f'shaders: `{was}` → stock (the app\'s own libraries)' if was != 'stock' else 'shaders: already stock')
         if a.purge and (g.cli / 'shaders').is_dir():
             shutil.rmtree(g.guard(g.cli / 'shaders')); print(f'deleted {g.cli / "shaders"}')
@@ -536,6 +584,7 @@ def cmd_stop(g, a) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
+    nxremix_init.add_subcommand(sp)
 
     def sub(name, f):
         s = sp.add_parser(name); s.set_defaults(f=f)
@@ -548,6 +597,7 @@ def main(argv=None) -> int:
     s = sub('apply', cmd_apply)
     s.add_argument('--res', choices=RES_CHOICES); s.add_argument('--shadows', type=int, choices=(1024, 2048, 4096))
     s.add_argument('--shaders'); s.add_argument('--dry-run', action='store_true')
+    s.add_argument('--patches', help='with --shaders: a shader_patches.json to use instead of the recipe\'s (a Studio preset); the recipe is not changed')
     s = sub('run', cmd_run)
     s.add_argument('--dry-run', action='store_true'); s.add_argument('--name', default='nxremix'); s.add_argument('--env', action='append', default=[])
     s.add_argument('--new-save', action='store_true', help='start with an empty save instead of a copy of the seed save')
@@ -558,8 +608,9 @@ def main(argv=None) -> int:
     s.add_argument('--binary', action='store_true'); s.add_argument('--shaders', action='store_true'); s.add_argument('--purge', action='store_true')
     s = sub('stop', cmd_stop); s.add_argument('--name', default='nxremix')
     a = ap.parse_args(argv)
+    if a.cmd == 'new-game': return a.f(a)
     try:
-        g = Game(a.game, work=a.work, app=a.app, host=a.host, cache=a.cache)
+        g = Game(a.game, work=a.work, app=a.app, host=a.host, cache=a.cache, patches=getattr(a, 'patches', None))
         return a.f(g, a)
     except RemixError as e:
         print(f'nxremix: {e}', file=sys.stderr); return 1

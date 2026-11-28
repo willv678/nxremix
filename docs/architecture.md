@@ -90,7 +90,7 @@ Two design rules fall out of this picture:
 The translated shaders read all of the game's textures through an argument buffer
 (`spvDescriptorSetBuffer0`, `[[buffer(0)]]`), so the fragment stage's direct texture table is
 empty. The hooks use it. The authority is nxnative's `docs/nxremix_hooks_proposal.md` (worktree
-`nxremix-gbuf`); `core/shaders/slots.json` mirrors slots 1 to 3.
+`nxremix-gbuf`); `core/shaders/slots.json` mirrors slots 1 to 5.
 
 | slot | declaration in a patched shader | holds | stand-in when not available | switch |
 |---|---|---|---|---|

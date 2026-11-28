@@ -274,7 +274,8 @@ class Fe3h(unittest.TestCase):
         roles = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_roles.json').read_text())
         patches = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())
         proposed = json.loads(PROPOSED.read_text())
-        patches['patches'] += proposed['patches']
+        have = {p['id'] for p in patches['patches']}                                    # the proposal is in the recipe since the Phase 6 merge
+        patches['patches'] += [p for p in proposed['patches'] if p['id'] not in have]
         cls.set = [p for p in proposed['sets']['phase5_ag'] if not p.startswith(('env_pbr', 'env_light', 'char_npr'))]   # the composite side only
         order = {p: n for n, p in enumerate(cls.set)}
         patches['patches'] = sorted((p for p in patches['patches'] if p['id'] in order), key=lambda p: order[p['id']])

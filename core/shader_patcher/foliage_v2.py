@@ -14,8 +14,7 @@ placed:
 The report keeps `grass` / `grass_off` / `grass_light` as env_pbr gives them (tools/nxremix.py and apply.py read
 `grass` to write grass.tsv's `fs` rows) and adds `foliage` and `foliage_light`.
 
-Importing this module registers the patcher (`patchers.PATCHERS['env_pbr_foliage']`). Nothing imports it yet:
-docs/foliage_v2_handoff.md has the one line for patchers.py and the recipe entry.
+Importing this module registers the patcher (`patchers.PATCHERS['env_pbr_foliage']`); patchers.py imports it.
 """
 import re
 
@@ -40,10 +39,20 @@ def foliage_defines(params, defines, foliage):
     return out
 
 
-def env_pbr_foliage(msl, defines=None, foliage=None, **params):
-    """env_pbr's parameters (grass is always on), plus foliage: {NXR_FOL_* or NXR_GRASS_* name: value} for the module."""
+def env_pbr_foliage(msl, defines=None, foliage=None, hex=False, **params):
+    """env_pbr's parameters (grass is always on), plus foliage: {NXR_FOL_* or NXR_GRASS_* name: value} for the module.
+
+    hex: true runs env_pbr_hex (core/shader_patcher/hextile.py) in place of env_pbr, so one shader carries hex-tiling and
+    Foliage V2 (Phase 6's phase6g). hextile puts its albedo line ahead of the grass albedo line, which is the one
+    changed below; its own parameters (hex_range, hex_mode, hex_scale, NXR_HEX_* defines) pass through."""
     params['grass'] = True
-    report = patchers.env_pbr(msl, defines=defines, **params)
+    if hex:
+        from . import hextile
+        report = hextile.env_pbr_hex(msl, defines=defines, **params)
+    else:
+        for k in ('hex_range', 'hex_mode', 'hex_scale'):
+            if params.get(k) is not None: raise PatchError(f'{k} without hex: true')
+        report = patchers.env_pbr(msl, defines=defines, **params)
     if not report.get('grass'): return report                      # grass_off says why: the shader is patched as env_pbr alone
     at = next((i for i, (name, _) in enumerate(msl._modules) if name == 'shell_grass'), None)
     if at is None: raise PatchError('env_pbr placed the grass hook without its module')

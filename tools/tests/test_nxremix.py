@@ -250,7 +250,8 @@ class Shaders(Case):
     def test_recipe_sets_name_real_patches(self):
         ids = {p['id'] for p in json.loads((RECIPE / CFG['shaders']['patches']).read_text())['patches']}
         for name, members in CFG['shaders']['sets'].items(): self.assertLessEqual(set(members), ids, name)
-        self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p', 'phase5', 'phase5_1440p', 'phase5g', 'phase5_1800p', 'phase5h'])
+        self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p', 'phase5', 'phase5_1440p', 'phase5g', 'phase5_1800p', 'phase5h',
+                          'phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi'])
         g = self.game()
         self.assertEqual((g.needs_hooks('stock'), g.needs_hooks('agx'), g.needs_hooks('phase1'), g.needs_hooks('phase2')),
                          ([], [], ['gtao'], ['gtao', 'env_pbr']))
@@ -398,6 +399,115 @@ class Run(Case):
         self.assertEqual((self.work / 'seed/save/slot').read_text(), 'seed')
         self.assertFalse(g.stop())                                                     # that pid is not a process
         with self.assertRaises(nxremix.RemixError): self.game().run_plan(extra_env=['broken']) and self.game().run(extra_env=['broken'])
+
+
+class Phase6(Case):
+    """The Phase 6 wiring: the sets, the per-set host / switches / grass values, apply --patches, new-game."""
+    P6 = ['agx_hdr', 'gtao_p5', 'char_npr_p6', 'env_pbr_hex', 'bloom_warm', 'env_light_p5', 'sun_post_ag', 'sun_relay', 'bloom_bright',
+          'adaptive_grade', 'grade_key', 'env_sky_clouds_quad']
+
+    def test_the_sets(self):
+        s = CFG['shaders']['sets']
+        self.assertEqual(s['phase6'], self.P6); self.assertEqual(s['phase6_1800p'], self.P6)
+        self.assertEqual(s['phase6_1440p'], self.P6[:-1] + ['env_sky_clouds'])                    # per-pixel sky with cirrus where it fits
+        self.assertEqual(s['phase6g'], [('env_pbr_foliage_p6' if i == 'env_pbr_hex' else i) for i in self.P6])
+        self.assertEqual(s['phase6h'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in self.P6])
+        self.assertEqual(s['phase6_gi'], self.P6 + ['ssgi_bounce'])
+        # Phase 5 is what it was (the A/B baseline)
+        p5 = ['agx_hdr', 'gtao_p5', 'char_npr_p5', 'env_pbr_p5', 'bloom_warm', 'env_light_p5', 'sun_post_p5', 'sun_relay', 'bloom_bright']
+        for name in ('phase5', 'phase5_1440p', 'phase5_1800p'): self.assertEqual(s[name], p5, name)
+        for name, ids in s.items():                                                              # never two patches for one hook
+            if not name.startswith('phase6'): continue
+            for group in (('env_pbr',), ('gtao',), ('char_npr',), ('sun_post',), ('env_sky_clouds',)):
+                self.assertEqual(len([i for i in ids if i.startswith(group)]), 1, (name, group))
+            self.assertLess(max(ids.index('agx_hdr'), ids.index('sun_post_ag')), ids.index('adaptive_grade'))
+
+    def test_patch_order_in_the_file_is_the_order_they_chain_in(self):
+        """apply runs a set's patches in the recipe file's order, not the set's: the composite needs the tonemap and sun_post
+        ahead of adaptive_grade and ssgi_bounce."""
+        ids = [p['id'] for p in json.loads((RECIPE / CFG['shaders']['patches']).read_text())['patches']]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(ids.index('sun_post_ag'), ids.index('sun_post_p5') + 1)
+        for later in ('adaptive_grade', 'ssgi_bounce', 'backlit_wrap_p6'): self.assertLess(max(ids.index('agx_hdr'), ids.index('sun_post_ag')), ids.index(later), later)
+
+    def test_a_set_brings_its_own_switches_and_host(self):
+        g = nxremix.Game(GAME, work=self.work, app=self.app)                                     # no --host: the recipe decides
+        g.patch_shaders, g.build_shader = self.game().patch_shaders, self.game().build_shader
+        self.assertEqual(g.set_host('phase6'), g.host)
+        self.assertEqual(g.set_host('phase6h').name, 'dmhost-ac039319bdb1'); self.assertIn('nxremix-p6-host', str(g.set_host('phase6h')))
+        self.assertEqual(self.game().set_host('phase6h'), self.host)                             # --host wins
+        g = self.game(); g.apply_binary('4k'); g.apply_shaders('phase6h')
+        plan = g.run_plan()
+        self.assertEqual((plan['env']['DM_HALF_RES_AO'], plan['env']['DM_HALF_RES_AO_FS'], plan['env']['DM_HALF_RES_AO_TUNE']),
+                         ('1', '1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599', 'radius=0.12,power=1.6'))
+        self.assertEqual(plan['env']['DM_EXPOSE_SCENE_DEPTH'], '1'); self.assertNotIn('DM_NXR_HALF_KERNEL', plan['env'])
+        g.apply_shaders('phase6')
+        plan = g.run_plan()
+        self.assertFalse([k for k in plan['env'] if k.startswith('DM_HALF_RES_AO')]); self.assertEqual(plan['problems'], [])
+        g.apply_shaders('phase5'); self.assertFalse([k for k in g.run_plan()['env'] if k.startswith(('DM_HALF_RES_AO', 'DM_SHELL_GRASS'))])
+        self.assertEqual(g.needs_hooks('phase6'), ['gtao_p5', 'env_pbr_hex', 'sun_post_ag'])
+
+    def test_phase6g_writes_foliage_values_and_leaves_the_older_grass_sets_theirs(self):
+        g = self.game(); patch = g.patch_shaders
+
+        def with_hooks(ids, out):
+            texts = patch(ids, out); g.grass_keys = sorted(texts)[:2]; return texts
+        g.patch_shaders = with_hooks
+
+        def values(name):
+            g.apply_shaders(name)
+            rows = [l.split() for l in (g.set_dir(name) / 'grass.tsv').read_text().splitlines() if l and not l.startswith('#')]
+            return {r[0]: r[1] for r in rows if len(r) == 2 and r[0] != 'fs'}
+        self.assertTrue(g.set_has_grass('phase6g')); self.assertFalse(g.set_has_grass('phase6'))
+        v6 = values('phase6g')
+        self.assertEqual((v6['stand'], v6['reach'], v6['height'], v6['density']), ('0.08', '0.03', '0.03', '160'))
+        for name in ('phase3g', 'phase5g'): self.assertEqual(values(name), {k: str(v) for k, v in CFG['grass']['params'].items()}, name)
+        self.assertEqual(CFG['grass']['params']['stand'], 0.0)
+        g.apply_shaders('phase6g')
+        self.assertEqual(g.run_plan(grass=True)['env']['DM_SHELL_GRASS_LAYERS'], '10')
+
+    def test_apply_patches_takes_a_preset_and_leaves_the_recipe(self):
+        recipe = RECIPE / CFG['shaders']['patches']
+        before = recipe.read_bytes()
+        doc = json.loads(before)
+        next(p for p in doc['patches'] if p['id'] == 'agx_hdr').setdefault('defines', {})['NXR_AGX_MIX'] = '0.5'
+        preset = self.tmp / 'presets/soft/shader_patches.json'; preset.parent.mkdir(parents=True); preset.write_text(json.dumps(doc))
+        g = self.game(patches=preset)
+        self.assertEqual(g.patch_by_id('agx_hdr')['defines']['NXR_AGX_MIX'], '0.5'); self.assertEqual(g.patches_file, preset.resolve())
+
+        def apply(g, **kw):                                                                  # the command, on a game whose build steps are stand-ins
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = nxremix.cmd_apply(g, argparse.Namespace(**{'res': None, 'shadows': None, 'shaders': 'phase5', 'patches': None, 'dry_run': False, **kw}))
+            self.assertEqual(rc, 0); return out.getvalue()
+        self.assertIn(f'patches from {preset.resolve()}', apply(g, patches=str(preset)))
+        s = json.loads(self.cli('status', '--json'))
+        self.assertEqual((s['shaders'], s['patches_file']), ('phase5', str(preset.resolve())))
+        self.assertIn('apply --patches', self.cli('status')); self.assertTrue([n for n in s['run']['notes'] if 'apply --patches' in n])
+        self.assertNotIn('patches from', apply(self.game()))                                 # the recipe's own again
+        s = json.loads(self.cli('status', '--json')); self.assertIsNone(s['patches_file'])
+        self.assertNotIn('patches_file', json.loads((self.work / 'cli/state.json').read_text()))
+        apply(self.game(patches=preset), patches=str(preset)); self.cli('revert', '--shaders')
+        self.assertIsNone(json.loads(self.cli('status', '--json'))['patches_file'])
+        self.assertEqual(recipe.read_bytes(), before)
+
+    def test_apply_patches_refusals(self):
+        self.assertIn('--patches goes with --shaders', self.cli('apply', '--res', '4k', '--patches', str(RECIPE / CFG['shaders']['patches']), expect=1))
+        self.assertIn('no such file', self.cli('apply', '--shaders', 'phase5', '--patches', str(self.tmp / 'none.json'), expect=1))
+        bad = self.tmp / 'bad.json'; bad.write_text('{"patches": [{"id": "agx_hdr"}]}')
+        self.assertIn('no `patches` list', self.cli('apply', '--shaders', 'phase5', '--patches', str(bad), expect=1))
+        bad.write_text('not json'); self.assertIn('not JSON', self.cli('apply', '--shaders', 'phase5', '--patches', str(bad), expect=1))
+        few = self.tmp / 'few.json'; few.write_text(json.dumps({'patches': [{'id': 'agx_hdr', 'patcher': 'filmic_to_agx'}]}))
+        self.assertIn('gtao_p5', self.cli('apply', '--shaders', 'phase5', '--patches', str(few), expect=1))   # the set names patches the file lacks
+        self.assertFalse((self.work / 'cli/shaders').exists())
+
+    def test_new_game_is_a_command_of_nxremix(self):
+        """tools/nxremix_init.py through nxremix.py's own main (docs/v1_platform_handoff.md's three lines, applied)."""
+        out, err = io.StringIO(), io.StringIO()
+        with self.assertRaises(SystemExit) as e, contextlib.redirect_stdout(out), contextlib.redirect_stderr(err): nxremix.main(['new-game', '--help'])
+        self.assertEqual(e.exception.code, 0); self.assertIn('--title', out.getvalue())
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(err): nxremix.main(['new-game'])   # its own required arguments, not --game
+        self.assertNotIn('--game', err.getvalue())
 
 
 class CommandLine(Case):

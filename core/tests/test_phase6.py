@@ -69,7 +69,8 @@ class Registered(unittest.TestCase):
         p5 = json.loads((RECIPE / 'shader_patches.json').read_text())
         ids = [p['id'] for p in p6['patches']]
         self.assertEqual(ids, ['env_sky_clouds', 'env_sky_clouds_lite', 'env_sky_clouds_quad', 'env_sky_clouds_march', 'char_npr_p6', 'backlit_wrap_p6'])
-        self.assertFalse(set(ids) & {p['id'] for p in p5['patches']})              # they can be merged into shader_patches.json as they are
+        merged = {p['id']: p for p in p5['patches']}                                 # shader_patches.json has them since the Phase 6 merge, unchanged
+        for p in p6['patches']: self.assertEqual(merged.get(p['id']), p, p['id'])
         for p in p6['patches']:
             self.assertIn(p['patcher'], patchers.PATCHERS)
             self.assertTrue({'id', 'patcher', 'what', 'select', 'status'} <= set(p))

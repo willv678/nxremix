@@ -499,6 +499,49 @@
    "status": "Phase 5 (docs/phase5.md)"
   },
   {
+   "id": "sun_post_ag",
+   "patcher": "sun_post",
+   "what": "sun_post_p5 with its haze and post_light's bloom weight at 0: adaptive_grade does both, weighted by the environment. Use instead of sun_post_p5, with adaptive_grade.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene",
+    "adapted": "smplAdaptedLumLast",
+    "shaft": "smplLightShaftLinWork2",
+    "bloom": "smplBloom"
+   },
+   "params": {
+    "depth_slot": 1,
+    "gbuf_slot": 4,
+    "post_light": true
+   },
+   "defines": {
+    "NXR_SUN_BLOOM_STRENGTH": "0.0",
+    "NXR_SUN_SHAFT_STRENGTH": "0.4",
+    "NXR_SUN_HAZE_STRENGTH": "0.0",
+    "NXR_SUN_HAZE_START": "4500.0",
+    "NXR_SUN_HAZE_END": "20000.0",
+    "NXR_SUN_HAZE_INDOOR": "0.1",
+    "NXR_PL_BLOOM_STRENGTH": "0.0",
+    "NXR_PL_SHAFT_STRENGTH": "0.22",
+    "NXR_PL_SHAFT_OUTDOOR": "0.35",
+    "NXR_PL_SSR_STRENGTH": "2.0",
+    "NXR_PL_GLOSS_MIN": "0.55",
+    "NXR_PL_GLOSS_FULL": "0.8",
+    "NXR_PL_CS_STRENGTH": "0.5"
+   },
+   "needs_host": "nxnative host branch nxremix-gbuf (DM_EXPOSE_SCENE_DEPTH=1 and DM_EXPOSE_SCENE_GBUF=1): slot 1 the scene depth, slot 4 the G-buffer normal + gloss target. On a host without DM_EXPOSE_SCENE_GBUF slot 4 does not exist: do not load this patch there.",
+   "status": "proposed (docs/adaptive_grade_handoff.md): compiles offline, not run live"
+  },
+  {
    "id": "env_light_p5",
    "patcher": "env_light",
    "what": "env_light with NXR_SHADOW_POW applied to the shadow buffer sample itself, so the game's own sun diffuse gets the tighter, deeper penumbra (Phase 4 applied it to the added GGX only).",
@@ -672,6 +715,426 @@
    },
    "needs_host": "nxnative nxremix-gbuf with DM_EXPOSE_SCENE_DEPTH=1 and DM_NXR_HALF_KERNEL=<the set's half_kernel.metal>: slot 5 exists only then. Do not load this patch on a host without it.",
    "status": "Phase 5 (docs/phase5.md)"
+  },
+  {
+   "id": "adaptive_grade",
+   "patcher": "adaptive_grade",
+   "what": "Scene-adaptive grade of the pre-UI composite (core/shaders/adaptive_grade.metal): the HDR after sun_post / post_light is graded by three weights (exterior, interior, shaded) that the shader derives from the frame's mean luminance (relayed by grade_key through the adapted exposure sample) and post_light's sky share; haze and bloom are weighted by them; the tonemapped value is guarded against pure white and pure black.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "adapted": "smplAdaptedLumLast"
+   },
+   "params": {
+    "own_bloom": true
+   },
+   "status": "proposed: compiles offline against the three composite permutations, calibrated offline on eight captured frames, not run live"
+  },
+  {
+   "id": "grade_key",
+   "patcher": "grade_key",
+   "what": "The game's luminance adaptation pass packs the frame's mean scene luminance (its own measurement, smplToneMap / last exposure) into the low bits of the 1x1 adapted exposure (R32Float): the exposure in steps of 1/1024, the key in the fraction. Shaders that do not unpack see an exposure off by 0.05% at most.",
+   "select": {
+    "keys": [
+     "9d57cbd5a45eb396"
+    ],
+    "role": "POST_PRE_UI",
+    "stage": "ps",
+    "has_samplers": [
+     "smplAdaptedLumCur",
+     "smplToneMap"
+    ]
+   },
+   "members": {
+    "cur": "smplAdaptedLumCur",
+    "tone": "smplToneMap"
+   },
+   "status": "proposed: compiles offline, not run live"
+  },
+  {
+   "id": "ssgi_bounce",
+   "patcher": "ssgi_bounce",
+   "what": "One bounce of coloured indirect light in the pre-UI composite, ahead of the haze (core/shaders/ssgi_bounce.metal). Follows sun_post_p5 or sun_post_ag (post_light) in a set.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "defines": {
+    "NXR_SSGI_STRENGTH": "1.0"
+   },
+   "needs_host": "as sun_post_p5 (nxremix-gbuf: DM_EXPOSE_SCENE_DEPTH=1, DM_EXPOSE_SCENE_GBUF=1)",
+   "status": "compiles offline on the three composites; not seen live (docs/fx_lab_handoff.md). Estimated 4 to 6 ms at 4K: only in the optional set phase6_gi"
+  },
+  {
+   "id": "env_sky_clouds",
+   "patcher": "sky_clouds",
+   "what": "The procedural sky pass (SKYPLN: Rayleigh + Mie from the world view vector and litDir, no texture) passes its colour through core/shaders/env_sky_clouds.metal: a cumulus layer lit from the analytic gradient of its own noise (self-shadow towards the sun, powder, lobe relief; no extra sample), Henyey-Greenstein silver linings at the sun, a cirrus layer, a luminance-preserving golden horizon, and a fade of all of it into the stock horizon. Every light term is a multiple of the stock sky's own luminance at the pixel, so night and overcast maps keep their level. The sky draw is the last of the scene pass and depth-tested, so only visible sky pixels pay. Interiors draw no sky and are untouched.",
+   "select": {
+    "role": "SKYBOX_FOG",
+    "sub": "sky",
+    "stage": "ps"
+   },
+   "params": {
+    "lit_dir": "litDir",
+    "lit_col": "litCol"
+   },
+   "defines": {
+    "NXR_SKY_STRENGTH": "1.0",
+    "NXR_SKY_COVER": "0.40",
+    "NXR_SKY_STEPS": "0",
+    "NXR_SKY_CIRRUS": "0.22",
+    "NXR_SKY_GOLD": "0.70",
+    "NXR_SKY_WARMTH": "0.25"
+   },
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview (core/shaders/preview/sky_preview.m) on a stand-in sky; not run in the game. Offline cost at 4K on an M2 Pro: 0.8 ms with sky on 45% of the frame, 1.7 ms at 80%, 2.2 ms on a frame that is all sky (env_sky_clouds_quad is the one for 4K: under 1 ms on any frame). To check live first: that litCol (row 5 of the sky's block, which the stock shader does not read) holds the sun colour (DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb), and how the game's own cloud plane (CLPLN 7e67ac5a72f644b6, drawn after) sits over it."
+  },
+  {
+   "id": "env_sky_clouds_lite",
+   "patcher": "sky_clouds",
+   "what": "The cheapest sky patch: env_sky_clouds_quad without the billow carve and the relief (smooth-edged, flat-bodied clouds). Offline at 4K: 0.89 ms on a frame that is all sky, 0.81 ms at 80%. Use instead of env_sky_clouds.",
+   "select": {
+    "role": "SKYBOX_FOG",
+    "sub": "sky",
+    "stage": "ps"
+   },
+   "params": {
+    "lit_dir": "litDir",
+    "lit_col": "litCol",
+    "quad": 2
+   },
+   "defines": {
+    "NXR_SKY_STRENGTH": "1.0",
+    "NXR_SKY_COVER": "0.40",
+    "NXR_SKY_STEPS": "0",
+    "NXR_SKY_NO_CARVE": "1",
+    "NXR_SKY_CIRRUS": "0.0",
+    "NXR_SKY_GOLD": "0.70",
+    "NXR_SKY_WARMTH": "0.25"
+   },
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; not run in the game"
+  },
+  {
+   "id": "env_sky_clouds_quad",
+   "patcher": "sky_clouds",
+   "what": "The sky patch for 4K: env_sky_clouds with the noise split over each 2x2 pixel quad and shared (NXR_SKY_QUAD 2: one noise evaluation a pixel, the three shape octaves and one billow octave; each pixel steps the shape to its own place along the analytic gradient, so outlines stay per-pixel). Carved edges, lobe relief, self-shadow, silver lining and golden horizon are kept; the second billow octave, the finest carve noise and the cirrus are left out. Offline at 4K on an M2 Pro: 0.63 ms with sky on 45% of the frame, 0.88 ms at 80%, 0.96 to 0.98 ms on a frame that is all sky. Use instead of env_sky_clouds.",
+   "select": {
+    "role": "SKYBOX_FOG",
+    "sub": "sky",
+    "stage": "ps"
+   },
+   "params": {
+    "lit_dir": "litDir",
+    "lit_col": "litCol",
+    "quad": 2
+   },
+   "defines": {
+    "NXR_SKY_STRENGTH": "1.0",
+    "NXR_SKY_COVER": "0.40",
+    "NXR_SKY_STEPS": "0",
+    "NXR_SKY_CIRRUS": "0.0",
+    "NXR_SKY_GOLD": "0.70",
+    "NXR_SKY_WARMTH": "0.25"
+   },
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview, where its lobes show 2x2 steps at 800 pixels wide (a quarter of that at 4K); not run in the game"
+  },
+  {
+   "id": "env_sky_clouds_march",
+   "patcher": "sky_clouds",
+   "what": "env_sky_clouds with a 4-step march towards the sun in place of the gradient estimate of the self-shadow (truer shadows across gaps between clouds). Offline: about 1.2 to 1.4 times the cost of env_sky_clouds. Use instead of env_sky_clouds.",
+   "select": {
+    "role": "SKYBOX_FOG",
+    "sub": "sky",
+    "stage": "ps"
+   },
+   "params": {
+    "lit_dir": "litDir",
+    "lit_col": "litCol"
+   },
+   "defines": {
+    "NXR_SKY_STRENGTH": "1.0",
+    "NXR_SKY_COVER": "0.40",
+    "NXR_SKY_STEPS": "4",
+    "NXR_SKY_CIRRUS": "0.22",
+    "NXR_SKY_GOLD": "0.70",
+    "NXR_SKY_WARMTH": "0.25"
+   },
+   "status": "compiles offline on all 4 SKYPLN pixel shaders; not run in the game"
+  },
+  {
+   "id": "char_npr_p6",
+   "patcher": "char_npr_p6",
+   "what": "char_npr_p5's warm ramp and ground bounce, with its two fixed-direction rims turned down, plus core/shaders/char_backlit_rim.metal: a crisp Fresnel band from the shader's own shading normal (the vector it dots with litDir[0]) and its camera vector (vEye minus the world position), kept where the normal leans towards the sun and strongest with the sun behind the character; in the deferred passes the scene depth marks real silhouettes (whole against sky) and holds the band down inside the figure. Scaled by the sun colour's level and the lit colour's own luminance. Use instead of char_npr_p5.",
+   "select": {
+    "role": "CHAR_CEL",
+    "sub": [
+     "deferred_light",
+     "forward"
+    ],
+    "stage": "ps",
+    "has_samplers": [
+     "sRamp"
+    ]
+   },
+   "members": {
+    "ramp": "sRamp",
+    "depth": "sDepth"
+   },
+   "params": {
+    "lit_dir": "litDir",
+    "lit_col": "litCol",
+    "eye": "vEye"
+   },
+   "defines": {
+    "NXR_NPR_SPEC_STRENGTH": "0.0",
+    "NXR_NPR_RIM_STRENGTH": "0.15",
+    "NXR_NPR_RIM_WIDTH": "3.0",
+    "NXR_NPR_KEY_STRENGTH": "0.0",
+    "NXR_NPR_BOUNCE_STRENGTH": "0.06",
+    "NXR_TAN_HALF_FOV_Y": "0.36397",
+    "NXR_BLR_STRENGTH": "0.9",
+    "NXR_BLR_BAND": "float2(0.58, 0.74)",
+    "NXR_BLR_SIDE": "0.22",
+    "NXR_BLR_SHADE": "0.35",
+    "NXR_BLR_INNER": "0.40",
+    "NXR_BLR_EDGE_ONLY": "0.35",
+    "NXR_BLR_WIDTH": "2.5"
+   },
+   "status": "compiles offline on all 127 selected shaders with no new warning; not run in the game. Strengths are first guesses: char_npr_p5's key rim speckled cloth at 0.35 from depth-rebuilt normals; this one uses the shader's own normal, which should not, but it has to be looked at."
+  },
+  {
+   "id": "backlit_wrap_p6",
+   "patcher": "backlit_wrap",
+   "what": "Optional light wrap in the pre-UI composite (core/shaders/char_backlit_post.metal): a near pixel whose neighbour towards the relayed sun (from above when none is relayed) is far behind it and much brighter takes a share of that brightness. Every near silhouette gets it, not only characters: the composite has no character mask. Load after sun_post_p5 in a set.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene",
+    "adapted": "smplAdaptedLumLast",
+    "shaft": "smplLightShaftLinWork2"
+   },
+   "params": {
+    "depth_slot": 1
+   },
+   "defines": {
+    "NXR_BLW_STRENGTH": "0.35",
+    "NXR_BLW_WIDTH": "2.0",
+    "NXR_BLW_THRESHOLD": "0.9"
+   },
+   "needs_host": "the scene depth in fragment texture slot 1 (DM_EXPOSE_SCENE_DEPTH=1), as gtao and sun_post; with the 1x1 stand-in the module returns its input.",
+   "status": "compiles offline on the 3 composite permutations, alone and after agx_hdr + gtao_p5 + sun_post_p5; not run in the game; not in any set"
+  },
+  {
+   "id": "env_pbr_hex",
+   "patcher": "env_pbr_hex",
+   "what": "env_pbr_p5 plus stochastic hex-tiling of tagged ground textures (core/shaders/env_hextile.metal): past the parallax's fade (6 to 10 m) the albedo, normal and roughness of a draw whose replacement normal map carries the tag (blue of its 1x1 mip level under 128) are read through three randomly shifted hexagons, so the tile grid goes. An untagged draw computes what env_pbr_p5 does. Use instead of env_pbr_p5, never with it.",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "gbuffer",
+    "stage": "ps",
+    "has_samplers_any": [
+     "sNMap",
+     "sSpMap"
+    ]
+   },
+   "members": {
+    "normal": "sNMap",
+    "spec": "sSpMap",
+    "albedo": "sStage0"
+   },
+   "params": {
+    "gloss_channel": "x",
+    "normal_slot": 2,
+    "rough_slot": 3,
+    "pom_scale": 0.015,
+    "pom_steps": 14,
+    "viewport": [
+     3840,
+     2160
+    ],
+    "view_matrix": "mWV",
+    "light_world": [
+     0.433,
+     0.5,
+     0.75
+    ],
+    "pom_lod": [
+     2.5,
+     6.0,
+     10.0
+    ]
+   },
+   "defines": {
+    "NXR_ENV_NORMAL_STRENGTH": "0.7",
+    "NXR_POM_TAN_HALF_FOV_Y": "0.36397",
+    "NXR_POM_FADE_COS": "float2(0.2, 0.45)"
+   },
+   "needs_host": "nxnative hooks host started with DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2 / {hash}_rough.ktx2). On a host started with none of the hook switches slots 2 and 3 do not exist: do not load this patch there.",
+   "status": "compiles offline on all 119 selected shaders (96 with the hexagons); not run in the game. No cache texture carries the tag yet, so it draws as env_pbr_p5 until the asset builder writes one (docs/hextile_handoff.md)",
+   "camera": "Parallax view ray: rebuilt per pixel from gl_FragCoord, gl_FragCoord.w (1 / view depth) and the camera. tan(fov_y / 2) = 0.36397 (40.0 degrees): the exploration camera's projection, P = mW2P * inverse(mWV) from the G-buffer draw's vertex and pixel uniform blocks in three DM_NVN_CBDUMP captures (P00 1.5455, P11 2.7475, clip w = view depth), and the same from the deferred lighting pass's mP2W. viewport is the G-buffer's size: tools/nxremix.py sets it to the binary's render size when it builds a set. Self-shadow light: litDir[0] of the deferred lighting pass in the same captures, negated (world direction towards the sun, 30 degrees up), carried to view space through each shader's own mWV (world to view, c3 rows 0 to 2 in most world G-buffer shaders; its inverse is the lighting pass's mV2W). The captures are one daylight Monastery camera; another time of day or a cutscene camera with another field of view makes these approximate, not wrong-way-round."
+  },
+  {
+   "id": "env_pbr_foliage",
+   "patcher": "env_pbr_foliage",
+   "what": "env_pbr plus Foliage V2 (core/shaders/foliage_v2.metal) on the fragment side of DM_SHELL_GRASS. Use instead of env_pbr / env_pbr_grass, never with them.",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "gbuffer",
+    "stage": "ps",
+    "has_samplers_any": [
+     "sNMap",
+     "sSpMap"
+    ]
+   },
+   "members": {
+    "normal": "sNMap",
+    "spec": "sSpMap",
+    "albedo": "sStage0"
+   },
+   "params": {
+    "gloss_channel": "x",
+    "normal_slot": 2,
+    "rough_slot": 3,
+    "pom_scale": 0.015,
+    "pom_steps": 16,
+    "viewport": [
+     3840,
+     2160
+    ],
+    "view_matrix": "mWV",
+    "light_world": [
+     0.433,
+     0.5,
+     0.75
+    ],
+    "grass": true,
+    "grass_light": [
+     2,
+     "y"
+    ],
+    "grass_dark": 0.06,
+    "pom_lod": [
+     6.0,
+     12.0,
+     18.0
+    ],
+    "foliage": {}
+   },
+   "defines": {
+    "NXR_ENV_NORMAL_STRENGTH": "0.7",
+    "NXR_POM_TAN_HALF_FOV_Y": "0.36397"
+   },
+   "needs_host": "As env_pbr_grass: nxnative nxremix-grass2 (or nxremix-gbuf) with a hook switch.",
+   "status": "compiles offline on all 119 selected shaders (76 with Foliage V2); not run in the game (docs/foliage_v2_handoff.md)"
+  },
+  {
+   "id": "env_pbr_foliage_p6",
+   "patcher": "env_pbr_foliage",
+   "what": "Phase 6's ground with grass: env_pbr_hex (env_pbr_p5's parallax taper plus hex-tiling of tagged textures) and Foliage V2 (core/shaders/foliage_v2.metal) on the fragment side of DM_SHELL_GRASS, in one shader. Use instead of env_pbr_hex / env_pbr_p5 / env_pbr_grass, never with them.",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "gbuffer",
+    "stage": "ps",
+    "has_samplers_any": [
+     "sNMap",
+     "sSpMap"
+    ]
+   },
+   "members": {
+    "normal": "sNMap",
+    "spec": "sSpMap",
+    "albedo": "sStage0"
+   },
+   "params": {
+    "gloss_channel": "x",
+    "normal_slot": 2,
+    "rough_slot": 3,
+    "pom_scale": 0.015,
+    "pom_steps": 14,
+    "viewport": [
+     3840,
+     2160
+    ],
+    "view_matrix": "mWV",
+    "light_world": [
+     0.433,
+     0.5,
+     0.75
+    ],
+    "pom_lod": [
+     2.5,
+     6.0,
+     10.0
+    ],
+    "grass": true,
+    "grass_light": [
+     2,
+     "y"
+    ],
+    "grass_dark": 0.06,
+    "foliage": {},
+    "hex": true
+   },
+   "defines": {
+    "NXR_ENV_NORMAL_STRENGTH": "0.7",
+    "NXR_POM_TAN_HALF_FOV_Y": "0.36397",
+    "NXR_POM_FADE_COS": "float2(0.2, 0.45)"
+   },
+   "needs_host": "As env_pbr_grass: a host with the shell-grass hook (nxnative nxremix-grass2 or nxremix-gbuf) started with a hook switch; run --experimental-grass.",
+   "status": "compiles offline on all 119 selected shaders; hex-tiling and Foliage V2 have not been run together anywhere but the compiler; not run in the game",
+   "camera": "Parallax view ray: rebuilt per pixel from gl_FragCoord, gl_FragCoord.w (1 / view depth) and the camera. tan(fov_y / 2) = 0.36397 (40.0 degrees): the exploration camera's projection, P = mW2P * inverse(mWV) from the G-buffer draw's vertex and pixel uniform blocks in three DM_NVN_CBDUMP captures (P00 1.5455, P11 2.7475, clip w = view depth), and the same from the deferred lighting pass's mP2W. viewport is the G-buffer's size: tools/nxremix.py sets it to the binary's render size when it builds a set. Self-shadow light: litDir[0] of the deferred lighting pass in the same captures, negated (world direction towards the sun, 30 degrees up), carried to view space through each shader's own mWV (world to view, c3 rows 0 to 2 in most world G-buffer shaders; its inverse is the lighting pass's mV2W). The captures are one daylight Monastery camera; another time of day or a cutscene camera with another field of view makes these approximate, not wrong-way-round."
+  },
+  {
+   "id": "gtao_p6h",
+   "patcher": "scene_ao",
+   "what": "gtao_p5 with the visibility read from the host's half-size occlusion (nxnative DM_HALF_RES_AO, fragment texture slot 5, RG16Float: R blurred visibility, G depth key) through core/shaders/half_ao_read.metal: 9 fetches and no march. The shader's own quad GTAO runs only while slot 5 holds the 1x1 stand-in. Radius, power and steps are then the host's (DM_HALF_RES_AO_TUNE; game.json shaders.set_env carries the recipe's radius and power). Use instead of gtao_p5.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene"
+   },
+   "params": {
+    "depth_slot": 1,
+    "half_ao_slot": 5
+   },
+   "defines": {
+    "NXR_GTAO_RADIUS": "0.12",
+    "NXR_GTAO_STRENGTH": "1.0",
+    "NXR_GTAO_POWER": "1.6",
+    "NXR_GTAO_QUAD": "1",
+    "NXR_GTAO_STEPS": "3"
+   },
+   "needs_host": "nxnative branch worktree-nxremix-p6-host (dmhost-ac039319bdb1) started with DM_EXPOSE_SCENE_DEPTH=1 and DM_HALF_RES_AO=1: the fragment texture table has slot 5 only then. Do not load this patch on any other host (nxremix-gbuf's DM_NXR_HALF_KERNEL is another texture: gtao_half).",
+   "status": "compiles offline on the three composites; the host side has never drawn a game pass (nxnative docs/phase6_host_handoff.md); not run in the game"
   }
  ]
 }

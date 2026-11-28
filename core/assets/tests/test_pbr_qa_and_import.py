@@ -562,3 +562,45 @@ def test_find_inputs_picks_hash_named_images(scene):
     assert [h for h, _ in got] == [scene['hash']] and got[0][1].name.endswith('_cobbles.png')
     with pytest.raises(SystemExit):
         ih.find_inputs(scene['inbox'], '0' * 16)
+
+
+# ---- the guard inside build_pbr_cache.build ------------------------------------------------------
+def _guard_build(tmp_path, img, data_guard=True, **rule):
+    import build_pbr_cache
+    import classify_mlx
+    d = tmp_path / 'dump'
+    d.mkdir(parents=True, exist_ok=True)
+    h = pixel_hash(img)
+    Image.fromarray(img, 'RGBA').save(d / f'{h}.png')
+    rules = tmp_path / 'r.yaml'
+    rules.write_text(classify_mlx.dump_rules({h: {'class': 'ENV_PBR', 'source': 'manual', **rule}}, {}))
+    out = tmp_path / 'c'
+    res = build_pbr_cache.build(d, rules, out, profile='rgba8', scale=2, upscaler='lanczos', allow_repo=True,
+                                data_guard=data_guard)
+    return h, out, res
+
+
+def test_build_leaves_a_data_map_ruled_env_pbr_alone(tmp_path):
+    h, out, res = _guard_build(tmp_path, grey_mask())
+    assert res['counts']['data_map'] == 1 and res['counts']['built'] == 0
+    assert h not in res['textures'] and not list(out.glob(f'{h}_*.ktx2'))
+
+
+def test_build_force_and_no_data_guard_build_it_anyway(tmp_path):
+    h, out, res = _guard_build(tmp_path / 'a', grey_mask(), force=True)
+    assert res['counts']['data_map'] == 0 and res['counts']['built'] == 1 and (out / f'{h}_normal.ktx2').is_file()
+    h, out, res = _guard_build(tmp_path / 'b', grey_mask(), data_guard=False)
+    assert res['counts']['data_map'] == 0 and res['counts']['built'] == 1 and (out / f'{h}_albedo.ktx2').is_file()
+
+
+def test_build_guard_passes_a_colour_texture(tmp_path):
+    h, out, res = _guard_build(tmp_path, cobble(64, 3))
+    assert res['counts'] == {**res['counts'], 'data_map': 0, 'built': 1} and (out / f'{h}_rough.ktx2').is_file()
+
+
+def test_the_three_fe3h_data_maps_are_skipped_in_the_recipe():
+    """docs/assets_v2_handoff.md, section 1: ENV_PBR by rule, data by their pixels, built into pbr-cache-p5."""
+    import classify_mlx
+    rules = classify_mlx.load_rules(Path(__file__).resolve().parents[3] / 'recipes/fire-emblem-three-houses/texture_rules.yaml')
+    for h in ('2809214b87e1a2b4', '89f89d1a0ec8334f', 'd19aacc8911c12b8'):
+        assert rules[h]['class'] == 'ENV_PBR' and rules[h]['skip'] is True and rules[h]['source'] == 'manual', h

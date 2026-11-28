@@ -163,7 +163,105 @@
     "sun_post_p5",
     "sun_relay",
     "bloom_bright"
+   ],
+   "phase6": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p6",
+    "env_pbr_hex",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade",
+    "grade_key",
+    "env_sky_clouds_quad"
+   ],
+   "phase6_1800p": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p6",
+    "env_pbr_hex",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade",
+    "grade_key",
+    "env_sky_clouds_quad"
+   ],
+   "phase6_1440p": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p6",
+    "env_pbr_hex",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade",
+    "grade_key",
+    "env_sky_clouds"
+   ],
+   "phase6g": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p6",
+    "env_pbr_foliage_p6",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade",
+    "grade_key",
+    "env_sky_clouds_quad"
+   ],
+   "phase6h": [
+    "agx_hdr",
+    "gtao_p6h",
+    "char_npr_p6",
+    "env_pbr_hex",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade",
+    "grade_key",
+    "env_sky_clouds_quad"
+   ],
+   "phase6_gi": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p6",
+    "env_pbr_hex",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade",
+    "grade_key",
+    "env_sky_clouds_quad",
+    "ssgi_bounce"
    ]
+  },
+  "set_host": {
+   "phase6h": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1"
+  },
+  "set_env": {
+   "phase6h": {
+    "DM_HALF_RES_AO": "1",
+    "DM_HALF_RES_AO_FS": "1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599",
+    "DM_HALF_RES_AO_TUNE": "radius=0.12,power=1.6"
+   },
+   "phase6g": {
+    "DM_SHELL_GRASS_LAYERS": "10"
+   }
   }
  },
  "env": {
@@ -182,6 +280,12 @@
    "wind": 0.12,
    "ao": 0.45,
    "stand": 0.0
+  },
+  "set_params": {
+   "phase6g": {
+    "reach": 0.03,
+    "stand": 0.08
+   }
   }
  }
 }

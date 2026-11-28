@@ -80,7 +80,7 @@ textures:
   "2774c17f12810cb2": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "27cc797b9f4331d5": {class: ENV_PBR, source: manual, chroma_src: true, hero: crafted}
   "27f5f5074b5aea63": {class: ANIME_CHAR, source: vlm}
-  "2809214b87e1a2b4": {class: ENV_PBR, source: vlm}
+  "2809214b87e1a2b4": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "29e236d0782216ff": {class: ENV_PBR, source: manual, height: false, normal_strength: 0.3, rough_base: 0.4, note: polished marble}
   "2a234c08bcb5cfdb": {class: ANIME_CHAR, source: manual}
   "2a2e34f7f289790c": {class: ANIME_CHAR, source: manual}
@@ -259,7 +259,7 @@ textures:
   "88ea41c19a928d0e": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "891110138f85995c": {class: ENV_PBR, source: vlm}
   "89790fdf0ee039bb": {class: ENV_PBR, source: manual, skip: true, note: data map}
-  "89f89d1a0ec8334f": {class: ENV_PBR, source: vlm}
+  "89f89d1a0ec8334f": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "8b9567a5108e0863": {class: ENV_PBR, source: manual, relief: 0.25}
   "8c0fef4103ffaf58": {class: ANIME_CHAR, source: vlm}
   "8e5f4b10509a4bff": {class: ENV_PBR, source: manual, skip: true, note: data map}
@@ -375,7 +375,7 @@ textures:
   "cde81e0d98130d16": {class: ANIME_CHAR, source: manual}
   "cef0b88bc22fa152": {class: ENV_PBR, source: vlm}
   "d01d17d573f6a7f3": {class: ANIME_CHAR, source: manual}
-  "d19aacc8911c12b8": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
+  "d19aacc8911c12b8": {class: ENV_PBR, source: manual, skip: true, normal_strength: 0.6, relief: 0.3, note: data map}
   "d1c3685372b0f7c5": {class: ENV_PBR, source: manual, relief: 0.25}
   "d1fd3e1d4a339168": {class: ENV_PBR, source: vlm}
   "d23b0e65de97e13b": {class: ENV_PBR, source: manual, skip: true}
