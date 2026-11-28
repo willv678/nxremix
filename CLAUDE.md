@@ -22,6 +22,11 @@ field of view.
 Phase 4 done (`docs/phase4.md`): `env_light` (world deferred light: warm sun, cooler deeper shade, GGX sun
 specular), `sun_post` + `sun_relay` (pre-UI sun bloom, depth haze, shafts from the game's sun), parallax distance
 LOD, 2K `hybrid2k` hero sets in `<work>/pbr-cache-p4`; sets `phase4` (4K, 23-30 fps) and `phase4_1440p` (54-60 fps).
+Phase 5 done (`docs/phase5.md`): bloom through the game's own quarter-size chain (`bloom_bright`), `post_light` (haze gated
+by a sky fraction, window shafts, SSR on glossy floors from the G-buffer, contact shadows), quad-shared GTAO, character
+key rim; recipe host is nxnative `nxremix-gbuf` (`DM_EXPOSE_SCENE_GBUF`, proposed PR); cache `<work>/pbr-cache-p5`
+(v5 Nano sets, two Marketplace sets from p4); sets `phase5` (4K, 28-38 fps) and `phase5_1440p` (60 fps). Battlefield
+route (`scenes/battlefield.py`) stops at the save list. Per-pass GPU time: `DM_NVN_GPUPROF=every:300`.
 
 ## Tools
 - `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:

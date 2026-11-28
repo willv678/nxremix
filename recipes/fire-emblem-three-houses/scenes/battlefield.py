@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Drive a started FE3H run from boot to the Remire Village battle-prep map view (a sunlit battlefield) and capture it.
 
-  battlefield.py <run> [--refs <dir>] [--select Up] [--settle 240] [--burst N,STEP] [--thresh 12]
+STATUS (2026-11-27): does not reach the map yet. Boot to the save list is reliable; picking File 2 there is not: the list
+opens on a varying row, scrolls and wraps, 0.2 s holds moved the cursor erratically (two rows, or the wrong way, as far
+as screenshots show) and frame-counted `~f4` presses did not move it at all. docs/phase5.md, Battlefield.
+
+  battlefield.py <run> [--refs <dir>] [--row-ref save_row_file2.png] [--settle 240] [--burst N,STEP] [--thresh 12]
 
 Scene (scenes/remire_prep_map.md): Will's File 2 (Part I, White Clouds 11/25, Ch. 8, Preparations), loaded from the
 sandbox copy of the save (`nxr.py seed`). Never saved. Boot as stable.py (A held on the title until the save list shows),
-then --select (comma-separated D-pad presses, default `Up`: the list opens on File 3, File 2 is above it), A, wait
+then steps Up until the highlighted save row matches --row-ref (a crop of File 2's text panel; the list opens on a
+varying row, scrolls and wraps), A, wait
 for the battle-prep wheel (`battle_prep.png`, cursor on Units), Left, A: the map view (`prep_map.png`). Nothing is pressed
 after that, so the camera is the one the game gives.
 
 Shots in <run>/shots/: `title.png`, `savelist.png`, `prep.png`, `battlefield.png` (--settle frames after the map view
 shows) and, with --burst, `battlefield_bNN.png` (frame-counted, needs a host with shotf).
 References (game screenshots, work folder only, never committed): press_any.png, save_list_file3.png, battle_prep.png,
-prep_map.png.
+prep_map.png, save_row_file2.png.
 """
 import argparse, shutil, sys, time
 from pathlib import Path
@@ -23,7 +28,7 @@ import nxr
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('run'); ap.add_argument('--refs', default=str(nxr.WORK / 'refs')); ap.add_argument('--thresh', type=float, default=12)
-    ap.add_argument('--select', default='Up'); ap.add_argument('--settle', type=int, default=240); ap.add_argument('--burst', default='')
+    ap.add_argument('--row-ref', default='save_row_file2.png', help='crop of the save-list row to load (its text panel)'); ap.add_argument('--settle', type=int, default=240); ap.add_argument('--burst', default='')
     ap.add_argument('--arrive-thresh', type=float, default=25)
     a = ap.parse_args()
     d = nxr.run_dir(a.run); refs = Path(a.refs)
@@ -68,8 +73,34 @@ def main():
             if x > 60 and dist('press_any.png') > 40: break
     if not at_list: sys.exit('never reached the save list')
     print(f'save list after {time.time() - t0:.0f}s', flush=True)
-    for k in [k for k in a.select.split(',') if k]: press(f'{k}~0.2', wait=1.0)
-    look('savelist_sel')
+    # The list opens on a row that varies, scrolls and wraps (AUTOSAVE <-> File 25), and screenshots can trail the last
+    # press, so moves are not planned from one frame: press one key, wait, and check whether the row in the purple frame
+    # is --row-ref (`Part I White Clouds 11/25 ... Preparations`), by the edges of its first text line (a selected panel
+    # turns gold; the text edges stay). Up for a full lap, then Down.
+    from PIL import Image
+    import numpy as np
+    TOPS = (68, 172, 276, 380)                                                   # slot tops at 960x540
+    def edges(x):
+        g = np.asarray(Image.fromarray(x.astype('uint8')).convert('L')).astype(float)
+        return ((np.abs(np.diff(g, axis=1))[:-1, :] + np.abs(np.diff(g, axis=0))[:, :-1]) > 40).astype(float)
+    ref = edges(np.asarray(Image.open(refs / a.row_ref).convert('RGB')).astype(int)[0:24, 40:400])
+    def on_row(step):
+        look('savelist_sel'); time.sleep(0.8)
+        im = np.asarray(Image.open(look('savelist_sel')).convert('RGB').resize((960, 540))).astype(int)
+        shutil.copy(d / 'shots/savelist_sel.png', d / f'shots/savelist_{step:02d}.png')
+        pur = (im[..., 2] > 200) & (im[..., 0] > 90) & (im[..., 0] < 200) & (im[..., 1] < 120)
+        ys = np.where(pur[:, 100:880].sum(1) > 50)[0]
+        if len(ys) < 4: return False
+        t = min(TOPS, key=lambda v: abs(v - int(ys.min()) - 3))
+        score = min(float(np.abs(edges(im[t + dy:t + dy + 24, 200:560]) - ref).mean()) for dy in range(4, 14))
+        print(f'save list step {step}: cursor slot {TOPS.index(t)}, row score {score:.3f}', flush=True)
+        return score < 0.03
+    done = False
+    for step in range(60):
+        if on_row(step): done = True; break
+        press('Up~f4' if step < 30 else 'Down~f4', wait=2.2)
+    if not done: sys.exit('could not select the save row')
+    print(f'save row {a.row_ref} selected', flush=True)
     press('A~0.3', wait=3)
     wait_ref('battle_prep.png', 90, a.arrive_thresh); look('prep')
     print('battle prep', flush=True)

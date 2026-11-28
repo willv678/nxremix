@@ -1,4 +1,4 @@
-# Morning brief: Phase 4, lighting overhaul (2026-11-27)
+# Morning brief: Phase 5, light in the air and on the floor (2026-11-27)
 
 ## Play it now
 
@@ -7,19 +7,19 @@ cd ~/dev/nx-remix
 python3 tools/nxremix.py run --game fire-emblem-three-houses
 ```
 
-That starts FE3H on the **4K Phase 4 preset** (applied now: `--res 4k --shaders phase4`, cache `pbr-cache-p4`),
-23 to 30 fps. Sandbox copy of the seed save (File 3); nothing is kept. Stop with
-`python3 tools/nxremix.py stop --game fire-emblem-three-houses`.
+That starts FE3H on the **4K Phase 5 preset** (applied now: `--res 4k --shaders phase5`, cache `pbr-cache-p5`, host
+nxnative `nxremix-gbuf`), windowed, with sound, 28 to 38 fps. Sandbox copy of the seed save; nothing is kept. Stop with
+`python3 tools/nxremix.py stop --game fire-emblem-three-houses`. (Launched and stopped once through this exact command
+to check it.)
 
-For **smooth play** (the same Phase 4 look at 1440p, 54 to 60 fps, MetalFX-scaled on a 4K screen):
+For **60 fps** (the same look at 1440p, MetalFX-scaled on a 4K screen):
 
 ```
-python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1440p --shaders phase4_1440p
+python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1440p --shaders phase5_1440p
 python3 tools/nxremix.py run --game fire-emblem-three-houses --env DM_PRESENT_UPSCALE=metalfx
 ```
 
-(MetalFX only acts when the window is larger than the picture: fullscreen on a 4K display.)
-Back to 4K: `apply --res 4k --shaders phase4`. Phase 3 is still there: `--shaders phase3`.
+Back to 4K: `apply --res 4k --shaders phase5`. Phase 4 is still there: `--shaders phase4`.
 
 ## The showcase
 
@@ -27,67 +27,65 @@ Back to 4K: `apply --res 4k --shaders phase4`. Phase 3 is still there: `--shader
 open ~/games/FE3H-nxnative/010055D009F78000-work/nxremix/report/morning_showcase/index.html
 ```
 
-Fifteen sliders: stock 1080p vs Phase 4, Phase 3 vs Phase 4, and Phase 4 vs Phase 4 + Nano, for the Stable,
-Greenhouse, Marketplace, Officers Academy and Cathedral. Local only (game frames). The Phase 3 showcase is kept
-at `report/morning_showcase_phase3/`.
+Ten sliders: stock 1080p vs Phase 5 and Phase 4 vs Phase 5, for the Stable, Greenhouse, Marketplace, Officers Academy
+and Cathedral, with full-size crops (Cathedral reflections and shaft, Greenhouse shafts, Stable contact shadows).
+Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase_phase4/`.
 
-## What landed (details in `docs/phase4.md`)
+## What landed (details in `docs/phase5.md`)
 
 | what | where |
 |---|---|
-| **Deferred lighting patch** (`env_light`): FE3H's world light pass (8 permutations) found by structure; sun x1.7 with a golden tint, fills x0.65, ambient x0.62 and cooler, LPV and reflection probe lowered, a GGX sun specular on stone and wood (3 daylight permutations). Characters have their own pass and are untouched. | `core/shader_patcher/env_light.py`, `core/shaders/env_light.metal` |
-| **Pre-UI sun bloom, haze, shafts** (`sun_post` + `sun_relay`): bloom from the thresholded HDR scene, warm aerial haze from scene depth (12 to 60 m), sun shafts towards the game's own sun position, relayed from its light-shaft pass through four alpha texels nobody reads. All inside the composite, before any UI. | `core/shader_patcher/sun_post.py`, `core/shaders/sun_post.metal` |
-| **Parallax distance LOD**: full layers to 3 m, 4 layers by 7 m, off past 12 m (returns before the first texture sample). | `core/shaders/env_pbr_sample.metal`, `pom_lod` |
-| **2K hybrid hero sets**: crafted layout and colour plus CC0 fine detail; 3 of 8 accepted (cobbles, paving, planks). | `core/assets/hero.py` (`hybrid2k`), `<work>/pbr-cache-p4` |
-| Sets `phase4`, `phase4_1440p`; recipe cache `pbr-cache-p4`; tour waits out slow loads. | `game.json`, `scenes/tour.py` |
+| **Where the 4K frame went**: per-pass GPU timing showed the composite at 17.6 ms of 33 (bloom 8.2, GTAO 7.0); parallax's whole pass is 4.6 ms. | `DM_NVN_GPUPROF`, `docs/phase5.md` 1 |
+| **Bloom through the game's own quarter-size chain**: its bright pass rethresholded (1.3, soft knee); walls and floors stop glowing, windows and sky still do. Replaces 8 ms of full-size taps. | `bloom_bright`, `core/shaders/bloom_bright.metal` |
+| **Haze that knows it is indoors**: from 45 m, scaled by a sky fraction (quad-shared depth grid); interiors keep 10%. The Cathedral nave and the Marketplace gate are crisp again. | `sun_post_p5`, `post_light.metal` |
+| **Window god rays**: shafts marched over the bloom texture towards the sun's screen direction (from above when none is relayed). Greenhouse lattice and the Cathedral's altar window. | `post_light.metal` |
+| **SSR on polished floors**: new host hook exposes the G-buffer (normal + gloss) to the composite; reflections gated on gloss and a world-up normal; quad-shared 16-step march with refinement. The Cathedral aisle mirrors the characters and pews. | `DM_EXPOSE_SCENE_GBUF` (nxnative `nxremix-gbuf`, `5ec33c0e`, proposed PR, not pushed), `post_light.metal` |
+| **Contact shadows**: short depth march towards the relayed sun, within 30 m; no halo or acne seen. | `post_light.metal` |
+| **Quad-shared GTAO**: four directions per 2x2 quad for the taps of one. | `gtao_p5` |
+| **Deeper sun shadows**: shadow power now reaches the game's own sun term (1.35). | `env_light_p5` |
+| **Character grounding**: Fresnel key rim towards a warm back light, warm ground bounce; tuned down once when it speckled cloth. | `char_npr_p5` |
+| **Steeper parallax LOD**: off past 10 m, 14 layers at most (0.5 ms). | `env_pbr_p5` |
+| **Textures**: `pbr-cache-v5` checked live on five scenes; `pbr-cache-p5` = v5 with the Marketplace cobbles and paving from p4 (measurably sharper live). | `<work>/pbr-cache-p5` |
 
 ## Checks
 
-- **Strict UI gate at zero tolerance: 0 of 368,401 HUD pixels changed, max difference 0** on the Stable,
-  Marketplace and Greenhouse (4K stock shaders vs `phase4`), and again with the Nano cache.
-- Tone, Phase 3 to Phase 4 (p50): Stable 103 to 124, Marketplace 114 to 127, Greenhouse 79 to 88, Cathedral 36 to 47,
-  Academy 92 to 87 (its arrival is mostly shade, which went deeper). Clipping unchanged; black crush down everywhere.
-- About 25 live runs, no crash, only the stock red lines. Suites green: core + CLI + new patch tests, res_scaler 31,
-  critic 42, assets 143.
+- **Strict UI gate, zero tolerance: 0 of 368,401 HUD pixels changed, max difference 0** on the Stable, Marketplace
+  and Greenhouse (final set and cache against 4K stock shaders, best pair over frame-counted bursts).
+- Offline suites green: core 99 (new `test_post_light.py`), res_scaler 32, critic 42, CLI 30, assets 143.
+- About 45 live runs today; only the four stock `[RED]` shader-reflection lines, no crash.
 
-## Performance (GPU ms, median after arrival)
+## Performance (GPU ms, median over 240 frames after arrival)
 
-| scene | Phase 3 4K | Phase 4 4K | Phase 4 1440p |
+| scene | Phase 4 4K | Phase 5 4K | Phase 5 1440p |
 |---|---|---|---|
-| Stable | 33.3 (30 fps) | 36.8 (27) | |
-| Marketplace | 37.3 (27) | 39.0 (26) | 16.5 (60) |
-| Greenhouse | 39.7 (25) | 41.1 (24) | |
-| Officers Academy | 44.1 (23) | 44.4 (23) | 18.5 (54) |
-| Cathedral | 33.0 (30) | 35.4 (28) | |
+| Stable | 36.8 (27 fps) | 26.1 (38) | |
+| Marketplace | 39.0 (26) | 30.7 (33) | 14.5 (60) |
+| Greenhouse | 41.1 (24) | 32.7 (31) | |
+| Officers Academy | 44.4 (23) | 35.1 (28) | 15.9 (60) |
+| Cathedral | 35.4 (28) | 28.8 (35) | 13.2 (60) |
 
 ## Honest notes
 
-- **4K at 45-60 fps was not reached.** The parallax LOD saved about 2 ms, which the new lighting and post spent.
-  Native 4K needs about 15 ms more cut (GTAO or parallax would have to go). The 45-60 fps tier is 1440p with
-  the full Phase 4 look.
-- **The jump over Phase 3 is real but not everywhere.** It is obvious in the Greenhouse (lattice sun bloom),
-  Cathedral (window bloom, warm nave air) and Stable (golden afternoon). It is modest on the Marketplace, whose
-  far wall turns a little milky in the haze, and small on the Officers Academy arrival, which is mostly shade.
-- **Sun shafts are wired but not seen**: in all eight arrival cameras the sun is off screen (the relay reports
-  it far outside the frame), so the shafts gate themselves off. They need a camera facing the sun to judge.
-- First lighting pass (sun 1.45, ambient 0.8) was too polite; the shipped values are round 2.
-
-## Phase 4 + Nano (your 25 custom 2K sets)
-
-Run on all five scenes with `pbr-cache-nano` (`runs/p4_N_*`): no tile seams, same frame time, UI gate 0.
-- Better: Stable rubble wall (crisper stones), Greenhouse flagstones (cleaner, sharper cracks).
-- Worse: Marketplace cobble field (paler, flatter, more photographic, a visible repeat at mid distance) and
-  paving (pale tops); Stable dirt loses its fine grain.
-- Same: Academy, Cathedral.
-
-The recipe stays on `pbr-cache-p4`. Suggested: a merged cache taking only the Nano wall and flagstone sets.
+- **4K at 40-60 fps was not reached.** Phase 5 is about 9 ms faster than Phase 4 with more on screen, but 4K sits at
+  28-38 fps. What is left: G-buffer 5-12 ms by scene, world lighting 4-7 ms, composite about 10 ms (GTAO about 5).
+  A true lower-resolution GTAO pass (host side) and the lighting pass are the next cuts. 1440p is a locked 60.
+- **"Half-res post" was done without a new host pass**: the bloom and the shafts use the game's own quarter-size chain;
+  GTAO, SSR, contact shadows and the sky test share work across each 2x2 quad. A real half-size render target would
+  need a host change; it was not needed for these.
+- **Battlefield not reached.** The new route boots to the save list every time, but picking File 2 there failed in six
+  runs (the list opens on a varying row and wraps; held presses moved the cursor unpredictably, frame-counted presses
+  not at all). A shell-grass set for it is ready (`phase5g`) but was not judged live.
+- **v5 textures**: good on walls, flagstones, the Cathedral marble and planks; the Marketplace cobbles and paving read
+  softer than the Phase 4 sets, so those two stay on p4.
+- Nits: faint dotted grain in the SSR on the Cathedral's side marble; Greenhouse shafts read slightly green.
+- Run limit: boot to the save list takes about 150 s, so each run had a 360-600 s hard limit instead of 120-180 s. The
+  run wrapper never kills another session's game: it refuses to start while any `dmhost` runs and kills only its own.
 
 ## Next
 
-1. Merge the good Nano sets into `pbr-cache-p4`.
-2. Judge the sun shafts with a camera facing the sun (`tour.py --walk` with a camera turn).
-3. Native 4K speed: half-resolution GTAO (host side) is the next big win.
-4. Pull the haze back on the Marketplace-type far walls (end distance or sky-only share).
+1. A host-side half-resolution GTAO pass (the largest remaining composite cost).
+2. Battlefield: save-list selection with presses of a known length, or a seed whose last file is File 2.
+3. Tame the SSR grain on the side marble (a thicker hit window or a 2x2 blur of the hit mask).
 
-Game-derived outputs: `~/games/FE3H-nxnative/010055D009F78000-work/nxremix/` (`runs/p4_*`, `report/p4/`,
-`report/morning_showcase/`, `pbr-cache-p4/`). None are in git. Nothing pushed.
+Game-derived outputs: `~/games/FE3H-nxnative/010055D009F78000-work/nxremix/` (`runs/p5*`, `p5/`, `report/p5/`,
+`report/morning_showcase/`, `pbr-cache-p5/`). None are in git. Nothing pushed.

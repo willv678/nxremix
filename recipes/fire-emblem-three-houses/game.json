@@ -113,7 +113,7 @@
     "agx_hdr",
     "gtao_p5",
     "char_npr_p5",
-    "env_pbr",
+    "env_pbr_p5",
     "bloom_warm",
     "env_light_p5",
     "sun_post_p5",
@@ -124,7 +124,18 @@
     "agx_hdr",
     "gtao_p5",
     "char_npr_p5",
-    "env_pbr",
+    "env_pbr_p5",
+    "bloom_warm",
+    "env_light_p5",
+    "sun_post_p5",
+    "sun_relay",
+    "bloom_bright"
+   ],
+   "phase5g": [
+    "agx_hdr",
+    "gtao_p5",
+    "char_npr_p5",
+    "env_pbr_grass",
     "bloom_warm",
     "env_light_p5",
     "sun_post_p5",
@@ -138,7 +149,7 @@
   "DM_EXPOSE_SCENE_DEPTH": "1",
   "DM_EXPOSE_SCENE_GBUF": "1"
  },
- "pbr_cache": "pbr-cache-p4",
+ "pbr_cache": "pbr-cache-p5",
  "grass": {
   "rules": "texture_rules.yaml",
   "tag": "ENV_GRASS",

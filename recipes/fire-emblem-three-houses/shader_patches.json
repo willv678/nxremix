@@ -591,6 +591,55 @@
    },
    "needs_host": "nxnative hooks host (worktree nxremix-hooks) started with DM_EXPOSE_SCENE_DEPTH=1. The composite pass keeps the scene depth attached, so the host gives it a copy. With only the 1x1 stand-in in the slot the module returns the frame unchanged. On a host started with none of the hook switches slot 1 does not exist: do not load this patch there.",
    "status": "Phase 5 (docs/phase5.md)"
+  },
+  {
+   "id": "env_pbr_p5",
+   "patcher": "env_pbr",
+   "what": "env_pbr with a steeper parallax taper for 4K: full layers to 2.5 m, 4 layers by 6 m, no parallax past 10 m (the module returns before its first sample), 14 layers at most, and the grazing fade from cos 0.2. Use instead of env_pbr.",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "gbuffer",
+    "stage": "ps",
+    "has_samplers_any": [
+     "sNMap",
+     "sSpMap"
+    ]
+   },
+   "members": {
+    "normal": "sNMap",
+    "spec": "sSpMap",
+    "albedo": "sStage0"
+   },
+   "params": {
+    "gloss_channel": "x",
+    "normal_slot": 2,
+    "rough_slot": 3,
+    "pom_scale": 0.015,
+    "pom_steps": 14,
+    "viewport": [
+     3840,
+     2160
+    ],
+    "view_matrix": "mWV",
+    "light_world": [
+     0.433,
+     0.5,
+     0.75
+    ],
+    "pom_lod": [
+     2.5,
+     6.0,
+     10.0
+    ]
+   },
+   "defines": {
+    "NXR_ENV_NORMAL_STRENGTH": "0.7",
+    "NXR_POM_TAN_HALF_FOV_Y": "0.36397",
+    "NXR_POM_FADE_COS": "float2(0.2, 0.45)"
+   },
+   "needs_host": "nxnative hooks host started with DM_TEX_OVERRIDE_DIR ({hash}_normal.ktx2 / {hash}_rough.ktx2). On a host started with none of the hook switches slots 2 and 3 do not exist: do not load this patch there.",
+   "status": "Phase 5 (docs/phase5.md)",
+   "camera": "Parallax view ray: rebuilt per pixel from gl_FragCoord, gl_FragCoord.w (1 / view depth) and the camera. tan(fov_y / 2) = 0.36397 (40.0 degrees): the exploration camera's projection, P = mW2P * inverse(mWV) from the G-buffer draw's vertex and pixel uniform blocks in three DM_NVN_CBDUMP captures (P00 1.5455, P11 2.7475, clip w = view depth), and the same from the deferred lighting pass's mP2W. viewport is the G-buffer's size: tools/nxremix.py sets it to the binary's render size when it builds a set. Self-shadow light: litDir[0] of the deferred lighting pass in the same captures, negated (world direction towards the sun, 30 degrees up), carried to view space through each shader's own mWV (world to view, c3 rows 0 to 2 in most world G-buffer shaders; its inverse is the lighting pass's mV2W). The captures are one daylight Monastery camera; another time of day or a cutscene camera with another field of view makes these approximate, not wrong-way-round."
   }
  ]
 }
