@@ -251,15 +251,12 @@ class Formulas(unittest.TestCase):
     def test_absorption_is_emerald_and_clear_when_shallow(self):
         a = default('NXR_WATER_ABSORB')
 
-        def t(od): return tuple(max(1 - od * 0.0866434 * k, 0.0) ** 8 for k in a)
-        self.assertAlmostEqual(0.0866434, math.log(2) / 8, places=7)
-        for od in (0.0, 0.1, 0.5, 1.0, 2.0, 4.0, 8.0):                                       # (1 - x / 8)^8 stands in for exp2 within 0.04
-            for got, k in zip(t(od), a): self.assertAlmostEqual(got, 2 ** (-od * k), delta=0.04)
-        self.assertIn('float3 t = max(1.0 - (od * 0.0866434) * NXR_WATER_ABSORB, 0.0);', MODULE); self.assertIn('t *= t; t *= t; t *= t;', MODULE)
+        t = lambda od: tuple(2 ** (-od * k) for k in a)                                      # noqa: E731  the game's exp2(-od), per channel
+        self.assertIn('float3 t = exp2(-od * NXR_WATER_ABSORB);', MODULE)
         self.assertEqual(t(0.0), (1.0, 1.0, 1.0))                                            # no water in the way: the refracted scene as it is
         r, g, b = t(1.0)
         self.assertTrue(g > b > r)                                                           # red goes first, green last
-        self.assertLess(max(t(8.0)), 0.01)                                                   # deep: the deep colour alone
+        self.assertLess(max(t(8.0)), 0.02)                                                   # deep: the deep colour alone
         deep = default('NXR_WATER_DEEP')
         self.assertAlmostEqual(0.2126 * deep[0] + 0.7152 * deep[1] + 0.0722 * deep[2], 1.0, delta=0.06)   # a tint, not a brightness change
         self.assertTrue(deep[1] > deep[2] > deep[0])

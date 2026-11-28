@@ -223,8 +223,7 @@ static inline __attribute__((unused)) float3 nxr_water_body(float3 body, float3 
     float edge = 1.0;
     if (od >= 0.0)
     {
-        float3 t = max(1.0 - (od * 0.0866434) * NXR_WATER_ABSORB, 0.0);          // exp2(-od absorb) as (1 - x / 8)^8, x = od absorb ln 2: within 0.04 of it,
-        t *= t; t *= t; t *= t;                                                 // no exponential and no division, and exactly 0 past x = 8
+        float3 t = exp2(-od * NXR_WATER_ABSORB);                                // the game's own extinction, exp2(-od), per channel
         b = mix(lit * NXR_WATER_DEEP, refr, t);
         edge = smoothstep(0.0, float(NXR_WATER_EDGE), od * transp);
     }

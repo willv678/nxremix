@@ -11,6 +11,7 @@
 //     the pictures' own frames are mostly ray march, and its length changes with the refracted direction.
 //     w, h (1920 x 1080)    t: seconds of scroll (3)    exposure (1)    split: where the line is (0.5)    gloss: the water's G-buffer gloss (0.85)
 //     cam=0 from the shore, eye height    1 from above    2 low over the water, towards the sun    3 water only, looking down (for the cost of a full screen)
+//     flat=1: the pictures too without the ray march (water to the horizon over a flat bed; what water_motion.py draws)
 //     bench=0: no timing    bw, bh (3840 x 2160)    frames (60): frames timed per side, GPU time of each command buffer, median and least
 //     NXR_...=value: a #define ahead of the module (NXR_WATER_SLOPE=0.12, NXR_WATER_SUN=0, ...)
 // Build and write outside the repository.
@@ -41,11 +42,11 @@ static const char *k_fs =
     "    float y = max(d.y, 0.0);\n"
     "    float3 c = mix(float3(0.62, 0.74, 0.90), float3(0.16, 0.36, 0.78), pow(y, 0.55)) * 1.25;\n"
     "    float2 cp = d.xz / (y + 0.12);\n"
-    "    c = mix(c, float3(1.25, 1.2, 1.15), smoothstep(0.52, 0.78, fbm(cp * 0.9 + 3.0)) * (1.0 - blur) * smoothstep(0.02, 0.2, y));\n"
+    "    c = mix(c, float3(1.25, 1.2, 1.15), smoothstep(0.52, 0.78, fbm(cp * 0.9 + 3.0)) * (1.0 - saturate(blur * 4.0)) * smoothstep(0.02, 0.2, y));\n"
     "    float sd = max(dot(d, sun), 0.0);\n"
     "    c += float3(1.0, 0.85, 0.6) * (0.35 * pow(sd, 24.0) + (disc ? 40.0 * smoothstep(0.9994, 0.9998, sd) : 0.0));\n"
     "    float tree = 0.055 + 0.035 * vnoise(float2(atan2(d.z, d.x) * 40.0, 1.0)) + 0.02 * vnoise(float2(atan2(d.z, d.x) * 170.0, 5.0));\n"
-    "    return mix(float3(0.035, 0.075, 0.03), c, smoothstep(tree - 0.004 - 0.05 * blur, tree + 0.004 + 0.05 * blur, d.y));\n"
+    "    return mix(float3(0.035, 0.075, 0.03), c, smoothstep(tree - 0.004 - blur, tree + 0.004 + blur, d.y));\n"
     "}\n"
     "static float march(float3 ro, float3 rd, float t, int steps) {\n"
     "    for (int i = 0; i < steps; i++) { float3 p = ro + rd * t; float h = p.y - ground(p.xz); if (h < 0.0015 * t || t > 150.0) break; t += max(h * 0.55, 0.004 * t); }\n"
@@ -97,9 +98,9 @@ static const char *k_fs =
     "        float f = m5 * gloss;                                                                 // stock weight: F0 0, times the gloss\n"
     "        float fnv = nxr_water_schlick(nv);\n"
     "        if (p6) f = nxr_water_fresnel(f, fnv);\n"
-    "        float3 probe = sky(reflect(rd, n), sun, 1.0 - gloss, false);\n"
-    "        float3 hv = normalize(v + sun);\n"
     "        float pw2 = exp2(fma(gloss, 10.0, 1.0));\n"
+    "        float3 probe = sky(reflect(rd, n), sun, sqrt(2.0 / pw2), false);                      // the probe blurred over the lobe the gloss gives (about sqrt(2 / power) radians), as its mips do in the game\n"
+    "        float3 hv = normalize(v + sun);\n"
     "        float3 spec = probe * f + suncol * (saturate(dot(n, sun)) * (pw2 * 0.125 + 0.25) * pow(1.0 - saturate(dot(v, hv)), 5.0) * pow(saturate(dot(n, hv)), pw2));\n"
     "        if (p6) body = nxr_water_body(body, lit, refr, od, transp, nv, fnv, dot(v, sun), saturate(dot(n, sun)), suncol, spec, pw2);\n"
     "        col = body + spec;\n"
@@ -164,7 +165,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     simd_float3 sun = simd_normalize((simd_float3){0.22f, 0.40f, 0.89f});
     u.eye = simd_make_float4(eye, 0); u.fwd = simd_make_float4(f, 0); u.right = simd_make_float4(r, 0); u.up = simd_make_float4(up, 0); u.sun = simd_make_float4(sun, 0);
     u.p = (simd_float4){(float)opt(argc, argv, "t", 3.0), 0, tanf(c[6] * 0.5f * (float)M_PI / 180.0f), (float)W / (float)H};
-    u.q = (simd_float4){(float)opt(argc, argv, "split", 0.5), (float)opt(argc, argv, "exposure", 1.0), 0, (float)opt(argc, argv, "gloss", 0.85)};
+    u.q = (simd_float4){(float)opt(argc, argv, "split", 0.5), (float)opt(argc, argv, "exposure", 1.0), (float)opt(argc, argv, "flat", 0), (float)opt(argc, argv, "gloss", 0.85)};
     if (pass == 0) { ub = u; ub.p.w = (float)BW / (float)BH; ub.q.z = 1; }
     }
     id<MTLRenderPipelineState> pso[2];

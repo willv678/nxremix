@@ -6,7 +6,8 @@ section 6 lists what wiring it in takes.
 
 State in one line: FE3H's water is two shaders; both are patched by structure, compile with no warning and build
 into Metal libraries through `psrebuild.py` (stock and on top of the Phase 5 set), and the module is drawn and timed
-in an offline preview at 0.54 ms for a full 4K screen of water. It has not been seen in the game.
+in an offline preview at 0.53 ms for a full 4K screen of water (confirmed once on an idle GPU). It has not been
+seen in the game, which this track was not allowed to start.
 
 ## 1. FE3H's water shaders
 
@@ -103,7 +104,7 @@ gets a wider, calmer highlight instead of noise.
 
 **Lighting (`nxr_water_schlick`, `nxr_water_fresnel`, `nxr_water_body`).** Schlick with F0 0.02 replaces the stock
 reflection weight. Absorption is per channel (`NXR_WATER_ABSORB`, default 2.4 / 0.72 / 0.95 times the game's own
-optical depth) as `(1 - x/8)^8`, which is within 0.04 of the exponential and has no division. The game's deep
+optical depth), with the game's own exponential, `exp2(-od k)`. The game's deep
 colour is tinted towards emerald at the same luma, and the body is scaled by 1 - F. A GGX sun highlight is added
 from three cosines the pass already has (N.V, N.L and V.L give N.H and V.H without building the half vector), with
 one division; its lobe comes from the pass's own specular power, so it widens where the surface shader lowered the
@@ -158,8 +159,8 @@ Recipe entries: `recipes/fire-emblem-three-houses/water_p6_patches.json` (`water
   own `dm_bmix`, and Phase 5's two on its file). No host loaded them: that needs the game.
 - **Unit tests**: `python3 -m unittest core.tests.test_water` (23 tests): hooks and their exact placement, lines
   only added, refusals, switches, both orders with `env_light`, the formulas mirrored in Python at the module's
-  defaults (profile and its slope, filter weight against the Gaussian, footprint form, Toksvig fit, absorption
-  curve against exp2, the glitter's cosine identities and folded GGX, its early-out bound), the recipe file, and the
+  defaults (profile and its slope, filter weight against the Gaussian, footprint form, Toksvig fit, absorption,
+  the glitter's cosine identities and folded GGX, its early-out bound), the recipe file, and the
   real shaders when the build is on the Mac. Whole core suite: 122 pass, 5 skipped (the numpy ones, as before).
 - **Preview**: `core/shaders/preview/water_preview.m` (build line in its header). A procedural pond with a pebble
   beach, ray-marched; a water pixel goes through the stock math as read from the two shaders, and the module is
@@ -169,33 +170,56 @@ Recipe entries: `recipes/fire-emblem-three-houses/water_p6_patches.json` (`water
   the sun there is a glitter path; at the far end nothing sparkles on single pixels.
   With three octaves the far water at eye height reads as a fairly regular cell pattern; 6 or 8 octaves break it
   up more. The stock side is a stand-in built from the shader's formulas with made-up art values, not the game.
-- Not checked, because they need the game: motion (stills only), the real normal map and probe, the strict UI gate.
+- **Motion**: `core/shaders/preview/water_motion.py` draws 12 frames 1/60 s apart from the low camera, each at
+  960 x 540 and at 3840 x 2160 averaged down 4 x 4 (what each pixel should be), and reports two RMS figures on the
+  tonemapped picture (0..255). Flicker is the change between frames that the averaged picture's change does not
+  explain; error is the plain difference from the averaged picture.
+
+  | | far flicker | near flicker | far error | near error |
+  |---|---|---|---|---|
+  | stock stand-in | 1.71 | 0.86 | 17.0 | 0.89 |
+  | P6, 3 octaves (default) | 1.98 | 0.56 | 38.0 | 0.77 |
+  | P6, octave filter off | 3.85 | 0.56 | 36.1 | 0.63 |
+  | P6, 6 octaves | 2.28 | 0.88 | 40.2 | 2.63 |
+  | P6, 8 octaves | 3.01 | 1.18 | 42.0 | 2.58 |
+
+  Reading: the octave filter halves the far water's shimmer (3.85 to 1.98). P6 at the default still shimmers a
+  little more than the stock stand-in far away (1.98 against 1.71) and less near the camera; more octaves shimmer
+  more. The far error is high for P6 with or without the filter: looking at the pictures, it is mostly ripples a
+  few pixels long that the true average keeps and the filter removes, plus the stronger mirror contrast, not
+  single-pixel noise; it is a difference from the ideal picture all the same. The preview's reflection is blurred
+  over the lobe the gloss gives, as the game's probe mips do; how much the real probe blurs is not known offline.
+- Not checked, because they need the game: the real normal map and probe, real camera motion, the strict UI gate,
+  and anything on the real picture. No offline step can stand in for that.
 
 ## 5. Cost
 
 `water_preview` times a full 4K screen of water without the ray march, stock side against P6 side (GPU time per
-command buffer, least of 100; Apple M2 Pro). The gloss comes from a uniform so neither side can fold it, as in the
-game where it comes from the G-buffer. Another session's FE3H was running on the same GPU throughout, so the
-medians were unusable and the least values are the figures; the default repeated at 0.542, 0.543 and 0.544.
+command buffer, 200 frames a side; Apple M2 Pro). The gloss comes from a uniform so neither side can fold it, as in
+the game where it comes from the G-buffer. Another session's FE3H was on the same GPU for most runs, which wrecks
+the medians, so the table gives the least values. One run of the default caught the GPU idle: median 0.531 and
+least 0.531, the same as the least value of every shared run, so the least values can be trusted.
 
 | | added GPU ms, full 3840 x 2160 of water |
 |---|---|
-| lighting part only (`NXR_WATER_RIPPLE=0`) | 0.21 |
+| lighting part only (`NXR_WATER_RIPPLE=0`) | 0.19 |
 | ripples only (`NXR_WATER_STRENGTH=0`) | 0.33 |
-| 2 octaves | 0.47 |
-| **3 octaves (default)** | **0.54** |
-| 4 octaves | 0.61 |
-| 6 octaves | 0.75 |
-| 8 octaves | 0.89 |
+| 2 octaves | 0.45 |
+| **3 octaves (default)** | **0.53** |
+| 4 octaves | 0.59 |
+| 6 octaves | 0.73 |
+| 8 octaves | 0.88 |
 
-The default is under the 0.6 ms target with water on every pixel; 4 octaves is at it, 6 and 8 are over it for a
-full screen and under it while water covers less than about 80% and 67% of the frame (scaled, not measured). The
-first version (eight octaves of sines and exponentials) was 2.26 ms. What moved it: a polynomial profile, a
-per-layer pixel footprint, no bend pass, and above all fewer divisions (one version of the lighting part had
-seven a pixel, now one; removing plain arithmetic barely registered). These are the preview's numbers on a shared GPU: in the game the surface part
-runs in the G-buffer pass and the lighting part in its own pass, on water pixels only. Measure it there with
-`DM_NVN_GPUPROF=every:300`. The earliest timings in this session were a ray-marched 4K benchmark run for about ten
-seconds while that other game was up; they are not used here.
+The default is under the 0.6 ms target with water on every pixel, and so, barely, is 4 octaves; 6 and 8 are over
+it for a full screen and under it while water covers less than about 82% and 68% of the frame (scaled, not
+measured). The default is three octaves because of this target: 6 or 8 look less regular (section 4) and are the
+better choice wherever water is a small part of the frame. The first version (eight octaves of sines and
+exponentials) was 2.26 ms. What moved it: a polynomial profile, a per-layer pixel footprint, no bend pass, fewer
+octaves, and fewer divisions (one version of the lighting part had seven a pixel, now one; removing plain
+arithmetic barely registered). These are the preview's numbers: in the game the surface part runs in the G-buffer
+pass and the lighting part in its own pass, on water pixels only, and the frame cost there has not been measured.
+Measure it with `DM_NVN_GPUPROF=every:300`. The earliest timings in this session were a ray-marched 4K benchmark
+run for about ten seconds while another session's game was up; they are not used here.
 
 ## 6. Wiring it in (not done here)
 
@@ -235,6 +259,7 @@ seconds while that other game was up; they are not used here.
 | `core/shaders/env_water_p6.metal` | the module |
 | `core/shader_patcher/water.py` | the two patchers and the compile-check command |
 | `core/shaders/preview/water_preview.m` | the offline preview and timing |
+| `core/shaders/preview/water_motion.py` | flicker and error over consecutive frames, through the preview |
 | `core/tests/test_water.py` | 23 tests |
 | `recipes/fire-emblem-three-houses/water_p6_patches.json` | the recipe entries, not yet referenced |
 | `docs/water_handoff.md` | this file |
