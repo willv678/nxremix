@@ -68,14 +68,14 @@ class Registered(unittest.TestCase):
         p6 = json.loads((RECIPE / 'shader_patches_p6.json').read_text())
         p5 = json.loads((RECIPE / 'shader_patches.json').read_text())
         ids = [p['id'] for p in p6['patches']]
-        self.assertEqual(ids, ['env_sky_clouds', 'env_sky_clouds_lite', 'char_npr_p6', 'backlit_wrap_p6'])
+        self.assertEqual(ids, ['env_sky_clouds', 'env_sky_clouds_lite', 'env_sky_clouds_march', 'char_npr_p6', 'backlit_wrap_p6'])
         self.assertFalse(set(ids) & {p['id'] for p in p5['patches']})              # they can be merged into shader_patches.json as they are
         for p in p6['patches']:
             self.assertIn(p['patcher'], patchers.PATCHERS)
             self.assertTrue({'id', 'patcher', 'what', 'select', 'status'} <= set(p))
             src = ''.join((SHADERS / m).read_text() for m in (phase6.SKY, phase6.RIM, phase6.WRAP, 'char_npr_upgrade.metal'))
             for name in p.get('defines', {}): self.assertIn(f'#ifndef {name}\n', src, name)   # no define the modules do not know
-        self.assertEqual(p6['patches'][2]['select'], next(p for p in p5['patches'] if p['id'] == 'char_npr_p5')['select'])
+        self.assertEqual(p6['patches'][3]['select'], next(p for p in p5['patches'] if p['id'] == 'char_npr_p5')['select'])
 
     def test_module_contracts(self):
         sky, rim, wrap = ((SHADERS / m).read_text() for m in (phase6.SKY, phase6.RIM, phase6.WRAP))
@@ -388,10 +388,19 @@ class SkyOnTheGpu(unittest.TestCase):
     def test_cost_knobs_change_the_picture_only_where_they_should(self):
         views = dome(600, lo=20)
         full = self.run_sky([sky_case(v) for v in views], NXR_SKY_CIRRUS='0.0')
-        lite = self.run_sky([sky_case(v) for v in views], NXR_SKY_CIRRUS='0.0', NXR_SKY_STEPS='2', NXR_SKY_RELIEF='0.0')
+        march = self.run_sky([sky_case(v) for v in views], NXR_SKY_CIRRUS='0.0', NXR_SKY_STEPS='4')
+        flat = self.run_sky([sky_case(v) for v in views], NXR_SKY_CIRRUS='0.0', NXR_SKY_RELIEF='0.0')
         clear = self.run_sky([sky_case(v) for v in views], NXR_SKY_CIRRUS='0.0', NXR_SKY_COVER='-9.0')
-        for f, l, c in zip(full, lite, clear):
-            if abs(luma(f) / luma(c) - 1.0) < 1e-4: self.assertAlmostEqual(luma(l), luma(f), delta=1e-4 * luma(f))   # clear sky: the same
+        cloud = 0
+        for f, m, l, c in zip(full, march, flat, clear):
+            if abs(luma(f) / luma(c) - 1.0) < 1e-4:                                 # clear sky: the march and the relief change nothing
+                self.assertAlmostEqual(luma(m), luma(f), delta=1e-4 * luma(f)); self.assertAlmostEqual(luma(l), luma(f), delta=1e-4 * luma(f))
+            else: cloud += abs(luma(m) - luma(f)) > 0.02 * luma(f)
+        self.assertGreater(cloud, 20)                                               # on cloud the march is another estimate of the shadow
+        smooth = self.run_sky([sky_case(v) for v in views], NXR_SKY_CIRRUS='0.0', NXR_SKY_NO_CARVE='1')
+        ratios = [luma(o) / luma(BLUE) for o in smooth]
+        self.assertGreater(max(ratios), 1.3); self.assertLess(min(ratios), 0.99)   # the cheapest clouds are still lit and shaded
+        self.assertGreaterEqual(min(ratios), 0.35 - 1e-3); self.assertLessEqual(max(ratios), 5.0 + 1e-3)
 
 
 RIM_BODY = ('    float3 lit = float3(v[9], v[10], v[11]);\n'

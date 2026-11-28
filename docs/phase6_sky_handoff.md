@@ -13,7 +13,7 @@ section 7.
 | `core/shaders/char_backlit_rim.metal` | Sun-aligned backlit rim for ramp-shaded characters. |
 | `core/shaders/char_backlit_post.metal` | Optional light wrap at near silhouettes, in the composite. |
 | `core/shader_patcher/phase6.py` | Patchers `sky_clouds`, `char_npr_p6`, `backlit_wrap`; also the command that applies and compile-checks them. |
-| `recipes/fire-emblem-three-houses/shader_patches_p6.json` | The four patches (`env_sky_clouds`, `env_sky_clouds_lite`, `char_npr_p6`, `backlit_wrap_p6`), ready to merge. |
+| `recipes/fire-emblem-three-houses/shader_patches_p6.json` | The five patches (`env_sky_clouds`, `env_sky_clouds_lite`, `env_sky_clouds_march`, `char_npr_p6`, `backlit_wrap_p6`), ready to merge. |
 | `core/shaders/preview/sky_preview.m` | Offline picture and GPU timing of the sky module on a stand-in sky. |
 | `core/shaders/preview/msl_eval.m` | Runs a module's MSL on the GPU for a list of inputs; the tests use it. |
 | `core/tests/test_phase6.py` | 52 tests (section 5). |
@@ -71,10 +71,11 @@ What the module does (all tunables are `NXR_SKY_*`, listed at the top of the fil
 - **Golden horizon**: chroma pulled towards `NXR_SKY_GOLD_TINT` near the horizon, more towards the sun's azimuth and
   more with a low sun; the result is rescaled to the stock luminance, so brightness does not move.
 - **Cumulus**: one layer on a plane above the camera (world-anchored, perspective to the horizon). Thickness from
-  value-noise FBM with billow octaves carving the edges. A 4-step march towards the sun through the layer gives
-  self-shadow (Beer's law, powder), and the billow field's slope towards the sun gives the lobes relief.
+  value-noise FBM with billow octaves carving the edges. The noise is evaluated with its analytic gradient and the
+  light comes from that gradient, with no extra sample: how the cloud thickens or thins towards the sun gives the
+  self-shadow (Beer's law, powder), and the slope of the billow lobes towards the sun gives them relief.
 - **Silver lining**: two Henyey-Greenstein lobes (g 0.80 and 0.45) on thin cloud and on the sunward fringe.
-- **Cirrus**: one stretched FBM layer, never opaque.
+- **Cirrus**: one stretched noise layer, never opaque; skipped under a cloud's core.
 - **Horizon fade**: clouds end between view y 0.015 and 0.16 and fade with distance along the layer, so the stock
   horizon and its fog are what meets the skyline.
 - **Mood**: every light term is a multiple of the stock sky's luminance at that pixel (a cloud pixel stays between
@@ -83,25 +84,36 @@ What the module does (all tunables are `NXR_SKY_*`, listed at the top of the fil
   darker gives the same picture a hundred times darker; at night no pixel gets brighter than stock.
 - `NXR_SKY_STRENGTH 0` returns the input.
 
-`env_sky_clouds_lite`: 2 march steps, no cirrus, no relief. Use instead.
+Two alternatives, each used instead of `env_sky_clouds`:
 
-Cost, measured with `sky_preview` at 3840 x 2160 on this Mac (M2 Pro) **while another session's game was running**, so
-the numbers are noisy and probably high (minimum to median of 24 frames, stand-in sky subtracted):
+- `env_sky_clouds_lite`: no billow carve, no relief, no cirrus (`NXR_SKY_NO_CARVE 1`). Smooth-edged, flat-bodied
+  clouds; three noise evaluations a pixel.
+- `env_sky_clouds_march`: `NXR_SKY_STEPS 4`, a real 4-step march towards the sun in place of the gradient estimate
+  (truer shadows across gaps between clouds).
 
-| view | sky share of the frame | full | lite |
-|---|---|---|---|
-| horizon low in the frame | about 80% | 2.0 ms | 1.3 ms |
-| looking 60 degrees up | 100%, mostly cloud | 3.0 to 3.9 ms | 1.9 to 3.5 ms |
-| clear sky only (no cumulus) | about 80% | 1.1 ms | |
+Cost, measured with `sky_preview` at 3840 x 2160 on this Mac (M2 Pro), GPU time of the draw with the stand-in sky's own
+0.3 ms subtracted, best of 30 frames. Another session's game was running at the time, so read them as upper bounds:
 
-That is about 0.3 ms per megapixel of visible sky. **The 1.0 ms target at 4K holds when sky covers about a third of the
-frame or less; it does not hold for a frame that is mostly sky.** At 1440p everything is 2.25 times cheaper. The real
-cost needs one `DM_NVN_GPUPROF=every:300` run. Repeat the offline measurement on an idle machine with:
+| view | sky share of the frame | `env_sky_clouds` | `_lite` | `_march` |
+|---|---|---|---|---|
+| horizon in the upper half (pitch -8) | about 45% | 0.75 ms | | |
+| horizon low in the frame (pitch 12) | about 80% | 1.6 ms | 0.9 ms | 1.9 ms |
+| looking 60 degrees up | 100%, mostly cloud | 2.1 ms | 1.15 ms | 2.8 ms |
+
+That is about 0.25 ms per megapixel of visible sky for `env_sky_clouds` (0.13 for `_lite`). **Against the 1.0 ms target
+at 4K: `env_sky_clouds` meets it when sky covers about half the frame or less, `_lite` up to about 80%; neither meets
+it on a frame that is all sky.** The first version of this module (a 4-step march with a second billow lookup for the
+relief) cost 0.3 ms per megapixel; the gradient lighting, one cirrus octave and skipping the cirrus under cloud cores
+took it to 0.25. Going further needs fewer noise evaluations than the look survives (tried: one billow octave and
+gradient-only shapes; the clouds turned blocky), or a noise texture, which a sky pass has no slot for. At 1440p
+everything is 2.25 times cheaper. The cost in the game needs one `DM_NVN_GPUPROF=every:300` run. To repeat the offline
+measurement on an idle machine:
 
 ```
 clang -O1 -fobjc-arc -o <scratch>/sky_preview core/shaders/preview/sky_preview.m -framework Metal -framework Foundation -framework ImageIO -framework CoreGraphics
 <scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60
 <scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60 stock=1
+<scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60 D:NXR_SKY_NO_CARVE=1 D:NXR_SKY_CIRRUS=0.0
 <scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/sky.png w=1280 h=720 yaw=25 pitch=12 sun_el=30
 ```
 
@@ -145,14 +157,14 @@ it is not in the suggested set. Needs the scene depth in slot 1, as `gtao`.
 from . import phase6  # noqa: E402,F401  (registers sky_clouds, char_npr_p6, backlit_wrap)
 ```
 
-**b. `recipes/fire-emblem-three-houses/shader_patches.json`**: append the four objects of `shader_patches_p6.json`'s
+**b. `recipes/fire-emblem-three-houses/shader_patches.json`**: append the five objects of `shader_patches_p6.json`'s
 `patches` array to its `patches` array, unchanged. The ids do not collide (a test checks it). In short:
 
 ```json
 {"id": "env_sky_clouds", "patcher": "sky_clouds",
  "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
  "params": {"lit_dir": "litDir", "lit_col": "litCol"},
- "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "4", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"}}
+ "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"}}
 
 {"id": "char_npr_p6", "patcher": "char_npr_p6",
  "select": {"role": "CHAR_CEL", "sub": ["deferred_light", "forward"], "stage": "ps", "has_samplers": ["sRamp"]},
@@ -172,14 +184,14 @@ the sky added; no new host switch, no new texture slot):
 ```
 
 Then `python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 4k --shaders phase6`. With the three edits on
-a scratch copy, `apply --shaders phase6 --dry-run` resolves the ten patches. For the lite sky use `env_sky_clouds_lite`
-in place of `env_sky_clouds`; to try the wrap add `backlit_wrap_p6` after `sun_post_p5`. Never put two sky patches or
+a scratch copy, `apply --shaders phase6 --dry-run` resolves the ten patches. For another sky use `env_sky_clouds_lite`
+or `env_sky_clouds_march` in place of `env_sky_clouds`; to try the wrap add `backlit_wrap_p6` after `sun_post_p5`. Never put two sky patches or
 `char_npr_p5` and `char_npr_p6` in one set.
 
 Until (a) is in, the patches can be applied and checked without touching any existing file:
 
 ```
-python3 -m core.shader_patcher.phase6 --chain --compile --strict            # all four patches, about 3 minutes on one core
+python3 -m core.shader_patcher.phase6 --chain --compile --strict            # all five patches, about 3 minutes on one core
 python3 -m core.shader_patcher.phase6 --only env_sky_clouds --out <work>/p6/msl   # patched MSL, one folder a patch; outside the repository
 ```
 
@@ -192,10 +204,11 @@ python3 -m core.shader_patcher.phase6 --only env_sky_clouds --out <work>/p6/msl 
 |---|---|---|---|---|
 | `env_sky_clouds` | 4 | 4 | 0 | 0 |
 | `env_sky_clouds_lite` | 4 | 4 | 0 | 0 |
+| `env_sky_clouds_march` | 4 | 4 | 0 | 0 |
 | `char_npr_p6` | 127 | 127 (backlit rim 127, with depth 9) | 0 | 0 |
 | `backlit_wrap_p6` (after `agx_hdr`, `gtao_p5`, `sun_post_p5`) | 3 | 3 | 0 | 0 |
 
-138 of 138 patched texts compile with no new warning. The four patched sky shaders give no warning at all. The three
+142 of 142 patched texts compile with no new warning. The twelve patched sky shaders give no warning at all. The three
 modules alone compile with no warning. (`-Wno-unused-function` is on, as in `apply.py`: a module is a set of helpers.)
 
 `python3 -m unittest core.tests.test_phase6`: 52 tests.
@@ -207,8 +220,8 @@ modules alone compile with no warning. (`-Wno-unused-function` is on, as in `app
   at and below the horizon equals stock for three suns; the horizon turns warm towards a low sun; luminance stays within
   0.35 to 5 times stock over 9000 directions; a darker sky scales the output; night never brightens; the lining lifts
   cloud near the sun and not 90 degrees away; coverage follows its define; unknown sun colour; view length; drift;
-  degenerate inputs. For the rim: nothing facing the camera, a band 10 degrees wide, backlit over side over front lit,
-  only the sunward side, no sun no rim, the energy bound, shade, depth edge values. For the wrap: who receives light,
+  degenerate inputs; the march and the no-carve switch. For the rim: nothing facing the camera, a band 10 degrees
+  wide, backlit over side over front lit, only the sunward side, no sun no rim, the energy bound, shade, depth edge values. For the wrap: who receives light,
   reach, cap, range.
 - On FE3H's build: counts as in the table, and a compile of the shaders the pass dumps show.
 
@@ -269,7 +282,7 @@ page would stop and restart both videos every loop, and the `waiting` handler in
 3. **The clouds do not move.** A sky shader has no clock. `nxr_sky_clouds` takes a `drift` argument and the patcher
    passes 0. Wind needs a frame counter from the host (the grass hook's buffer 27 carries one, but only on the grass
    host and only where the host binds it).
-4. **Cost.** One GPUPROF run on a scene with much sky; fall back to `env_sky_clouds_lite`.
+4. **Cost.** One GPUPROF run on a scene with much sky; fall back to `env_sky_clouds_lite` where the sky pass is over budget.
 5. **Rim strength and the band.** The values are first guesses. If the band is too wide on faces, raise
    `NXR_BLR_BAND`'s first value; if interiors glow, raise `NXR_BLR_SUN_LIT`'s first value.
 6. **Reversed-Z in the character pass.** `nxr_blr_edge` assumes what `char_npr_upgrade` assumes (near 1, sky 0).

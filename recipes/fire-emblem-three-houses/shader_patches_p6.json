@@ -5,19 +5,28 @@
   {
    "id": "env_sky_clouds",
    "patcher": "sky_clouds",
-   "what": "The procedural sky pass (SKYPLN: Rayleigh + Mie from the world view vector and litDir, no texture) passes its colour through core/shaders/env_sky_clouds.metal: a cumulus layer with a 4-step march towards the sun (self-shadow, powder, lobe relief), Henyey-Greenstein silver linings at the sun, a cirrus layer, a luminance-preserving golden horizon, and a fade of all of it into the stock horizon. Every light term is a multiple of the stock sky's own luminance at the pixel, so night and overcast maps keep their level. The sky draw is the last of the scene pass and depth-tested, so only visible sky pixels pay. Interiors draw no sky and are untouched.",
+   "what": "The procedural sky pass (SKYPLN: Rayleigh + Mie from the world view vector and litDir, no texture) passes its colour through core/shaders/env_sky_clouds.metal: a cumulus layer lit from the analytic gradient of its own noise (self-shadow towards the sun, powder, lobe relief; no extra sample), Henyey-Greenstein silver linings at the sun, a cirrus layer, a luminance-preserving golden horizon, and a fade of all of it into the stock horizon. Every light term is a multiple of the stock sky's own luminance at the pixel, so night and overcast maps keep their level. The sky draw is the last of the scene pass and depth-tested, so only visible sky pixels pay. Interiors draw no sky and are untouched.",
    "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
    "params": {"lit_dir": "litDir", "lit_col": "litCol"},
-   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "4", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
-   "status": "compiles offline on all 4 SKYPLN pixel shaders with no new warning; looked at only in the offline preview (core/shaders/preview/sky_preview.m) on a stand-in sky; not run in the game. To check live first: that litCol (row 5 of the sky's block, which the stock shader does not read) holds the sun colour (DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb), and how the game's own cloud plane (CLPLN 7e67ac5a72f644b6, drawn after) sits over it."
+   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview (core/shaders/preview/sky_preview.m) on a stand-in sky; not run in the game. Offline cost at 4K on an M2 Pro: about 0.25 ms per megapixel of visible sky (under 1 ms with sky on half the frame or less, 1.6 to 2.1 ms on a frame that is all sky). To check live first: that litCol (row 5 of the sky's block, which the stock shader does not read) holds the sun colour (DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb), and how the game's own cloud plane (CLPLN 7e67ac5a72f644b6, drawn after) sits over it."
   },
   {
    "id": "env_sky_clouds_lite",
    "patcher": "sky_clouds",
-   "what": "env_sky_clouds at about two thirds of the cost: a 2-step sun march, no cirrus, no lobe relief. Use instead of env_sky_clouds.",
+   "what": "env_sky_clouds at about half the cost: no billow carve and no relief (smooth-edged, flat-bodied clouds) and no cirrus; three noise evaluations a pixel. Offline: 0.9 ms at 4K with sky on 80% of the frame, 1.15 ms on a frame that is all sky. Use instead of env_sky_clouds.",
    "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
    "params": {"lit_dir": "litDir", "lit_col": "litCol"},
-   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "2", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_RELIEF": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
+   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_NO_CARVE": "1", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
+   "status": "compiles offline on all 4 SKYPLN pixel shaders; not run in the game"
+  },
+  {
+   "id": "env_sky_clouds_march",
+   "patcher": "sky_clouds",
+   "what": "env_sky_clouds with a 4-step march towards the sun in place of the gradient estimate of the self-shadow (truer shadows across gaps between clouds). Offline: about 1.2 to 1.4 times the cost of env_sky_clouds. Use instead of env_sky_clouds.",
+   "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
+   "params": {"lit_dir": "litDir", "lit_col": "litCol"},
+   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "4", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
    "status": "compiles offline on all 4 SKYPLN pixel shaders; not run in the game"
   },
   {
@@ -27,8 +36,7 @@
    "select": {"role": "CHAR_CEL", "sub": ["deferred_light", "forward"], "stage": "ps", "has_samplers": ["sRamp"]},
    "members": {"ramp": "sRamp", "depth": "sDepth"},
    "params": {"lit_dir": "litDir", "lit_col": "litCol", "eye": "vEye"},
-   "defines": {"NXR_NPR_SPEC_STRENGTH": "0.0", "NXR_NPR_RIM_STRENGTH": "0.15", "NXR_NPR_RIM_WIDTH": "3.0", "NXR_NPR_KEY_STRENGTH": "0.0", "NXR_NPR_BOUNCE_STRENGTH": "0.06", "NXR_TAN_HALF_FOV_Y": "0.36397",
-               "NXR_BLR_STRENGTH": "0.9", "NXR_BLR_BAND": "float2(0.58, 0.74)", "NXR_BLR_SIDE": "0.22", "NXR_BLR_SHADE": "0.35", "NXR_BLR_INNER": "0.40", "NXR_BLR_EDGE_ONLY": "0.35", "NXR_BLR_WIDTH": "2.5"},
+   "defines": {"NXR_NPR_SPEC_STRENGTH": "0.0", "NXR_NPR_RIM_STRENGTH": "0.15", "NXR_NPR_RIM_WIDTH": "3.0", "NXR_NPR_KEY_STRENGTH": "0.0", "NXR_NPR_BOUNCE_STRENGTH": "0.06", "NXR_TAN_HALF_FOV_Y": "0.36397", "NXR_BLR_STRENGTH": "0.9", "NXR_BLR_BAND": "float2(0.58, 0.74)", "NXR_BLR_SIDE": "0.22", "NXR_BLR_SHADE": "0.35", "NXR_BLR_INNER": "0.40", "NXR_BLR_EDGE_ONLY": "0.35", "NXR_BLR_WIDTH": "2.5"},
    "status": "compiles offline on all 127 selected shaders with no new warning; not run in the game. Strengths are first guesses: char_npr_p5's key rim speckled cloth at 0.35 from depth-rebuilt normals; this one uses the shader's own normal, which should not, but it has to be looked at."
   },
   {
