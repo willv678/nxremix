@@ -252,7 +252,7 @@ class Shaders(Case):
         for name, members in CFG['shaders']['sets'].items(): self.assertLessEqual(set(members), ids, name)
         self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p', 'phase5', 'phase5_1440p', 'phase5g', 'phase5_1800p', 'phase5h',
                           'phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water',
-                          'phase6_fast', 'phase6g_fast', 'phase6_nopcss'])
+                          'phase6_fast', 'phase6g_fast', 'phase6_nopcss', 'phase6_live', 'phase6_fast_water'])
         g = self.game()
         self.assertEqual((g.needs_hooks('stock'), g.needs_hooks('agx'), g.needs_hooks('phase1'), g.needs_hooks('phase2')),
                          ([], [], ['gtao'], ['gtao', 'env_pbr']))
@@ -419,7 +419,7 @@ class Phase6(Case):
         self.assertEqual(s['phase6_nopcss'], [i for i in self.P6 if i != 'pcss']); self.assertEqual(s['phase6_fast'], s['phase6h'] + ['ssgi_bounce_half'])
         self.assertEqual(s['phase6g_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']] + ['ssgi_bounce_half'])
         # Phase 5 is what it was (the A/B baseline)
-        p5 = ['agx_hdr', 'gtao_p5', 'char_npr_p5', 'env_pbr_p5', 'bloom_warm', 'env_light_p5', 'sun_post_p5', 'sun_relay', 'bloom_bright']
+        p5 = ['agx_hdr', 'gtao_p5', 'char_npr_p5', 'char_npr_p5f', 'env_pbr_p5', 'bloom_warm', 'env_light_p5', 'sun_post_p5', 'sun_relay', 'bloom_bright']
         for name in ('phase5', 'phase5_1440p', 'phase5_1800p'): self.assertEqual(s[name], p5, name)
         for name, ids in s.items():                                                              # never two patches for one hook
             if not name.startswith('phase6'): continue

@@ -352,12 +352,12 @@ class Fe3hOffline(unittest.TestCase):
         os.environ.setdefault('DM_GAME', TITLE)
         cls.roles = json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_roles.json').read_text())
         ours = json.loads(PATCHES.read_text())
-        base = [p for p in json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())['patches'] if p['id'] == 'char_npr_p5']
+        base = [p for p in json.loads((REPO / 'recipes/fire-emblem-three-houses/shader_patches.json').read_text())['patches'] if p['id'] in ('char_npr_p5', 'char_npr_p5f')]   # deferred, and forward (main's split for the red enemy previews)
         cls.report, cls.texts = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, {'patches': base + ours['patches']})
         cls.wide, cls.wide_texts = apply_mod.run(TITLE, EXTRACT, LIB, cls.roles, {'patches': base + [all_pass(ours)]})
 
     def test_every_selected_shader_takes_its_patch(self):
-        want = {'char_npr_p5': 127, 'char_ng_tag_hair': 44, 'char_ng_tag_skin': 10, 'char_ng_tag_metal': 12, 'char_nextgen': 71}
+        want = {'char_npr_p5': 9, 'char_npr_p5f': 118, 'char_ng_tag_hair': 44, 'char_ng_tag_skin': 10, 'char_ng_tag_metal': 12, 'char_nextgen': 71}
         for pid, n in want.items():
             r = self.report[pid]
             self.assertEqual((r['selected'], r['patched'], dict(r['skipped'])), (n, n, {}), pid)

@@ -1,27 +1,29 @@
-# Phase 6 bring-up (2026-11-28, 90 minutes)
+# Phase 6 live (2026-11-28)
 
-Short version: merged and compiled, seen live on one scene, not promoted. Details in `docs/phase6.md`.
+Phase 6 runs live as `phase6_fast` at 1800p on the pinned host: six scenes captured, 0 changed HUD pixels in each.
+It is 2 to 4 ms slower than Phase 5, not faster. Details in `docs/phase6.md`.
 
 - Merged `worktree-p6-bringup` (`ba7feb6`) and `worktree-showcase-site` (`d50c4c6`) into `main`; the Lake Teutates
   route and the red enemy preview fix are kept.
-- Greenhouse window shafts fixed (about half the strength, warm instead of leaf green, depth-gated). Seen live.
-- `phase6_fast` on the pinned host (`ef00ca9c`), Cathedral, 1800p: 0 of 258,457 HUD pixels changed, 23.3 ms against
-  Phase 5's 22.3 ms. Half-size AO and the half-size bounce ran. The camera block never fired, so the bounce has no
-  history and speckles on dark surfaces. Not promoted.
-- `phase6h` and a new `phase6_live` (phase6_fast without the bounce) never reached a scene: 222 to 252 s to the save
-  list against 139 s, and the route timed out. Cause not found.
-- Not done: Phase 6 on the other four scenes, the battlefield, 4K, water and sky checks, the windowed audio launch.
-- Applied now: `phase5_1800p` with the shaft fix.
+- Greenhouse window shafts fixed (about half the strength, warm instead of leaf green, depth-gated).
+- The camera block never fired at first, and the half-size bounce speckled. Cause: the host compared the table's
+  16-digit keys with live keys that end in `_b`. Fixed in nxnative `worktree-nxremix-p6-host` `c1c00f42`, host
+  rebuilt; history is usable and the speckle is gone.
+- `phase6_fast_water` (opt-in): water patches seen clean on the lake, +3.1 ms there.
+- Tests after the merges: core 469, tools 206, critic 42, assets 195, all pass.
+- Not done: 4K, the sky clouds judged live, a frame-time drop.
+- Applied now: `phase6_fast` at 1800p. Launch: `python3 tools/nxremix.py run --game fire-emblem-three-houses`.
 
 | scene | Phase 5 1800p | Phase 6 1800p |
 |---|---|---|
-| Stable | 19.4 ms (52 fps) | |
-| Marketplace | 23.1 ms (43 fps) | |
-| Greenhouse | 24.4 ms (41 fps) | |
-| Officers Academy | 25.8 ms (39 fps) | |
-| Cathedral | 22.3 ms (45 fps) | 23.3 ms (43 fps) |
+| Stable | 19.4 ms (52 fps) | 22.0 ms (45 fps) |
+| Marketplace | 23.1 ms (43 fps) | 26.8 ms (37 fps) |
+| Greenhouse | 24.4 ms (41 fps) | 28.2 ms (35 fps) |
+| Officers Academy | 25.8 ms (39 fps) | 30.2 ms (33 fps) |
+| Cathedral | 22.3 ms (45 fps) | 24.5 ms (41 fps) |
+| Battlefield (Lake Teutates) | 22.9 ms (44 fps) | 24.6 ms (41 fps) |
 
-Phase 6 is `phase6_fast`. Phase 5 here is this session's run with the shaft fix.
+Phase 6 is `phase6_fast`. Phase 5 is this session's `phase5_1800p` with the shaft fix (battlefield: Phase 5's own run).
 
 # Morning brief: Phase 5, light in the air and on the floor (2026-11-27)
 

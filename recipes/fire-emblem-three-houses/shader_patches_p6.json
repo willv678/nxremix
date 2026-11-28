@@ -45,7 +45,7 @@
    "select": {"role": "CHAR_CEL", "sub": ["deferred_light", "forward"], "stage": "ps", "has_samplers": ["sRamp"]},
    "members": {"ramp": "sRamp", "depth": "sDepth"},
    "params": {"lit_dir": "litDir", "lit_col": "litCol", "eye": "vEye"},
-   "defines": {"NXR_NPR_SPEC_STRENGTH": "0.0", "NXR_NPR_RIM_STRENGTH": "0.15", "NXR_NPR_RIM_WIDTH": "3.0", "NXR_NPR_KEY_STRENGTH": "0.0", "NXR_NPR_BOUNCE_STRENGTH": "0.06", "NXR_TAN_HALF_FOV_Y": "0.36397", "NXR_BLR_STRENGTH": "0.9", "NXR_BLR_BAND": "float2(0.58, 0.74)", "NXR_BLR_SIDE": "0.22", "NXR_BLR_SHADE": "0.35", "NXR_BLR_INNER": "0.40", "NXR_BLR_EDGE_ONLY": "0.35", "NXR_BLR_WIDTH": "2.5"},
+   "defines": {"NXR_NPR_SPEC_STRENGTH": "0.0", "NXR_NPR_RIM_STRENGTH": "0.15", "NXR_NPR_RIM_WIDTH": "3.0", "NXR_NPR_KEY_STRENGTH": "0.0", "NXR_NPR_BOUNCE_STRENGTH": "0.06", "NXR_TAN_HALF_FOV_Y": "0.36397", "NXR_BLR_STRENGTH": "0.9", "NXR_BLR_BAND": "float2(0.58, 0.74)", "NXR_BLR_SIDE": "0.22", "NXR_BLR_SHADE": "0.35", "NXR_BLR_INNER": "0.40", "NXR_BLR_EDGE_ONLY": "0.35", "NXR_BLR_WIDTH": "2.5", "NXR_NPR_ALPHA_MIN": "0.98", "NXR_NPR_RED_GUARD": "float2(1.4, 1.8)"},
    "status": "compiles offline on all 127 selected shaders with no new warning; not run in the game. Strengths are first guesses: char_npr_p5's key rim speckled cloth at 0.35 from depth-rebuilt normals; this one uses the shader's own normal, which should not, but it has to be looked at."
   },
   {

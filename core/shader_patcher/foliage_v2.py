@@ -46,6 +46,9 @@ def env_pbr_foliage(msl, defines=None, foliage=None, hex=False, **params):
     Foliage V2 (Phase 6's phase6g). hextile puts its albedo line ahead of the grass albedo line, which is the one
     changed below; its own parameters (hex_range, hex_mode, hex_scale, NXR_HEX_* defines) pass through."""
     params['grass'] = True
+    # Foliage V2 has no land-layer side (main's terrain hook for shell_grass, land0 / land1 / blend): left out here, so it
+    # goes where it was designed and checked, the shaders whose colour is one albedo
+    for k in ('land0', 'land1', 'blend'): params.pop(k, None)
     if hex:
         from . import hextile
         report = hextile.env_pbr_hex(msl, defines=defines, **params)

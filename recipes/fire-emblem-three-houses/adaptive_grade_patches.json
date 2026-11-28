@@ -34,12 +34,15 @@
     "NXR_SUN_HAZE_END": "20000.0",
     "NXR_SUN_HAZE_INDOOR": "0.1",
     "NXR_PL_BLOOM_STRENGTH": "0.0",
-    "NXR_PL_SHAFT_STRENGTH": "0.22",
+    "NXR_PL_SHAFT_STRENGTH": "0.12",
     "NXR_PL_SHAFT_OUTDOOR": "0.35",
     "NXR_PL_SSR_STRENGTH": "2.0",
     "NXR_PL_GLOSS_MIN": "0.55",
     "NXR_PL_GLOSS_FULL": "0.8",
-    "NXR_PL_CS_STRENGTH": "0.5"
+    "NXR_PL_CS_STRENGTH": "0.5",
+    "NXR_PL_SHAFT_DESAT": "0.85",
+    "NXR_PL_SHAFT_OCCLUDE": "1.0",
+    "NXR_PL_SHAFT_TINT": "float3(1.0, 0.88, 0.68)"
    },
    "needs_host": "nxnative host branch nxremix-gbuf (DM_EXPOSE_SCENE_DEPTH=1 and DM_EXPOSE_SCENE_GBUF=1): slot 1 the scene depth, slot 4 the G-buffer normal + gloss target. On a host without DM_EXPOSE_SCENE_GBUF slot 4 does not exist: do not load this patch there.",
    "status": "proposed (docs/adaptive_grade_handoff.md): compiles offline, not run live"

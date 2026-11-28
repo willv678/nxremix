@@ -76,7 +76,7 @@ class Registered(unittest.TestCase):
             self.assertTrue({'id', 'patcher', 'what', 'select', 'status'} <= set(p))
             src = ''.join((SHADERS / m).read_text() for m in (phase6.SKY, phase6.RIM, phase6.WRAP, 'char_npr_upgrade.metal'))
             for name in p.get('defines', {}): self.assertIn(f'#ifndef {name}\n', src, name)   # no define the modules do not know
-        self.assertEqual(p6['patches'][4]['select'], next(p for p in p5['patches'] if p['id'] == 'char_npr_p5')['select'])
+        self.assertEqual(p6['patches'][4]['select'], dict(next(p for p in p5['patches'] if p['id'] == 'char_npr_p5')['select'], sub=['deferred_light', 'forward']))   # char_npr_p5 and char_npr_p5f together
 
     def test_module_contracts(self):
         sky, rim, wrap = ((SHADERS / m).read_text() for m in (phase6.SKY, phase6.RIM, phase6.WRAP))

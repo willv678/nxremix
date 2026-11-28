@@ -364,7 +364,7 @@ class Fe3h(unittest.TestCase):
         """The Phase 5 sets patch the shaders they patched, with the patches they had (the A/B baseline)."""
         res = V.verify(sets=['phase5', 'phase5_1440p', 'phase5_1800p', 'phase5g', 'phase5h'], compile_=False, log=lambda *_: None)
         for name, r in res.items(): self.assertEqual(r['problems'], [], name)
-        self.assertEqual(res['phase5']['patches'], {'agx_hdr': [3, 3], 'gtao_p5': [3, 3], 'char_npr_p5': [127, 127], 'env_pbr_p5': [119, 119], 'bloom_warm': [2, 2],
+        self.assertEqual(res['phase5']['patches'], {'agx_hdr': [3, 3], 'gtao_p5': [3, 3], 'char_npr_p5': [9, 9], 'char_npr_p5f': [118, 118], 'env_pbr_p5': [119, 119], 'bloom_warm': [2, 2],
                                                    'env_light_p5': [8, 8], 'sun_post_p5': [3, 3], 'sun_relay': [1, 1], 'bloom_bright': [1, 1]})
         self.assertEqual(set(res['phase5']['modules']), {'agx_hdr', 'bloom_bright', 'bloom_warm', 'char_npr_upgrade', 'env_light', 'env_pbr_sample', 'gtao', 'post_light', 'sun_post'})
 
