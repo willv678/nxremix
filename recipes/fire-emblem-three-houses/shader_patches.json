@@ -1263,6 +1263,44 @@
    },
    "needs_host": "nxnative branch worktree-nxremix-p6-host (dmhost-ac039319bdb1) started with DM_EXPOSE_SCENE_DEPTH=1 and DM_HALF_RES_AO=1: the fragment texture table has slot 5 only then. Do not load this patch on any other host (nxremix-gbuf's DM_NXR_HALF_KERNEL is another texture: gtao_half).",
    "status": "compiles offline on the three composites; the host side has never drawn a game pass (nxnative docs/phase6_host_handoff.md); not run in the game"
+  },
+  {
+   "id": "pcss",
+   "patcher": "pcss",
+   "what": "Contact-hardening sun shadows (core/shaders/env_pcss.metal): PCSS in the screen-space shadow resolve and a penumbra-aware filter on the shadow buffer read. Selected by key: the eight shaders the patcher takes (the shadow resolve, the world lighting permutations that sample the map or the shadow buffer, and the character lighting that reads the buffer). The three character permutations with their own 64-sample filter and no cascade rectangle are left out; the patcher refuses them (docs/pcss_handoff.md, section 3).",
+   "select": {
+    "keys": [
+     "094a2d11253f126c",
+     "1ee0c80f1898d47c",
+     "29e98c0cf34da3f1",
+     "43013c895452930d",
+     "7b35ad356a867f43",
+     "eb1eed7f602631ad",
+     "ed28c12e694a22ff",
+     "f54830a75e07e14a"
+    ],
+    "role": [
+     "SHADOW_DEPTH",
+     "ENV_WORLD",
+     "CHAR_CEL"
+    ],
+    "sub": [
+     "shadow_resolve",
+     "deferred_light"
+    ],
+    "stage": "ps",
+    "has_samplers_any": [
+     "sShadow",
+     "sShadowBuffer"
+    ]
+   },
+   "members": {
+    "shadow_map": "sShadow",
+    "shadow": "sShadowBuffer",
+    "depth": "sDepth"
+   },
+   "defines": {},
+   "status": "offline (docs/pcss_handoff.md): compiles in every permutation, not seen live; only in the optional set phase6_pcss. Assumes the 4096 shadow map"
   }
  ]
 }

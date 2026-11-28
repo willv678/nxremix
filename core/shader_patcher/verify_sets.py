@@ -14,7 +14,8 @@ repository: it is game-derived). The game's build folder is only read. For each 
             docs/nxremix_hooks_proposal.md and docs/phase6_host_handoff.md), on its own index, with its own type.
   host      what the set's slots ask of the host against what the recipe starts it with (game.json `env` and
             `shaders.set_env`): slot 4 needs DM_EXPOSE_SCENE_GBUF, slot 5 needs DM_HALF_RES_AO or the half kernel,
-            buffer 27 needs a grass patch; and a patch with slots must carry `needs_host`.
+            slot 6 DM_HALF_RES_TEMPORAL, buffer 26 DM_CAMERA_BLOCK with its table, buffer 27 a grass patch; the host's
+            own rules between its switches hold; and a patch with slots must carry `needs_host`.
   symbols   inside one shader, across the modules the patches put there: no function, struct, sampler or constant
             defined by two modules (a second definition with other arguments would compile as an overload), and no
             tunable (`#ifndef X` / `#define X`) that two modules give different defaults to (the second module would
@@ -40,7 +41,8 @@ SLOTS = {
     ('texture', 3): [('texture2d<float>', 'nxr_rough')],
     ('texture', 4): [('texture2d<float>', 'nxr_scene_gbuf')],
     ('texture', 5): [('texture2d<float>', 'nxr_half_ao'), ('texture2d<float>', 'nxr_half')],   # DM_HALF_RES_AO / DM_NXR_HALF_KERNEL
-    ('buffer', 26): [('constant nxr_camera&', 'nxr_cam')],                                    # docs/temporal_pipeline_spec.md, hook H1 (no host yet)
+    ('texture', 6): [('texture2d<float>', 'nxr_half_prev')],                                  # DM_HALF_RES_TEMPORAL
+    ('buffer', 26): [('constant nxr_camera&', 'nxr_cam')],                                    # DM_CAMERA_BLOCK (nxnative nxremix-p6-host)
     ('buffer', 27): [('constant nxr_grass_params&', 'nxr_grass_c')],                            # DM_SHELL_GRASS
 }
 _ATTR = re.compile(r'\[\[(texture|buffer|sampler)\((\d+)\)\]\]')
@@ -198,7 +200,19 @@ def verify(game='fire-emblem-three-houses', sets=None, res='4k', compile_=True, 
         elif env.get('DM_HALF_RES_AO'): bad.append('DM_HALF_RES_AO is set for this set but no shader reads slot 5')
         if ('texture', 5, 'nxr_half') in used and not half_kernel: bad.append('texture(5) nxr_half is declared but no patch has half_slot (no half_kernel.metal would be written)')
         if ('buffer', 27) in slots_used and not grass: bad.append('buffer(27) is declared but no patch of the set has params.grass (run --experimental-grass would refuse)')
-        if ('buffer', 26) in slots_used: bad.append('buffer(26) nxr_cam is declared: no host fills the camera block yet')
+        if ('buffer', 26) in slots_used and env.get('DM_CAMERA_BLOCK') != '1': bad.append('buffer(26) nxr_cam is declared but DM_CAMERA_BLOCK=1 is not in the set\'s environment')
+        if ('texture', 6) in slots_used and env.get('DM_HALF_RES_TEMPORAL') != '1': bad.append('texture(6) nxr_half_prev is declared but DM_HALF_RES_TEMPORAL=1 is not in the set\'s environment')
+        # the host's own rules between its switches (nxnative docs/env_switches.tsv at e88ab50c)
+        if env.get('DM_HALF_RES_TEMPORAL') == '1' and not (env.get('DM_HALF_RES_AO') == '1' and env.get('DM_CAMERA_BLOCK') == '1'):
+            bad.append('DM_HALF_RES_TEMPORAL=1 needs DM_HALF_RES_AO=1 and DM_CAMERA_BLOCK=1')
+        if env.get('DM_CAMERA_BLOCK') == '1':
+            table = str(env.get('DM_CAMERA_BLOCK_TABLE', '')).replace('{recipe}', str(rdir))
+            if env.get('DM_EXPOSE_SCENE_DEPTH') != '1': bad.append('DM_CAMERA_BLOCK=1 needs DM_EXPOSE_SCENE_DEPTH=1')
+            if not table or not Path(table).is_file(): bad.append(f'DM_CAMERA_BLOCK=1 needs its table: DM_CAMERA_BLOCK_TABLE is {table or "not set"}')
+            elif not any(len(r.split('\t')) >= 5 and r.split('\t')[4].strip() == 'mW2P' for r in Path(table).read_text().splitlines() if not r.startswith('#')):
+                bad.append(f'{table} has no mW2P row (<shader key> <vs|ps> <uniform block> <byte offset> <mW2P|mP2W|vEye>)')
+        if any(k in env for k in ('DM_HALF_RES_AO', 'DM_CAMERA_BLOCK', 'DM_HALF_RES_TEMPORAL')) and 'nxremix-p6-host' not in str(cfg['shaders'].get('set_host', {}).get(name, '')):
+            bad.append('the set uses nxremix-p6-host switches but game.json shaders.set_host does not start it on that host')
         if compile_:
             todo = {}
             for key, text in texts.items():

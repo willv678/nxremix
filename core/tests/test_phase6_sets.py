@@ -18,7 +18,7 @@ from core.tests.test_core import HAVE_GAME, HAVE_METAL, REPO
 RECIPE = REPO / 'recipes/fire-emblem-three-houses'
 POM = dict(normal='fp_t_tcb_C', spec='fp_t_tcb_A', albedo='fp_t_tcb_8', gloss_channel='x', pom_scale=0.015, pom_steps=14, pom_lod=[2.5, 6.0, 10.0])
 HOST_AO = Path.home() / 'dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/gfx/nvn/nvn_remix_ao.metal'
-PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water']
+PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_fast', 'phase6g_fast', 'phase6_pcss']
 COMPOSITES = ['1abcf3e67b889673', 'b62363f4324d97db', 'd173c968bf96d599']
 
 
@@ -26,7 +26,7 @@ class Wiring(unittest.TestCase):
     def test_every_patcher_is_registered_by_patchers_itself(self):
         want = {'filmic_to_agx', 'scene_ao', 'char_npr', 'env_pbr', 'bloom_warm', 'env_light', 'sun_post', 'sun_relay', 'bloom_bright',
                 'ssgi_bounce', 'sky_clouds', 'char_npr_p6', 'backlit_wrap', 'adaptive_grade', 'grade_key', 'env_pbr_hex', 'env_pbr_foliage',
-                'char_tag', 'char_nextgen', 'water_surface', 'water_light'}
+                'char_tag', 'char_nextgen', 'water_surface', 'water_light', 'pcss'}
         self.assertEqual(set(patchers.PATCHERS), want)
 
     def test_the_recipe_names_only_registered_patchers_and_known_patches(self):
@@ -177,6 +177,68 @@ class Checker(unittest.TestCase):
             self.assertIn((typ, name), V.SLOTS[('texture', s['slot'])])
 
 
+class FastSets(unittest.TestCase):
+    """phase6_fast / phase6g_fast: the switches of nxnative's nxremix-p6-host at e88ab50c (docs/phase6_host_handoff.md there)."""
+    CFG = json.loads((RECIPE / 'game.json').read_text())
+
+    def test_the_sets(self):
+        s = self.CFG['shaders']['sets']
+        self.assertEqual(s['phase6_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6']])
+        self.assertEqual(s['phase6g_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']])
+        self.assertNotIn('ssgi_bounce', s['phase6_fast'])            # the host documents no slot 7 yet
+
+    def test_switches_host_and_table(self):
+        sh = self.CFG['shaders']
+        for name in ('phase6_fast', 'phase6g_fast'):
+            env = sh['set_env'][name]
+            self.assertEqual({k: env[k] for k in ('DM_HALF_RES_AO', 'DM_CAMERA_BLOCK', 'DM_HALF_RES_TEMPORAL')}, {'DM_HALF_RES_AO': '1', 'DM_CAMERA_BLOCK': '1', 'DM_HALF_RES_TEMPORAL': '1'})
+            self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], '{recipe}/camera_uniforms.tsv')
+            self.assertEqual(env['DM_HALF_RES_AO_TUNE'], 'radius=0.12,power=1.6')
+            self.assertTrue(sh['set_host'][name].endswith('nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1'))
+        self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_LAYERS'], '10')
+        self.assertEqual(self.CFG['grass']['set_params']['phase6g_fast'], self.CFG['grass']['set_params']['phase6g'])
+        self.assertEqual(self.CFG['env']['DM_EXPOSE_SCENE_DEPTH'], '1')
+        rows = [r.split('\t') for r in (RECIPE / 'camera_uniforms.tsv').read_text().splitlines() if r and not r.startswith('#')]
+        self.assertEqual(len(rows), 121)                                                    # the 121 G-buffer vertex shaders
+        for r in rows:
+            self.assertRegex(r[0], '^[0-9a-f]{16}$'); self.assertEqual((r[1], r[4]), ('vs', 'mW2P')); self.assertIn(int(r[3]), (0, 16, 32))
+
+    def test_the_contract_has_the_new_slots(self):
+        self.assertEqual(V.SLOTS[('texture', 6)], [('texture2d<float>', 'nxr_half_prev')])
+        self.assertEqual(V.SLOTS[('buffer', 26)], [('constant nxr_camera&', 'nxr_cam')])
+        doc = json.loads((REPO / 'core/shaders/slots.json').read_text())
+        self.assertEqual((doc['textures']['half_prev']['slot'], doc['buffers']['camera']['slot'], doc['buffers']['grass']['slot']), (6, 26, 27))
+        for b in doc['buffers'].values():
+            typ, name = b['declaration'].split(' [[')[0].rsplit(' ', 1)
+            self.assertIn((typ, name), V.SLOTS[('buffer', b['slot'])])
+        self.assertIn('struct nxr_camera', (REPO / 'core/shaders/nxr_camera.metal').read_text())
+
+
+@unittest.skipUnless(HAVE_GAME, 'FE3H build not on this machine')
+class HostRules(unittest.TestCase):
+    """The checker refuses a fast set whose switches the host would not take (a broken copy of the recipe in a temporary folder)."""
+    def broken(self, change):
+        import shutil, tempfile
+        d = Path(tempfile.mkdtemp(prefix='nxr_p6_')); self.addCleanup(shutil.rmtree, d, True)
+        shutil.copytree(RECIPE, d / 'g')
+        cfg = json.loads((d / 'g/game.json').read_text()); change(cfg, d / 'g'); (d / 'g/game.json').write_text(json.dumps(cfg))
+        return V.verify('g', ['phase6_fast'], compile_=False, recipes=d, log=lambda *_: None)['phase6_fast']['problems']
+
+    def test_the_recipe_as_it_is_passes(self): self.assertEqual(self.broken(lambda c, d: None), [])
+
+    def test_history_without_the_camera_block(self):
+        self.assertTrue(any('DM_HALF_RES_TEMPORAL=1 needs' in p for p in self.broken(lambda c, d: c['shaders']['set_env']['phase6_fast'].pop('DM_CAMERA_BLOCK'))))
+
+    def test_camera_block_without_its_table(self):
+        self.assertTrue(any('needs its table' in p for p in self.broken(lambda c, d: (d / 'camera_uniforms.tsv').unlink())))
+        self.assertTrue(any('no mW2P row' in p for p in self.broken(lambda c, d: (d / 'camera_uniforms.tsv').write_text('# empty\n'))))
+
+    def test_slot_5_without_the_switch_or_the_host(self):
+        self.assertTrue(any('DM_HALF_RES_AO=1 is not in' in p for p in self.broken(lambda c, d: c['shaders']['set_env']['phase6_fast'].update(DM_HALF_RES_AO='0'))))
+        self.assertTrue(any('does not start it on that host' in p for p in self.broken(lambda c, d: c['shaders']['set_host'].pop('phase6_fast'))))
+        self.assertTrue(any('DM_HALF_RES_AO_FS names' in p for p in self.broken(lambda c, d: c['shaders']['set_env']['phase6_fast'].update(DM_HALF_RES_AO_FS='1abcf3e67b889673'))))
+
+
 @unittest.skipUnless(HAVE_GAME, 'FE3H build not on this machine')
 class Fe3h(unittest.TestCase):
     @classmethod
@@ -192,7 +254,7 @@ class Fe3h(unittest.TestCase):
                 'sun_post_ag': [3, 3], 'sun_relay': [1, 1], 'bloom_bright': [1, 1], 'adaptive_grade': [3, 3], 'grade_key': [1, 1], 'env_sky_clouds_quad': [4, 4]}
         self.assertEqual(self.res['phase6']['patches'], want)
         self.assertEqual(self.res['phase6_1800p'], self.res['phase6'])
-        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 330, 'phase6_water': 265}.get(name, 264), name)
+        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 330, 'phase6_water': 265, 'phase6_pcss': 265}.get(name, 264), name)
         ng, wa = self.res['phase6_ng'], self.res['phase6_water']
         self.assertEqual([ng['patches'][i] for i in ('char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen')], [[44, 44], [10, 10], [12, 12], [71, 71]])
         self.assertEqual((ng['modules']['char_nextgen'], ng['modules']['char_backlit_rim']), (71, 127))      # behind char_npr_p6, in the same shaders
@@ -204,13 +266,18 @@ class Fe3h(unittest.TestCase):
     def test_slot_map(self):
         base = {'texture(1) depth2d<float> nxr_scene_depth', 'texture(2) texture2d<float> nxr_normal', 'texture(3) texture2d<float> nxr_rough',
                 'texture(4) texture2d<float> nxr_scene_gbuf'}
-        for name in ('phase6', 'phase6_1800p', 'phase6_1440p', 'phase6_gi', 'phase6_ng', 'phase6_water'): self.assertEqual(set(self.res[name]['slots']), base, name)
+        for name in ('phase6', 'phase6_1800p', 'phase6_1440p', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_pcss'): self.assertEqual(set(self.res[name]['slots']), base, name)
+        self.assertEqual(set(self.res['phase6_fast']['slots']), base | {'texture(5) texture2d<float> nxr_half_ao'})
+        self.assertEqual(set(self.res['phase6g_fast']['slots']), base | {'texture(5) texture2d<float> nxr_half_ao', 'buffer(27) constant nxr_grass_params& nxr_grass_c'})
         self.assertEqual(set(self.res['phase6g']['slots']), base | {'buffer(27) constant nxr_grass_params& nxr_grass_c'})
         self.assertEqual(set(self.res['phase6h']['slots']), base | {'texture(5) texture2d<float> nxr_half_ao'})
 
     def test_the_half_ao_switch_names_the_shaders_that_read_slot_5(self):
-        env = json.loads((RECIPE / 'game.json').read_text())['shaders']['set_env']['phase6h']
-        self.assertEqual(env['DM_HALF_RES_AO_FS'].split(','), COMPOSITES)                        # verify() compared it with the patched texts
+        for name in ('phase6h', 'phase6_fast', 'phase6g_fast'):
+            env = json.loads((RECIPE / 'game.json').read_text())['shaders']['set_env'][name]
+            self.assertEqual(env['DM_HALF_RES_AO_FS'].split(','), COMPOSITES, name)
+        self.assertEqual(self.res['phase6_pcss']['patches']['pcss'], [8, 8]); self.assertEqual(self.res['phase6_pcss']['modules']['env_pcss'], 8)
+        self.assertEqual(self.res['phase6_fast']['patches'], self.res['phase6h']['patches'])       # the same shaders: the history is the host's                        # verify() compared it with the patched texts
 
     def test_phase5_is_untouched_by_the_merge(self):
         """The Phase 5 sets patch the shaders they patched, with the patches they had (the A/B baseline)."""

@@ -251,7 +251,8 @@ class Shaders(Case):
         ids = {p['id'] for p in json.loads((RECIPE / CFG['shaders']['patches']).read_text())['patches']}
         for name, members in CFG['shaders']['sets'].items(): self.assertLessEqual(set(members), ids, name)
         self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p', 'phase5', 'phase5_1440p', 'phase5g', 'phase5_1800p', 'phase5h',
-                          'phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water'])
+                          'phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water',
+                          'phase6_fast', 'phase6g_fast', 'phase6_pcss'])
         g = self.game()
         self.assertEqual((g.needs_hooks('stock'), g.needs_hooks('agx'), g.needs_hooks('phase1'), g.needs_hooks('phase2')),
                          ([], [], ['gtao'], ['gtao', 'env_pbr']))
@@ -415,6 +416,8 @@ class Phase6(Case):
         self.assertEqual(s['phase6_gi'], self.P6 + ['ssgi_bounce'])
         self.assertEqual(s['phase6_ng'], self.P6 + ['char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen'])
         self.assertEqual(s['phase6_water'], self.P6 + ['water_surface_p6', 'water_light_p6'])
+        self.assertEqual(s['phase6_pcss'], self.P6 + ['pcss']); self.assertEqual(s['phase6_fast'], s['phase6h'])
+        self.assertEqual(s['phase6g_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']])
         # Phase 5 is what it was (the A/B baseline)
         p5 = ['agx_hdr', 'gtao_p5', 'char_npr_p5', 'env_pbr_p5', 'bloom_warm', 'env_light_p5', 'sun_post_p5', 'sun_relay', 'bloom_bright']
         for name in ('phase5', 'phase5_1440p', 'phase5_1800p'): self.assertEqual(s[name], p5, name)
@@ -450,6 +453,26 @@ class Phase6(Case):
         self.assertFalse([k for k in plan['env'] if k.startswith('DM_HALF_RES_AO')]); self.assertEqual(plan['problems'], [])
         g.apply_shaders('phase5'); self.assertFalse([k for k in g.run_plan()['env'] if k.startswith(('DM_HALF_RES_AO', 'DM_SHELL_GRASS'))])
         self.assertEqual(g.needs_hooks('phase6'), ['gtao_p5', 'env_pbr_hex', 'sun_post_ag'])
+
+    def test_the_fast_sets_start_the_pinned_host_with_the_camera_block_and_the_history(self):
+        g = nxremix.Game(GAME, work=self.work, app=self.app)
+        for name in ('phase6_fast', 'phase6g_fast'): self.assertEqual(g.set_host(name).name, 'dmhost-ac039319bdb1', name)
+        g = self.game(); g.apply_binary('4k'); g.apply_shaders('phase6_fast')
+        plan = g.run_plan(); env = plan['env']
+        self.assertEqual((env['DM_HALF_RES_AO'], env['DM_CAMERA_BLOCK'], env['DM_HALF_RES_TEMPORAL'], env['DM_EXPOSE_SCENE_DEPTH'], env['DM_EXPOSE_SCENE_GBUF']), ('1',) * 5)
+        self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], str(RECIPE / 'camera_uniforms.tsv')); self.assertTrue(Path(env['DM_CAMERA_BLOCK_TABLE']).is_file())
+        self.assertEqual(env['DM_HALF_RES_AO_FS'], '1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599')
+        self.assertEqual(plan['problems'], []); self.assertNotIn('DM_SHELL_GRASS_LAYERS', env); self.assertNotIn('DM_NXR_HALF_KERNEL', env)
+        g.cfg['shaders']['set_env']['phase6_fast']['DM_CAMERA_BLOCK_TABLE'] = '{recipe}/no_such_table.tsv'
+        self.assertTrue([p for p in g.run_plan()['problems'] if 'no_such_table.tsv' in p])
+        g = self.game(); patch = g.patch_shaders
+
+        def with_hooks(ids, out):
+            texts = patch(ids, out); g.grass_keys = sorted(texts)[:2]; return texts
+        g.patch_shaders = with_hooks; g.apply_shaders('phase6g_fast')
+        self.assertIn('stand 0.08', (g.set_dir('phase6g_fast') / 'grass.tsv').read_text())
+        env = g.run_plan(grass=True)['env']
+        self.assertEqual((env['DM_SHELL_GRASS_LAYERS'], env['DM_HALF_RES_TEMPORAL'], env['DM_SHELL_GRASS']), ('10', '1', '1'))
 
     def test_phase6g_writes_foliage_values_and_leaves_the_older_grass_sets_theirs(self):
         g = self.game(); patch = g.patch_shaders

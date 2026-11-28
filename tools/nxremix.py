@@ -138,8 +138,9 @@ class Game:
         return Path(h).expanduser() if h else self.host
 
     def set_env(self, name) -> dict:
-        """Host switches one shader set adds to game.json `env` (game.json `shaders.set_env[<set>]`)."""
-        return dict(self.cfg['shaders'].get('set_env', {}).get(name, {}))
+        """Host switches one shader set adds to game.json `env` (game.json `shaders.set_env[<set>]`). `{recipe}` in a value
+        is this recipe's folder (a table the host reads, such as camera_uniforms.tsv)."""
+        return {k: str(v).replace('{recipe}', str(self.dir)) for k, v in self.cfg['shaders'].get('set_env', {}).get(name, {}).items()}
 
     # ---- guards ----------------------------------------------------------------------------
     def guard(self, path: Path) -> Path:
@@ -409,6 +410,9 @@ class Game:
         if self.set_env(shaders):
             env.update(self.set_env(shaders))
             notes.append(f'shader set `{shaders}` adds ' + ' '.join(f'{k}={v}' for k, v in self.set_env(shaders).items()) + ' (game.json shaders.set_env)')
+        for k, v in self.cfg['shaders'].get('set_env', {}).get(shaders, {}).items():
+            f = Path(str(v).replace('{recipe}', str(self.dir)))
+            if '{recipe}' in str(v) and not f.is_file(): problems.append(f'shader set `{shaders}`: {k} names {f}, which is not there')
         if st.get('patches_file'): notes.append(f'shader set `{shaders}` was built from {st["patches_file"]} (apply --patches), not the recipe\'s patches')
         if b['app_pool_mb']: env['DM_APP_POOL_MB'] = b['app_pool_mb']
         elif b['res']: notes.append('stock render size: DM_APP_POOL_MB not set')

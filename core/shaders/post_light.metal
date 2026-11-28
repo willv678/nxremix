@@ -71,6 +71,9 @@
 #ifndef NXR_PL_GLOSS_FULL
 #define NXR_PL_GLOSS_FULL 0.90
 #endif
+#ifndef NXR_PL_TAG_MAX
+#define NXR_PL_TAG_MAX 0.4375            // the gloss channel at or under this is not gloss: on character pixels the char_tag patcher writes a
+#endif                                   // material id there (skin 1/8, hair 2/8, metal 3/8), and a character never reflects. Under 0: no guard
 #ifndef NXR_PL_SSR_UP
 #define NXR_PL_SSR_UP float2(0.75, 0.92)  // world normal y (G-buffer, octahedral xy) over which reflections fade in; x <= -1: any surface
 #endif
@@ -231,6 +234,15 @@ static inline float nxr_pl_ssr_t(float t0, float i, float jit)       // march pa
 // Quad-shared: each pixel of a 2x2 quad tests every fourth step of its own ray (the quad shares one step schedule), the
 // quad takes the earliest step where a ray went behind the scene, and each pixel refines its own ray in that interval.
 // Must be reached by the whole quad (top-level control flow).
+// The reflection weight of a G-buffer gloss value. Values at or under NXR_PL_TAG_MAX are character material ids
+// (core/shader_patcher/char_nextgen.py, TAGS over TAG_SCALE), not gloss: 0 whatever the gloss range is set to, so a
+// lowered NXR_PL_GLOSS_MIN cannot turn skin, hair or armour into a mirror.
+static inline float nxr_pl_ssr_gloss(float ch)
+{
+    if (ch <= NXR_PL_TAG_MAX) return 0.0;
+    return smoothstep(NXR_PL_GLOSS_MIN, NXR_PL_GLOSS_FULL, ch);
+}
+
 static inline float3 nxr_pl_ssr(float3 hdr, float2 uv, float exposure, texture2d<float> scene, depth2d<float> depth, texture2d<float> gbuf)
 {
     if (NXR_PL_SSR_STRENGTH <= 0.0 || gbuf.get_width() <= 1u || depth.get_width() <= 1u) return hdr;
@@ -240,7 +252,7 @@ static inline float3 nxr_pl_ssr(float3 hdr, float2 uv, float exposure, texture2d
     float lane = float((px.x & 1u) + 2u * (px.y & 1u));
     float jit = nxr_pl_ign(floor(uv * size * 0.5));
     float4 gb = gbuf.sample(nxr_pl_pt, uv, level(0));
-    float g = smoothstep(NXR_PL_GLOSS_MIN, NXR_PL_GLOSS_FULL, gb.NXR_PL_GLOSS_CH);
+    float g = nxr_pl_ssr_gloss(gb.NXR_PL_GLOSS_CH);                             // 0 on a tagged character pixel
     if (NXR_PL_SSR_UP.x > -1.0) g *= smoothstep(NXR_PL_SSR_UP.x, NXR_PL_SSR_UP.y, nxr_pl_oct(gb.xy).y);   // floors only
     float raw = depth.sample(nxr_pl_pt, uv, level(0));
     bool on = g > 0.0 && raw > NXR_PL_SKY_DEPTH;

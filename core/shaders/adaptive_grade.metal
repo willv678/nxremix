@@ -180,6 +180,9 @@
 #ifndef NXR_AG_GLOSS_CH
 #define NXR_AG_GLOSS_CH z
 #endif
+#ifndef NXR_AG_TAG_MAX
+#define NXR_AG_TAG_MAX 0.4375             // as post_light's NXR_PL_TAG_MAX: at or under it the channel is a character material id, not gloss
+#endif
 #ifndef NXR_AG_UP
 #define NXR_AG_UP float2(0.75, 0.92)      // world normal y (octahedral xy) over which it counts as a floor
 #endif
@@ -368,6 +371,7 @@ static inline float nxr_ag_floor_gate(texture2d<float> gbuf, float2 uv)
     float2 f = gb.xy * 2.0 - 1.0;
     float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
     if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * select(float2(-1.0), float2(1.0), n.xy >= 0.0);
+    if (gb.NXR_AG_GLOSS_CH <= NXR_AG_TAG_MAX) return 0.0;                        // a tagged character pixel is never a polished floor
     return smoothstep(NXR_AG_GLOSS.x, NXR_AG_GLOSS.y, gb.NXR_AG_GLOSS_CH) * smoothstep(NXR_AG_UP.x, NXR_AG_UP.y, normalize(n).y);
 }
 
