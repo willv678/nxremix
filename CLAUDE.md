@@ -27,6 +27,10 @@ by a sky fraction, window shafts, SSR on glossy floors from the G-buffer, contac
 key rim; recipe host is nxnative `nxremix-gbuf` (`DM_EXPOSE_SCENE_GBUF`, proposed PR); cache `<work>/pbr-cache-p5`
 (v5 Nano sets, two Marketplace sets from p4); sets `phase5` (4K, 28-38 fps), `phase5_1800p` (41-48 fps, MetalFX to 4K) and `phase5_1440p` (60 fps). Battlefield:
 `scenes/battle_lake.sh` (File 3 -> calendar -> Battle at Lake Teutates; menus need one-frame presses, `scenes/steps.py`). Per-pass GPU time: `DM_NVN_GPUPROF=every:300`.
+Phase 6 staged offline, not run live (`docs/phase6_staging_ready.md`): sets `phase6`, `phase6_1800p`, `phase6_1440p` (sky clouds,
+backlit character rim, hex-tiling, scene-adaptive grade), `phase6g` (Foliage V2), `phase6_fast` / `phase6g_fast` (half-size AO, camera block, history and
+half-size bounce on nxnative `nxremix-p6-host`; `phase6h` is AO only), `phase6_nopcss` (the same without the PCSS shadows), optional `phase6_gi`, `phase6_ng`, `phase6_water`. Phase 5's sets are unchanged. Check a whole set offline with
+`python3 -m core.shader_patcher.verify_sets`.
 
 ## Tools
 - `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:
@@ -37,6 +41,9 @@ key rim; recipe host is nxnative `nxremix-gbuf` (`DM_EXPOSE_SCENE_GBUF`, propose
   command and environment), `status`, `revert`, `stop`. It never writes to the app or the build folder.
   `run --experimental-grass` (shell grass, set `phase3g`) copies the set's `grass.tsv` into the cache folder;
   it needs the nxnative `nxremix-grass2` host (`docs/phase3.md`, Shell grass).
+  `apply --shaders <set> --patches <file>` builds a set from another patches file (a Studio preset) without touching the
+  recipe. `new-game` writes a starter recipe (`tools/nxremix_init.py`). A set may bring its own host, switches and grass
+  values (`game.json`: `shaders.set_host`, `shaders.set_env`, `grass.set_params`).
 - `core/shaders/preview/grass_preview.m`: shell grass drawn offline on a textured plane, as the host draws it
   (build line in its header; output and any game texture stay outside the repository).
 - `tools/psrebuild.py`: one pixel shader's `_b`/`_bx`/`_bf` libraries from MSL, through

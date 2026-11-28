@@ -41,6 +41,11 @@ Rules may set per-texture keys next to class/source: `skip: true`, `force: true`
 through hero.py's crafted pipeline, honouring its keys chroma, micro, ao, rough_lo, rough_hi,
 height_hp, flat_tops, grain_dir, grain_len, normal_strength, relief), `relief: F` (scales the stored height range
 towards flat: 0.3 gives a third of the parallax depth; 1 = as built).
+
+Data-map guard: before an ENV_PBR texture is built, pbr_qa.data_map_guard reads its pixels. A texture it blocks (a
+normal map, a grey or packed mask, a flat colour, a soft-alpha atlas: not a surface colour) is left alone and
+counted as `data_map`, as if its rule said `skip: true`; files an earlier build made for it stay where they are and
+are named in the log. `force: true` in the rule builds it anyway; --no-data-guard turns the guard off.
 """
 from __future__ import annotations
 
@@ -134,8 +139,10 @@ def build(dump_dir: Path, rules_path: Path, out_dir: Path, profile: str = 'astc'
           max_size: int = 4096, upscaler: str = 'auto', device: str = 'auto', download: bool = False,
           only: str | None = None, force: bool = False, astc_block: str = '4x4', quality: str = 'medium',
           threads: int = 8, allow_repo: bool = False, pbr_mode: str = 'sobel', depth_fn=None,
-          height: bool = True) -> dict:
+          height: bool = True, data_guard: bool = True) -> dict:
     guard_outside_repo(out_dir, 'the texture cache', allow_repo)
+    if data_guard:
+        from pbr_qa import data_map_guard
     if pbr_mode not in PBR_MODES:
         raise ValueError(f'pbr_mode {pbr_mode!r}; one of {PBR_MODES}')
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -150,7 +157,7 @@ def build(dump_dir: Path, rules_path: Path, out_dir: Path, profile: str = 'astc'
     up = Upscaler(upscaler, device, download)
     synth = PbrSynth(pbr_mode, device, download, depth_fn)
     entries = dict(old)
-    counts = {'built': 0, 'up_to_date': 0, 'skipped': 0, 'data_format': 0, 'missing_dump': 0, 'unclassified': 0}
+    counts = {'built': 0, 'up_to_date': 0, 'skipped': 0, 'data_format': 0, 'data_map': 0, 'missing_dump': 0, 'unclassified': 0}
     t_start = time.time()
     for h in sorted(rules):
         rule = rules[h]
@@ -170,6 +177,14 @@ def build(dump_dir: Path, rules_path: Path, out_dir: Path, profile: str = 'astc'
             continue
         srgb = row['srgb'] if row else True    # no manifest: assume color, the common case
         src_path = dumps[h]
+        if data_guard and cls == 'ENV_PBR' and not rule.get('force'):
+            verdict = data_map_guard(load_rgba(src_path), row)
+            if verdict['verdict'] == 'block':
+                counts['data_map'] += 1
+                stale = [f'{h}_{role}.ktx2' for role in CLASS_ROLES[cls] if (out_dir / f'{h}_{role}.ktx2').is_file()]
+                log(f'{h} left alone: data-map guard, {verdict["kind"]} ({verdict["reason"]}); set skip: true in its rule, '
+                    f'or force: true to build it anyway' + (f'; an earlier build left {", ".join(stale)} in the cache' if stale else ''))
+                continue
         src_sha = file_sha(src_path)
         rule_key = {k: rule[k] for k in sorted(rule) if k != 'source'}
         digest = hashlib.sha256(json.dumps([settings, rule_key, srgb], sort_keys=True).encode()).hexdigest()[:16]
@@ -253,10 +268,13 @@ def main(argv=None):
     ap.add_argument('--only', choices=CLASSES)
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--threads', type=int, default=8)
+    ap.add_argument('--no-data-guard', action='store_true',
+                    help='build ENV_PBR textures the data-map guard (pbr_qa.py) would block')
     ap.add_argument('--allow-repo', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     build(a.dump_dir, a.rules, a.out_dir, a.profile, a.scale, a.max_size, a.upscaler, a.device, a.download,
-          a.only, a.force, a.astc_block, a.quality, a.threads, a.allow_repo, a.pbr_mode, height=not a.no_height)
+          a.only, a.force, a.astc_block, a.quality, a.threads, a.allow_repo, a.pbr_mode, height=not a.no_height,
+          data_guard=not a.no_data_guard)
 
 
 if __name__ == '__main__':

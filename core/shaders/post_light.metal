@@ -59,6 +59,15 @@
 #ifndef NXR_PL_SHAFT_TINT
 #define NXR_PL_SHAFT_TINT float3(1.0, 0.86, 0.64)
 #endif
+#ifndef NXR_PL_SHAFT_DESAT
+#define NXR_PL_SHAFT_DESAT 0.0           // 1 = the shaft takes only the brightness of what it marched over (no leaf green), tinted by SHAFT_TINT
+#endif
+#ifndef NXR_PL_SHAFT_OCCLUDE
+#define NXR_PL_SHAFT_OCCLUDE 0.0         // 1 = depth gate per tap: a pixel well in front of the bright thing gets no shaft from it, nor does one behind it
+#endif
+#ifndef NXR_PL_SHAFT_SRC_FAR
+#define NXR_PL_SHAFT_SRC_FAR 2500.0      // view depth (cm) a light source is clamped to for that gate (sky is at infinity)
+#endif
 #ifndef NXR_PL_SSR_STRENGTH
 #define NXR_PL_SSR_STRENGTH 0.0          // 0 = no reflections
 #endif
@@ -71,6 +80,9 @@
 #ifndef NXR_PL_GLOSS_FULL
 #define NXR_PL_GLOSS_FULL 0.90
 #endif
+#ifndef NXR_PL_TAG_MAX
+#define NXR_PL_TAG_MAX 0.4375            // the gloss channel at or under this is not gloss: on character pixels the char_tag patcher writes a
+#endif                                   // material id there (skin 1/8, hair 2/8, metal 3/8), and a character never reflects. Under 0: no guard
 #ifndef NXR_PL_SSR_UP
 #define NXR_PL_SSR_UP float2(0.75, 0.92)  // world normal y (G-buffer, octahedral xy) over which reflections fade in; x <= -1: any surface
 #endif
@@ -196,7 +208,7 @@ static inline float3 nxr_pl_bloom(texture2d<float> b, float2 uv)
 }
 
 // ---- window shafts -------------------------------------------------------------------------------
-static inline float3 nxr_pl_shafts(texture2d<float> b, float2 uv, float4 sun, float aspect, float z, float sky)
+static inline float3 nxr_pl_shafts(texture2d<float> b, float2 uv, float4 sun, float aspect, float z, float sky, depth2d<float> depth)
 {
     float k = NXR_PL_SHAFT_STRENGTH * mix(1.0, NXR_PL_SHAFT_OUTDOOR, smoothstep(0.05, 0.4, sky));
     k *= smoothstep(NXR_PL_SHAFT_AIR.x, NXR_PL_SHAFT_AIR.y, z);
@@ -215,9 +227,18 @@ static inline float3 nxr_pl_shafts(texture2d<float> b, float2 uv, float4 sun, fl
     float w = 1.0, ws = 0.0;
     for (int i = 0; i < NXR_PL_SHAFT_TAPS; i++)
     {
-        acc += b.sample(nxr_pl_lin, p, level(0)).xyz * w;
+        float g = 1.0;
+        if (NXR_PL_SHAFT_OCCLUDE > 0.0 && depth.get_width() > 1u)
+        {
+            float zt = nxr_pl_z(depth.sample(nxr_pl_pt, p, level(0)));          // the bright thing's depth
+            float air = smoothstep(0.25, 0.9, z / min(zt, NXR_PL_SHAFT_SRC_FAR));  // the pixel's share of the air column in front of it
+            float behind = zt >= z * 0.6 ? 1.0 : 0.0;                                     // not a source that is in front of the pixel
+            g = mix(1.0, air * behind, NXR_PL_SHAFT_OCCLUDE);
+        }
+        acc += b.sample(nxr_pl_lin, p, level(0)).xyz * (w * g);
         ws += w; w *= NXR_PL_SHAFT_DECAY; p += step;
     }
+    acc = mix(acc, float3(nxr_pl_luma(acc)), NXR_PL_SHAFT_DESAT);
     return acc / ws * k * nxr_pl_unit(NXR_PL_SHAFT_TINT);
 }
 
@@ -231,6 +252,15 @@ static inline float nxr_pl_ssr_t(float t0, float i, float jit)       // march pa
 // Quad-shared: each pixel of a 2x2 quad tests every fourth step of its own ray (the quad shares one step schedule), the
 // quad takes the earliest step where a ray went behind the scene, and each pixel refines its own ray in that interval.
 // Must be reached by the whole quad (top-level control flow).
+// The reflection weight of a G-buffer gloss value. Values at or under NXR_PL_TAG_MAX are character material ids
+// (core/shader_patcher/char_nextgen.py, TAGS over TAG_SCALE), not gloss: 0 whatever the gloss range is set to, so a
+// lowered NXR_PL_GLOSS_MIN cannot turn skin, hair or armour into a mirror.
+static inline float nxr_pl_ssr_gloss(float ch)
+{
+    if (ch <= NXR_PL_TAG_MAX) return 0.0;
+    return smoothstep(NXR_PL_GLOSS_MIN, NXR_PL_GLOSS_FULL, ch);
+}
+
 static inline float3 nxr_pl_ssr(float3 hdr, float2 uv, float exposure, texture2d<float> scene, depth2d<float> depth, texture2d<float> gbuf)
 {
     if (NXR_PL_SSR_STRENGTH <= 0.0 || gbuf.get_width() <= 1u || depth.get_width() <= 1u) return hdr;
@@ -240,7 +270,7 @@ static inline float3 nxr_pl_ssr(float3 hdr, float2 uv, float exposure, texture2d
     float lane = float((px.x & 1u) + 2u * (px.y & 1u));
     float jit = nxr_pl_ign(floor(uv * size * 0.5));
     float4 gb = gbuf.sample(nxr_pl_pt, uv, level(0));
-    float g = smoothstep(NXR_PL_GLOSS_MIN, NXR_PL_GLOSS_FULL, gb.NXR_PL_GLOSS_CH);
+    float g = nxr_pl_ssr_gloss(gb.NXR_PL_GLOSS_CH);                             // 0 on a tagged character pixel
     if (NXR_PL_SSR_UP.x > -1.0) g *= smoothstep(NXR_PL_SSR_UP.x, NXR_PL_SSR_UP.y, nxr_pl_oct(gb.xy).y);   // floors only
     float raw = depth.sample(nxr_pl_pt, uv, level(0));
     bool on = g > 0.0 && raw > NXR_PL_SKY_DEPTH;
@@ -374,7 +404,7 @@ static inline float3 nxr_pl_post(float3 hdr, float2 uv, float exposure, texture2
     if (has_bloom > 0.5)
     {
         if (NXR_PL_BLOOM_STRENGTH > 0.0) o += nxr_pl_bloom(bloom, uv) * (NXR_PL_BLOOM_STRENGTH * nxr_pl_unit(NXR_PL_BLOOM_TINT));
-        if (NXR_PL_SHAFT_STRENGTH > 0.0) o += nxr_pl_shafts(bloom, uv, sun, aspect, z, sky);
+        if (NXR_PL_SHAFT_STRENGTH > 0.0) o += nxr_pl_shafts(bloom, uv, sun, aspect, z, sky, depth);
     }
     return o;
 }

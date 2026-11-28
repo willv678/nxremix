@@ -1,0 +1,16 @@
+{
+ "note": "Frames core/shaders/preview/grade_cal.py runs adaptive_grade over. Paths are relative to the game's work folder (never in git); nothing here is game data. agx: the look each frame was captured with (recipe patch agx_hdr), which the harness inverts. base_bloom: post_light's bloom weight in the capture (taken out before the module adds its own); bloom false: the frame's bloom is the game's own and stays. expect: the place, for the report only; the shader is told nothing.",
+ "agx": {"NXR_AGX_EXPOSURE": "0.78", "NXR_AGX_SLOPE": "1.12", "NXR_AGX_POWER": "1.25"},
+ "defines": {"NXR_BB_THRESHOLD": "1.3", "NXR_BB_KNEE": "0.4", "NXR_BB_CAP": "4.0"},
+ "mask": {"file": "ui_masks.json", "scene": "explore_hud"},
+ "scenes": [
+  {"name": "stable", "frame": "runs/p5F_stable/shots/stable_b00.png", "set": "phase5", "base_bloom": 0.5, "expect": "exterior, sunlit", "crop": [0.60, 0.55]},
+  {"name": "marketplace", "frame": "runs/p5F_marketplace/shots/marketplace_b00.png", "set": "phase5", "base_bloom": 0.5, "expect": "exterior, sunlit", "crop": [0.50, 0.30]},
+  {"name": "fishing", "frame": "runs/w13_final_fishing/shots/fishing_b00.png", "set": "phase3", "bloom": false, "expect": "exterior", "crop": [0.50, 0.40]},
+  {"name": "academy", "frame": "runs/p5F_academy/shots/academy_b00.png", "set": "phase5", "base_bloom": 0.5, "expect": "shaded courtyard", "crop": [0.50, 0.40]},
+  {"name": "entrance", "frame": "runs/w13_final_entrance/shots/entrance_b00.png", "set": "phase3", "bloom": false, "expect": "entrance hall", "crop": [0.50, 0.40]},
+  {"name": "greenhouse", "frame": "runs/p5F_greenhouse/shots/greenhouse_b00.png", "set": "phase5", "base_bloom": 0.5, "expect": "glass house, bright windows", "crop": [0.30, 0.30]},
+  {"name": "dining", "frame": "runs/w13_final_dining/shots/dining_b00.png", "set": "phase3", "bloom": false, "expect": "interior, candles", "crop": [0.25, 0.50]},
+  {"name": "cathedral", "frame": "runs/p5F_cathedral/shots/cathedral_b00.png", "set": "phase5", "base_bloom": 0.5, "expect": "interior, dark, one bright window", "crop": [0.50, 0.25]}
+ ]
+}

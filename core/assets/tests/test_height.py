@@ -189,8 +189,9 @@ def test_texture_with_no_relief_gets_no_height(tmp_path):
     h = pixel_hash(img)
     Image.fromarray(img, 'RGBA').save(d / f'{h}.png')
     out = tmp_path / 'c'
+    # one flat colour: the data-map guard would leave it alone (test_pbr_qa_and_import.py); this test is about the height gate
     res = build_pbr_cache.build(d, make_rules(tmp_path, {h: 'ENV_PBR'}), out, profile='astc', scale=2,
-                                upscaler='lanczos', allow_repo=True)
+                                upscaler='lanczos', allow_repo=True, data_guard=False)
     k = ktx2.read_ktx2(out / f'{h}_normal.ktx2')
     assert k.kv['NXRemix.height'] == 'none' and res['textures'][h]['height'] is False
     assert ktx2.decode_level(k, 0)[..., 3].min() > GATE and smallest_level_alpha(k) == 255

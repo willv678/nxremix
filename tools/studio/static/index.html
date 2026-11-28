@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NXRemix Studio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark"></span>NXRemix Studio</div>
+  <nav id="tabs">
+    <button data-tab="textures" class="on">Textures</button>
+    <button data-tab="shaders">Shaders</button>
+    <button data-tab="showcase">Showcase</button>
+  </nav>
+  <div class="spacer"></div>
+  <span id="offline" title="The studio reads files and runs the offline replayer. It has no way to start the game.">offline: starts no game</span>
+  <select id="game" aria-label="Game"></select>
+</header>
+<main>
+  <section id="textures" class="tab on">
+    <aside class="filters" id="tex-filters"></aside>
+    <div class="center">
+      <div class="bar"><input id="tex-q" type="search" placeholder="Search hash, class, note…" aria-label="Search textures"><button id="tex-unclassified" class="btn small" hidden></button><span id="tex-count" class="muted"></span></div>
+      <div id="tex-grid" class="grid"></div>
+    </div>
+    <aside class="inspector" id="tex-inspector"><p class="muted pad">Select a texture.</p></aside>
+    <footer id="stagebar"></footer>
+  </section>
+  <section id="shaders" class="tab">
+    <div class="center">
+      <div class="bar"><label>Shader set <select id="sh-set"></select></label><label class="check"><input type="checkbox" id="sh-all"> every tunable</label><span id="sh-info" class="muted"></span></div>
+      <div id="sh-patches"></div>
+    </div>
+    <aside class="inspector wide" id="sh-side"></aside>
+  </section>
+  <section id="showcase" class="tab"><div class="center" id="rep"></div></section>
+</main>
+<div id="modal" hidden><div class="sheet"><button class="x" aria-label="Close">×</button><div id="modal-body"></div></div></div>
+<div id="tip" hidden></div>
+<div id="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

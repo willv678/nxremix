@@ -1,0 +1,63 @@
+{
+ "game": "Fire Emblem: Three Houses 1.2.0 (010055D009F78000)",
+ "how_to_read": "Phase 6 patches, kept beside shader_patches.json until they are merged into it (docs/phase6_sky_handoff.md). Same shape as shader_patches.json. Their patchers live in core/shader_patcher/phase6.py, which registers them when imported; `python3 -m core.shader_patcher.phase6 --compile --strict` applies and compile-checks every patch here against the game's build. None has been seen in a live frame.",
+ "patches": [
+  {
+   "id": "env_sky_clouds",
+   "patcher": "sky_clouds",
+   "what": "The procedural sky pass (SKYPLN: Rayleigh + Mie from the world view vector and litDir, no texture) passes its colour through core/shaders/env_sky_clouds.metal: a cumulus layer lit from the analytic gradient of its own noise (self-shadow towards the sun, powder, lobe relief; no extra sample), Henyey-Greenstein silver linings at the sun, a cirrus layer, a luminance-preserving golden horizon, and a fade of all of it into the stock horizon. Every light term is a multiple of the stock sky's own luminance at the pixel, so night and overcast maps keep their level. The sky draw is the last of the scene pass and depth-tested, so only visible sky pixels pay. Interiors draw no sky and are untouched.",
+   "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
+   "params": {"lit_dir": "litDir", "lit_col": "litCol"},
+   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview (core/shaders/preview/sky_preview.m) on a stand-in sky; not run in the game. Offline cost at 4K on an M2 Pro: 0.8 ms with sky on 45% of the frame, 1.7 ms at 80%, 2.2 ms on a frame that is all sky (env_sky_clouds_quad is the one for 4K: under 1 ms on any frame). To check live first: that litCol (row 5 of the sky's block, which the stock shader does not read) holds the sun colour (DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb), and how the game's own cloud plane (CLPLN 7e67ac5a72f644b6, drawn after) sits over it."
+  },
+  {
+   "id": "env_sky_clouds_lite",
+   "patcher": "sky_clouds",
+   "what": "The cheapest sky patch: env_sky_clouds_quad without the billow carve and the relief (smooth-edged, flat-bodied clouds). Offline at 4K: 0.89 ms on a frame that is all sky, 0.81 ms at 80%. Use instead of env_sky_clouds.",
+   "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
+   "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": 2},
+   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_NO_CARVE": "1", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; not run in the game"
+  },
+  {
+   "id": "env_sky_clouds_quad",
+   "patcher": "sky_clouds",
+   "what": "The sky patch for 4K: env_sky_clouds with the noise split over each 2x2 pixel quad and shared (NXR_SKY_QUAD 2: one noise evaluation a pixel, the three shape octaves and one billow octave; each pixel steps the shape to its own place along the analytic gradient, so outlines stay per-pixel). Carved edges, lobe relief, self-shadow, silver lining and golden horizon are kept; the second billow octave, the finest carve noise and the cirrus are left out. Offline at 4K on an M2 Pro: 0.63 ms with sky on 45% of the frame, 0.88 ms at 80%, 0.96 to 0.98 ms on a frame that is all sky. Use instead of env_sky_clouds.",
+   "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
+   "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": 2},
+   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview, where its lobes show 2x2 steps at 800 pixels wide (a quarter of that at 4K); not run in the game"
+  },
+  {
+   "id": "env_sky_clouds_march",
+   "patcher": "sky_clouds",
+   "what": "env_sky_clouds with a 4-step march towards the sun in place of the gradient estimate of the self-shadow (truer shadows across gaps between clouds). Offline: about 1.2 to 1.4 times the cost of env_sky_clouds. Use instead of env_sky_clouds.",
+   "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
+   "params": {"lit_dir": "litDir", "lit_col": "litCol"},
+   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "4", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
+   "status": "compiles offline on all 4 SKYPLN pixel shaders; not run in the game"
+  },
+  {
+   "id": "char_npr_p6",
+   "patcher": "char_npr_p6",
+   "what": "char_npr_p5's warm ramp and ground bounce, with its two fixed-direction rims turned down, plus core/shaders/char_backlit_rim.metal: a crisp Fresnel band from the shader's own shading normal (the vector it dots with litDir[0]) and its camera vector (vEye minus the world position), kept where the normal leans towards the sun and strongest with the sun behind the character; in the deferred passes the scene depth marks real silhouettes (whole against sky) and holds the band down inside the figure. Scaled by the sun colour's level and the lit colour's own luminance. Use instead of char_npr_p5.",
+   "select": {"role": "CHAR_CEL", "sub": ["deferred_light", "forward"], "stage": "ps", "has_samplers": ["sRamp"]},
+   "members": {"ramp": "sRamp", "depth": "sDepth"},
+   "params": {"lit_dir": "litDir", "lit_col": "litCol", "eye": "vEye"},
+   "defines": {"NXR_NPR_SPEC_STRENGTH": "0.0", "NXR_NPR_RIM_STRENGTH": "0.15", "NXR_NPR_RIM_WIDTH": "3.0", "NXR_NPR_KEY_STRENGTH": "0.0", "NXR_NPR_BOUNCE_STRENGTH": "0.06", "NXR_TAN_HALF_FOV_Y": "0.36397", "NXR_BLR_STRENGTH": "0.9", "NXR_BLR_BAND": "float2(0.58, 0.74)", "NXR_BLR_SIDE": "0.22", "NXR_BLR_SHADE": "0.35", "NXR_BLR_INNER": "0.40", "NXR_BLR_EDGE_ONLY": "0.35", "NXR_BLR_WIDTH": "2.5"},
+   "status": "compiles offline on all 127 selected shaders with no new warning; not run in the game. Strengths are first guesses: char_npr_p5's key rim speckled cloth at 0.35 from depth-rebuilt normals; this one uses the shader's own normal, which should not, but it has to be looked at."
+  },
+  {
+   "id": "backlit_wrap_p6",
+   "patcher": "backlit_wrap",
+   "what": "Optional light wrap in the pre-UI composite (core/shaders/char_backlit_post.metal): a near pixel whose neighbour towards the relayed sun (from above when none is relayed) is far behind it and much brighter takes a share of that brightness. Every near silhouette gets it, not only characters: the composite has no character mask. Load after sun_post_p5 in a set.",
+   "select": {"role": "POST_PRE_UI", "sub": "post", "stage": "ps", "has_samplers": ["smplScene", "smplAdaptedLumLast"], "has_filmic_curve": true},
+   "members": {"scene": "smplScene", "adapted": "smplAdaptedLumLast", "shaft": "smplLightShaftLinWork2"},
+   "params": {"depth_slot": 1},
+   "defines": {"NXR_BLW_STRENGTH": "0.35", "NXR_BLW_WIDTH": "2.0", "NXR_BLW_THRESHOLD": "0.9"},
+   "needs_host": "the scene depth in fragment texture slot 1 (DM_EXPOSE_SCENE_DEPTH=1), as gtao and sun_post; with the 1x1 stand-in the module returns its input.",
+   "status": "compiles offline on the 3 composite permutations, alone and after agx_hdr + gtao_p5 + sun_post_p5; not run in the game; not in any set"
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "note": "Proposed character next-gen patches (docs/char_nextgen_handoff.md). Same shape as shader_patches.json and meant to be merged into it once judged live; no set in game.json uses them yet. Compiled offline against every selected shader; not seen live.",
+ "patches": [
+  {
+   "id": "char_ng_tag_hair",
+   "patcher": "char_tag",
+   "what": "Character G-buffer shaders that have the engine's hair-highlight cube (RampHairHighlight) write material id 2 into the normal target's z, which every character G-buffer shader leaves at constant 0 and the character lighting pass does not fetch.",
+   "select": {"role": "CHAR_CEL", "sub": "gbuffer", "stage": "ps", "has_samplers": ["sRampHairHighlight"]},
+   "params": {"material": "hair"},
+   "status": "compiles offline; not seen live"
+  },
+  {
+   "id": "char_ng_tag_skin",
+   "patcher": "char_tag",
+   "what": "Character G-buffer shaders with the colour-controller map (CcrMap / ColorController, the only materials the engine pairs with SSSTransmit) write material id 1.",
+   "select": {"role": "CHAR_CEL", "sub": "gbuffer", "stage": "ps", "has_samplers": ["sCcrMap"]},
+   "params": {"material": "skin"},
+   "status": "compiles offline; not seen live"
+  },
+  {
+   "id": "char_ng_tag_metal",
+   "patcher": "char_tag",
+   "what": "Character G-buffer shaders with the engine's masked ramp highlight (RampLightingMask) write material id 3 where the mask's x is above 0.5.",
+   "select": {"role": "CHAR_CEL", "sub": "gbuffer", "stage": "ps", "has_samplers": ["sRampLightingMask"]},
+   "members": {"mask": ["sRampLightingMask", "x"]},
+   "params": {"material": "metal"},
+   "status": "compiles offline; not seen live"
+  },
+  {
+   "id": "char_nextgen",
+   "patcher": "char_nextgen",
+   "what": "Character lighting (core/shaders/char_nextgen.metal): warm scatter on the shadow side of the cel edge on skin, a Kajiya-Kay highlight band on hair, a GGX glint on masked metal; cloth untouched. The deferred pass reads the material id the char_ng_tag_* patches wrote; forward materials take it from their own samplers. Chains after char_npr_p5.",
+   "select": {"role": "CHAR_CEL", "sub": ["deferred_light", "forward"], "stage": "ps", "has_samplers": ["sRamp"],
+              "has_samplers_any": ["sGBuf1", "sRampHairHighlight", "sCcrMap", "sRampLightingMask"]},
+   "members": {"ramp": "sRamp", "gbuf1": "sGBuf1", "hair": "sRampHairHighlight", "skin": "sCcrMap", "mask": ["sRampLightingMask", "x"]},
+   "defines": {},
+   "status": "compiles offline; not seen live"
+  }
+ ]
+}
