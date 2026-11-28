@@ -56,7 +56,7 @@ than Phase 4, by moving bloom onto the game's own quarter-size chain and sharing
 - Where the time goes at 4K (Cathedral): composite about 10 ms, world lighting 4 to 7 ms,
   G-buffer with parallax 5 to 12 ms. The stock composite is under 0.5 ms.
 - Not reached: 40 to 60 fps at native 4K. 1440p holds 60.
-- 270 offline tests in the suites listed under Tests, none of which starts a game.
+- 413 offline tests, none of which starts a game.
 
 ## Quickstart
 
@@ -192,9 +192,8 @@ Nothing there has been run yet.
 python3 -m unittest                                   # core 99, res_scaler 32, scanner 48
 python3 -m unittest discover -s tools/tests           # CLI and new-game, 49 (the showcase tests need numpy)
 <work>/venv/bin/python -m unittest discover -s core/critic/tests    # 42 (numpy, Pillow)
+cd core/assets && .venv/bin/python -m pytest -q tests                # 143 (core/assets/setup_venv.sh makes the venv)
 ```
-
-The asset pipeline has its own suite under `core/assets/tests` (pytest).
 
 ## License
 

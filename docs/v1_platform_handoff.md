@@ -31,13 +31,16 @@ python3 -m unittest                                    179 tests, OK (8 skipped)
 python3 -m unittest discover -s tools/tests            49 tests with the work venv (26 CLI, 19 new-game, 4 showcase)
                                                        45 with plain python3; test_showcase needs numpy (as before)
 <work>/venv/bin/python -m unittest discover -s core/critic/tests     42, OK
+cd core/assets && <venv>/bin/python -m pytest -q tests               143 passed
 ```
 
 One scanner test is skipped by default: it measures the classifier on the real FE3H library and
 fails if a role falls under the thresholds in the truth map. Run it with
 `NXREMIX_FE3H_LIBRARY=~/games/FE3H-nxnative/010055D009F78000_build/shader/cache/b-ac039319bdb1.img`
-(21 s, passes). `core/assets/tests` is a pytest suite and pytest is not in the work venv, so it was
-not run in this session.
+(21 s, passes). `core/assets/tests` is a pytest suite with its own venv (`core/assets/setup_venv.sh`);
+it was run with the main checkout's `core/assets/.venv` interpreter on this worktree's files.
+
+Every suite in the repository passes: 179 + 49 + 42 + 143 = 413 tests.
 
 ## Hook-up in `tools/nxremix.py`: three lines
 
