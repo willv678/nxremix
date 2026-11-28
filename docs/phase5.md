@@ -161,17 +161,33 @@ sets stay: the Greenhouse flagstones, the Cathedral marble (8 sets; its gloss is
 planks are as good or better. Full-resolution GTAO against the quad mode on v5: sharpness 2,973 against 2,813 for
 1.6 ms; quad mode stays.
 
-### Battlefield and shell grass
+### Battlefield (Lake Teutates) and shell grass
 
-Not reached. `scenes/battlefield.py` boots to the save list every time, but selecting File 2 (Remire Village,
-Preparations) failed in nine runs: the list opens on a varying row; from File 3 a single 0.08 s Up tap jumps three rows
-to AUTOSAVE and then neither Up nor Down moves it; 0.2 s holds jump several rows; frame-counted presses (with and without
-`mark`) do nothing. The menu does not take the host's injected presses as the map does: an input-layer question. Row detection itself works (the purple frame's slot, and the first text line
-of File 2 matched by its edges, which survive the selected panel's gold tint). One run that pressed Up blindly loaded
-another save instead (sandbox copy; nothing saved). A grass set for it is built and named in the recipe (`phase5g`:
-env_pbr_grass in place of env_pbr_p5, with `DM_SHELL_GRASS=1` / `run --grass`); it has not been judged live in Phase 5.
-Next: press the save-list keys with `DM_KEYS`-style held presses of a known length and read the cursor from two frames a
-second apart, or start from a seed whose last-used file is File 2.
+**Reached.** The Remire save (File 2) could not be selected: the save list ignores injected presses after the first
+one (a held direction runs to the end of the list). The route that works starts from the usual File 3 load and goes
+through the calendar (`scenes/battle_lake.sh`, steps in `scenes/steps.py`): end free time (L, Yes), instruct
+automatically, 25 A through the week's results, B B, the Sunday menu's Battle row, the Battlefield list's row 4
+(Battle at Lake Teutates), deploy (Left, A), the pre-battle save prompt answered with B until it closes (never Yes;
+the game's own "Before Battle" autosave lands in the run's sandbox save), replenish prompt (B), battle prep map.
+FE3H's menus repeat a held direction after one or two frames, so menu moves are one-frame presses checked against the
+purple selection frame in a screenshot (`menu:R`, `list:R`).
+
+At 1800p: stock shaders 17.5 ms, Phase 5 22.9 ms (44 fps). HUD: the gold counter, the dialog body and its button are
+pixel-identical to stock (403,730 pixels, max difference 0; the gold amount itself differs between sandbox runs).
+
+**Red enemy previews.** Before battle the enemies are drawn as translucent red models. Phase 5 showed them grey: the
+new key rim and bounce (`char_npr_p5`, lighting passes) brightened them and AgX desaturated the bright pink. Neither
+patch alone does it (without the character patch, or without AgX, they stay red; Phase 4 keeps them red). Fix: the
+added light fades out on strongly red pixels (`NXR_NPR_RED_GUARD` 1.4 to 1.8, red over the larger of green and blue);
+forward character shaders also skip it on translucent output (`char_npr_p5f`, alpha under 0.98). Checked: the previews
+are red again, and Byleth keeps the rim.
+
+**Shell grass.** The battlefield's ground textures were dumped (`texdump_scene` at the prep map) and four tagged as grass
+in `texture_rules.yaml` (`b759099b086616e6`, `889fa5b7692dec4a`, `db607b948b04c6ad`, `c3a06381d3fdcdef`, skip: no PBR
+maps). The host sees them in use, and the frame costs 0.3 ms more, but no blades grow: the battlefield draws its ground
+with a multi-material (splat) terrain shader, which `env_pbr_grass` does not hook. On the monastery lawn the same set
+draws blades (Academy, gated at 0) at +13.6 ms at 4K. Grass on the battlefield needs the grass hook in the terrain
+shader. Opt-in either way (`phase5g`, `run --grass`).
 
 ### Half-resolution GTAO in a host pass (`gtao_half`, nxnative `350ef43a` + `a675ffeb`)
 

@@ -22,8 +22,8 @@ phase5_1440p`. Phase 4 is still there: `--shaders phase4`.
 open ~/games/FE3H-nxnative/010055D009F78000-work/nxremix/report/morning_showcase/index.html
 ```
 
-Ten sliders: stock 1080p vs Phase 5 and Phase 4 vs Phase 5, for the Stable, Greenhouse, Marketplace, Officers Academy
-and Cathedral, with full-size crops (Cathedral reflections and shaft, Greenhouse shafts, Stable contact shadows).
+Eleven sliders: stock 1080p vs Phase 5 and Phase 4 vs Phase 5 for the Stable, Greenhouse, Marketplace, Officers Academy
+and Cathedral, plus the Lake Teutates battlefield (stock vs Phase 5, 1800p), with full-size crops (Cathedral reflections and shaft, Greenhouse shafts, Stable contact shadows).
 Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase_phase4/`.
 
 ## What landed (details in `docs/phase5.md`)
@@ -46,7 +46,7 @@ Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase
 
 - **Strict UI gate, zero tolerance: 0 of 368,401 HUD pixels changed, max difference 0** on all five scenes (Stable,
   Marketplace, Greenhouse, Officers Academy, Cathedral; final set and cache against 4K stock shaders, best pair over
-  frame-counted bursts).
+  frame-counted bursts), on the grass run (Academy), and on the battlefield's HUD panels (403,730 pixels).
 - Contact shadows judged at full size on the Stable (sawhorse, kerb), Marketplace (bench and table legs, post base) and
   Greenhouse (pot base, kerb foot): grounded, no halo or acne; a fine dither shows on vertical faces where the
   occlusion is partial.
@@ -72,11 +72,12 @@ Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase
 - **"Half-res post" was done without a new host pass**: the bloom and the shafts use the game's own quarter-size chain;
   GTAO, SSR, contact shadows and the sky test share work across each 2x2 quad. A real half-size render target would
   need a host change; it was not needed for these.
-- **Battlefield not reached.** The route boots to the save list every time, but the list does not take the host's
-  injected presses the way the map does: from File 3 a single 0.08 s Up tap jumps three rows to AUTOSAVE, and after that
-  neither Up nor Down moves it; 0.2 s holds jump several rows; frame-counted presses do nothing (nine runs, per-step
-  frames in `runs/p5g_battlefield/shots/savelist_NN.png`). That is an input-layer question for nxnative. A shell-grass
-  set for it is ready (`phase5g`) but was not judged live.
+- **Battlefield reached** through the calendar from File 3 (`scenes/battle_lake.sh`: Sunday, Battle, Battle at Lake
+  Teutates), not the Remire save (the save list ignores injected presses). 44 fps at 1800p, HUD panels pixel-identical.
+  It caught a real regression: the red enemy previews turned grey (Phase 5's character key rim plus AgX); fixed with a
+  red guard, checked live.
+- **Shell grass on the battlefield**: its ground textures are now tagged, but the terrain is drawn by a multi-material
+  shader the grass hook does not take, so no blades there yet. On the monastery lawn it works (+13.6 ms at 4K, opt-in).
 - **v5 textures**: good on walls, flagstones, the Cathedral marble and planks; the Marketplace cobbles and paving read
   softer than the Phase 4 sets, so those two stay on p4.
 - Nits: faint dotted grain in the SSR on the Cathedral's side marble; a fine contact-shadow dither on some vertical faces;
@@ -96,7 +97,7 @@ Local only (game frames). The Phase 4 showcase moved to `report/morning_showcase
 ## Next
 
 1. Make the half-size pass pay: temporal accumulation (keep last frame's AO, reproject by depth) on top of the fixed trigger.
-2. Battlefield: save-list selection with presses of a known length, or a seed whose last file is File 2.
+2. Shell grass on the battlefield: the grass hook in the multi-material terrain shader.
 3. Tame the SSR grain on the side marble (a thicker hit window or a 2x2 blur of the hit mask).
 
 Game-derived outputs: `~/games/FE3H-nxnative/010055D009F78000-work/nxremix/` (`runs/p5*`, `p5/`, `report/p5/`,

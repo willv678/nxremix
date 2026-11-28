@@ -117,7 +117,7 @@ def char_npr(msl, ramp, depth=None, spec_mask=None, defines=None, **_):
                 or next((comps(s.type, s.swizzle, s.var, ch) for s in msl.samples(member) if ch in s.swizzle), None)
             if got: mask = got; report['spec_mask'] = f'{member}.{ch}'
         o = f'out.{msl.outputs[0][1]}'
-        msl.insert_before_return([f'    {o}.xyz = nxr_npr_finish({o}.xyz, {SET}.{depth}, gl_FragCoord.xy, {mask});'])
+        msl.insert_before_return([f'    if ({o}.w >= NXR_NPR_ALPHA_MIN) {o}.xyz = nxr_npr_finish({o}.xyz, {SET}.{depth}, gl_FragCoord.xy, {mask});'])
         report['rim'] = True
     return report
 

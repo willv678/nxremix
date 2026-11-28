@@ -5,7 +5,7 @@
 version: 1
 game: "010055D009F78000"
 classifier: {backend: mlx, model: mlx-community/Qwen2.5-VL-7B-Instruct-4bit}
-counts: {UI_FONT: 42, ANIME_CHAR: 68, ENV_PBR: 348, SKYBOX: 3}
+counts: {UI_FONT: 42, ANIME_CHAR: 68, ENV_PBR: 352, SKYBOX: 3}
 textures:
   "00e3f4101a13d4e8": {class: ANIME_CHAR, source: manual}
   "010d82eaf8758958": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
@@ -256,6 +256,7 @@ textures:
   "8502838bae535b3f": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "8750f65dbe76408f": {class: ENV_PBR, source: vlm}
   "87a3ae1e966c2a0f": {class: ENV_PBR, source: manual, relief: 0.25}
+  "889fa5b7692dec4a": {class: ENV_PBR, source: manual, skip: true, tag: ENV_GRASS}   # battlefield ground (Lake Teutates), shell grass only
   "88ea41c19a928d0e": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "891110138f85995c": {class: ENV_PBR, source: vlm}
   "89790fdf0ee039bb": {class: ENV_PBR, source: manual, skip: true, note: data map}
@@ -331,6 +332,7 @@ textures:
   "b6ce835b9241ce7b": {class: ENV_PBR, source: vlm}
   "b7058a453af7eded": {class: ENV_PBR, source: manual, relief: 0.25}
   "b705a39c91f4a4b0": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "b759099b086616e6": {class: ENV_PBR, source: manual, skip: true, tag: ENV_GRASS}   # battlefield ground (Lake Teutates), shell grass only
   "b7658dfc9545b2bc": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "b769ed584f441130": {class: UI_FONT, source: vlm}
   "b77cc1603ae5a7ae": {class: ANIME_CHAR, source: vlm}
@@ -354,6 +356,7 @@ textures:
   "c2279dca561cd5a8": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3, tag: ENV_GRASS}
   "c259c5612657e96b": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "c2fcd090e7ec8a98": {class: ENV_PBR, source: manual, skip: true}
+  "c3a06381d3fdcdef": {class: ENV_PBR, source: manual, skip: true, tag: ENV_GRASS}   # battlefield ground (Lake Teutates), shell grass only
   "c3f8761d16fa3572": {class: ANIME_CHAR, source: manual}
   "c4098e563ad65081": {class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.3}
   "c43532ff473d4b97": {class: ENV_PBR, source: manual, relief: 0.25}
@@ -392,6 +395,7 @@ textures:
   "d846762edb183e91": {class: ANIME_CHAR, source: vlm}
   "d87ba8fc2c1c9548": {class: ENV_PBR, source: manual, skip: true, note: data map}
   "da1ab81a9f51fb29": {class: ENV_PBR, source: manual, skip: true, note: data map}
+  "db607b948b04c6ad": {class: ENV_PBR, source: manual, skip: true, tag: ENV_GRASS}   # battlefield ground (Lake Teutates), shell grass only
   "db6193d59d93863c": {class: UI_FONT, source: vlm}
   "db6836d35f606bde": {class: ENV_PBR, source: vlm}
   "dbeaa771454da21e": {class: ANIME_CHAR, source: vlm}

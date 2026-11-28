@@ -81,6 +81,13 @@
 #define NXR_NPR_BOUNCE_COLOR float3(1.00, 0.84, 0.66)
 #endif
 
+#ifndef NXR_NPR_RED_GUARD
+#define NXR_NPR_RED_GUARD float2(0.0, 0.0)             // red / max(green, blue) over which the added light fades out (x to y);
+#endif                                                 // 0,0 = off. FE3H draws enemy previews red: AgX turned the lit ones white
+#ifndef NXR_NPR_ALPHA_MIN
+#define NXR_NPR_ALPHA_MIN -1.0                         // forward draws with output alpha under this keep their colour (no rim,
+#endif                                                 // key or bounce): translucent previews (FE3H's red enemy ghosts) stay as drawn
+
 static inline float nxr_npr_luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
 // 1. The game's ramp sample → the same ramp with a warm shadow end.
@@ -180,6 +187,8 @@ static inline float3 nxr_npr_finish(float3 lit, texture2d<float> depth, float2 p
     if (depth.get_width() <= 1) return lit;
     float3 c = lit;
     float base = 0.25 + nxr_npr_luma(max(lit, float3(0.0)));   // rim and spec follow scene exposure
+    if (NXR_NPR_RED_GUARD.y > 0.0)
+        base *= 1.0 - smoothstep(NXR_NPR_RED_GUARD.x, NXR_NPR_RED_GUARD.y, max(lit.x, 0.0) / max(max(lit.y, lit.z), 1e-3));
     if (NXR_NPR_RIM_STRENGTH > 0.0)
         c += NXR_NPR_RIM_COLOR * (nxr_npr_rim(depth, pixel) * NXR_NPR_RIM_STRENGTH * base);
     if (NXR_NPR_KEY_STRENGTH > 0.0 || NXR_NPR_BOUNCE_STRENGTH > 0.0)

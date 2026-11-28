@@ -535,12 +535,11 @@
   {
    "id": "char_npr_p5",
    "patcher": "char_npr",
-   "what": "char_npr plus a Fresnel key rim towards a warm back light and a warm ground bounce on down-facing surfaces, both from depth-rebuilt normals and following exposure (core/shaders/char_npr_upgrade.metal, part 4).",
+   "what": "char_npr plus a Fresnel key rim towards a warm back light and a warm ground bounce on down-facing surfaces, both from depth-rebuilt normals and following exposure (core/shaders/char_npr_upgrade.metal, part 4). Deferred lighting passes only; forward shaders take char_npr_p5f. The added light fades out on strongly red pixels (NXR_NPR_RED_GUARD): FE3H's pre-battle enemy previews are drawn red, and with the key rim AgX turned them white (docs/phase5.md, Battlefield).",
    "select": {
     "role": "CHAR_CEL",
     "sub": [
-     "deferred_light",
-     "forward"
+     "deferred_light"
     ],
     "stage": "ps",
     "has_samplers": [
@@ -558,7 +557,8 @@
     "NXR_NPR_KEY_STRENGTH": "0.2",
     "NXR_NPR_BOUNCE_STRENGTH": "0.06",
     "NXR_TAN_HALF_FOV_Y": "0.36397",
-    "NXR_NPR_KEY_POWER": "4.0"
+    "NXR_NPR_KEY_POWER": "4.0",
+    "NXR_NPR_RED_GUARD": "float2(1.4, 1.8)"
    },
    "status": "Phase 5 (docs/phase5.md)"
   },
@@ -671,6 +671,37 @@
     "NXR_GTAO_HALF_SLICES": "2"
    },
    "needs_host": "nxnative nxremix-gbuf with DM_EXPOSE_SCENE_DEPTH=1 and DM_NXR_HALF_KERNEL=<the set's half_kernel.metal>: slot 5 exists only then. Do not load this patch on a host without it.",
+   "status": "Phase 5 (docs/phase5.md)"
+  },
+  {
+   "id": "char_npr_p5f",
+   "patcher": "char_npr",
+   "what": "char_npr_p5 for the forward character shaders, with the rim, key light and bounce skipped where the output alpha is under 0.98: FE3H draws its pre-battle enemy previews as translucent red models, and the added light pushed them to white under AgX (docs/phase5.md, Battlefield).",
+   "select": {
+    "role": "CHAR_CEL",
+    "sub": [
+     "forward"
+    ],
+    "stage": "ps",
+    "has_samplers": [
+     "sRamp"
+    ]
+   },
+   "members": {
+    "ramp": "sRamp",
+    "depth": "sDepth"
+   },
+   "defines": {
+    "NXR_NPR_SPEC_STRENGTH": "0.0",
+    "NXR_NPR_RIM_STRENGTH": "0.45",
+    "NXR_NPR_RIM_WIDTH": "3.0",
+    "NXR_NPR_KEY_STRENGTH": "0.2",
+    "NXR_NPR_BOUNCE_STRENGTH": "0.06",
+    "NXR_TAN_HALF_FOV_Y": "0.36397",
+    "NXR_NPR_KEY_POWER": "4.0",
+    "NXR_NPR_ALPHA_MIN": "0.98",
+    "NXR_NPR_RED_GUARD": "float2(1.4, 1.8)"
+   },
    "status": "Phase 5 (docs/phase5.md)"
   }
  ]
