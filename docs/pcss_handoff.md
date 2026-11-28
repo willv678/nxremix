@@ -156,13 +156,13 @@ session's game shared this Mac's GPU for much of the session, so each row says h
 | added GPU ms (PCSS - stock) | 1440p | 1800p | 4K | taken |
 |---|---|---|---|---|
 | half-size resolve + buffer filter (what the daylight scenes draw) | 0.25 | 0.39 | **0.54** | quiet, three runs: 0.540, 0.543, 0.566 at 4K |
-| full-size pass as the patcher wires it (split, 12 + 20 a quad) | 0.41 | 0.64 | **0.91** | quiet, one run; 1.16 with the game running |
+| full-size pass as the patcher wires it (split, 12 + 20 a quad) | 0.41 | 0.65 | **0.93** | quiet, three runs: 0.91, 0.93, 0.95 at 4K; 1.16 with the game running |
 | full-size pass, split, 8 + 10 a quad | 0.31 | 0.48 | 0.74 | quiet, two runs: 0.73, 0.75 at 4K |
 | full-size pass, 8 + 10 taps on every pixel (`NXR_PCSS_QUAD` 1, split off) | 0.83 | 1.21 | 1.98 | game running |
 | half size, map covering 400 cm (the game's framing) | 0.36 | 0.57 | 0.56 | game running |
 | half size, camera 27 m away (past the LOD) | 0.08 | 0.00 | 0.40 | game running |
 
-Both paths the patcher wires are inside the 1.2 ms budget at 4K: 0.54 ms and 0.91 ms. The fourth row is not
+Both paths the patcher wires are inside the 1.2 ms budget at 4K: 0.54 ms and 0.93 ms. The fourth row is not
 something the patcher emits; it is there because it is the clean-looking full-size option and it costs 2 ms. The
 preview puts every pixel on the map; in the game the map is a 3.5 x 4.6 m box and everything off it returns before
 the first tap.
@@ -228,8 +228,7 @@ Live checks, in order:
   inset suggests so), and the projection stays orthographic (the kernel's world size uses the matrix scale).
 - Only one frustum fit and one cascade were seen. The two-cascade path is wired from the code and compiles; it
   has never had a second matrix to run on.
-- Some timings were taken on a shared GPU (section 4); the two budget rows were not. The full-size budget row is
-  one quiet run.
+- Some timings were taken on a shared GPU (section 4); the two budget rows were not (three quiet runs each).
 - The full-size path is grainier than the half-size path and cannot be made clean inside the budget (section 4).
 - The patcher is not in `patchers.py` (section 5, steps 0 and 1).
 - The preview's stock side is a transcription of the game's filter, not the game.
