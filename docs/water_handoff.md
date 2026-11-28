@@ -4,9 +4,9 @@ Branch `worktree-water`. Everything here was done offline: FE3H was never starte
 `game.json`, `MORNING_BRIEF.md` and `docs/phase5.md` are untouched. The patch is not in any shader set yet;
 section 6 lists what wiring it in takes.
 
-State in one line: FE3H's water is two shaders; both are patched by structure, compile with no warning (stock and
-on top of the Phase 5 set), and the module is drawn and timed in an offline preview. It has not been seen in the
-game, and its full-screen cost is over the 0.6 ms target (section 5).
+State in one line: FE3H's water is two shaders; both are patched by structure, compile with no warning and build
+into Metal libraries through `psrebuild.py` (stock and on top of the Phase 5 set), and the module is drawn and timed
+in an offline preview at 0.54 ms for a full 4K screen of water. It has not been seen in the game.
 
 ## 1. FE3H's water shaders
 
@@ -88,36 +88,42 @@ There is one water path in the game, not one per scene: pond, river and moat all
 
 Two parts, called from the two shaders. Every strength at 0 returns the stock value.
 
-**Surface (`nxr_water_ripple`, `nxr_water_gloss`).** Eight ripple octaves in two layers. Layer A runs on the
-normal map's uv, layer B on the unused surface uv, so each layer moves as the game scrolls that uv set. Each octave
-is a periodic polynomial profile, `(1 - 4x^2)^3` with x the turns from the nearest crest (a peaked crest, a long
-flat trough), differentiated analytically; the uv is bent by one slow wave each way so crests wander and end; each
-octave drags the next along its slope. No trigonometry and no exponential. The eight directions are an eighth of a
-half turn apart, dealt between the layers. Anti-aliasing: an octave is weighted by `(1 - s^2 f^2 / 6)^3`, f being
-the phase it covers in one pixel, taken per direction from the uv's screen derivatives (so waves running across
-the view survive longer than waves running along it). That is 0 from 2.6 pixels a wave down and never above the
-Gaussian it stands in for. What was filtered out goes to the G-buffer gloss by Toksvig's rule on the lighting
-pass's own power, so far water gets a wider, calmer highlight instead of noise.
+**Surface (`nxr_water_ripple`, `nxr_water_gloss`).** Ripple octaves in two layers, three octaves by default and up
+to eight. Layer A runs on the normal map's uv, layer B on the unused surface uv, so each layer moves as the game
+scrolls that uv set. Each octave is a periodic polynomial profile, `(1 - 4x^2)^3` with x the turns from the nearest
+crest (a peaked crest, a long flat trough), differentiated analytically. Each octave's crest line is pushed by the
+octave before it, which belongs to the other layer and crosses it, so crests wander and end; the first is pushed by
+a slow wave. The ripples use no trigonometry, exponential, root or division. The eight directions are an eighth of
+a half turn apart, dealt between the layers, in ascending frequency. Anti-aliasing: an octave is weighted by
+`max(1 - s^2 f^2 / 2, 0)`, f being the phase it covers in one pixel, taken per direction from the uv's screen
+derivatives (waves running across the view survive longer than waves running along it). That is 0 from 4.4 pixels
+a wave down and never above the Gaussian it stands in for. What was filtered out goes to the G-buffer gloss by a
+rational fit to Toksvig's rule on the lighting pass's own power (within 0.025 of it at gloss 0.85), so far water
+gets a wider, calmer highlight instead of noise.
 
-**Lighting (`nxr_water_fresnel`, `nxr_water_body`).** Schlick with F0 0.02 replaces the stock reflection weight.
-Absorption is per channel (`NXR_WATER_ABSORB`, default 2.4 / 0.72 / 0.95 times the game's own optical depth), the
-deep colour is pulled 60% to an emerald hue at the game's own brightness, and the body is scaled by 1 - F. A GGX
-sun highlight is added, its roughness from the G-buffer gloss, widened by the normal's screen derivatives and
-capped. An edge factor, `smoothstep(0, 0.14, thickness)`, multiplies the reflection, the glitter and the game's own
-specular, so at the shoreline the water is the refracted scene alone.
+**Lighting (`nxr_water_schlick`, `nxr_water_fresnel`, `nxr_water_body`).** Schlick with F0 0.02 replaces the stock
+reflection weight. Absorption is per channel (`NXR_WATER_ABSORB`, default 2.4 / 0.72 / 0.95 times the game's own
+optical depth) as `(1 - x/8)^8`, which is within 0.04 of the exponential and has no division. The game's deep
+colour is tinted towards emerald at the same luma, and the body is scaled by 1 - F. A GGX sun highlight is added
+from three cosines the pass already has (N.V, N.L and V.L give N.H and V.H without building the half vector), with
+one division; its lobe comes from the pass's own specular power, so it widens where the surface shader lowered the
+gloss; it is capped, and skipped where it cannot reach 0.002. An edge factor, `smoothstep(0, 0.14, thickness)`,
+multiplies the reflection, the glitter and the game's own specular, so at the shoreline the water is the refracted
+scene alone.
 
 | define | default | |
 |---|---|---|
 | `NXR_WATER_RIPPLE` / `NXR_WATER_STRENGTH` | 1 / 1 | the surface part / the lighting part |
+| `NXR_WATER_OCTAVES` | 3 | 2, 3, 4, 6 or 8; cost in section 5 |
 | `NXR_WATER_FREQ_A`, `NXR_WATER_FREQ_B` | 14, 19 | first octave, cycles per uv unit of each layer. **Depends on the game's uv scale, which is not known offline** |
+| `NXR_WATER_LACUNARITY` | 2.3 | second octave over the first |
 | `NXR_WATER_SLOPE` | 0.10 | slope of the first octave |
-| `NXR_WATER_OCTAVES` | 8 | 8, 6, 4 or 2 |
 | `NXR_WATER_TEX_KEEP` | 0.35 | share of the game's normal map kept |
-| `NXR_WATER_BEND`, `NXR_WATER_DRAG`, `NXR_WATER_AA`, `NXR_WATER_TOKSVIG` | 1.3, 0.055, 1.0, 1.0 | crest wander, drag, filter footprint, variance to roughness |
+| `NXR_WATER_WANDER`, `NXR_WATER_AA`, `NXR_WATER_TOKSVIG` | 0.45, 1.0, 1.0 | crest push in wavelengths, filter footprint, variance to roughness |
 | `NXR_WATER_FRESNEL`, `NXR_WATER_F0`, `NXR_WATER_REFLECT` | 1, 0.02, 1 | |
-| `NXR_WATER_ABSORB`, `NXR_WATER_DEEP`, `NXR_WATER_DEEP_MIX` | (2.4, 0.72, 0.95), (0.24, 1.17, 0.88), 0.6 | |
+| `NXR_WATER_ABSORB`, `NXR_WATER_DEEP` | (2.4, 0.72, 0.95), (0.54, 1.10, 0.93) | |
 | `NXR_WATER_EDGE` | 0.14 | shore fade, world units of thickness |
-| `NXR_WATER_SUN`, `NXR_WATER_SUN_TIGHT`, `NXR_WATER_SUN_ROUGH`, `NXR_WATER_SUN_MAX`, `NXR_WATER_SUN_AA` | 0.3, 0.35, 0.11, 16, 0.25 | |
+| `NXR_WATER_SUN`, `NXR_WATER_SUN_TIGHT`, `NXR_WATER_SUN_ROUGH`, `NXR_WATER_SUN_MAX`, `NXR_WATER_SUN_EPS` | 0.3, 0.35, 0.11, 16, 0.002 | |
 
 ## 3. The patcher: `core/shader_patcher/water.py`
 
@@ -127,13 +133,15 @@ and only add lines (a test checks every stock line survives in order).
 - `water_surface`: finds the one top-level two-channel sample of the normal map, follows each channel to
   `fma(c, 2.0, <vertex normal x or z>)` and `+ (-1.0)`, and right after the later of the two replaces both by
   `nxr_water_ripple(...)`. The gloss channel of target 1 goes through `nxr_water_gloss` before the return. The
-  second uv set is taken when the sampled uv is the `.zw` of an input (`second_uv` in the report).
-- `water_light`: reuses `env_light.find_sun_terms` for the world normal and the view vector; finds N.V, its clamp
-  and `(1 - N.V)^5`; passes every top-level `fma((1 - N.V)^5, ..)` through `nxr_water_fresnel` (two in FE3H);
-  finds the refraction branch (the sample, the `exp2`, the three mixed channels), records the optical depth and the
-  refracted colour inside it, and where the three channels are copied out after the branch replaces them by
-  `nxr_water_body(...)`. The specular the game adds afterwards is found from those additions, so the edge factor
-  can fade it.
+  second uv set is taken when the sampled uv is the `.zw` of an input (`second_uv` in the report); otherwise layer
+  B gets the first uv turned a quarter.
+- `water_light`: reuses `env_light.find_sun_terms` for the world normal, the view vector and the sun's N.L; finds
+  N.V, its clamp and `(1 - N.V)^5`; makes Schlick's term once after the clamp and passes every top-level
+  `fma((1 - N.V)^5, ..)` through `nxr_water_fresnel` (two in FE3H); finds the refraction branch (the sample, the
+  `exp2`, the three mixed channels), records the optical depth and the refracted colour inside it, and where the
+  three channels are copied out after the branch replaces them by `nxr_water_body(...)`. The specular the game adds
+  afterwards is found from those additions, so the edge factor can fade it. The pass's own specular power
+  (`exp2(fma(gloss, 10.0, 1.0))`) is passed in where the body has it (`power` in the report).
 
 Recipe entries: `recipes/fire-emblem-three-houses/water_p6_patches.json` (`water_surface_p6`, `water_light_p6`).
 
@@ -142,40 +150,52 @@ Recipe entries: `recipes/fire-emblem-three-houses/water_p6_patches.json` (`water
 - **Compile, real shaders**: `python3 -m core.shader_patcher.water --title 010055D009F78000 --extract <build>/extract/v327680 --library <build>/shader/cache/b-ac039319bdb1.img --roles recipes/fire-emblem-three-houses/shader_roles.json --main-bin <work>/re/main.bin`
   patches `08c8be382d21f7bc` and `cc18889aa0fe28b5` and compiles both with the chain's own flags: 0 errors, 0
   warnings. With `--base <work>/cli/shaders/phase5/src` (the lighting shader as Phase 5's `env_light_p5` leaves it):
-  the same. The module alone also compiles with `-Wall -Wextra`. Only `xcrun metal -c` was run; no library was
-  built with `psrebuild.py` and nothing was loaded by a host.
-- **Unit tests**: `python3 -m unittest core.tests.test_water` (22 tests): hooks and their exact placement, lines
+  the same. The module alone also compiles with `-Wall -Wextra`.
+- **Libraries**: `tools/psrebuild.py <key> <patched msl> <scratch>/b-ac039319bdb1 --stock <build>/shader/cache/b-ac039319bdb1`
+  builds `_b` and `_bx` for both keys (and for the lighting shader on top of Phase 5). The same path on the unedited
+  MSL gives byte-identical files to the stock library for both keys, so it is the build the host would load. Its
+  flags leave unused-function warnings on: the patched shaders give the same list as before the patch (the chain's
+  own `dm_bmix`, and Phase 5's two on its file). No host loaded them: that needs the game.
+- **Unit tests**: `python3 -m unittest core.tests.test_water` (23 tests): hooks and their exact placement, lines
   only added, refusals, switches, both orders with `env_light`, the formulas mirrored in Python at the module's
-  defaults, the recipe file, and the real shaders when the build is on the Mac. Whole core suite: 121 pass, 5
-  skipped (the numpy ones, as before).
+  defaults (profile and its slope, filter weight against the Gaussian, footprint form, Toksvig fit, absorption
+  curve against exp2, the glitter's cosine identities and folded GGX, its early-out bound), the recipe file, and the
+  real shaders when the build is on the Mac. Whole core suite: 122 pass, 5 skipped (the numpy ones, as before).
 - **Preview**: `core/shaders/preview/water_preview.m` (build line in its header). A procedural pond with a pebble
   beach, ray-marched; a water pixel goes through the stock math as read from the two shaders, and the module is
   called with the same arguments as the patcher's hook lines. Inspected at full size from three cameras: from
-  above the right half is dark and clear with a sand-to-emerald gradient and no line at the shore; from eye height
-  the far water mirrors the sky and tree line and the near water shows the bed; low towards the sun there is a
-  glitter path of separate glints; at the far end the fine octaves are gone and nothing sparkles on single pixels.
-  The stock side is a stand-in built from the shader's formulas with made-up art values, not the game's look.
-- Not checked: motion (stills only), the real normal map, the real probe, the strict UI gate.
+  above the right half is dark and clear with a sand-to-emerald gradient, small separate glints and no line at the
+  shore; from eye height the far water mirrors the sky and tree line and the near water shows the bed; low towards
+  the sun there is a glitter path; at the far end nothing sparkles on single pixels.
+  With three octaves the far water at eye height reads as a fairly regular cell pattern; 6 or 8 octaves break it
+  up more. The stock side is a stand-in built from the shader's formulas with made-up art values, not the game.
+- Not checked, because they need the game: motion (stills only), the real normal map and probe, the strict UI gate.
 
 ## 5. Cost
 
 `water_preview` times a full 4K screen of water without the ray march, stock side against P6 side (GPU time per
-command buffer, least of 100; Apple M2 Pro). Another session's FE3H was running on the same GPU throughout, so the
-medians were unusable and the least values are the figures; they repeated to 0.01 ms.
+command buffer, least of 100; Apple M2 Pro). The gloss comes from a uniform so neither side can fold it, as in the
+game where it comes from the G-buffer. Another session's FE3H was running on the same GPU throughout, so the
+medians were unusable and the least values are the figures; the default repeated at 0.542, 0.543 and 0.544.
 
 | | added GPU ms, full 3840 x 2160 of water |
 |---|---|
-| lighting part only (`NXR_WATER_RIPPLE=0`) | 0.24 |
-| 4 octaves | 0.88 |
-| 8 octaves (default) | 1.20 |
+| lighting part only (`NXR_WATER_RIPPLE=0`) | 0.21 |
+| ripples only (`NXR_WATER_STRENGTH=0`) | 0.33 |
+| 2 octaves | 0.47 |
+| **3 octaves (default)** | **0.54** |
+| 4 octaves | 0.61 |
+| 6 octaves | 0.75 |
+| 8 octaves | 0.89 |
 
-**The 0.6 ms target is not met for a full screen of water.** Scaling the full-screen figure by coverage, it is met
-while water covers under about half the frame (0.60 ms at 50%, 0.43 ms at the 36% of the preview's shore view;
-those two are scaled, not measured). The first version, with sines and exponentials,
-was 2.26 ms; the polynomial profile and a per-layer footprint brought it to 1.20. What is left is about 0.1 ms per
-octave pair plus roughly 0.3 ms that does not scale with octaves. These are the preview's numbers: in the game the
-surface part runs in the G-buffer pass and the lighting part in its own pass, on water pixels only. Measure it
-there with `DM_NVN_GPUPROF=every:300`.
+The default is under the 0.6 ms target with water on every pixel; 4 octaves is at it, 6 and 8 are over it for a
+full screen and under it while water covers less than about 80% and 67% of the frame (scaled, not measured). The
+first version (eight octaves of sines and exponentials) was 2.26 ms. What moved it: a polynomial profile, a
+per-layer pixel footprint, no bend pass, and above all fewer divisions (one version of the lighting part had
+seven a pixel, now one; removing plain arithmetic barely registered). These are the preview's numbers on a shared GPU: in the game the surface part
+runs in the G-buffer pass and the lighting part in its own pass, on water pixels only. Measure it there with
+`DM_NVN_GPUPROF=every:300`. The earliest timings in this session were a ray-marched 4K benchmark run for about ten
+seconds while that other game was up; they are not used here.
 
 ## 6. Wiring it in (not done here)
 
@@ -191,21 +211,22 @@ there with `DM_NVN_GPUPROF=every:300`.
    shader's uniforms once (`DM_NVN_CBDUMP_KEY=4b10158fd1e5911f`: row 5 `vNormalParam`, rows 8 and 9 the surface
    uv) and set them so the first octave is about 0.5 m.
 2. **Does the surface uv scroll?** If row 9 does not change between frames, layer B stands still while layer A
-   moves through it. If the game leaves the surface uv constant, layer B falls back to a turned copy of layer A
-   and the whole pattern moves as one sheet. Neither is two travelling wave trains. The real fix is a time value
-   in the pixel shader: a host hook (a frame counter in a fragment buffer, as shell grass has) would be a proposed
-   nxnative PR, not something to add quietly.
-3. **Two sun highlights.** Phase 5's `env_light_p5` already adds `nxr_ggx_sun` to `cc18889aa0fe28b5`, and it reads
+   moves through it. If the game leaves the surface uv constant, layer B is switched off. Neither is two
+   travelling wave trains. The real fix is a time value in the pixel shader: a host hook (a frame counter in a
+   fragment buffer, as shell grass has) would be a proposed nxnative PR, not something to add quietly.
+3. **Octaves.** If the pond is a small part of the frame, as in the fishing arrival view, 6 or 8 octaves cost a
+   fraction of the table above and look less regular.
+4. **Two sun highlights.** Phase 5's `env_light_p5` already adds `nxr_ggx_sun` to `cc18889aa0fe28b5`, and it reads
    G-buffer target 2 as baked light and sun visibility. For water that target holds the refractive index and the
    transparency, so that term is scaled by the wrong values today. With P6 on, give `env_light_p5` `ggx: false` for
    this key (or exclude it by `sub`), and decide whether P6's sun colour should take `NXR_SUN_K`.
-4. **No shadow on the glitter.** This pass has no shadow sampler; the game's own sun term on water is unshadowed
+5. **No shadow on the glitter.** This pass has no shadow sampler; the game's own sun term on water is unshadowed
    too. Water under a bridge will glint. `NXR_WATER_SUN=0` turns it off.
-5. **Edge and absorption units.** `NXR_WATER_EDGE` is in world units and assumes metres; the absorption rides on
+6. **Edge and absorption units.** `NXR_WATER_EDGE` is in world units and assumes metres; the absorption rides on
    the game's `fRrTransparency`. If the pond goes opaque green a metre out, lower `NXR_WATER_ABSORB`.
-6. **Gloss.** `vReflectance.w` is unknown offline (the preview assumes 0.85). It sets the reflection's mip and the
-   glint size.
-7. The strict UI gate on the fishing pond, and frame time with `DM_NVN_GPUPROF`.
+7. **Gloss.** `vReflectance.w` is unknown offline (the preview assumes 0.85). It sets the reflection's mip and the
+   glint size, and the gloss fit is tuned around that value.
+8. The strict UI gate on the fishing pond, and frame time with `DM_NVN_GPUPROF`.
 
 ## 8. Files
 
@@ -214,9 +235,9 @@ there with `DM_NVN_GPUPROF=every:300`.
 | `core/shaders/env_water_p6.metal` | the module |
 | `core/shader_patcher/water.py` | the two patchers and the compile-check command |
 | `core/shaders/preview/water_preview.m` | the offline preview and timing |
-| `core/tests/test_water.py` | 22 tests |
+| `core/tests/test_water.py` | 23 tests |
 | `recipes/fire-emblem-three-houses/water_p6_patches.json` | the recipe entries, not yet referenced |
 | `docs/water_handoff.md` | this file |
 
 Nothing game-derived is in the repository: the test fixtures are hand-written, the preview is procedural, and the
-patched MSL and the preview pictures were written to a scratch folder outside it.
+patched MSL, the built libraries and the preview pictures were written to a scratch folder outside it.

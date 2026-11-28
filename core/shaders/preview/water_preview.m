@@ -9,7 +9,7 @@
 //     writes <prefix>_stock.png, <prefix>_p6.png and <prefix>_split.png (stock left of the line, P6 right), then times both at 4K.
 //     The timing draws a full screen of water without the ray march (camera 3, a flat bed), so the two sides differ only by the module:
 //     the pictures' own frames are mostly ray march, and its length changes with the refracted direction.
-//     w, h (1920 x 1080)    t: seconds of scroll (3)    exposure (1)    split: where the line is (0.5)
+//     w, h (1920 x 1080)    t: seconds of scroll (3)    exposure (1)    split: where the line is (0.5)    gloss: the water's G-buffer gloss (0.85)
 //     cam=0 from the shore, eye height    1 from above    2 low over the water, towards the sun    3 water only, looking down (for the cost of a full screen)
 //     bench=0: no timing    bw, bh (3840 x 2160)    frames (60): frames timed per side, GPU time of each command buffer, median and least
 //     NXR_...=value: a #define ahead of the module (NXR_WATER_SLOPE=0.12, NXR_WATER_SUN=0, ...)
@@ -23,7 +23,7 @@
 typedef struct { simd_float4 eye, fwd, right, up, sun, p, q; } U;
 static const char *k_head = "#include <metal_stdlib>\nusing namespace metal;\n";
 static const char *k_fs =
-    "struct U { float4 eye, fwd, right, up, sun, p, q; };   // p: time, mode (0 stock, 1 P6, 2 split), tan(fov / 2), aspect.  q: split x (0..1), exposure, 1: timing (no ray march: water to the horizon over a flat bed 1.5 m down), 0\n"
+    "struct U { float4 eye, fwd, right, up, sun, p, q; };   // p: time, mode (0 stock, 1 P6, 2 split), tan(fov / 2), aspect.  q: split x (0..1), exposure, 1: timing (no ray march: water to the horizon over a flat bed 1.5 m down), the water's gloss\n"
     "struct V { float4 pos [[position]]; float2 ndc; };\n"
     "vertex V vs(uint id [[vertex_id]]) { float2 p = float2(id == 1 ? 3.0 : -1.0, id == 2 ? 3.0 : -1.0); V o; o.pos = float4(p, 0.0, 1.0); o.ndc = p; return o; }\n"
     "\n"
@@ -81,7 +81,7 @@ static const char *k_fs =
     "        float fw = max(length(dfdx(uvn)), length(dfdy(uvn)));\n"
     "        float2 q = uvn * 22.0; float h0 = fbm(q);\n"
     "        float2 tex = float2(fbm(q + float2(0.06, 0.0)) - h0, fbm(q + float2(0.0, 0.06)) - h0) * (5.0 * saturate(1.5 - 60.0 * fw));   // a stand-in for the game's map, faded as its mips would\n"
-    "        float2 nxz = tex; float gloss = 0.85;\n"
+    "        float2 nxz = tex; float gloss = u.q.w;                             // from a uniform, as the game's comes from the G-buffer: not a constant the compiler can fold\n"
     "        if (p6) { nxr_water_rip r = nxr_water_ripple(uvn, uvs, nxz, tex); nxz = r.xz; gloss = nxr_water_gloss(gloss, r.lost); }\n"
     "        float3 n = normalize(float3(nxz.x, 1.0, nxz.y));\n"
     "        // ---- the lighting pass, as the stock shader computes it\n"
@@ -95,12 +95,13 @@ static const char *k_fs =
     "        float3 body = mix(lit, refr, min(exp2(-od), 1.0));\n"
     "        float m5 = pow(1.0 - nv, 5.0);\n"
     "        float f = m5 * gloss;                                                                 // stock weight: F0 0, times the gloss\n"
-    "        if (p6) f = nxr_water_fresnel(f, nv);\n"
+    "        float fnv = nxr_water_schlick(nv);\n"
+    "        if (p6) f = nxr_water_fresnel(f, fnv);\n"
     "        float3 probe = sky(reflect(rd, n), sun, 1.0 - gloss, false);\n"
     "        float3 hv = normalize(v + sun);\n"
     "        float pw2 = exp2(fma(gloss, 10.0, 1.0));\n"
     "        float3 spec = probe * f + suncol * (saturate(dot(n, sun)) * (pw2 * 0.125 + 0.25) * pow(1.0 - saturate(dot(v, hv)), 5.0) * pow(saturate(dot(n, hv)), pw2));\n"
-    "        if (p6) body = nxr_water_body(body, lit, refr, od, transp, n, v, nv, sun, suncol, spec, gloss);\n"
+    "        if (p6) body = nxr_water_body(body, lit, refr, od, transp, nv, fnv, dot(v, sun), saturate(dot(n, sun)), suncol, spec, pw2);\n"
     "        col = body + spec;\n"
     "    }\n"
     "    else if (tg < 150.0) col = terrain(ro + rd * tg, sun, suncol);\n"
@@ -163,7 +164,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     simd_float3 sun = simd_normalize((simd_float3){0.22f, 0.40f, 0.89f});
     u.eye = simd_make_float4(eye, 0); u.fwd = simd_make_float4(f, 0); u.right = simd_make_float4(r, 0); u.up = simd_make_float4(up, 0); u.sun = simd_make_float4(sun, 0);
     u.p = (simd_float4){(float)opt(argc, argv, "t", 3.0), 0, tanf(c[6] * 0.5f * (float)M_PI / 180.0f), (float)W / (float)H};
-    u.q = (simd_float4){(float)opt(argc, argv, "split", 0.5), (float)opt(argc, argv, "exposure", 1.0), 0, 0};
+    u.q = (simd_float4){(float)opt(argc, argv, "split", 0.5), (float)opt(argc, argv, "exposure", 1.0), 0, (float)opt(argc, argv, "gloss", 0.85)};
     if (pass == 0) { ub = u; ub.p.w = (float)BW / (float)BH; ub.q.z = 1; }
     }
     id<MTLRenderPipelineState> pso[2];
