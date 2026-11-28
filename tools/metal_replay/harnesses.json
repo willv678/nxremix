@@ -1,11 +1,12 @@
 {
- "how_to_read": "One entry per replayable shader for tools/metal_replay/bench.py. `modules` (repository paths) are placed ahead of the harness in that order, as the patcher places them ahead of a game shader. `tex` are the default inputs by fragment texture slot (core/shaders/slots.json: 1 scene depth, 2 normal, 3 roughness, 4 G-buffer). `defines` are the harness's own defaults (the synthetic camera's field of view; the target size for parallax). `patchers` are the core/shader_patcher patchers whose recipe defines apply (bench.py --recipe / --set). `aliases` are short parameter names beyond the automatic ones (any define's name without its NXR_ and module prefix).",
+ "how_to_read": "One entry per replayable shader for tools/metal_replay/bench.py. `modules` (repository paths) are placed ahead of the harness in that order, as the patcher places them ahead of a game shader. `tex` are the default inputs by fragment texture slot (core/shaders/slots.json: 1 scene depth, 2 normal, 3 roughness, 4 G-buffer). `defines` are the harness's own defaults (the synthetic camera's field of view; the target size for parallax). `patchers` are the core/shader_patcher patchers whose recipe defines apply (bench.py --recipe / --set). `capture` marks a harness that takes a finished frame (bench.py --input-png): the slots that get the frame, and the depth slot. `aliases` are short parameter names beyond the automatic ones (any define's name without its NXR_ and module prefix).",
  "harnesses": {
   "agx_hdr": {
    "what": "AgX tonemap of the HDR scene",
    "shader": "harness/agx_hdr.metal",
    "modules": ["core/shaders/agx_hdr.metal"],
    "tex": {"0": "synth:scene"},
+   "capture": {"scene": ["0"]},
    "patchers": ["filmic_to_agx"],
    "aliases": {"exposure": "NXR_AGX_EXPOSURE"}
   },
@@ -23,6 +24,7 @@
    "shader": "harness/sun_post.metal",
    "modules": ["core/shaders/sun_post.metal", "core/shaders/agx_hdr.metal"],
    "tex": {"0": "synth:scene", "1": "synth:depth", "5": "synth:shaft"},
+   "capture": {"scene": ["0", "5"], "depth": "1"},
    "patchers": ["sun_post", "filmic_to_agx"],
    "aliases": {"exposure": "NXR_AGX_EXPOSURE", "bloom_threshold": "NXR_SUN_BLOOM_THRESHOLD", "haze_start": "NXR_SUN_HAZE_START"}
   },

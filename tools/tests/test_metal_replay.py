@@ -279,6 +279,58 @@ class GpuTest(unittest.TestCase):
         for s in ('96x54', '64x36'):
             w, h, _, _ = png_read(out / f'sheet_{s}.png'); self.assertGreater(w, 96); self.assertGreater(h, 36)
 
+    def grey_frame(self, name, w=48, h=27):
+        px = bytes(v for y in range(h) for x in range(w) for v in ((x * 5) % 256, (x * 5) % 256, (x * 5) % 256, 255))
+        d = self.t / 'captures'; d.mkdir(exist_ok=True)
+        png_write(d / name, w, h, px)
+        return d / name
+
+    def test_input_png_round_trips_through_agx(self):
+        f = self.grey_frame('ramp.png'); before = f.read_bytes()
+        look = (0.78, 1.12, 1.25)
+        defs = {'NXR_AGX_EXPOSURE': '0.78', 'NXR_AGX_SLOPE': '1.12', 'NXR_AGX_POWER': '1.25'}
+        res = self.run_h('agx_hdr', 'cap', sizes=['48x27'], defines=defs, variants=[('base', {}), ('bright', {'NXR_AGX_EXPOSURE': '1.4'})], capture=dict(path=str(f), look=look))
+        self.assertEqual((res['input']['curve'], res['input']['look'], res['input']['depth']), ('agx', [0.78, 1.12, 1.25], 'none'))
+        by = {r['variant']: png_read(r['png']) for r in res['results']}
+        w, h, ch, rows = by['base']
+        worst = max(abs(rows[10][x * ch] - (x * 5) % 256) for x in range(w))
+        self.assertLessEqual(worst, 2, 'the frame through its own look is not the frame')                  # greys: exact up to rounding
+        self.assertGreater(sum(by['bright'][3][10]), sum(rows[10]))
+        self.assertEqual(f.read_bytes(), before); self.assertEqual([p.name for p in f.parent.iterdir()], ['ramp.png'])     # read only, nothing beside it
+
+    def test_input_png_cli_sun_post_and_guards(self):
+        import contextlib, io
+        f = self.grey_frame('ramp.png')
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = bench.main(['sweep', 'sun_post', '--input-png', str(f), '--set', 'phase4', '--param', 'bloom_threshold=0.2', '--input-depth', 'plane', '--size', '96x54',
+                             '--frames', '2', '--json', '--out', str(self.t / 'cap_sun')])
+            self.assertEqual(rc, 0, err.getvalue())
+            res = json.loads(out.getvalue())                                                               # --json: the whole result, nothing else on stdout
+            self.assertEqual([r['variant'] for r in res['results']], ['base', 'sun_bloom_threshold-0.2'])
+            self.assertEqual(res['input']['look'], [0.78, 1.12, 1.25]); self.assertEqual(res['input']['depth'], 'plane')      # the recipe's AgX values
+            self.assertNotEqual(res['results'][0]['pixel_sha256'], res['results'][1]['pixel_sha256'])
+            self.assertTrue((self.t / 'cap_sun/index.html').is_file())
+            self.assertEqual(bench.main(['run', 'agx_hdr', '--input-png', str(f), '--input-curve', 'linear', '--size', '48x27', '--frames', '1', '--no-png', '--json']), 0)
+            self.assertEqual(bench.main(['run', 'gtao', '--input-png', str(f), '--size', '48x27']), 1)                       # no capture input for this harness
+            self.assertEqual(bench.main(['run', 'agx_hdr', '--input-png', str(f), '--size', '48x27', '--out', str(f.parent / 'out')]), 1)
+            self.assertEqual(bench.main(['run', 'agx_hdr', '--input-png', str(self.t / 'missing.png'), '--size', '48x27']), 1)
+            self.assertEqual(bench.main(['run', 'agx_hdr', '--input-png', str(f), '--input-look', '1/2', '--size', '48x27']), 1)
+            self.assertEqual(bench.main(['run', 'sun_post', '--input-png', str(f), '--input-depth', str(self.t / 'no_depth.png'), '--size', '48x27']), 1)
+        for word in ('does not take a captured frame', "capture's folder", 'no such frame', 'EXPOSURE/SLOPE/POWER', 'no such file'): self.assertIn(word, err.getvalue())
+        self.assertFalse((f.parent / 'out').exists())
+
+    def test_json_listing(self):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out): self.assertEqual(bench.main(['list', '--json']), 0)
+        d = json.loads(out.getvalue())
+        self.assertEqual(sorted(n for n, h in d.items() if h['capture']), ['agx_hdr', 'sun_post'])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out): self.assertEqual(bench.main(['params', 'composite', '--set', 'phase5', '--json']), 0)
+        p = {x['define']: x for x in json.loads(out.getvalue())}
+        self.assertEqual((p['NXR_PL_SSR_STRENGTH']['value'], p['NXR_PL_SSR_STRENGTH']['set'], p['NXR_PL_SSR_STRENGTH']['alias']), ('2.0', True, 'ssr_strength'))
+
     def test_cli_refuses_repo_output_and_unknown_harness(self):
         import contextlib, io
         err = io.StringIO()

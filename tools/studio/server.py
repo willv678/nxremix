@@ -13,12 +13,14 @@ page. What it reads and what it writes (always under the stage folder, default <
   GET    /api/games/<g>/textures/<hash>      one texture, with every cache that has maps for it
   GET    /api/games/<g>/thumb                ?hash= &kind=stock|albedo|normal|rough|height &cache= &size=   (a PNG)
   GET    /api/games/<g>/rules                the staged texture edits and their diff
-  POST   /api/games/<g>/rules                {"hash": "...", "set": {"class": "ENV_PBR", "skip": true, "pom_scale": 0.02}, "unset": ["relief"]}
+  POST   /api/games/<g>/rules                {"hash": "...", "set": {"class": "ENV_PBR", "skip": true, "relief": 0.5}, "unset": ["normal_strength"]}
   DELETE /api/games/<g>/rules                ?hash= (one texture's edit; without it, all of them)
   GET    /api/games/<g>/shaders              sets, patches and every tunable with its value, default and slider range
   GET    /api/games/<g>/presets              exported presets
   POST   /api/games/<g>/presets              {"name": "warm", "set": "phase5", "changes": {"agx_hdr": {"NXR_AGX_EXPOSURE": "0.85"}}}
   POST   /api/games/<g>/replay               {"harness": "composite", "set": "phase5", "changes": {...}, "size": "1440p"}  (offline, tools/metal_replay)
+                                             + "capture": "captures/x.png", "curve": "agx"|"linear" (agx_hdr, sun_post): on a captured frame
+  GET    /api/games/<g>/captures             the PNG frames under <work>/captures
   GET    /api/games/<g>/reports              galleries, critic results, performance tables, replay results
   GET    /api/games/<g>/gpuprof              ?run=   per-pass GPU time of a run made with DM_NVN_GPUPROF
   GET    /api/games/<g>/file?path=           a file of the stage folder       GET /work/<g>/<path>   a file of the work folder
@@ -132,6 +134,7 @@ def make_handler(studio):
                 if what == 'rules': return self.json(g.staged_info())
                 if what == 'shaders': return self.json(g.shaders())
                 if what == 'presets': return self.json({'presets': g.presets()})
+                if what == 'captures': return self.json({'captures': g.captures()})
                 if what == 'reports': return self.json(g.reports(studio.docs))
                 if what == 'gpuprof': return self.json(g.gpuprof(q.get('run')))
                 if what == 'file': return self.file(g.stage_file(q.get('path') or ''))
@@ -139,7 +142,7 @@ def make_handler(studio):
                 b = self.body()
                 if what == 'rules': return self.json(g.edit_rule(b.get('hash'), b.get('set') or {}, b.get('unset') or []))
                 if what == 'presets': return self.json(g.export_preset(b.get('name'), b.get('set'), b.get('changes') or {}), 201)
-                if what == 'replay': return self.json(g.replay(b.get('harness'), b.get('set'), b.get('changes') or {}, b.get('size') or '1440p'))
+                if what == 'replay': return self.json(g.replay(b.get('harness'), b.get('set'), b.get('changes') or {}, b.get('size') or '1440p', b.get('capture') or None, b.get('curve') or 'agx'))
             if method == 'DELETE' and what == 'rules':
                 origin = self.headers.get('Origin')
                 if origin and urllib.parse.urlsplit(origin).netloc != self.headers.get('Host'): raise StudioError('changes are taken from the studio page only', 403)
@@ -153,6 +156,10 @@ def make_handler(studio):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError, TimeoutError)): return      # a browser dropping a kept-alive connection
+        super().handle_error(request, client_address)
 
     def server_bind(self):
         # HTTPServer.server_bind looks the host name up (socket.getfqdn), which can take half a minute with no resolver

@@ -22,9 +22,13 @@
 // the shader. Its entry point takes `ReplayV in [[stage_in]]`, `constant ReplayU& u [[buffer(0)]]` and the textures it
 // declares. A source that mentions REPLAY_W gets `#define REPLAY_W / REPLAY_H` for the size and is compiled per size.
 // Each --variant is compiled on its own with its defines over the common ones; textures are shared.
-//   --tex SLOT=path[,srgb][,depth][,mips]   srgb: 8-bit data is decoded on sampling. depth: the red channel becomes a
-//                                           Depth32Float texture (declare it depth2d<float>). mips: a full mip chain.
+//   --tex SLOT=path[,srgb][,depth][,mips][,agxinv=E/S/P]
+//                           srgb: 8-bit data is decoded on sampling. depth: the red channel becomes a Depth32Float
+//                           texture (declare it depth2d<float>). mips: a full mip chain. agxinv: an 8-bit finished frame
+//                           (sRGB of AgX with exposure E, slope S, power P) is taken back to scene-linear HDR per channel
+//                           (exact on greys, approximate in hue) and loaded as RGBA16Float: a capture as the composite's input.
 //   --tex SLOT=synth:KIND   scene depth gbuf galbedo bloom shaft (made at the render size; bloom and shaft at a quarter)
+//                           depth_plane (the ground plane and the sky alone: a rough depth for a captured frame)
 //                           albedo normal rough (1024 x 1024 tiling material, with mips)
 //                           white black grey flatnormal (1 x 1)      standin_depth (1 x 1 Depth32Float 1.0)
 // GPU time is per draw: with --draws K the pass draws K times and the time is divided by K. Times are taken while
@@ -316,7 +320,7 @@ static void sun_world(Cam c, simd_float4 sun, float aspect, float L[3]) {
     L[0] = v[0] / l; L[1] = v[1] / l; L[2] = v[2] / l;
 }
 
-static void trace(Cam c, float aspect, const float L[3], float footprint, float u, float v, Hit *h) {
+static void trace(Cam c, float aspect, const float L[3], float footprint, float u, float v, int nboxes, Hit *h) {
     float cp = cosf(c.pitch), sp = sinf(c.pitch);
     float dx = (2 * u - 1) * c.tanh * aspect, dy = (1 - 2 * v) * c.tanh;
     float o[3] = {0, c.height, 0}, d[3] = {dx, dy * cp - sp, -dy * sp - cp};  // forward component 1: t is the view depth
@@ -341,7 +345,7 @@ static void trace(Cam c, float aspect, const float L[3], float footprint, float 
             }
         }
     }
-    for (int i = 0; i < kNBoxes; i++) {
+    for (int i = 0; i < nboxes; i++) {
         float t, n[3];
         if (ray_box(o, d, &kBoxes[i], h->t, &t, n)) { h->sky = NO; h->t = t; memcpy(h->n, n, 12); memcpy(h->alb, kBoxes[i].alb, 12); h->gloss = kBoxes[i].gloss; }
     }
@@ -354,14 +358,14 @@ static void trace(Cam c, float aspect, const float L[3], float footprint, float 
         return;
     }
     float p[3] = {o[0] + h->t * d[0] + h->n[0] * 0.5f, o[1] + h->t * d[1] + h->n[1] * 0.5f, o[2] + h->t * d[2] + h->n[2] * 0.5f};
-    for (int i = 0; i < kNBoxes && h->shadow > 0; i++) { float t; if (ray_box(p, L, &kBoxes[i], 1e6f, &t, NULL)) h->shadow = 0; }
+    for (int i = 0; i < nboxes && h->shadow > 0; i++) { float t; if (ray_box(p, L, &kBoxes[i], 1e6f, &t, NULL)) h->shadow = 0; }
     float ndl = fmaxf(h->n[0] * L[0] + h->n[1] * L[1] + h->n[2] * L[2], 0) * h->shadow, up = 0.6f + 0.4f * h->n[1];
     h->color[0] = h->alb[0] * (0.22f * up + 2.2f * ndl); h->color[1] = h->alb[1] * (0.26f * up + 2.0f * ndl); h->color[2] = h->alb[2] * (0.34f * up + 1.6f * ndl);
 }
 
 typedef struct { int w, h; NSMutableData *scene, *depth, *gbuf, *galb; } Frame;      // float rgba, float, rgba8, rgba8
 
-static Frame synth_frame(int w, int h, Cam c, simd_float4 sun, BOOL scene, BOOL depth, BOOL gbuf, BOOL galb) {
+static Frame synth_frame(int w, int h, Cam c, simd_float4 sun, BOOL scene, BOOL depth, BOOL gbuf, BOOL galb, int nboxes) {
     Frame f = {w, h, nil, nil, nil, nil};
     if (scene) f.scene = [NSMutableData dataWithLength:(size_t)w * h * 16];
     if (depth) f.depth = [NSMutableData dataWithLength:(size_t)w * h * 4];
@@ -372,7 +376,7 @@ static Frame synth_frame(int w, int h, Cam c, simd_float4 sun, BOOL scene, BOOL 
     const float *Lp = L;
     dispatch_apply((size_t)h, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^(size_t y) {
         for (int x = 0; x < w; x++) {
-            Hit hit; trace(c, aspect, Lp, 2.0f * c.tanh / h, (x + 0.5f) / w, (y + 0.5f) / h, &hit);
+            Hit hit; trace(c, aspect, Lp, 2.0f * c.tanh / h, (x + 0.5f) / w, (y + 0.5f) / h, nboxes, &hit);
             size_t i = y * (size_t)w + x;
             if (ps) { ps[i * 4] = hit.color[0]; ps[i * 4 + 1] = hit.color[1]; ps[i * 4 + 2] = hit.color[2]; ps[i * 4 + 3] = 1; }
             if (pd) pd[i] = hit.sky ? 0.0f : fmaxf(kNear / hit.t - kDepthOffset, 1e-6f);
@@ -449,21 +453,22 @@ static id<MTLTexture> synth_small(NSString *kind) {
 static void synth_textures(NSDictionary<NSNumber *, NSString *> *want, int w, int h, Cam cam, simd_float4 sun, NSMutableDictionary<NSNumber *, id> *tex) {
     NSSet *kinds = [NSSet setWithArray:want.allValues];
     for (NSString *k in kinds)
-        if (![@[@"scene", @"depth", @"gbuf", @"galbedo", @"bloom", @"shaft"] containsObject:k])
-            die(2, @"unknown synthetic texture `%@` (scene depth gbuf galbedo bloom shaft albedo normal rough white black grey flatnormal standin_depth)", k);
+        if (![@[@"scene", @"depth", @"depth_plane", @"gbuf", @"galbedo", @"bloom", @"shaft"] containsObject:k])
+            die(2, @"unknown synthetic texture `%@` (scene depth depth_plane gbuf galbedo bloom shaft albedo normal rough white black grey flatnormal standin_depth)", k);
     NSMutableDictionary<NSString *, id> *made = [NSMutableDictionary dictionary];
     BOOL sc = [kinds containsObject:@"scene"], de = [kinds containsObject:@"depth"], gb = [kinds containsObject:@"gbuf"], ga = [kinds containsObject:@"galbedo"];
     if (sc || de || gb || ga) {
-        Frame f = synth_frame(w, h, cam, sun, sc, de, gb, ga);
+        Frame f = synth_frame(w, h, cam, sun, sc, de, gb, ga, kNBoxes);
         if (sc) made[@"scene"] = tex_rgba16f(f.scene.bytes, w, h, NO);
         if (de) made[@"depth"] = tex_depth(f.depth.bytes, w, h);
         if (gb) made[@"gbuf"] = tex_rgba8(f.gbuf.bytes, w, h, NO, NO);
         if (ga) made[@"galbedo"] = tex_rgba8(f.galb.bytes, w, h, NO, NO);
     }
+    if ([kinds containsObject:@"depth_plane"]) { Frame f = synth_frame(w, h, cam, sun, NO, YES, NO, NO, 0); made[@"depth_plane"] = tex_depth(f.depth.bytes, w, h); }
     BOOL bl = [kinds containsObject:@"bloom"], sh = [kinds containsObject:@"shaft"];
     if (bl || sh) {
         int qw = MAX(w / 4, 4), qh = MAX(h / 4, 1); size_t n = (size_t)qw * qh;
-        Frame f = synth_frame(qw, qh, cam, sun, YES, YES, NO, NO);
+        Frame f = synth_frame(qw, qh, cam, sun, YES, YES, NO, NO, kNBoxes);
         const float *src = f.scene.bytes, *d = f.depth.bytes;
         for (int pass = 0; pass < 2; pass++) {
             BOOL bloom = pass == 0; if (bloom ? !bl : !sh) continue;
@@ -483,8 +488,37 @@ static void synth_textures(NSDictionary<NSNumber *, NSString *> *want, int w, in
     for (NSNumber *slot in want) tex[slot] = made[want[slot]];
 }
 
-static id<MTLTexture> file_texture(NSString *path, BOOL srgb, BOOL depth, BOOL mips) {
+// AgX on the grey axis, as core/shaders/agx_hdr.metal computes it (its matrices keep greys): scene-linear -> linear display light.
+static double agx_grey(double v, double exposure, double slope, double power) {
+    const double min_ev = -12.47393, max_ev = 4.026069;
+    double x = log2(fmax(v * exposure, 1e-10)); x = fmin(fmax(x, min_ev), max_ev);
+    double t = (x - min_ev) / (max_ev - min_ev), t2 = t * t, t4 = t2 * t2;
+    double s = 15.5 * t4 * t2 - 40.14 * t4 * t + 31.96 * t4 - 6.868 * t2 * t + 0.4298 * t2 + 0.1191 * t - 0.00232;
+    s = pow(fmax(s * slope, 0.0), power);
+    return pow(fmin(fmax(s, 0.0), 1.0), 2.2);
+}
+
+// 8-bit sRGB value -> the scene-linear value AgX maps to it (bisection on the curve, in log space).
+static void agx_inverse_lut(float lut[256], double exposure, double slope, double power) {
+    for (int b = 0; b < 256; b++) {
+        double c = b / 255.0, lin = c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+        double lo = -24.0, hi = 8.0;                                          // log2 of the scene value
+        for (int i = 0; i < 48; i++) { double mid = 0.5 * (lo + hi); if (agx_grey(exp2(mid), exposure, slope, power) < lin) lo = mid; else hi = mid; }
+        lut[b] = b == 0 ? 0.0f : (float)exp2(0.5 * (lo + hi));
+    }
+}
+
+static id<MTLTexture> file_texture(NSString *path, BOOL srgb, BOOL depth, BOOL mips, NSString *agxinv) {
     Img im = load_image(path);
+    if (agxinv) {
+        NSArray *f = [agxinv componentsSeparatedByString:@"/"];
+        if (f.count != 3 || [f[0] doubleValue] <= 0 || [f[1] doubleValue] <= 0 || [f[2] doubleValue] <= 0) die(2, @"agxinv=EXPOSURE/SLOPE/POWER (positive numbers), got `%@`", agxinv);
+        if (!im.is8) die(2, @"agxinv is for an 8-bit frame; %@ is not one", path);
+        float lut[256]; agx_inverse_lut(lut, [f[0] doubleValue], [f[1] doubleValue], [f[2] doubleValue]);
+        NSMutableData *d = [NSMutableData dataWithLength:(size_t)im.w * im.h * 16]; float *o = d.mutableBytes; const uint8_t *b = im.data.bytes;
+        for (size_t i = 0; i < (size_t)im.w * im.h; i++) { o[i * 4] = lut[b[i * 4]]; o[i * 4 + 1] = lut[b[i * 4 + 1]]; o[i * 4 + 2] = lut[b[i * 4 + 2]]; o[i * 4 + 3] = 1.0f; }
+        return tex_rgba16f(o, im.w, im.h, mips);
+    }
     if (depth) {
         NSMutableData *d = [NSMutableData dataWithLength:(size_t)im.w * im.h * 4]; float *o = d.mutableBytes;
         for (size_t i = 0; i < (size_t)im.w * im.h; i++) o[i] = im.is8 ? ((const uint8_t *)im.data.bytes)[i * 4] / 255.0f : ((const float *)im.data.bytes)[i * 4];
@@ -611,6 +645,7 @@ static int cmd_run(NSArray<NSString *> *a) {
     gpu_init(); base_functions();
     // textures from files are loaded once; synthetic ones are made per size
     NSMutableDictionary<NSNumber *, id> *fixed = [NSMutableDictionary dictionary]; NSMutableDictionary<NSNumber *, NSString *> *synth = [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *, id> *loaded = [NSMutableDictionary dictionary];
     for (NSString *spec in texspecs) {
         NSRange r = [spec rangeOfString:@"="]; if (r.location == NSNotFound) die(2, @"--tex %@: use SLOT=SPEC", spec);
         int slot = [spec substringToIndex:r.location].intValue; if (slot < 0 || slot > 15) die(2, @"--tex slot %d: 0..15", slot);
@@ -620,13 +655,16 @@ static int cmd_run(NSArray<NSString *> *a) {
             if (small) fixed[@(slot)] = small; else synth[@(slot)] = kind;
             continue;
         }
-        NSMutableArray *parts = [[rest componentsSeparatedByString:@","] mutableCopy]; BOOL srgb = NO, depth = NO, mips = NO;
+        NSMutableArray *parts = [[rest componentsSeparatedByString:@","] mutableCopy]; BOOL srgb = NO, depth = NO, mips = NO; NSString *agxinv = nil;
         while (parts.count > 1) {
             NSString *o = parts.lastObject;
-            if ([o isEqual:@"srgb"]) srgb = YES; else if ([o isEqual:@"depth"]) depth = YES; else if ([o isEqual:@"mips"]) mips = YES; else break;
+            if ([o isEqual:@"srgb"]) srgb = YES; else if ([o isEqual:@"depth"]) depth = YES; else if ([o isEqual:@"mips"]) mips = YES;
+            else if ([o hasPrefix:@"agxinv="]) agxinv = [o substringFromIndex:7]; else break;
             [parts removeLastObject];
         }
-        fixed[@(slot)] = file_texture([parts componentsJoinedByString:@","], srgb, depth, mips);
+        NSString *file = [parts componentsJoinedByString:@","], *key = [NSString stringWithFormat:@"%@|%d%d%d|%@", file, srgb, depth, mips, agxinv ?: @""];
+        if (!loaded[key]) loaded[key] = file_texture(file, srgb, depth, mips, agxinv);        // the same file in two slots is read once
+        fixed[@(slot)] = loaded[key];
     }
 
     NSMutableArray *results = [NSMutableArray array];

@@ -28,9 +28,9 @@ THUMB_KINDS = {'stock': None, 'albedo': ('albedo', 'rgb'), 'normal': ('normal', 
 FEATURED = {'NXR_AGX_EXPOSURE': 'exposure', 'NXR_SUN_GAIN': 'sun_mult', 'NXR_SUN_HAZE_START': 'haze_start', 'NXR_BB_THRESHOLD': 'bloom_threshold',
             'NXR_SUN_BLOOM_THRESHOLD': 'bloom_threshold (sun bloom)', 'NXR_PL_SSR_STRENGTH': 'ssr_strength', 'NXR_POM_SCALE': 'pom_scale',
             'NXR_NPR_RIM_STRENGTH': 'rim_strength'}
-# Rule keys the studio may set on a texture, with their type. `pom_scale` is recorded for a per-texture parallax depth; the
-# asset factory reads `relief` (the stored height range) today.
-RULE_KEYS = {'class': 'class', 'skip': 'bool', 'pom_scale': (0.0, 0.2), 'relief': (0.0, 4.0), 'normal_strength': (0.0, 8.0), 'rough_base': (0.0, 1.0),
+# Rule keys the studio may set on a texture, with their type: the ones core/assets/build_pbr_cache.py reads. `relief` is the
+# per-texture parallax depth (it scales the height stored in the normal map's alpha; 1.0 = as generated, 0 = flat).
+RULE_KEYS = {'class': 'class', 'skip': 'bool', 'relief': (0.0, 4.0), 'normal_strength': (0.0, 8.0), 'rough_base': (0.0, 1.0),
              'height': 'bool', 'note': 'text', 'tag': 'class'}
 MSL_VALUE = re.compile(r'[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?|float[234]\(\s*[-+0-9.eE]+(\s*,\s*[-+0-9.eE]+){1,3}\s*\)')
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}')
@@ -540,7 +540,7 @@ class Game:
                     tun.append(t)
             out.append({'id': p['id'], 'patcher': p.get('patcher'), 'what': p.get('what', ''), 'status': p.get('status', ''), 'needs_host': p.get('needs_host', ''),
                         'modules': mods, 'tunables': tun, 'in_sets': [s for s, ids in sets.items() if p['id'] in ids]})
-        harnesses = {n: {'what': h['what'], 'patchers': h.get('patchers', [])} for n, h in bench.manifest().items()}
+        harnesses = {n: {'what': h['what'], 'patchers': h.get('patchers', []), 'capture': bool(h.get('capture'))} for n, h in bench.manifest().items()}
         return {'sets': sets, 'patches': out, 'featured': FEATURED, 'harnesses': harnesses, 'patches_file': str(self.patches_path)}
 
     def _check_changes(self, changes) -> dict:
@@ -609,9 +609,16 @@ class Game:
         write_atomic(d / 'preset.json', json.dumps(meta, indent=1, sort_keys=True) + '\n')
         return {**meta, 'diff_text': diff}
 
-    def replay(self, harness: str, shader_set: str, changes=None, size='1440p') -> dict:
+    def captures(self) -> list:
+        """PNG frames under <work>/captures, as paths relative to the work folder. They are only ever read."""
+        d = self.work / 'captures'
+        if not d.is_dir(): return []
+        return [{'path': f.relative_to(self.work).as_posix(), 'size': png_size(f)} for f in sorted(d.rglob('*.png')) if f.is_file()]
+
+    def replay(self, harness: str, shader_set: str, changes=None, size='1440p', capture=None, curve='agx') -> dict:
         """The offline replayer on one harness: the set's recipe values against the same with the slider changes.
-        One size, a few frames, one run at a time."""
+        One size, a few frames, one run at a time. capture: a PNG under <work>/captures as the scene (read only), taken
+        back to HDR with the set's own AgX values (curve `agx`) or as it is (`linear`, for a stock frame)."""
         sets = self.cfg['shaders']['sets']
         if harness not in bench.manifest(): raise StudioError(f'no harness `{harness}`')
         if shader_set not in sets: raise StudioError(f'no shader set `{shader_set}`')
@@ -628,15 +635,23 @@ class Game:
         base, new = defines(self.patches()), defines(self.patched_doc(changes))
         delta = {k: v for k, v in new.items() if base.get(k) != v}
         variants = [('recipe', {})] + ([('edited', delta)] if delta else [])
+        cap = None
+        if capture:
+            f = self.in_work(str(capture))
+            if (self.work / 'captures').resolve() not in f.parents or f.suffix.lower() != '.png': raise StudioError('capture: a PNG under the work folder\'s captures/')
+            if curve not in ('agx', 'linear'): raise StudioError('curve: agx or linear')
+            if not h.get('capture'): raise StudioError(f'harness `{harness}` does not take a captured frame')
+            cap = dict(path=str(f), curve=curve, look=bench.frame_look({**h.get('defines', {}), **base}, h), depth='none')
         out = self.guard(self.stage / 'replay' / harness)
         if not self._replay.acquire(timeout=30): raise StudioError('another replay is running', 409)
         try:
-            res = bench.replay(harness, base, variants, [size], out, frames=4, budget_ms=300, build_dir=self.replay_build)
+            res = bench.replay(harness, base, variants, [size], out, frames=4, budget_ms=300, build_dir=self.replay_build, capture=cap)
         except bench.BenchError as e: raise StudioError(str(e), 422)
         finally: self._replay.release()
         for r in res['results']:
             r['file'] = f'/api/games/{self.name}/file?path=' + Path(r['png']).resolve().relative_to(self.stage.resolve()).as_posix() + f'&t={time.time_ns()}'
         return {'harness': harness, 'set': shader_set, 'size': size, 'device': res['device'], 'delta': delta, 'results': res['results'], 'wall_s': res['wall_s'],
+                'input': {**res['input'], 'png': capture} if res.get('input') else None,
                 'note': None if delta else 'no change reaches this harness: showing the recipe\'s values'}
 
     def stage_file(self, rel: str) -> Path:

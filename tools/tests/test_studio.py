@@ -282,7 +282,7 @@ class RuleRoutes(Base):
 
     def test_the_diff_applies_to_the_recipe_file(self):
         if not shutil.which('git'): self.skipTest('no git')
-        self.post(self.G + '/rules', {'hash': H_ENV, 'set': {'pom_scale': 0.02, 'class': 'ANIME_CHAR'}})
+        self.post(self.G + '/rules', {'hash': H_ENV, 'set': {'relief': 0.5, 'class': 'ANIME_CHAR'}})
         self.post(self.G + '/rules', {'hash': H_NEW, 'set': {'class': 'SKYBOX'}})
         d = self.t / 'apply'; shutil.rmtree(d, ignore_errors=True); d.mkdir()
         (d / 'texture_rules.yaml').write_text(RULES)
@@ -297,11 +297,11 @@ class RuleRoutes(Base):
         self.assertEqual(self.get(self.G + '/textures')['facets']['classes'], {'ENV_PBR': 4, 'UI_FONT': 1})
 
     def test_overrides_merge_and_unset(self):
-        self.post(self.G + '/rules', {'hash': H_ENV, 'set': {'pom_scale': 0.02}})
+        self.post(self.G + '/rules', {'hash': H_ENV, 'set': {'rough_base': 0.5}})
         self.post(self.G + '/rules', {'hash': H_ENV, 'set': {'relief': 0.5, 'note': 'kerb, by the gate'}})
-        self.assertIn(f'"{H_ENV}": {{class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.5, pom_scale: 0.02, note: "kerb, by the gate"}}', self.staged())
+        self.assertIn(f'"{H_ENV}": {{class: ENV_PBR, source: manual, normal_strength: 0.6, relief: 0.5, rough_base: 0.5, note: "kerb, by the gate"}}', self.staged())
         self.assertEqual(model.Rules(self.staged()).entries[H_ENV]['note'], 'kerb, by the gate')            # reads back what was written
-        info = self.post(self.G + '/rules', {'hash': H_ENV, 'unset': ['normal_strength', 'pom_scale']})
+        info = self.post(self.G + '/rules', {'hash': H_ENV, 'unset': ['normal_strength', 'rough_base']})
         self.assertIn(f'"{H_ENV}": {{class: ENV_PBR, source: manual, relief: 0.5, note: "kerb, by the gate"}}', self.staged()); self.assertEqual(info['count'], 1)
 
     def test_an_edit_back_to_the_recipe_value_is_no_edit(self):
@@ -325,10 +325,19 @@ class RuleRoutes(Base):
     def test_validation(self):
         for body in ({'hash': 'nope', 'set': {'skip': True}}, {'hash': H_ENV, 'set': {'skip': 'yes'}}, {'hash': H_ENV, 'set': {'class': 'env pbr'}}, {'hash': H_ENV, 'set': {'pom_scale': 5}},
                      {'hash': H_ENV, 'set': {'relief': 'deep'}}, {'hash': H_ENV, 'set': {'source': 'vlm'}}, {'hash': H_ENV, 'set': {'note': 'a}\n"x": {'}}, {'hash': H_ENV, 'unset': ['class']},
-                     {'hash': H_ENV, 'set': {'pom_scale': True}}):
+                     {'hash': H_ENV, 'set': {'relief': True}}, {'hash': H_ENV, 'set': {'pom_scale': 0.02}}, {'hash': H_ENV, 'set': {'relief': 9}}):
             s, d, _ = self.req('POST', self.G + '/rules', body)
             self.assertEqual(s, 400, body); self.assertTrue(d['error'])
         self.assertEqual(self.get(self.G + '/rules')['count'], 0); self.assertFalse((self.stage / 'texture_rules.staged.yaml').exists())
+
+    def test_depth_control_is_relief_which_the_asset_factory_reads(self):
+        keys = self.get(self.G + '/textures')['rule_keys']
+        self.assertIn('relief', keys); self.assertNotIn('pom_scale', keys)
+        factory = (REPO / 'core/assets/build_pbr_cache.py').read_text()
+        for k, kind in model.RULE_KEYS.items():
+            if k not in ('class', 'skip', 'note', 'tag'): self.assertIn(f"rule.get('{k}'", factory, f'{k} is not read by build_pbr_cache.py')
+        self.post(self.G + '/rules', {'hash': H_ENV2, 'set': {'relief': 0.25}})
+        self.assertIn(f'"{H_ENV2}": {{class: ENV_PBR, source: manual, relief: 0.25}}', self.staged())
 
     def test_revert_one_and_all(self):
         self.post(self.G + '/rules', {'hash': H_ENV, 'set': {'skip': True}}); self.post(self.G + '/rules', {'hash': H_CHAR, 'set': {'skip': True}})
@@ -420,6 +429,26 @@ class ShaderRoutes(Base):
         self.assertEqual((row['name'], row['harness'], [x['variant'] for x in row['rows']]), ('agx-sweep', 'agx_hdr', ['base', 'agx_exposure-0.3']))
         s, page, _ = self.req('GET', row['page'], raw=True); self.assertEqual(s, 200); self.assertIn(b'agx_hdr_base_64x36.png', page)
         self.assertEqual(self.req('GET', '/work/demo-game/studio/replay/agx-sweep/agx_hdr_base_64x36.png', raw=True)[0], 200)
+
+    def test_captures_and_replay_on_a_captured_frame(self):
+        cap = self.work / 'captures/phase9'; cap.mkdir(parents=True, exist_ok=True)
+        (cap / 'frame.png').write_bytes(png_bytes(64, 36, (120, 120, 120, 255))); (self.work / 'captures/notes.txt').write_text('x')
+        before = sha(cap / 'frame.png')
+        self.assertEqual(self.get(self.G + '/captures')['captures'], [{'path': 'captures/phase9/frame.png', 'size': [64, 36]}])
+        self.assertTrue(self.get(self.G + '/shaders')['harnesses']['agx_hdr']['capture']); self.assertFalse(self.get(self.G + '/shaders')['harnesses']['gtao']['capture'])
+        for body in ({'capture': '../recipes/demo-game/game.json'}, {'capture': 'report/final/ui_stable.png'}, {'capture': 'captures/notes.txt'}, {'capture': 'captures/nope.png'},
+                     {'capture': 'captures/phase9/frame.png', 'curve': 'hable'}, {'capture': 'captures/phase9/frame.png', 'harness': 'gtao'}):
+            s, d, _ = self.req('POST', self.G + '/replay', {'harness': 'agx_hdr', 'set': 'look', 'size': '720p', **body})
+            self.assertIn(s, (400, 404), body)
+        if not self.studio.game('demo-game').native(): self.skipTest('needs the native Metal tool')
+        r = self.post(self.G + '/replay', {'harness': 'agx_hdr', 'set': 'look', 'changes': {'agx_hdr': {'NXR_AGX_EXPOSURE': '0.39'}}, 'size': '720p', 'capture': 'captures/phase9/frame.png'})
+        self.assertEqual((r['input']['png'], r['input']['curve'], r['input']['look'][0]), ('captures/phase9/frame.png', 'agx', 0.78))
+        sys.path.insert(0, str(REPO / 'tools/tests'))
+        from test_metal_replay import png_read
+        grey = {x['variant']: png_read(x['png'])[3][20][30 * png_read(x['png'])[2]] for x in r['results']}
+        self.assertLessEqual(abs(grey['recipe'] - 120), 2)                                                  # the frame's own look gives the frame back
+        self.assertLess(grey['edited'], grey['recipe'] - 10)                                                # half the exposure is darker
+        self.assertEqual(sha(cap / 'frame.png'), before); self.assertEqual(sorted(p.name for p in cap.iterdir()), ['frame.png'])
 
     def test_replay_validation(self):
         for body in ({'harness': 'nope', 'set': 'look'}, {'harness': 'agx_hdr', 'set': 'nope'}, {'harness': 'agx_hdr', 'set': 'look', 'size': '16k'},

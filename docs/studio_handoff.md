@@ -20,11 +20,17 @@ python3 tools/metal_replay/bench.py sweep composite --set phase5 --param ssr_str
 python3 tools/metal_replay/bench.py sweep sun_post --set phase4 --param bloom_threshold=0.5,0.9,1.3 --param haze_start=600,3000
 python3 tools/metal_replay/bench.py sweep env_pbr --set phase5 --param pom_scale=0,0.015,0.05 --param stock=1 --size 4k
 
+# on a real capture (read only): agx_hdr and sun_post
+C=~/games/FE3H-nxnative/010055D009F78000-work/nxremix/captures
+python3 tools/metal_replay/bench.py sweep agx_hdr --input-png $C/phase1/C1_4k_agx.png --param exposure=0.5,0.65,1.1 --size 1440p --open
+python3 tools/metal_replay/bench.py sweep sun_post --set phase4 --input-png $C/phase1/C2_4k_agx_gtao_npr.png --param bloom_threshold=0.4 --input-depth plane --size 1440p
+python3 tools/metal_replay/bench.py run agx_hdr --input-png $C/phase2/A_stock1080_stable.png --input-curve linear --json
+
 # the studio
 python3 tools/studio/server.py --open            # http://127.0.0.1:8765/
 
 # tests (standard library only; the whole folder also passes under the work venv)
-python3 -m unittest tools/tests/test_metal_replay.py tools/tests/test_studio.py
+python3 -m unittest tools/tests/test_metal_replay.py tools/tests/test_studio.py tools/tests/test_studio_browser.py
 ```
 
 A sweep writes `index.html` (the variants side by side with the timing table), `sheet_<size>.png`, `result.json`
@@ -95,6 +101,32 @@ harnesses use 5 for the light-shaft buffer and 6 for the bloom texture):
   channel. A finished game frame is display-referred, not the composite's HDR: it previews a look and times
   correctly, but it is not what the composite saw. Any output made from a game file is game-derived.
 
+### Captured frames (`--input-png`)
+
+`agx_hdr` and `sun_post` take a finished game frame as the scene. The four-variant 1440p sweep above takes 1.5 s
+here; at 4K about 2.5 s (decoding and writing 4K PNGs is most of it). What happens to the frame:
+
+- It is an 8-bit picture after the tonemap, so it is first taken back to scene-linear HDR: AgX is inverted per channel
+  through a 256-entry table (`agxinv=E/S/P` in `replay.m`), with the look the frame was made with. That look is the
+  recipe's `agx_hdr` values unless `--input-look EXPOSURE/SLOPE/POWER` says otherwise. Greys come back exactly (a
+  frame replayed with its own look matches itself within 2 levels, tested); saturated colours are approximate, and
+  whatever the frame clipped is gone.
+- A stock capture went through the game's own curve, not AgX: use `--input-curve linear` (the sRGB-decoded picture is
+  taken as the HDR). That is a look preview, not what the composite saw.
+- A capture has no depth. `--input-depth none` (default) gives the 1x1 stand-in, so `sun_post` does bloom only,
+  as the module does on a host without the depth switch. `plane` is a ground plane and sky as the synthetic camera
+  sees them: it lets a haze value be seen at all, with a horizon band that the real scene does not have. A depth
+  image of the frame can be given instead. For `sun_post` the frame also stands in for the light-shaft buffer.
+- The HUD in the frame goes through the shader too. In the game the UI is drawn after the composite.
+- With the Phase 5 values `sun_post` adds no bloom of its own (strength 0: the bloom is `bloom_bright` plus
+  `post_light`), so sweep it on a capture with `--set phase4` or explicit `--define`s.
+
+The frame is only read: the output folder may not be the capture's folder or anything under it.
+
+`--json` on `list`, `params`, `run` and `sweep` prints the result as JSON and nothing else (per variant and size:
+`gpu_ms` min / median / mean / max, the samples, the PNG path, a hash of its pixels, the defines; and `input` with
+what was assumed about a capture). The studio calls the same function (`bench.replay`) in process.
+
 `--geometry ground` (the `env_pbr` harness) draws a tiled plane through a pinhole camera (`--camera
 height_cm,pitch_deg,tan_half_fov`, default 170, 10, 0.36397), so `gl_FragCoord.w` is 1 / view depth as in a
 G-buffer pass.
@@ -125,11 +157,16 @@ only requests addressed to a local name, and takes changes only as JSON from its
   (`ENV_PBR`, `ANIME_CHAR`, `UI_FONT`, `SKYBOX`, unclassified), `skip: true`, has PBR maps, staged, dump folder, and a
   search over hash, class and notes. The inspector shows the stock dump beside the albedo, normal, roughness and
   height maps of the selected `pbr-cache*` folder (KTX2 decoded by the GPU through `metal_replay thumb`), and has
-  one-click re-classification, the `skip` switch, and `pom_scale`, `relief`, `normal_strength` and a note.
+  one-click re-classification, the `skip` switch, and `relief`, `normal_strength` and a note. `relief` is the
+  per-texture depth control: it is what `build_pbr_cache.py` reads (it scales the height stored in the normal map's
+  alpha). The "Unclassified (65)" button beside the search box shows the dumped textures that have no rule, in one
+  click; `#tab=textures&class=UNCLASSIFIED` links to the same view.
 - **Shaders.** A shader set's patches, each with sliders for the values the recipe sets and for the pinned ones
   (`exposure`, `sun_mult`, `haze_start`, `bloom_threshold`, `ssr_strength`, `pom_scale`, `rim_strength`); "every
   tunable" shows all of a module's defines with their comments. "Replay offline" draws the recipe's values and the
-  edited ones through the replayer and shows both pictures with their GPU ms. "Export" writes a preset.
+  edited ones through the replayer and shows both pictures with their GPU ms; for `agx_hdr` and `sun_post` the input
+  can be any PNG under `<work>/captures` instead of the test card (as an AgX frame or a stock frame). "Export" writes
+  a preset.
 - **Showcase.** The strict HUD gate count, every critic JSON under `report/` by folder (verdict, HUD pixels changed,
   maximum difference, PSNR, detail ratio; a row opens its tone histogram, percentiles, HUD boxes and comparison
   sheet), the showcase galleries, per-pass GPU time parsed from runs made with `DM_NVN_GPUPROF`, kept replay sweeps,
@@ -172,14 +209,14 @@ Deep links: `#game=<recipe>&tab=textures&sel=<hash>`, `#...&tab=showcase&critic=
 
 ## Things to know
 
-- `pom_scale` per texture is recorded in the staged rules because the brief asked for it, but nothing reads it yet:
-  `core/assets/build_pbr_cache.py` reads `relief` (the stored height range), and parallax depth in the shader is one
-  define per patch (`NXR_POM_SCALE`). Making it per texture needs the factory to fold it into the height, or a host
-  hook; until then use `relief`.
+- Per-texture depth is `relief`, because that is what `core/assets/build_pbr_cache.py` reads; the studio no longer
+  offers a per-texture `pom_scale` (nothing read it) and refuses it in the rules API. A test checks that every numeric
+  rule the studio can set is one the factory reads. `relief` takes effect when the cache is rebuilt, not live.
+  `pom_scale` remains what it is in the recipe: one shader value per patch, on the Shaders tab.
 - The header of `recipes/fire-emblem-three-houses/texture_rules.yaml` says `counts: {ANIME_CHAR: 68, ENV_PBR: 348}`
   while the entries are 112 and 304. The studio shows the real numbers and leaves the header alone apart from the
   one-step moves. Worth a look by whoever owns the classifier.
-- 65 dumped textures have no rule; they appear under "Unclassified" and can be given a class from the inspector.
+- 65 dumped textures have no rule; the "Unclassified (65)" button lists them and the inspector gives one a class.
 - The Showcase's "27 of 80 strict gates at zero" counts every strict run on record, including the early ones that
   caught the minimap. The final five-scene result is in `report/final/*_final_tol0.json`.
 - `http.server` looks up the machine's host name when it binds, which took 35 s here; `server.py` binds without it.
@@ -188,10 +225,18 @@ Deep links: `#game=<recipe>&tab=textures&sel=<hash>`, `#...&tab=showcase&critic=
 
 ## Tests
 
-`tools/tests/test_metal_replay.py` (19): every harness compiles, draws and times with the module defaults and with
+`tools/tests/test_studio_browser.py` (2) drives the real page in headless Chrome through the DevTools protocol (a
+small WebSocket client in the test, no package): the Unclassified button, class / skip / maps / staged filters and the
+search box; the `relief` slider, number boxes, the skip switch and re-classification, each checked against the staged
+YAML on disk; the diff sheet against the `.diff` file, which is then applied with `git apply`; shader sliders, the
+change list and a preset export checked on disk; an offline replay on the test card and on a captured frame; the
+critic table, histogram and GPU profile; no page error, and the recipe byte-identical at the end. About 4 s. Skipped
+where no Chrome, Chromium, Edge or Brave is installed (`NXREMIX_CHROME` names another).
+
+`tools/tests/test_metal_replay.py` (22, with `--input-png`, the AgX round trip and the JSON modes): every harness compiles, draws and times with the module defaults and with
 the recipe's Phase 4 and 5 values; output is byte-identical between runs; a define changes the picture; a file texture
 passes through exactly; KTX2 and PNG thumbnails; the sweep's grid; compile errors and bad arguments; output never
-in the repository. `tools/tests/test_studio.py` (32): every route against a stand-in recipe and work folder made in
+in the repository. `tools/tests/test_studio.py` (34): every route against a stand-in recipe and work folder made in
 a temporary folder, including that the staged diff and the preset diff apply with `git apply`, that the recipe's
 files are byte-identical after each test, path traversal, foreign `Host` and `Origin`, and a check that the studio's
 sources have no way to start a process other than the thumbnail tool.

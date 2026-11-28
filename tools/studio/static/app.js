@@ -71,6 +71,10 @@ function drawFilters() {
     h('h3', null, 'PBR cache'), sel('cache', d.caches.length ? d.caches.map(c => [c, c]) : [['', 'none found']], 'PBR cache'),
     h('h3', null, 'Dump folder'), sel('folder', [['', 'any'], ...d.folders.map(c => [c, c.replace(/^texdump_?/, '') || 'texdump'])], 'Dump folder'));
   if (!f.cache && d.cache) S.tex.f.cache = d.cache;
+  const u = $('#tex-unclassified'), on = f.class === 'UNCLASSIFIED';
+  u.hidden = !fc.unclassified && !on; u.textContent = on ? 'Show all textures' : `Unclassified (${fc.unclassified})`; u.classList.toggle('on', on);
+  u.title = 'Dumped textures that have no entry in the rules yet';
+  u.onclick = () => { S.tex.f = on ? { cache: f.cache } : { cache: f.cache, class: 'UNCLASSIFIED' }; $('#tex-q').value = ''; loadTextures().catch(fail); };
 }
 
 function drawGrid() {
@@ -123,7 +127,7 @@ async function select(hash, quiet) {
         fig('Normal', 'normal', maps.includes('normal')), fig('Roughness', 'rough', maps.includes('rough')), fig('Height (normal α)', 'height', maps.includes('normal')))),
     h('div', { class: 'sect' }, h('h3', null, 'Re-classify'), h('div', { class: 'seg' }, d.classes.map(c => h('button', { class: 'btn' + (t.class === c ? ' on' : ''), onclick: () => t.class !== c && edit(hash, { class: c }) }, c))),
       h('h3', null, 'Build'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: t.skip, disabled: !t.class, onchange: e => edit(hash, { skip: e.target.checked }) }), 'skip: true (no replacement maps are built)'),
-      t.class ? [num('pom_scale', 'pom_scale', 'Per-texture parallax depth, recorded in the rules. The asset factory reads `relief` today.'), num('relief', 'relief', 'Scales the stored height range (build_pbr_cache).'), num('normal_strength', 'normal_strength', 'Strength of the generated normal map (build_pbr_cache).'),
+      t.class ? [num('relief', 'relief (depth)', 'Per-texture parallax depth: scales the height stored in the normal map\'s alpha when the cache is built (build_pbr_cache). 1 = as generated, 0 = flat.'), num('normal_strength', 'normal_strength', 'Strength of the generated normal map (build_pbr_cache).'),
         h('div', { class: 'row' }, h('label', null, 'note'), note, h('span'), h('span'))] : h('p', { class: 'muted' }, 'Pick a class first: an entry needs one.'),
       t.staged ? h('p', null, h('span', { class: 'pill acc' }, 'staged'), ' was: ', h('code', null, t.base ? JSON.stringify(t.base) : 'no entry'), ' ', h('button', { class: 'btn small danger', onclick: () => revert(hash) }, 'revert')) : null));
 }
@@ -137,7 +141,7 @@ function drawStage(info) {
   if (!info.count) return bar.replaceChildren(h('span', { class: 'muted' }, 'No staged edits. Changes here are written to a staged copy of the rules, never to the recipe.'));
   bar.replaceChildren(h('b', null, `${info.count} staged edit${info.count > 1 ? 's' : ''}`), h('span', { class: 'muted mono' }, info.staged),
     h('span', { class: 'spacer' }),
-    h('button', { class: 'btn', onclick: () => modal(h('h3', null, 'Staged rules diff'), h('p', { class: 'muted' }, 'Apply it from the repository root when you are happy with it:'), h('p', null, h('code', null, info.apply)), diffView(info.diff)) }, 'View diff'),
+    h('button', { id: 'stage-diff', class: 'btn', onclick: () => modal(h('h3', null, 'Staged rules diff'), h('p', { class: 'muted' }, 'Apply it from the repository root when you are happy with it:'), h('p', null, h('code', null, info.apply)), diffView(info.diff)) }, 'View diff'),
     h('button', { class: 'btn danger', onclick: () => confirm('Discard every staged texture edit?') && revert(null) }, 'Discard all'));
 }
 
@@ -197,13 +201,19 @@ function drawSide() {
   const n = rows.length, name = h('input', { type: 'text', placeholder: 'preset name, e.g. warm-evening', value: S.sh.name || '', oninput: e => (S.sh.name = e.target.value) });
   const patchers = new Set(ids.map(id => (d.patches.find(p => p.id === id) || {}).patcher));
   const usable = Object.entries(d.harnesses).filter(([, v]) => v.patchers.some(p => patchers.has(p)));
-  const hsel = h('select', { 'aria-label': 'Harness', onchange: e => (S.sh.harness = e.target.value) }, usable.map(([k, v]) => h('option', { value: k, selected: k === S.sh.harness, title: v.what }, k)));
+  const hsel = h('select', { 'aria-label': 'Harness', onchange: e => { S.sh.harness = e.target.value; drawSide(); } }, usable.map(([k, v]) => h('option', { value: k, selected: k === S.sh.harness, title: v.what }, k)));
   if (!usable.some(([k]) => k === S.sh.harness)) S.sh.harness = (usable.find(([k]) => k === 'composite') || usable[0] || [null])[0];
   hsel.value = S.sh.harness || '';
   const ssel = h('select', { 'aria-label': 'Size', onchange: e => (S.sh.size = e.target.value) }, ['1080p', '1440p', '1800p', '4k'].map(s => h('option', { value: s, selected: s === (S.sh.size || '1440p') }, s)));
-  const run = h('button', { class: 'btn primary', disabled: !usable.length, onclick: async () => {
+  const canCap = !!(d.harnesses[S.sh.harness] || {}).capture, caps = S.sh.captures || [];
+  const csel = h('select', { id: 'sh-capture', 'aria-label': 'Input frame', onchange: e => { S.sh.capture = e.target.value; drawSide(); } }, h('option', { value: '' }, 'synthetic test card'),
+    caps.map(c => h('option', { value: c.path, selected: c.path === S.sh.capture }, c.path.replace(/^captures\//, '') + (c.size ? ` (${c.size[0]}×${c.size[1]})` : ''))));
+  const curve = h('select', { 'aria-label': 'Frame curve', title: 'agx: the frame came from a remix run, AgX is inverted to get HDR back. linear: a stock frame, taken as it is (a look preview only).', onchange: e => (S.sh.curve = e.target.value) },
+    [['agx', 'AgX frame'], ['linear', 'stock frame']].map(([v, t]) => h('option', { value: v, selected: v === (S.sh.curve || 'agx') }, t)));
+  const run = h('button', { id: 'sh-replay', class: 'btn primary', disabled: !usable.length, onclick: async () => {
     run.disabled = true; run.textContent = 'Replaying…';
-    try { S.sh.replay = await api(`${G()}/replay`, { body: { harness: S.sh.harness, set: S.sh.set, changes: S.sh.changes, size: S.sh.size || '1440p' } }); } catch (e) { fail(e); }
+    const cap = canCap && S.sh.capture ? { capture: S.sh.capture, curve: S.sh.curve || 'agx' } : {};
+    try { S.sh.replay = await api(`${G()}/replay`, { body: { harness: S.sh.harness, set: S.sh.set, changes: S.sh.changes, size: S.sh.size || '1440p', ...cap } }); } catch (e) { fail(e); }
     drawSide();
   } }, 'Replay offline');
   const r = S.sh.replay;
@@ -212,11 +222,12 @@ function drawSide() {
       n ? h('button', { class: 'btn small danger', onclick: () => { S.sh.changes = {}; drawShaders(); } }, 'Reset all') : null),
     h('div', { class: 'sect' }, h('h3', null, 'Offline preview'), h('p', { class: 'muted' }, 'Draws the module on a synthetic test card with the Metal replayer and times the pass. No game is started; one short run at a time.'),
       h('div', { class: 'seg' }, hsel, ssel, run),
+      canCap && caps.length ? h('div', { class: 'seg', style: 'margin-top:6px' }, csel, S.sh.capture ? curve : null) : h('p', { class: 'faint' }, canCap ? 'No PNG under the work folder\'s captures/.' : 'A captured frame can be used with agx_hdr and sun_post.'),
       r ? [h('div', { class: 'replay' + (r.results.length < 2 ? ' one' : '') }, r.results.map(x => h('figure', { onclick: () => modal(h('h3', null, `${r.harness} · ${x.variant} · ${x.width}×${x.height}`), h('img', { class: 'big', src: x.file })) },
         h('img', { src: x.file, alt: x.variant }), h('figcaption', null, h('span', null, x.variant), h('b', null, `${fmt(x.gpu_ms.min)} ms`))))),
-        h('p', { class: 'muted' }, `${r.harness} at ${r.size} on ${r.device}: GPU time of the one pass (minimum of ${r.results[0].frames} frames). ` + (r.note || ''))] : null),
+        h('p', { class: 'muted' }, `${r.harness} at ${r.size} on ${r.device}: GPU time of the one pass (minimum of ${r.results[0].frames} frames). ` + (r.input ? `Input ${r.input.png}: ${r.input.how}. ` : '') + (r.note || ''))] : null),
     h('div', { class: 'sect' }, h('h3', null, 'Export preset'), h('p', { class: 'muted' }, 'Writes the recipe\'s shader_patches.json with these values, and a diff, to the stage folder. The recipe is not touched.'),
-      h('div', { class: 'seg' }, name, h('button', { class: 'btn primary', disabled: !n, onclick: exportPreset }, 'Export')), h('div', { id: 'presets' })));
+      h('div', { class: 'seg' }, name, h('button', { id: 'sh-export', class: 'btn primary', disabled: !n, onclick: exportPreset }, 'Export')), h('div', { id: 'presets' })));
   drawPresets();
 }
 
@@ -332,7 +343,7 @@ async function showTab(tab) {
   location.hash = `game=${S.game}&tab=${tab}`;
   try {
     if (tab === 'textures') { await loadTextures(); drawStage(await api(`${G()}/rules`)); }
-    if (tab === 'shaders') { if (!S.sh.data) S.sh.data = await api(`${G()}/shaders`); drawShaders(); }
+    if (tab === 'shaders') { if (!S.sh.data) { S.sh.data = await api(`${G()}/shaders`); S.sh.captures = (await api(`${G()}/captures`)).captures; } drawShaders(); }
     if (tab === 'showcase') { S.rep.data = await api(`${G()}/reports`); drawReports(); }
   } catch (e) { fail(e); }
 }
@@ -349,6 +360,7 @@ async function start() {
   $('#sh-set').onchange = e => { S.sh.set = e.target.value; S.sh.replay = null; drawShaders(); };
   $('#sh-all').onchange = e => { S.sh.all = e.target.checked; drawShaders(); };
   if (/^[0-9a-f]{16}$/.test(want.get('sel') || '')) S.tex.sel = want.get('sel');
+  if (want.get('class')) S.tex.f.class = want.get('class');
   if (want.get('critic')) { S.rep.sel = want.get('critic'); S.rep.group = S.rep.sel.split('/').slice(0, -1).join('/'); }
   showTab(['textures', 'shaders', 'showcase'].includes(want.get('tab')) ? want.get('tab') : 'textures');
 }

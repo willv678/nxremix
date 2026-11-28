@@ -17,9 +17,22 @@ unambiguous tail of it (haze_start), or by a harness alias (sun_mult). `params` 
 --recipe / --set start from a recipe's values for the patches of that set instead of the modules' defaults. The recipe
 is only read. --define NAME=VALUE sets anything else.
 
-Inputs: --tex SLOT=path[,srgb][,depth][,mips] or SLOT=synth:KIND replaces a default input (see replay.m). A frame that
-came from the game makes the outputs game-derived: the output folder is never inside the repository
-(default ~/Library/Caches/nxremix/replay/<harness>).
+Inputs: --tex SLOT=path[,srgb][,depth][,mips] or SLOT=synth:KIND replaces a default input (see replay.m).
+
+--input-png FRAME.png (harnesses agx_hdr and sun_post) runs on a captured frame instead of the test card:
+    bench.py sweep agx_hdr  --input-png <work>/captures/phase1/C1_4k_agx.png --param exposure=0.6,0.78,1.0 --size 4k
+    bench.py sweep sun_post --input-png <frame> --set phase4 --param bloom_threshold=0.5,0.9 --input-depth plane
+The frame is a finished 8-bit picture, so it is first taken back to scene-linear HDR by inverting AgX per channel
+(--input-curve agx, the default: exact on greys, approximate in hue) with the look the frame was made with: the
+recipe's agx_hdr values, or --input-look EXPOSURE/SLOPE/POWER. For a stock capture (the game's own curve) use
+--input-curve linear: the sRGB-decoded picture is taken as the HDR, a look preview only. A capture has no depth:
+--input-depth none (default: sun_post's haze and shafts are off, as with the host's stand-in), `plane` (a ground
+plane and sky as the synthetic camera sees them: rough), or a depth image. The frame is only read. Its HUD goes
+through the shader too (in the game the UI is drawn after the composite).
+
+A frame that came from the game makes the outputs game-derived: the output folder is never inside the repository
+(default ~/Library/Caches/nxremix/replay/<harness>), and never the capture's own folder.
+--json prints the result (list, params, run, sweep) as JSON for another program; the studio uses the same data.
 
 The native tool is built on first use (tools/metal_replay/build.sh, about 2 s). GPU time is
 MTLCommandBuffer GPUEndTime - GPUStartTime of the one pass; each (variant, size) runs a few frames inside a wall-clock
@@ -129,8 +142,40 @@ def variant_name(pairs) -> str:
     return re.sub(r'[^A-Za-z0-9_.+-]+', '-', '+'.join(f'{short(k)}-{v}' for k, v in pairs)).strip('-')[:80] or 'base'
 
 
+def capture_inputs(h, name, path, curve='agx', look=None, depth='none') -> tuple:
+    """--input-png for a harness -> ({slot: spec}, a note of what was assumed). look: (exposure, slope, power) of the frame."""
+    cap = h.get('capture')
+    if not cap: raise BenchError(f'`{name}` does not take a captured frame (--input-png works with: {", ".join(n for n, x in manifest().items() if x.get("capture"))})')
+    f = Path(path).expanduser()
+    if not f.is_file(): raise BenchError(f'no such frame: {f}')
+    if f.suffix.lower() != '.png': raise BenchError(f'--input-png takes a PNG, got {f.name}')
+    if curve not in ('agx', 'linear'): raise BenchError('--input-curve agx|linear')
+    if curve == 'agx':
+        try: e, s, p = (float(x) for x in look)
+        except (TypeError, ValueError): raise BenchError('--input-look EXPOSURE/SLOPE/POWER')
+        if min(e, s, p) <= 0: raise BenchError('--input-look: positive numbers')
+        look = [e, s, p]
+        opt, how = f'agxinv={e:g}/{s:g}/{p:g}', f'AgX inverted with exposure {e:g}, slope {s:g}, power {p:g}'
+    else: opt, how = 'srgb', 'sRGB-decoded and taken as HDR (no curve inverted)'
+    tex = {slot: f'{f},{opt}' for slot in cap['scene']}
+    if cap.get('depth'):
+        if depth == 'none': tex[cap['depth']] = 'synth:standin_depth'; how += '; no depth (haze and shafts off)'
+        elif depth == 'plane': tex[cap['depth']] = 'synth:depth_plane'; how += '; depth: a ground plane and sky (rough)'
+        else:
+            d = Path(depth).expanduser()
+            if not d.is_file(): raise BenchError(f'--input-depth none, plane or a depth image; no such file: {d}')
+            tex[cap['depth']] = f'{d},depth'; how += f'; depth from {d.name}'
+    return tex, {'png': str(f), 'curve': curve, 'look': look if curve == 'agx' else None, 'depth': depth, 'how': how}
+
+
+def frame_look(base: dict, h) -> tuple:
+    """The AgX look a captured frame is assumed to have: the base defines (the recipe's), else the module's defaults."""
+    known = known_defines(h)
+    return tuple(float(base.get(k, known.get(k, {}).get('default', d))) for k, d in (('NXR_AGX_EXPOSURE', 0.53), ('NXR_AGX_SLOPE', 1.0), ('NXR_AGX_POWER', 1.10)))
+
+
 def replay(name, defines=None, variants=None, sizes=SIZES, out_dir=None, tex=None, frames=6, warmup=1, budget_ms=400,
-           draws=1, exposure=1.0, extra=(), png=True, build_dir=None, timeout=120) -> dict:
+           draws=1, exposure=1.0, extra=(), png=True, build_dir=None, timeout=120, capture=None) -> dict:
     """Runs a harness. variants: [(name, {define: value})] (default: one, `base`). -> the native tool's JSON, with
     `harness`, `out` and `wall_s` added. Raises BenchError with the compiler's message when a shader does not compile."""
     h = harness(name)
@@ -142,19 +187,24 @@ def replay(name, defines=None, variants=None, sizes=SIZES, out_dir=None, tex=Non
         if ';' in vn or any(';' in str(x) for kv in vd.items() for x in kv): raise BenchError('`;` cannot be used in a variant')
         cmd += ['--variant', ';'.join([vn] + [f'{k}={v}' for k, v in vd.items()])]
     for s in sizes: cmd += ['--size', s]
-    texes = {**h.get('tex', {}), **{str(k): v for k, v in (tex or {}).items()}}
+    cap_tex, cap_info = capture_inputs(h, name, **capture) if capture else ({}, None)
+    texes = {**h.get('tex', {}), **cap_tex, **{str(k): v for k, v in (tex or {}).items()}}
     for slot, spec in sorted(texes.items(), key=lambda kv: int(kv[0])): cmd += ['--tex', f'{slot}={spec}']
     cmd += ['--geometry', h.get('geometry', 'fullscreen'), '--frames', str(frames), '--warmup', str(warmup), '--budget-ms', str(budget_ms),
             '--draws', str(draws), '--exposure', str(exposure), *extra]
     out = None
     if png:
-        out = check_out(out_dir or default_out(name)); out.mkdir(parents=True, exist_ok=True)
+        out = check_out(out_dir or default_out(name))
+        if capture:
+            src = Path(capture['path']).expanduser().resolve().parent
+            if out == src or src in out.parents: raise BenchError(f'refusing to write into the capture\'s folder: {out}')
+        out.mkdir(parents=True, exist_ok=True)
         cmd += ['--out', str(out / name)]
     t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if r.returncode != 0: raise BenchError(r.stderr.strip() or f'metal_replay exited with {r.returncode}')
     res = json.loads(r.stdout)
-    res.update(harness=name, out=str(out) if out else None, wall_s=round(time.time() - t0, 3), base_defines=base)
+    res.update(harness=name, out=str(out) if out else None, wall_s=round(time.time() - t0, 3), base_defines=base, input=cap_info)
     return res
 
 
@@ -224,16 +274,19 @@ def sweep_variants(h, params, base, cross=False) -> list:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
-    sp.add_parser('list')
+    sp.add_parser('list').add_argument('--json', action='store_true')
     sp.add_parser('build')
-    p = sp.add_parser('params'); p.add_argument('harness'); p.add_argument('--recipe'); p.add_argument('--set', dest='shader_set')
+    p = sp.add_parser('params'); p.add_argument('harness'); p.add_argument('--recipe'); p.add_argument('--set', dest='shader_set'); p.add_argument('--json', action='store_true')
     for name in ('run', 'sweep'):
         p = sp.add_parser(name); p.add_argument('harness')
         p.add_argument('--recipe', help='start from this recipe\'s defines (a folder name under recipes/)'); p.add_argument('--set', dest='shader_set', help='the recipe\'s shader set (default: its last)')
         p.add_argument('--define', action='append', default=[], metavar='NAME=VALUE'); p.add_argument('--size', action='append', default=[])
         p.add_argument('--tex', action='append', default=[], metavar='SLOT=SPEC'); p.add_argument('--out'); p.add_argument('--frames', type=int, default=6)
         p.add_argument('--budget-ms', type=int, default=400); p.add_argument('--draws', type=int, default=1); p.add_argument('--exposure', type=float, default=1.0)
-        p.add_argument('--no-png', action='store_true'); p.add_argument('--json', action='store_true')
+        p.add_argument('--no-png', action='store_true'); p.add_argument('--json', action='store_true', help='print the result as JSON')
+        p.add_argument('--input-png', metavar='FRAME', help='a captured frame as the scene (agx_hdr, sun_post); only read')
+        p.add_argument('--input-curve', choices=('agx', 'linear'), default='agx'); p.add_argument('--input-look', metavar='E/S/P', help='the frame\'s AgX exposure/slope/power (default: the recipe\'s)')
+        p.add_argument('--input-depth', default='none', metavar='none|plane|FILE')
         if name == 'sweep':
             p.add_argument('--param', action='append', default=[], metavar='NAME=V1,V2,...', required=True)
             p.add_argument('--cross', action='store_true', help='every combination of the parameters\' values instead of one parameter at a time')
@@ -241,20 +294,33 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == 'list':
-            for n, h in manifest().items(): print(f'{n:<13} {h["what"]}')
+            if a.json: print(json.dumps({n: {'what': h['what'], 'modules': h['modules'], 'patchers': h.get('patchers', []), 'capture': bool(h.get('capture')),
+                                             'geometry': h.get('geometry', 'fullscreen'), 'tex': h.get('tex', {})} for n, h in manifest().items()}, indent=1))
+            else:
+                for n, h in manifest().items(): print(f'{n:<13} {h["what"]}' + ('   [--input-png]' if h.get('capture') else ''))
             return 0
         if a.cmd == 'build':
             print(binary(rebuild=True)); return 0
         h = harness(a.harness)
-        if a.recipe is None and a.shader_set: a.recipe = next(iter(sorted(p.parent.name for p in (REPO / 'recipes').glob('*/game.json'))), None)
+        only = sorted(p.parent.name for p in (REPO / 'recipes').glob('*/game.json'))
+        wants_look = bool(getattr(a, 'input_png', None)) and a.input_curve == 'agx' and not a.input_look and len(only) == 1      # the frame's look is the recipe's
+        if a.recipe is None and (a.shader_set or wants_look): a.recipe = only[0] if only else None
         base = recipe_defines(h, a.recipe, a.shader_set) if a.recipe else {}
         if a.cmd == 'params':
             eff = {**h.get('defines', {}), **base}
             alias = {v: k for k, v in h.get('aliases', {}).items()}
+            if a.json:
+                print(json.dumps([{'define': k, 'value': eff.get(k, d['default']), 'default': d['default'], 'set': k in eff, 'module': d['module'], 'alias': alias.get(k),
+                                   'kind': d['kind'], 'comment': d['comment']} for k, d in known_defines(h).items()], indent=1))
+                return 0
             for k, d in known_defines(h).items():
                 print(f'{k:<28} {eff.get(k, d["default"]):<22} {"*" if k in eff else " "} {d["module"]:<22} {("[" + alias[k] + "] ") if k in alias else ""}{d["comment"]}')
             print('\n* = set by the harness or the recipe; the rest are the module\'s defaults')
             return 0
+        capture = None
+        if getattr(a, 'input_png', None):
+            look = a.input_look.split('/') if a.input_look else frame_look({**h.get('defines', {}), **base}, h)      # before --define: what the frame was made with
+            capture = dict(path=a.input_png, curve=a.input_curve, look=look, depth=a.input_depth)
         for kv in a.define:
             k, sep, v = kv.partition('=')
             if not sep: raise BenchError(f'--define {kv}: use NAME=VALUE')
@@ -272,13 +338,14 @@ def main(argv=None) -> int:
                 if not sep: raise BenchError(f'--param {kv}: use NAME=V1,V2,...')
                 params.append((resolve_param(h, k), split_values(v)))
             variants = sweep_variants(h, params, {**h.get('defines', {}), **base}, a.cross)
-        res = replay(a.harness, base, variants, a.size or SIZES, a.out, tex, a.frames, 1, a.budget_ms, a.draws, a.exposure, png=not a.no_png)
+        res = replay(a.harness, base, variants, a.size or SIZES, a.out, tex, a.frames, 1, a.budget_ms, a.draws, a.exposure, png=not a.no_png, capture=capture)
         page = None
         if a.cmd == 'sweep' and res['out']:
             page = write_grid(res, Path(res['out']), f'{a.harness}: ' + ', '.join(a.param))
         if a.json: print(json.dumps(res, indent=1, sort_keys=True))
         else:
             print(table(res))
+            if res.get('input'): print(f'input: {Path(res["input"]["png"]).name}, {res["input"]["how"]}')
             if res['out']: print(f'\n{res["wall_s"]} s. Output: {page or res["out"]}')
         if page and getattr(a, 'open', False): subprocess.run(['open', str(page)])
         return 0
