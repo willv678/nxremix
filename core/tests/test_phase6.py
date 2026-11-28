@@ -110,6 +110,8 @@ class SkyPatcher(unittest.TestCase):
         self.assertEqual(text.count(', float4 gl_FragCoord [[position]])'), 1)
         _, rep = patchers.apply(sky_fixture(), 'q', 'sky_clouds', uniforms=SKY_U, defines={'NXR_SKY_QUAD': '1'})
         self.assertFalse(rep['quad'])                                               # and the other way round
+        text, _ = patchers.apply(sky_fixture(), 'q', 'sky_clouds', uniforms=SKY_U, quad=2)
+        self.assertIn('#define NXR_SKY_QUAD 2\n', text)                             # 2: one evaluation a pixel
 
     def test_quad_mode_is_refused_where_the_quad_may_not_reach_the_hook(self):
         fx = sky_fixture().replace('    float _42 = _36 * _36;', '    float _42 = _36 * _36;\n    if (_42 > 9.0)\n    {\n        _42 = 9.0;\n    }')
@@ -473,14 +475,21 @@ class SkyQuadOnTheGpu(unittest.TestCase):
             a, s = preview('D:NXR_SKY_QUAD=1', 'D:NXR_SKY_GOLD=0.0', *extra, w=128, h=72), preview('stock=1', *extra, w=128, h=72)
             for x, y in zip(a, s): self.assertAlmostEqual(x, y, delta=1e-5 * max(y, 1e-3))
 
-    def test_quad_lite_is_lit_and_bounded(self):
-        a = preview('D:NXR_SKY_QUAD=1', 'D:NXR_SKY_NO_CARVE=1', 'D:NXR_SKY_CIRRUS=0.0', 'pitch=40', 'yaw=120')
-        s = preview('stock=1', 'pitch=40', 'yaw=120')
-        r = [x / y for x, y in zip(a, s)]
-        self.assertTrue(all(math.isfinite(x) for x in r))
-        self.assertGreaterEqual(min(r), 0.35 - 1e-3); self.assertLessEqual(max(r), 5.0 + 1e-3)
-        self.assertGreater(max(r), 1.3)                                             # lit clouds in a view away from the sun
-        self.assertGreater(sum(x > 1.05 for x in r) / len(r), 0.05)
+    def test_one_evaluation_a_pixel_is_lit_bounded_and_the_same_clouds(self):
+        """NXR_SKY_QUAD 2 (the recipe's env_sky_clouds_quad, and with NXR_SKY_NO_CARVE its lite): fewer octaves, the same field."""
+        view = ('pitch=40', 'yaw=120', 'D:NXR_SKY_CIRRUS=0.0')
+        s, full = preview('stock=1', *view), preview(*view)
+        covered = [abs(x - y) > 0.03 * y for x, y in zip(full, s)]
+        for extra in ((), ('D:NXR_SKY_NO_CARVE=1',)):
+            a = preview('D:NXR_SKY_QUAD=2', *extra, *view)
+            r = [x / y for x, y in zip(a, s)]
+            self.assertTrue(all(math.isfinite(x) for x in r))
+            self.assertGreaterEqual(min(r), 0.35 - 1e-3); self.assertLessEqual(max(r), 5.0 + 1e-3)
+            self.assertGreater(max(r), 1.3)                                         # lit clouds in a view away from the sun
+            mine = [abs(x - y) > 0.03 * y for x, y in zip(a, s)]
+            agree = sum(m == c for m, c in zip(mine, covered)) / len(covered)
+            self.assertGreater(agree, 0.8, extra)                                   # cloud where the full module has cloud, sky where it has sky (no carve: a little more)
+            self.assertGreater(sum(mine) / len(mine), 0.05)
 
 
 RIM_BODY = ('    float3 lit = float3(v[9], v[10], v[11]);\n'
@@ -655,7 +664,8 @@ class OnTheGame(unittest.TestCase):
             r, texts = self.run_one(pid)
             self.assertEqual((r['selected'], r['patched'], r['hooks']['quad']), (4, 4, 4), pid)
             self.assertFalse([n for n in r['notes'] if n.startswith('quad_off')])
-            for t in texts.values(): self.assertIn('float2(0.0), gl_FragCoord.xy);', t)
+            for t in texts.values():
+                self.assertIn('float2(0.0), gl_FragCoord.xy);', t); self.assertIn('#define NXR_SKY_QUAD 2\n', t)
             if HAVE_METAL:
                 for k, t in texts.items():
                     with self.subTest(pid + k): self.assertEqual(phase6.warnings(t), (True, []))

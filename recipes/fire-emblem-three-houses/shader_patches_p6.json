@@ -9,25 +9,25 @@
    "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
    "params": {"lit_dir": "litDir", "lit_col": "litCol"},
    "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
-   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview (core/shaders/preview/sky_preview.m) on a stand-in sky; not run in the game. Offline cost at 4K on an M2 Pro: under 1 ms with sky on half the frame or less, 1.6 ms at 80% sky, 2.1 ms on a frame that is all sky (use env_sky_clouds_quad or env_sky_clouds_lite for scenes with that much sky). To check live first: that litCol (row 5 of the sky's block, which the stock shader does not read) holds the sun colour (DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb), and how the game's own cloud plane (CLPLN 7e67ac5a72f644b6, drawn after) sits over it."
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview (core/shaders/preview/sky_preview.m) on a stand-in sky; not run in the game. Offline cost at 4K on an M2 Pro: 0.8 ms with sky on 45% of the frame, 1.7 ms at 80%, 2.2 ms on a frame that is all sky (env_sky_clouds_quad is the one for 4K: 1.0 ms at most). To check live first: that litCol (row 5 of the sky's block, which the stock shader does not read) holds the sun colour (DM_NVN_CBDUMP_KEY=aaf44c8c56ed0efb), and how the game's own cloud plane (CLPLN 7e67ac5a72f644b6, drawn after) sits over it."
   },
   {
    "id": "env_sky_clouds_lite",
    "patcher": "sky_clouds",
-   "what": "The sky patch that stays under 1 ms at 4K on any frame: no billow carve and no relief (smooth-edged, flat-bodied clouds), no cirrus, and the noise split over each 2x2 pixel quad (NXR_SKY_QUAD). Offline: 0.9 ms on a frame that is all sky. Use instead of env_sky_clouds.",
+   "what": "The cheapest sky patch: env_sky_clouds_quad without the billow carve and the relief (smooth-edged, flat-bodied clouds). Offline at 4K: 0.95 ms on a frame that is all sky, 0.8 ms at 80%. Use instead of env_sky_clouds.",
    "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
-   "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": true},
+   "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": 2},
    "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_NO_CARVE": "1", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
    "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; not run in the game"
   },
   {
    "id": "env_sky_clouds_quad",
    "patcher": "sky_clouds",
-   "what": "env_sky_clouds with the noise split over each 2x2 pixel quad and shared (NXR_SKY_QUAD: two noise evaluations a pixel instead of up to seven; each pixel steps the shape to its own place along the analytic gradient, so edges stay per-pixel). For scenes where sky fills most of the frame: offline 1.2 ms at 80% sky and 1.5 ms on an all-sky frame, against 1.6 and 2.1; on a frame with sky on less than about half of it the per-pixel env_sky_clouds is the cheaper one. Use instead of env_sky_clouds.",
+   "what": "The sky patch for 4K: env_sky_clouds with the noise split over each 2x2 pixel quad and shared (NXR_SKY_QUAD 2: one noise evaluation a pixel, the three shape octaves and one billow octave; each pixel steps the shape to its own place along the analytic gradient, so outlines stay per-pixel). Carved edges, lobe relief, self-shadow, silver lining and golden horizon are kept; the second billow octave, the finest carve noise and the cirrus are left out. Offline at 4K: 0.6 ms with sky on 45% of the frame, 0.9 ms at 80%, 1.0 ms on a frame that is all sky. Use instead of env_sky_clouds.",
    "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
-   "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": true},
-   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
-   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; against env_sky_clouds in the offline preview at 1080p: the same on clear sky and cloud bodies, 1 to 3% of the sky's luminance apart on average, more on cloud edges and lobes, where the carve's fine detail is one value a quad (a test compares them); not run in the game"
+   "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": 2},
+   "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"},
+   "status": "compiles offline on all 4 SKYPLN pixel shaders with no warning; looked at only in the offline preview, where its lobes show 2x2 steps at 800 pixels wide (a quarter of that at 4K); not run in the game"
   },
   {
    "id": "env_sky_clouds_march",

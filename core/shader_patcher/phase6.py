@@ -72,7 +72,8 @@ def sky_clouds(msl, uniforms=None, lit_dir='litDir', lit_col='litCol', buf='fp_c
     must read it (its own scattering does). lit_col: the sun's colour; a sky shader usually does not read it, so the row
     is taken on the reflection's word (the module treats 0 as unknown), and the report says so.
 
-    quad: NXR_SKY_QUAD, the noise split over each 2x2 pixel quad and shared. It needs gl_FragCoord and the whole quad
+    quad: NXR_SKY_QUAD (true or 1: two noise evaluations a pixel; 2: one, without the finest carve noise and the cirrus),
+    the noise split over each 2x2 pixel quad and shared. It needs gl_FragCoord and the whole quad
     at the hook, so the body must be straight-line code (no branch, loop or discard); a body that is not gets the
     per-pixel module and the report says why (`quad_off`). The define follows this parameter, never the recipe's
     `defines`: the call and the module must agree."""
@@ -96,7 +97,7 @@ def sky_clouds(msl, uniforms=None, lit_dir='litDir', lit_col='litCol', buf='fp_c
                 msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
             pixel = 'gl_FragCoord.xy'
     report['quad'] = pixel != 'float2(0.0)'
-    defines = dict(defines or {}, NXR_SKY_QUAD='1' if report['quad'] else '0')
+    defines = dict(defines or {}, NXR_SKY_QUAD=str(max(1, min(2, int(quad)))) if report['quad'] else '0')
     msl.add_module('env_sky_clouds', patchers.module_text(SKY, defines))
     msl.insert_before_return([f'    {o}.xyz = nxr_sky_clouds({o}.xyz, {view}.xyz, {ld}.xyz, {lc}, float2(0.0), {pixel});'])
     return report

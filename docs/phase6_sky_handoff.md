@@ -86,51 +86,55 @@ What the module does (all tunables are `NXR_SKY_*`, listed at the top of the fil
 
 Three alternatives, each used instead of `env_sky_clouds`:
 
-- `env_sky_clouds_lite`: **the one that stays under 1 ms at 4K on any frame.** No billow carve, no relief, no cirrus
-  (`NXR_SKY_NO_CARVE 1`): smooth-edged, flat-bodied clouds, with the lining and the golden horizon. Quad-shared (below).
-- `env_sky_clouds_quad`: the full look with the noise shared over each 2x2 pixel quad, for scenes where sky fills most
-  of the frame.
-- `env_sky_clouds_march`: `NXR_SKY_STEPS 4`, a real 4-step march towards the sun in place of the gradient estimate
-  (truer shadows across gaps between clouds).
+- `env_sky_clouds_quad`: **the one for 4K.** The noise is shared over each 2x2 pixel quad, one evaluation a pixel
+  (`NXR_SKY_QUAD 2`: the three shape octaves and one billow octave). Carved edges, lobe relief, self-shadow, silver
+  lining and golden horizon are kept; the second billow octave, the finest carve noise and the cirrus are left out.
+- `env_sky_clouds_lite`: the same without the billow carve and the relief (`NXR_SKY_NO_CARVE 1`): smooth-edged,
+  flat-bodied clouds. The cheapest.
+- `env_sky_clouds_march`: per pixel with `NXR_SKY_STEPS 4`, a real 4-step march towards the sun in place of the
+  gradient estimate (truer shadows across gaps between clouds). The most expensive; for 1440p or stills.
 
-Quad sharing (`NXR_SKY_QUAD`, patcher parameter `"quad": true`): the seven noise evaluations of a cloud pixel are split
-over the four pixels of a 2x2 quad, two each, all taken at the quad's centre and read across with `quad_shuffle` (as
-Phase 5's `post_light` and quad GTAO do); each pixel then steps the shape value to its own place along the analytic
-gradient, so cloud outlines stay per-pixel, while the carve's fine detail is one value a quad. Against the per-pixel
-module at 1080p: identical on clear sky and cloud bodies, 1 to 3% of the sky's luminance apart on average, more on cloud
-edges and lobes; at 4K a quad covers half the angle. The patcher adds `gl_FragCoord` and passes `gl_FragCoord.xy`; it
-refuses quad mode on a body that is not straight-line code (the whole quad must reach the call) and falls back to the
-per-pixel module, with `quad_off` in its report. All four SKYPLN shaders take it. Two things learned on the way: a
-branch that lets one pixel of the quad do the work saves nothing on this GPU (the four pixels run together and all pay),
-and most of the module's cost is not noise but the per-pixel arithmetic of the lighting, which is why sharing the noise
-buys a quarter to a third and not a factor of three.
+Quad sharing (`NXR_SKY_QUAD`, patcher parameter `"quad": 1` or `2`): a cloud pixel's noise evaluations are split over
+the four pixels of a 2x2 quad, all taken at the quad's centre and read across with `quad_shuffle` (as Phase 5's
+`post_light` and quad GTAO do); each pixel then steps the shape value to its own place along the analytic gradient, so
+cloud outlines stay per-pixel, while the carve's detail is one value a quad. Mode 1 shares all seven evaluations, two a
+pixel, and draws the per-pixel module's picture (at 1080p: identical on clear sky and cloud bodies, 1 to 3% of the
+sky's luminance apart on average, more on edges and lobes; a test holds it to that). Mode 2 shares four, one a pixel,
+and is what the two recipe patches use; in the preview its lobes show 2x2 steps at 800 pixels wide, a quarter of that
+at 4K. The patcher adds `gl_FragCoord` and passes `gl_FragCoord.xy`; it refuses quad mode on a body that is not
+straight-line code (the whole quad must reach the call) and falls back to the per-pixel module, with `quad_off` in its
+report. All four SKYPLN shaders take it. Two things learned on the way: a branch that lets one pixel of the quad do
+the work saves nothing on this GPU (the four pixels run together and all pay), and about half of the module's cost is
+not noise but the per-pixel arithmetic of the lighting.
 
-Cost, measured with `sky_preview` at 3840 x 2160 on this Mac (M2 Pro): GPU time of the draw, best of 24 frames, with
+Cost, measured with `sky_preview` at 3840 x 2160 on this Mac (M2 Pro): GPU time of the draw, best of 40 frames, with
 the stand-in sky's own 0.3 ms subtracted. The same numbers came out with the machine idle and with another session's
 game running.
 
 | view | sky share of the frame | `env_sky_clouds` | `_quad` | `_lite` | `_march` |
 |---|---|---|---|---|---|
-| horizon in the upper half (pitch -8) | about 45% | 0.8 ms | 0.8 ms | 0.6 ms | 1.1 ms |
-| horizon low in the frame (pitch 12) | about 80% | 1.7 ms | 1.3 ms | 0.8 ms | 2.7 ms |
-| looking 60 degrees up | 100%, mostly cloud | 2.2 ms | 1.6 ms | 0.95 ms | 3.6 ms |
+| horizon in the upper half (pitch -8) | about 45% | 0.8 ms | 0.6 ms | 0.6 ms | 1.2 ms |
+| horizon low in the frame (pitch 12) | about 80% | 1.7 ms | 0.9 ms | 0.8 ms | 2.7 ms |
+| looking 60 degrees up | 100%, mostly cloud | 2.2 ms | 1.03 ms | 0.95 ms | 3.5 ms |
+| looking straight up | 100% | 2.2 ms | 1.00 ms | 0.93 ms | 3.5 ms |
 
-**Against the 1.0 ms target at 4K:** `env_sky_clouds_lite` meets it on every frame, including one that is all sky
-(0.95 ms). The full look does not: `env_sky_clouds` meets it with sky on about half the frame or less, and
-`env_sky_clouds_quad` brings a sky-filled frame from 2.2 to 1.6 ms, not to 1.0. What was tried to get the full look
-there: lighting from the noise's analytic gradient in place of the march (kept; the first version cost 0.3 ms per
-megapixel of sky), one cirrus octave (kept), quad sharing (kept as a variant), fewer and cheaper noise octaves (dropped:
-the clouds turned blocky), an integer hash (dropped: no faster). At 1440p everything is 2.25 times cheaper, so every
-variant is under 1 ms there. The cost in the game needs one `DM_NVN_GPUPROF=every:300` run. To repeat the offline
+**Against the 1.0 ms target at 4K:** `env_sky_clouds_quad` is under it on any frame with ground in it (0.9 ms at 80%
+sky) and at it, not under it, on a frame that is nothing but sky (1.00 to 1.03 ms). `env_sky_clouds_lite` is under it
+on every frame (0.95 ms at most). The per-pixel `env_sky_clouds`, which also has the cirrus and the finest carve, meets
+it only with sky on about half the frame or less. What it took: lighting from the noise's analytic gradient in place of
+the march (the first version cost 0.3 ms per megapixel of sky), quad sharing, no gold above view y 0.75, the sun colour
+only where a cloud is, one root for two of the exponentials. Tried and dropped: fewer shape octaves (the clouds turned
+blocky), an integer hash (no faster), sharing by a branch (no faster). At 1440p everything is 2.25 times cheaper. The
+cost in the game needs one `DM_NVN_GPUPROF=every:300` run. To repeat the offline
 measurement:
 
 ```
 clang -O1 -fobjc-arc -o <scratch>/sky_preview core/shaders/preview/sky_preview.m -framework Metal -framework Foundation -framework ImageIO -framework CoreGraphics
 <scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60 pitch=60 fov=70
 <scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60 pitch=60 fov=70 stock=1
-<scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60 pitch=60 fov=70 D:NXR_SKY_QUAD=1
-<scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60 pitch=60 fov=70 D:NXR_SKY_QUAD=1 D:NXR_SKY_NO_CARVE=1 D:NXR_SKY_CIRRUS=0.0
-<scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/sky.png w=1280 h=720 yaw=25 pitch=12 sun_el=30
+<scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60 pitch=60 fov=70 D:NXR_SKY_QUAD=2 D:NXR_SKY_CIRRUS=0.0
+<scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/x.f32 w=3840 h=2160 bench=60 pitch=60 fov=70 D:NXR_SKY_QUAD=2 D:NXR_SKY_CIRRUS=0.0 D:NXR_SKY_NO_CARVE=1
+<scratch>/sky_preview core/shaders/env_sky_clouds.metal <scratch>/sky.png w=1280 h=720 yaw=25 pitch=12 sun_el=30 D:NXR_SKY_QUAD=2 D:NXR_SKY_CIRRUS=0.0
 ```
 
 ### `char_npr_p6` (patcher `char_npr_p6`, module `char_backlit_rim.metal`)
@@ -182,6 +186,11 @@ from . import phase6  # noqa: E402,F401  (registers sky_clouds, char_npr_p6, bac
  "params": {"lit_dir": "litDir", "lit_col": "litCol"},
  "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.22", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"}}
 
+{"id": "env_sky_clouds_quad", "patcher": "sky_clouds",
+ "select": {"role": "SKYBOX_FOG", "sub": "sky", "stage": "ps"},
+ "params": {"lit_dir": "litDir", "lit_col": "litCol", "quad": 2},
+ "defines": {"NXR_SKY_STRENGTH": "1.0", "NXR_SKY_COVER": "0.40", "NXR_SKY_STEPS": "0", "NXR_SKY_CIRRUS": "0.0", "NXR_SKY_GOLD": "0.70", "NXR_SKY_WARMTH": "0.25"}}
+
 {"id": "char_npr_p6", "patcher": "char_npr_p6",
  "select": {"role": "CHAR_CEL", "sub": ["deferred_light", "forward"], "stage": "ps", "has_samplers": ["sRamp"]},
  "members": {"ramp": "sRamp", "depth": "sDepth"},
@@ -192,16 +201,17 @@ from . import phase6  # noqa: E402,F401  (registers sky_clouds, char_npr_p6, bac
 ```
 
 **c. `recipes/fire-emblem-three-houses/game.json`**, in `shaders.sets` (Phase 5's sets with `char_npr_p5` replaced and
-the sky added; no new host switch, no new texture slot):
+the sky added: the quad-shared patch at 4K, the per-pixel one with cirrus at 1440p, where it costs under 1 ms on any
+frame; no new host switch, no new texture slot):
 
 ```json
-"phase6": ["agx_hdr", "gtao_p5", "char_npr_p6", "env_pbr_p5", "bloom_warm", "env_light_p5", "sun_post_p5", "sun_relay", "bloom_bright", "env_sky_clouds"],
+"phase6": ["agx_hdr", "gtao_p5", "char_npr_p6", "env_pbr_p5", "bloom_warm", "env_light_p5", "sun_post_p5", "sun_relay", "bloom_bright", "env_sky_clouds_quad"],
 "phase6_1440p": ["agx_hdr", "gtao_p5", "char_npr_p6", "env_pbr_p5", "bloom_warm", "env_light_p5", "sun_post_p5", "sun_relay", "bloom_bright", "env_sky_clouds"]
 ```
 
 Then `python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 4k --shaders phase6`. With the three edits on
-a scratch copy, `apply --shaders phase6 --dry-run` resolves the ten patches. For another sky use `env_sky_clouds_lite`,
-`env_sky_clouds_quad` or `env_sky_clouds_march` in place of `env_sky_clouds`; to try the wrap add `backlit_wrap_p6` after `sun_post_p5`. Never put two sky patches or
+a scratch copy, `apply --shaders phase6 --dry-run` resolves the ten patches. For another sky swap in `env_sky_clouds`,
+`env_sky_clouds_lite` or `env_sky_clouds_march`; to try the wrap add `backlit_wrap_p6` after `sun_post_p5`. Never put two sky patches or
 `char_npr_p5` and `char_npr_p6` in one set.
 
 Until (a) is in, the patches can be applied and checked without touching any existing file:
@@ -284,9 +294,14 @@ video is re-seeked when it is more than half a frame off, and at loop wrap, seek
 
 Tests: `<work>/venv/bin/python -I tools/tests/test_video_showcase.py`, 30 tests on synthetic clips: every frame of every
 output decodes to its own index on both sides; frame counts, sizes, pixel format, no audio, no B-frames; the page's sync
-functions and its logic run under node against a stub DOM. **The page has not been opened in a browser.** Real
-`requestVideoFrameCallback` timing and seek latency are untested; if a browser fires `waiting` at each loop wrap, the
-page would stop and restart both videos every loop, and the `waiting` handler in the page script is where to look.
+functions and its logic run under node against a stub DOM.
+
+Browser check: a 90-frame, 30 fps synthetic pair built with `--autoplay`, opened in headless Chrome (a throwaway
+profile, driven over the DevTools protocol; not part of the test suite). It played through more than two loop wraps
+without stopping; over 80 samples in 8 seconds the two videos were at most 1.2 ms apart (half a frame is 16.7 ms) with
+0 resyncs; S set both to 0.5x; Space paused both on the same frame centre (1.850 s, frame 55); Right stepped both one
+frame, Shift+Left ten back; 1 moved the wipe to 100. `requestVideoFrameCallback` was in use. Not checked: Safari and
+Firefox, a clip heavy enough to stall, and the page as a person sees it (layout, dragging the bar with a pointer).
 
 ## 7. What to check live first
 
@@ -300,7 +315,7 @@ page would stop and restart both videos every loop, and the `waiting` handler in
 3. **The clouds do not move.** A sky shader has no clock. `nxr_sky_clouds` takes a `drift` argument and the patcher
    passes 0. Wind needs a frame counter from the host (the grass hook's buffer 27 carries one, but only on the grass
    host and only where the host binds it).
-4. **Cost.** One GPUPROF run on a scene with much sky; use `env_sky_clouds_quad` or `env_sky_clouds_lite` where the sky pass is over budget.
+4. **Cost.** One GPUPROF run on a scene with much sky; `env_sky_clouds_lite` if the sky pass is over budget.
 5. **Rim strength and the band.** The values are first guesses. If the band is too wide on faces, raise
    `NXR_BLR_BAND`'s first value; if interiors glow, raise `NXR_BLR_SUN_LIT`'s first value.
 6. **Reversed-Z in the character pass.** `nxr_blr_edge` assumes what `char_npr_upgrade` assumes (near 1, sky 0).

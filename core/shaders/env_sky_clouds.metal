@@ -61,7 +61,8 @@
 #define NXR_SKY_DENSITY 6.0              // optical depth of the layer at full thickness, along the view
 #endif
 #ifndef NXR_SKY_QUAD
-#define NXR_SKY_QUAD 0                   // 1: the noise is split over each 2x2 quad and shared (two evaluations a pixel instead of seven).
+#define NXR_SKY_QUAD 0                   // 1: the noise is split over each 2x2 quad and shared (two evaluations a pixel instead of seven). 2: one a pixel:
+                                         // the three shape octaves and one billow octave; no finest carve noise, no cirrus.
 #endif                                   // Needs the call at the body's top level and gl_FragCoord.xy as `pixel`; the patcher sees to both
 #ifndef NXR_SKY_NO_CARVE
 #define NXR_SKY_NO_CARVE 0               // 1: no billow carve and no relief (the cheapest clouds: smooth edges, flat bodies)
@@ -222,9 +223,9 @@ static inline float3 nxr_sky_gold(float3 sky, float gold)
 static inline float nxr_sky_gold_amount(float3 v, float3 s, float day)
 {
     float low = mix(1.0, float(NXR_SKY_GOLD_HIGH), smoothstep(0.2, 0.7, s.y)) * smoothstep(-0.25, 0.0, s.y);
-    float2 vh = v.xz / max(length(v.xz), 1e-4), sh = s.xz / max(length(s.xz), 1e-4);
-    float az = 0.4 + 0.6 * saturate(dot(vh, sh) * 0.5 + 0.5);
-    return saturate(float(NXR_SKY_GOLD) * low * az * day * exp(-max(v.y, 0.0) * float(NXR_SKY_GOLD_FALLOFF)));
+    float az = 0.4 + 0.6 * saturate(dot(v.xz, s.xz) * rsqrt(max(dot(v.xz, v.xz) * dot(s.xz, s.xz), 1e-8)) * 0.5 + 0.5);   // the azimuths' cosine
+    float up = exp(-max(v.y, 0.0) * float(NXR_SKY_GOLD_FALLOFF)) * (1.0 - smoothstep(0.55, 0.75, v.y));   // and none at all past view y 0.75
+    return saturate(float(NXR_SKY_GOLD) * low * az * day * up);
 }
 
 // What a cloud pixel needs from the noise: everything else is cheap arithmetic on these.
@@ -335,12 +336,21 @@ static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, flo
     float4 ra = float4(0.0), rb = float4(0.0);
     if (ok && horizon > 0.0)                                                          // (a quad on the horizon line pays for all four, and gets no cloud)
     {
-        ra = float4(nxr_sky_noised(ca), 1.0); rb = float4(nxr_sky_noised(cb), 1.0);
+        ra = float4(nxr_sky_noised(ca), 1.0);
+#if NXR_SKY_QUAD < 2
+        rb = float4(nxr_sky_noised(cb), 1.0);
+#endif
     }
+    (void)cb; (void)qc; (void)rb;
     // quad_shuffle's index is the pixel's place in the quad: 0 upper left, 1 upper right, 2 lower left, 3 lower right,
     // which is `lane` (the test that compares this mode with the per-pixel one would fail on any other order).
     float4 a0 = quad_shuffle(ra, 0), a1 = quad_shuffle(ra, 1), a2 = quad_shuffle(ra, 2), a3 = quad_shuffle(ra, 3);
+#if NXR_SKY_QUAD < 2
     float4 b0 = quad_shuffle(rb, 0), b1v = quad_shuffle(rb, 1), b2 = quad_shuffle(rb, 2);
+#else
+    // One evaluation a pixel: the second billow octave, the finest carve noise and the cirrus are left out.
+    float4 b0 = float4(0.5, 0.0, 0.0, 1.0), b1v = float4(0.5), b2 = float4(0.0);
+#endif
     if (a0.w * a1.w * a2.w * a3.w > 0.5)                                              // every pixel of the quad is sky above the horizon line
     {
         float3 shape = float3(0.5 * a0.x + 0.25 * a1.x + 0.125 * a2.x,
@@ -363,13 +373,11 @@ static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, flo
 
     float sl = nxr_sky_luma(max(sun_col, float3(0.0)));
     float day = sl > 1e-5 ? smoothstep(NXR_SKY_DAY_LIT.x, NXR_SKY_DAY_LIT.y, sl) : 1.0;
-    float3 sun = sl > 1e-5 ? clamp(max(sun_col, float3(0.0)) / sl, float3(0.0), float3(2.5)) : float3(1.0);
     float low_sun = 1.0 - smoothstep(0.15, 0.6, s.y);
-    sun = mix(sun, sun * float3(1.14, 0.92, 0.68), max(low_sun * 0.75, float(NXR_SKY_WARMTH)));   // the sun's light warms as it sinks
-    sun *= 1.0 / max(nxr_sky_luma(sun), 1e-4);
 
     float3 base = max(sky, float3(0.0));
-    float3 warm = nxr_sky_gold(sky, nxr_sky_gold_amount(v, s, day));
+    float3 warm = sky;
+    if (v.y < 0.75) warm = nxr_sky_gold(sky, nxr_sky_gold_amount(v, s, day));        // the gold has faded to nothing by there
     if (horizon <= 0.0 || f.on < 0.5) return mix(sky, warm, float(NXR_SKY_STRENGTH));
 
     float lref = nxr_sky_luma(base);
@@ -378,12 +386,19 @@ static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, flo
     float aerial = exp(-length(dir) * float(NXR_SKY_AERIAL)) * horizon;
     float thick = nxr_sky_thick(f.n, cover);
     float od = thick * float(NXR_SKY_DENSITY);
-    float alpha = (1.0 - exp(-od)) * aerial * mix(float(NXR_SKY_NIGHT), 1.0, day);
+    float tr = exp(-od), tr_half = sqrt(tr);                             // the view's transmittance, and its root for the two softer falls below
+    float alpha = (1.0 - tr) * aerial * mix(float(NXR_SKY_NIGHT), 1.0, day);
     float3 col = warm;
     float wisp = float(NXR_SKY_CIRRUS) > 0.0 ? smoothstep(0.50, 0.84, f.wisp) * (1.0 - alpha) : 0.0;
     float fwd = 0.0;
-    if (alpha > 0.002 || wisp > 0.0)
+    float3 sun = float3(1.0);
+    if (alpha > 0.002 || wisp > 0.0)                                     // what only a cloud or a wisp needs
+    {
         fwd = mix(nxr_sky_phase(cos_t, NXR_SKY_LINING_G.x), nxr_sky_phase(cos_t, NXR_SKY_LINING_G.y), float(NXR_SKY_LINING_WIDE));
+        sun = sl > 1e-5 ? clamp(max(sun_col, float3(0.0)) / sl, float3(0.0), float3(2.5)) : float3(1.0);
+        sun = mix(sun, sun * float3(1.14, 0.92, 0.68), max(low_sun * 0.75, float(NXR_SKY_WARMTH)));   // the sun's light warms as it sinks
+        sun *= 1.0 / max(nxr_sky_luma(sun), 1e-4);
+    }
     if (alpha > 0.002)
     {
 #if NXR_SKY_STEPS > 0
@@ -394,10 +409,10 @@ static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, flo
 #endif
         float beer = exp(-ods);
         float relief = f.relief;
-        float powder = 1.0 - exp(-od * 1.6 - 0.25);
+        float powder = 1.0 - 0.78 * tr * tr_half;                        // 1 - exp(-1.5 od - 0.25)
         float front = saturate(0.5 - 0.5 * cos_t);                       // 0 looking at the sun, 1 with it behind the camera
         float lit = mix(beer, 1.0, 0.10 + 0.70 * front) * powder * sun_up * (1.0 + 0.9 * front) * mix(0.55, 1.30, relief);   // the far side of the sky shows lit faces
-        float thin = max(exp(-od * 0.55), 0.7 * beer);                    // where the ray met little cloud, and the fringe the sun still reaches
+        float thin = max(tr_half, 0.7 * beer);                           // exp(-od / 2): where the ray met little cloud; and the fringe the sun still reaches
         float3 amb = mix(base, float3(lref), 0.70) * (float(NXR_SKY_AMBIENT) * mix(1.15, 0.82, saturate(thick)) * mix(0.90, 1.08, relief));
         amb = mix(amb, sun * nxr_sky_luma(amb), 0.5 * low_sun * sun_up);      // under a low sun the shade is warm too
         float3 c = amb + sun * (lref * (float(NXR_SKY_LIGHT) * lit + float(NXR_SKY_LINING) * fwd * thin * sun_up));
