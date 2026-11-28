@@ -1,0 +1,67 @@
+{
+ "how_to_read": "One entry per replayable shader for tools/metal_replay/bench.py. `modules` (repository paths) are placed ahead of the harness in that order, as the patcher places them ahead of a game shader. `tex` are the default inputs by fragment texture slot (core/shaders/slots.json: 1 scene depth, 2 normal, 3 roughness, 4 G-buffer). `defines` are the harness's own defaults (the synthetic camera's field of view; the target size for parallax). `patchers` are the core/shader_patcher patchers whose recipe defines apply (bench.py --recipe / --set). `aliases` are short parameter names beyond the automatic ones (any define's name without its NXR_ and module prefix).",
+ "harnesses": {
+  "agx_hdr": {
+   "what": "AgX tonemap of the HDR scene",
+   "shader": "harness/agx_hdr.metal",
+   "modules": ["core/shaders/agx_hdr.metal"],
+   "tex": {"0": "synth:scene"},
+   "patchers": ["filmic_to_agx"],
+   "aliases": {"exposure": "NXR_AGX_EXPOSURE"}
+  },
+  "gtao": {
+   "what": "GTAO from the scene depth on the composite's scene sample, then AgX",
+   "shader": "harness/gtao.metal",
+   "modules": ["core/shaders/gtao.metal", "core/shaders/agx_hdr.metal"],
+   "tex": {"0": "synth:scene", "1": "synth:depth"},
+   "defines": {"NXR_TAN_HALF_FOV_Y": "0.36397"},
+   "patchers": ["scene_ao", "filmic_to_agx"],
+   "aliases": {"exposure": "NXR_AGX_EXPOSURE", "ao_only": "REPLAY_AO_ONLY"}
+  },
+  "sun_post": {
+   "what": "sun bloom, sun shafts and depth haze on the composite's HDR, then AgX",
+   "shader": "harness/sun_post.metal",
+   "modules": ["core/shaders/sun_post.metal", "core/shaders/agx_hdr.metal"],
+   "tex": {"0": "synth:scene", "1": "synth:depth", "5": "synth:shaft"},
+   "patchers": ["sun_post", "filmic_to_agx"],
+   "aliases": {"exposure": "NXR_AGX_EXPOSURE", "bloom_threshold": "NXR_SUN_BLOOM_THRESHOLD", "haze_start": "NXR_SUN_HAZE_START"}
+  },
+  "composite": {
+   "what": "the whole Phase 5 pre-UI composite: GTAO, sun_post, post_light (contact shadows, SSR, bloom, window shafts), AgX",
+   "shader": "harness/composite.metal",
+   "modules": ["core/shaders/gtao.metal", "core/shaders/sun_post.metal", "core/shaders/post_light.metal", "core/shaders/agx_hdr.metal"],
+   "tex": {"0": "synth:scene", "1": "synth:depth", "4": "synth:gbuf", "5": "synth:shaft", "6": "synth:bloom"},
+   "defines": {"NXR_TAN_HALF_FOV_Y": "0.36397"},
+   "patchers": ["scene_ao", "sun_post", "filmic_to_agx"],
+   "aliases": {"exposure": "NXR_AGX_EXPOSURE", "bloom_threshold": "NXR_SUN_BLOOM_THRESHOLD", "haze_start": "NXR_SUN_HAZE_START",
+               "ssr_strength": "NXR_PL_SSR_STRENGTH", "gtao_radius": "NXR_GTAO_RADIUS"}
+  },
+  "bloom_bright": {
+   "what": "the soft-knee bright pass that feeds the game's bloom chain (run it at a quarter size)",
+   "shader": "harness/bloom_bright.metal",
+   "modules": ["core/shaders/bloom_bright.metal"],
+   "tex": {"0": "synth:scene"},
+   "encode": "srgb",
+   "patchers": ["bloom_bright"],
+   "aliases": {"bloom_threshold": "NXR_BB_THRESHOLD"}
+  },
+  "env_light": {
+   "what": "sun / shade rebalance and GGX sun specular in a stand-in deferred light pass, then AgX",
+   "shader": "harness/env_light.metal",
+   "modules": ["core/shaders/env_light.metal", "core/shaders/agx_hdr.metal"],
+   "tex": {"0": "synth:galbedo", "1": "synth:depth", "4": "synth:gbuf"},
+   "patchers": ["env_light", "filmic_to_agx"],
+   "aliases": {"exposure": "NXR_AGX_EXPOSURE", "sun_mult": "NXR_SUN_GAIN"}
+  },
+  "env_pbr": {
+   "what": "parallax, replacement normal and roughness on a tiled ground plane seen by the game's camera, then AgX",
+   "shader": "harness/env_pbr.metal",
+   "modules": ["core/shaders/env_pbr_sample.metal", "core/shaders/agx_hdr.metal"],
+   "geometry": "ground",
+   "tex": {"0": "synth:albedo", "2": "synth:normal", "3": "synth:rough"},
+   "defines": {"NXR_POM_VIEWPORT": "float2(REPLAY_W, REPLAY_H)", "NXR_POM_TAN_HALF_FOV_Y": "0.36397", "NXR_POM_SCALE": "0.035"},
+   "patchers": ["env_pbr", "filmic_to_agx"],
+   "aliases": {"exposure": "NXR_AGX_EXPOSURE", "stock": "REPLAY_STOCK"}
+  }
+ }
+}
