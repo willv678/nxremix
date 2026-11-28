@@ -149,23 +149,31 @@ over every shader, is the same from this branch as from `main`'s code at `b2077e
 
 ## 4. Tests
 
-Every suite passes. Interpreters: the main checkout's `core/assets/.venv` (numpy, pytest) for `core` and the
-asset suite, the work folder's venv for `tools`, the critic and `res_scaler` (it has capstone).
+Every suite passes with no test skipped, run at the committed head with a clean tree. The work folder's venv has
+numpy and capstone, so one interpreter covers the three `core` suites; the two tests that need a real file get its
+path from the environment (both are only read).
 
-| suite | command | tests | result |
-|---|---|---|---|
-| `core/tests` | `<assets venv>/python -m unittest discover -s core/tests -t .` | 339 | pass, 0 skipped |
-| `core/res_scaler/tests` | `NXR_MAIN_PATCHED=<work>/cli/stock/main.patched.bin <work>/venv/bin/python -m unittest discover -s core/res_scaler/tests -t .` | 32 | pass, 0 skipped |
-| `core/scanner/tests` | `NXREMIX_FE3H_LIBRARY=<build>/shader/cache/b-ac039319bdb1.img <assets venv>/python -m unittest discover -s core/scanner/tests -t .` | 48 | pass, 0 skipped |
-| `tools/tests` | `<work>/venv/bin/python -I -m unittest discover -s tools/tests` | 144 | pass, 0 skipped |
-| `core/critic/tests` | `<work>/venv/bin/python -m unittest discover -s core/critic/tests` | 42 | pass |
-| `core/assets/tests` | `cd core/assets && <assets venv>/python -I -m pytest -q tests` | 195 | pass |
-| | | **800** | |
+```
+W=~/games/FE3H-nxnative/010055D009F78000-work/nxremix
+export NXR_MAIN_PATCHED=$W/cli/stock/main.patched.bin
+export NXREMIX_FE3H_LIBRARY=~/games/FE3H-nxnative/010055D009F78000_build/shader/cache/b-ac039319bdb1.img
+$W/venv/bin/python -m unittest                                        # core/tests 339, res_scaler 32, scanner 48
+$W/venv/bin/python -I -m unittest discover -s tools/tests
+$W/venv/bin/python -m unittest discover -s core/critic/tests
+cd core/assets && ~/dev/nx-remix/core/assets/.venv/bin/python -I -m pytest -q tests
+```
+
+| suite | tests | result |
+|---|---|---|
+| `core/tests` + `core/res_scaler/tests` + `core/scanner/tests` | 419 (339 + 32 + 48) | OK, 0 skipped |
+| `tools/tests` | 144 | OK, 0 skipped |
+| `core/critic/tests` | 42 | OK, 0 skipped |
+| `core/assets/tests` | 195 | 195 passed |
+| | **800** | 0 failed, 0 skipped |
 
 `tools/tests` includes the Studio browser tests (headless Chrome, 2), `test_metal_replay` and
-`test_video_showcase` (30). With plain `python3 -m unittest` from the repository root the three `core` suites run
-419 tests and skip 8 (five numpy tests, capstone, and the two that need a path in the environment); the table's
-commands run those too.
+`test_video_showcase` (30). Plain `python3 -m unittest` (system Python, no numpy or capstone, no paths set) runs
+the same 419 and skips 8 of them for those three reasons; nothing fails there either.
 
 Tests changed because they pinned the state before the wiring, each to the equivalent statement after it:
 `test_phase6` (the proposal's ids were absent from the recipe; now they are in it unchanged),
