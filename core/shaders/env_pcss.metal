@@ -87,6 +87,9 @@
 #define NXR_PCSS_QUAD 0                   // 1: the four pixels of a 2x2 quad pool their blocker searches and, in a wide penumbra, their results.
                                           // For a shader that samples the map at full size with no buffer filter after it; with the filter it adds nothing
 #endif
+#ifndef NXR_PCSS_QUAD_SPLIT
+#define NXR_PCSS_QUAD_SPLIT 0             // 1: one disk a 2x2 quad, each pixel taking a quarter of its taps (search and filter), the quad
+#endif                                    // pooling both. The tap counts are then per quad: a full-size pass costs what the half-size one does
 #ifndef NXR_PCSS_DEBUG
 #define NXR_PCSS_DEBUG 0                  // 1: return the penumbra radius / NXR_PCSS_MAX_RADIUS instead of the shadow
 #endif
@@ -157,6 +160,7 @@ struct nxr_pcss_ctx
     float px;         // one screen pixel in cascade uv
     float2 dxu, dyu;  // the pixel's footprint: uv per screen pixel
     float fd, lod, phi, jit;
+    int lane;         // split mode: which quarter of the disk's taps this pixel of its 2x2 quad takes
     int path;         // 0: lit (off the map, faded out)   1: far (four lookups)   2: search and filter
 };
 
@@ -199,18 +203,20 @@ static inline nxr_pcss_ctx nxr_pcss_setup(texture2d<float> map, float4 s0, float
     float j = order4[q.x + 4 * q.y];
     c.phi = j * (6.2831853 / 16.0); c.jit = (fmod(j * 7.0, 16.0) + 0.5) / 16.0;
 #else
-    c.phi = nxr_pcss_ign(pixel) * 6.2831853; c.jit = 0.5;
+    c.phi = nxr_pcss_ign(NXR_PCSS_QUAD_SPLIT ? floor(pixel * 0.5) : pixel) * 6.2831853; c.jit = 0.5;
 #endif
+    c.lane = NXR_PCSS_QUAD_SPLIT ? (int(pixel.x) & 1) + 2 * (int(pixel.y) & 1) : 0;
     c.path = (!(c.fd > 0.0) || any(c.p.xy < -rmax) || any(c.p.xy > 1.0 + rmax)) ? 0 : (c.lod >= 1.0 ? 1 : 2);   // off the map: its border is the clear value, lit
     return c;
 }
 
-// Blocker search → (texels nearer the light than the receiver plane, their summed distance to it in depth units).
-static inline float2 nxr_pcss_search(texture2d<float> map, nxr_pcss_ctx c)
+// Blocker search → (texels nearer the light than the receiver plane, their summed distance to it in depth units,
+// texels looked at).
+static inline float3 nxr_pcss_search(texture2d<float> map, nxr_pcss_ctx c)
 {
-    float2 acc = float2(0.0);
+    float3 acc = float3(0.0);
     if (c.path != 2) return acc;
-    for (int i = 0; i < NXR_PCSS_BLOCKER_TAPS; i++)
+    for (int i = c.lane; i < NXR_PCSS_BLOCKER_TAPS; i += NXR_PCSS_QUAD_SPLIT ? 4 : 1)
     {
         float a = float(i) * 2.3999632 + c.phi * NXR_PCSS_SEARCH_TURN;
         float2 o = sqrt((float(i) + c.jit) / float(NXR_PCSS_BLOCKER_TAPS)) * float2(cos(a), sin(a)) * c.rs;
@@ -218,12 +224,12 @@ static inline float2 nxr_pcss_search(texture2d<float> map, nxr_pcss_ctx c)
         float4 d = map.gather(nxr_pcss_smp, (floor(t) + 1.0) / c.m.size);
         float r = c.m.ref + dot(c.m.grad, o) - c.m.bias;
         float4 b = float4(d < float4(r));
-        acc += float2(b.x + b.y + b.z + b.w, dot(b, float4(r) - d));
+        acc += float3(b.x + b.y + b.z + b.w, dot(b, float4(r) - d), 4.0);
     }
     return acc;
 }
 
-// blockers: (count, summed distance, searches that took part). → (shadowed fraction before the fade, how much of the
+// blockers: (count, summed distance, texels looked at). → (shadowed fraction before the fade, how much of the
 // quad's mean to take: 0 at a contact edge a pixel wide, 1 in a wide penumbra).
 static inline float2 nxr_pcss_shade(texture2d<float> map, nxr_pcss_ctx c, float3 blockers)
 {
@@ -236,7 +242,7 @@ static inline float2 nxr_pcss_shade(texture2d<float> map, nxr_pcss_ctx c, float3
         return float2(NXR_PCSS_DEBUG ? 0.0 : 0.25 * s, 0.0);
     }
     if (blockers.x < 0.5) return float2(0.0);
-    if (blockers.x > blockers.z * float(4 * NXR_PCSS_BLOCKER_TAPS) - 0.5 && !NXR_PCSS_DEBUG) return float2(1.0, 0.0);
+    if (blockers.x > blockers.z - 0.5 && !NXR_PCSS_DEBUG) return float2(1.0, 0.0);
     float dist = blockers.y / blockers.x / c.k.z;                                        // depth units → world units along the light
     float rw = min(0.5 * NXR_PCSS_LIGHT_SIZE * dist, NXR_PCSS_MAX_RADIUS) * (1.0 - c.lod);
     float2 rf = max(rw * c.k.xy, c.rmin);
@@ -244,14 +250,14 @@ static inline float2 nxr_pcss_shade(texture2d<float> map, nxr_pcss_ctx c, float3
     float wide = saturate((rpx - NXR_PCSS_TURN_FROM) / (NXR_PCSS_TURN_FULL - NXR_PCSS_TURN_FROM));
     float phi = c.phi * wide;
     if (NXR_PCSS_DEBUG) return float2(rw / NXR_PCSS_MAX_RADIUS, 0.0);
-    float sh = 0.0;
-    for (int i = 0; i < NXR_PCSS_PCF_TAPS; i++)
+    float sh = 0.0, n = 0.0;
+    for (int i = c.lane; i < NXR_PCSS_PCF_TAPS; i += NXR_PCSS_QUAD_SPLIT ? 4 : 1)
     {
         float a = float(i) * 2.3999632 + phi + 1.1;
         float2 o = sqrt((float(i) + c.jit) / float(NXR_PCSS_PCF_TAPS)) * float2(cos(a), sin(a)) * rf;
-        sh += nxr_pcss_tap(map, c.m, c.p.xy, c.p.xy + o);
+        sh += nxr_pcss_tap(map, c.m, c.p.xy, c.p.xy + o); n += 1.0;
     }
-    return float2(sh / float(NXR_PCSS_PCF_TAPS), wide);
+    return float2(sh / max(n, 1.0), NXR_PCSS_QUAD_SPLIT ? max(wide, 0.5) : wide);
 }
 
 // s0 / s1: the world position through each cascade's matrix (before the divide); p0 / p1: the same after it;
@@ -270,26 +276,26 @@ static inline float nxr_pcss(texture2d<float> map, float4 s0, float4 s1, float3 
                              float3 k0, float3 k1, float4 split, float4 fade, float4 rect0, float4 rect1, float2 pixel, float viewz)
 {
     nxr_pcss_ctx c = nxr_pcss_setup(map, s0, s1, p0, p1, dx0, dy0, dx1, dy1, k0, k1, split, fade, rect0, rect1, pixel, viewz);
-    float2 found = nxr_pcss_search(map, c);
+    float3 found = nxr_pcss_search(map, c);
     float3 me = float3(c.p.xy, c.m.ref), pool = float3(0.0);
     float4 same = float4(0.0);
     float searching = c.path == 2 ? 1.0 : 0.0;
-#if NXR_PCSS_QUAD || NXR_PCSS_QUAD_SEARCH
+#if NXR_PCSS_QUAD || NXR_PCSS_QUAD_SEARCH || NXR_PCSS_QUAD_SPLIT
     for (ushort i = 0; i < 4; i++)
     {
         float3 pi = quad_shuffle(me, i);
-        float2 fi = quad_shuffle(found, i);
+        float3 fi = quad_shuffle(found, i);
         float si = quad_shuffle(searching, i);
         float on = abs(pi.z - (me.z + dot(c.m.grad, pi.xy - me.xy))) <= 2.0 * c.m.bias + 1e-7 ? si : 0.0;
         same[i] = on;
-        pool += float3(fi, 1.0) * on;
+        pool += fi * on;
     }
-    if (pool.z < 0.5) pool = float3(found, 1.0);
+    if (pool.z < 0.5) pool = found;
 #else
-    pool = float3(found, 1.0);
+    pool = found;
 #endif
     float2 v = nxr_pcss_shade(map, c, pool);
-#if NXR_PCSS_QUAD
+#if NXR_PCSS_QUAD || NXR_PCSS_QUAD_SPLIT
     float acc = 0.0, n = 0.0;
     for (ushort i = 0; i < 4; i++)
     {

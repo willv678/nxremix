@@ -28,12 +28,14 @@ cascaded caster technique (`SM-CPsm`) and may hold more; none has been captured.
 | casters | `SM-Psm` ps `62bb8f1080299e3a` | writes `z / w + sbias.y` to a colour target (R32Float, cleared to 1, scissor inset one texel); `sbias.y` = 0.006 = 2.8 cm of the 468 cm range |
 | resolve | `SDW` ps `7b35ad356a867f43` | full-screen, half the render size (1920x1080 at 4K), one R8 channel: the screen-space shadow buffer |
 | world light | `f54830a75e07e14a`, `29e98c0cf34da3f1` | one bilinear sample of the buffer (`sShadowBuffer`) |
-| character light | 3 `CHAR_CEL` deferred permutations | the same |
+| character light | `094a2d11253f126c`, `1ee0c80f1898d47c`, `ed28c12e694a22ff` | the same |
 
 Of the eight world lighting permutations (`ENV_WORLD deferred_light`), two read the buffer (above), two sample
 the map themselves at full size (`43013c895452930d`, `eb1eed7f602631ad`, the same filter as the resolve inlined),
 and four have no real-time shadow at all (`90bd0c5affa59a89`, `ae006b18bf27a78b`, `cc18889aa0fe28b5`,
-`f95e5feb0da000e2`). 236 forward-lit shaders also sample the map with a coordinate from their vertex shader; they
+`f95e5feb0da000e2`). Three more character lighting permutations sample the map themselves (`64bb2637b1f817dd`,
+`6ab9e62354140bd4`, `756d5a555222a632`): one matrix, no cascade rectangle, sixteen lookups instead of four
+(`base - sum / 16`). 233 forward-lit shaders also sample the map with a coordinate from their vertex shader; they
 are not touched.
 
 **The resolve, statement by statement** (uniform rows of `fp_c3`; the two direct lighting permutations have the
@@ -80,6 +82,11 @@ steps; and the 2x2 dither is still visible in it.
 5. **Distance LOD.** From `NXR_PCSS_LOD_NEAR` (16 m view depth) the penumbra shrinks; past `NXR_PCSS_LOD_FAR`
    (26 m) the whole thing is four bilinear lookups over the pixel's footprint and no search.
 
+**Full-size passes.** A lighting pass that samples the map itself runs at the render size and has no buffer
+filter after it. `NXR_PCSS_QUAD_SPLIT` gives it one disk a 2x2 quad: each pixel takes a quarter of the taps
+(search and filter) and the quad pools both, so the tap counts are per quad and the pass costs what the half-size
+resolve does. The patcher sets it for those shaders by itself.
+
 `nxr_pcss_filter(buffer, uv, s)` goes on the shadow buffer read. A 3x3-texel box placed continuously (4 gathers;
 interleaved gradient noise is even over any 3x3 block), taken in proportion to how much of the box is penumbra:
 all of it in a wide penumbra, none at an edge a texel or two wide, which stays the game's bilinear read. Lit and
@@ -97,14 +104,19 @@ One patcher, two hooks, found by structure (reflection gives the uniform rows):
   depth comes from the scene depth fetch and `mP2W`. The game's sixteen samples then feed nothing.
 - **filter**: after each top-level float sample of the shadow buffer, `v = nxr_pcss_filter(buffer, uv, v);`.
 
-Against FE3H's stock MSL (`Fe3hOffline` in the tests): 11 shaders selected, 8 patched. Resolve hook in the SDW
-resolve and the two direct world permutations; filter hook in the two buffer-reading world permutations and
-three character lighting permutations. Three character lighting permutations that sample the map themselves use
-another filter (64 samples, no cascade rectangle) and are skipped with that reason. The four world permutations
-with no shadow are not selected, and the patcher refuses them if asked.
+Against FE3H's stock MSL (`Fe3hOffline` in the tests): 11 shaders selected, 11 patched, none skipped.
 
-**Compile check, all eight world lighting shaders:** the four the patch touches compile patched alone and on top
-of `env_light_p5`; the four it leaves alone compile stock; plus the resolve and the three character shaders: 20
+| hook | shaders |
+|---|---|
+| resolve (half size) | the SDW resolve |
+| resolve, taps split over the quad (full size) | the two direct world permutations, the three direct character permutations |
+| buffer filter | the two buffer-reading world permutations, the three buffer-reading character permutations |
+
+The four world permutations with no shadow are not selected, and the patcher refuses them if asked: there is
+nothing in them to patch.
+
+**Compile check:** all 11 patched shaders; the four patched world lighting shaders again on top of
+`env_light_p5`; the four world lighting shaders the patch leaves alone, stock, so the list of eight is whole. 23
 compiles through `xcrun metal` with the chain's flags, all clean.
 
 ## 4. Preview and measurements (`core/shaders/preview/pcss_preview.m`)
@@ -136,21 +148,28 @@ the boots in the test frame). The higher edge figure is the buffer filter wideni
 half-size pixel, and one-pixel differences along the silhouettes of thin geometry (the rails), which the half-size
 buffer has in the stock picture too.
 
-GPU time a pass, M2 Pro, batches of 100, 4096 map. **Another session's game was running on this Mac during
-every timing run**, so these carry about +-0.2 ms of noise; repeat them on a quiet machine before quoting them.
+GPU time a pass, M2 Pro, 4096 map, lowest of several batches of 50 to 80 passes. Another session's game shared
+this Mac's GPU for much of the session; the rows marked quiet were taken in a window with no `dmhost` running, the
+others carry about +-0.2 ms.
 
-| | 1440p | 1800p | 4K |
+| added GPU ms (PCSS - stock) | 1440p | 1800p | 4K |
 |---|---|---|---|
-| courtyard, every pixel on the map: stock resolve + light | 0.26-0.32 | 0.47-0.49 | 0.72-0.73 |
-| the same, PCSS | 0.71-0.75 | 1.07-1.08 | 1.18-1.40 |
-| **added** | **0.39-0.50** | **0.58-0.60** | **0.46-0.67** |
-| map covering 400 cm (the game's framing): added | 0.36 | 0.86 | 0.71 |
-| camera 27 m away (past the LOD): added | 0.10 | 0.13 | 0.17 |
-| resolve at full size (the two direct permutations), quad on: added | 0.91 | 1.41 | **2.01** |
+| half-size resolve + buffer filter, courtyard, every pixel on the map (quiet) | 0.25 | 0.38 | **0.54** |
+| the same, map covering 400 cm (the game's framing) | 0.36 | 0.57 | 0.56 |
+| the same, camera 27 m away (past the LOD) | 0.08 | 0.00 | 0.40 |
+| full-size pass, taps split over the quad, resolve only (quiet) | 0.32 | 0.46 | **0.73** |
+| full-size pass, 8 + 10 taps a pixel (`NXR_PCSS_QUAD` 1, split off) | 0.83 | 1.21 | 1.98 |
 
-The half-size path is inside the 1.2 ms budget at 4K. The full-size path is not (2.0 ms): it applies only to the
-two direct permutations, which none of the five captured scenes draws. If one shows up live, give it fewer taps
-(`NXR_PCSS_PCF_TAPS` 8, `NXR_PCSS_BLOCKER_TAPS` 6) or leave it out of the selection.
+Both paths the patcher wires are inside the 1.2 ms budget at 4K (0.54 and 0.73 ms). The last row is what the
+full-size pass costs with the full tap count on every pixel: over budget, and not what the patcher emits. The
+preview puts every pixel on the map; in the game the map is a 3.5 x 4.6 m box and everything off it returns before
+the first tap.
+
+The full-size split mode was looked at too (preview `half=0 D:NXR_PCSS_QUAD_SPLIT=1 D:NXR_PCSS_FILTER=0`): sharp at
+contact, soft away from it, but with a fine grain in the penumbra that the half-size path does not have, because
+nothing filters it afterwards (7.9 levels rms in wide penumbrae against a 256-tap picture at that size, where the half-size path with its filter has 2.9).
+None of the five captured scenes draws a full-size sampler of the map, so this is what a live look has to judge
+first if one appears.
 
 ## 5. Wiring (live track)
 
@@ -176,9 +195,8 @@ PATCHERS['pcss'] = pcss
 3. In `game.json`, add `"pcss"` to a copy of the `phase5` set **after** `env_light_p5`. Order matters in the two
    buffer-reading shaders: a later patch's lines land nearest the sample, so the filter runs on the buffer's own
    value and `NXR_SHADOW_POW` on its result (a test holds this). The 4096 map (`--shadows 4096`) is assumed.
-4. To hold the two direct world permutations to the budget, select them in a second entry (`"keys":
-   ["43013c895452930d", "eb1eed7f602631ad"]`) with `"defines": {"NXR_PCSS_QUAD": "1", "NXR_PCSS_PCF_TAPS": "8",
-   "NXR_PCSS_BLOCKER_TAPS": "6"}` and add `"keys"` for the rest to the first.
+4. The direct (full-size) permutations need nothing extra: the patcher gives them `NXR_PCSS_QUAD_SPLIT`. A recipe
+   entry that sets it to 0 with `NXR_PCSS_QUAD` 1 buys a cleaner penumbra there for about 2 ms at 4K.
 
 Live checks, in order:
 
@@ -199,13 +217,14 @@ Live checks, in order:
   inset suggests so), and the projection stays orthographic (the kernel's world size uses the matrix scale).
 - Only one frustum fit and one cascade were seen. The two-cascade path is wired from the code and compiles; it
   has never had a second matrix to run on.
-- Timings were taken on a shared GPU (section 4).
+- Some timings were taken on a shared GPU (section 4); the two budget rows were not.
+- The full-size split mode is grainier than the half-size path (section 4).
 - The preview's stock side is a transcription of the game's filter, not the game.
 
 ## 7. Reproduce
 
 ```sh
-python3 -m unittest core.tests.test_pcss -v        # 18 tests; core suite 117
+python3 -m unittest core.tests.test_pcss -v        # 20 tests; core suite 119
 S=<a scratch folder outside the repository>
 clang -O1 -fobjc-arc -o $S/pcss_preview core/shaders/preview/pcss_preview.m -framework Metal -framework Foundation -framework ImageIO -framework CoreGraphics
 $S/pcss_preview core/shaders/env_pcss.metal $S/frame                 # frame_stock.png, frame_pcss.png (3840x2160)
