@@ -68,35 +68,54 @@ class Registered(unittest.TestCase):
         p6 = json.loads((RECIPE / 'shader_patches_p6.json').read_text())
         p5 = json.loads((RECIPE / 'shader_patches.json').read_text())
         ids = [p['id'] for p in p6['patches']]
-        self.assertEqual(ids, ['env_sky_clouds', 'env_sky_clouds_lite', 'env_sky_clouds_march', 'char_npr_p6', 'backlit_wrap_p6'])
+        self.assertEqual(ids, ['env_sky_clouds', 'env_sky_clouds_lite', 'env_sky_clouds_quad', 'env_sky_clouds_march', 'char_npr_p6', 'backlit_wrap_p6'])
         self.assertFalse(set(ids) & {p['id'] for p in p5['patches']})              # they can be merged into shader_patches.json as they are
         for p in p6['patches']:
             self.assertIn(p['patcher'], patchers.PATCHERS)
             self.assertTrue({'id', 'patcher', 'what', 'select', 'status'} <= set(p))
             src = ''.join((SHADERS / m).read_text() for m in (phase6.SKY, phase6.RIM, phase6.WRAP, 'char_npr_upgrade.metal'))
             for name in p.get('defines', {}): self.assertIn(f'#ifndef {name}\n', src, name)   # no define the modules do not know
-        self.assertEqual(p6['patches'][3]['select'], next(p for p in p5['patches'] if p['id'] == 'char_npr_p5')['select'])
+        self.assertEqual(p6['patches'][4]['select'], next(p for p in p5['patches'] if p['id'] == 'char_npr_p5')['select'])
 
     def test_module_contracts(self):
         sky, rim, wrap = ((SHADERS / m).read_text() for m in (phase6.SKY, phase6.RIM, phase6.WRAP))
-        self.assertIn('if (float(NXR_SKY_STRENGTH) <= 0.0) return sky;', sky)
+        self.assertIn('bool ok = float(NXR_SKY_STRENGTH) > 0.0 && ', sky); self.assertIn('    if (!ok) return sky;\n', sky)
         self.assertIn('if (float(NXR_BLR_STRENGTH) <= 0.0) return lit;', rim)
         self.assertIn('if (float(NXR_BLW_STRENGTH) <= 0.0 || depth.get_width() <= 1u) return hdr;', wrap)
-        for text in (sky, rim):                                                    # no texture sample, derivative or discard: safe in any control flow
-            for word in ('.sample(', 'dfdx', 'dfdy', 'discard_fragment'): self.assertNotIn(word, text)
+        for word in ('.sample(', 'dfdx', 'dfdy', 'discard_fragment', 'quad_shuffle'): self.assertNotIn(word, rim)   # safe in any control flow
+        for word in ('.sample(', 'discard_fragment'): self.assertNotIn(word, sky)
+        quad = sky[sky.index('#if NXR_SKY_QUAD\n    //'):]; quad = quad[:quad.index('#else')]
+        self.assertEqual(sky.count('quad_shuffle(') + sky.count('dfdx(') + sky.count('dfdy('), quad.count('quad_shuffle(') + quad.count('dfdx(') + quad.count('dfdy('))   # only under NXR_SKY_QUAD
+        self.assertIn('#define NXR_SKY_QUAD 0 ', sky)                                # off unless the patcher turns it on
         self.assertNotIn('sin(', sky)                                              # the hash has no sine: the same field on every GPU
 
 
 class SkyPatcher(unittest.TestCase):
     def test_hook(self):
         text, rep = patchers.apply(sky_fixture(), 'env_sky_clouds', 'sky_clouds', uniforms=SKY_U, defines={'NXR_SKY_COVER': '0.5'})
-        self.assertEqual(rep, {'clouds': True, 'lit_col': "litCol, on the reflection's word (the stock shader does not read it)"})
-        self.assertIn(f'    out.m_40.xyz = nxr_sky_clouds(out.m_40.xyz, in.m_39.xyz, {C3}[4].xyz, {C3}[5].xyz, float2(0.0));\n    dm_blend0(out, dm_blend);\n    return out;', text)
-        self.assertIn('// nxr:module env_sky_clouds\n#define NXR_SKY_COVER 0.5\n', text)
+        self.assertEqual(rep, {'clouds': True, 'quad': False, 'lit_col': "litCol, on the reflection's word (the stock shader does not read it)"})
+        self.assertIn(f'    out.m_40.xyz = nxr_sky_clouds(out.m_40.xyz, in.m_39.xyz, {C3}[4].xyz, {C3}[5].xyz, float2(0.0), float2(0.0));\n    dm_blend0(out, dm_blend);\n    return out;', text)
+        self.assertIn('// nxr:module env_sky_clouds\n#define NXR_SKY_COVER 0.5\n#define NXR_SKY_QUAD 0\n', text)
+        self.assertNotIn('[[position]]', text)
         self.assertIn('// nxr:patched env_sky_clouds\n', text)
         self.assertEqual(text.count('nxr_sky_clouds(out.'), 1)
         stock = sky_fixture().split('\n')
         self.assertTrue(all(l in text.split('\n') for l in stock))                 # insert-only: every stock line is still there
+
+    def test_quad_mode_takes_the_pixel_position_and_sets_the_define_itself(self):
+        text, rep = patchers.apply(sky_fixture(), 'q', 'sky_clouds', uniforms=SKY_U, quad=True, defines={'NXR_SKY_QUAD': '0'})
+        self.assertTrue(rep['quad'])
+        self.assertIn(f'{C3}[5].xyz, float2(0.0), gl_FragCoord.xy);', text)
+        self.assertIn('#define NXR_SKY_QUAD 1\n', text); self.assertNotIn('#define NXR_SKY_QUAD 0\n', text)      # the parameter wins over the recipe's define
+        self.assertEqual(text.count(', float4 gl_FragCoord [[position]])'), 1)
+        _, rep = patchers.apply(sky_fixture(), 'q', 'sky_clouds', uniforms=SKY_U, defines={'NXR_SKY_QUAD': '1'})
+        self.assertFalse(rep['quad'])                                               # and the other way round
+
+    def test_quad_mode_is_refused_where_the_quad_may_not_reach_the_hook(self):
+        fx = sky_fixture().replace('    float _42 = _36 * _36;', '    float _42 = _36 * _36;\n    if (_42 > 9.0)\n    {\n        _42 = 9.0;\n    }')
+        text, rep = patchers.apply(fx, 'q', 'sky_clouds', uniforms=SKY_U, quad=True)
+        self.assertEqual((rep['quad'], rep['quad_off']), (False, 'the body is not straight-line code'))
+        self.assertIn('float2(0.0), float2(0.0));', text); self.assertIn('#define NXR_SKY_QUAD 0\n', text)
 
     def test_twice_is_refused(self):
         text, _ = patchers.apply(sky_fixture(), 'env_sky_clouds', 'sky_clouds', uniforms=SKY_U)
@@ -112,7 +131,7 @@ class SkyPatcher(unittest.TestCase):
 
     def test_no_sun_colour_in_the_reflection(self):
         text, rep = patchers.apply(sky_fixture(), 'sky', 'sky_clouds', uniforms={'litDir': SKY_U['litDir']})
-        self.assertIn(f'{C3}[4].xyz, float3(0.0), float2(0.0));', text)
+        self.assertIn(f'{C3}[4].xyz, float3(0.0), float2(0.0), float2(0.0));', text)
         self.assertTrue(rep['lit_col'].startswith('none'))
 
     def test_a_shader_without_one_view_vector_is_refused(self):
@@ -264,7 +283,7 @@ def unit(az, el):
 
 SUN = unit(25, 30)                       # FE3H's monastery sun is 30 degrees up (litDir -0.433, -0.5, -0.75)
 BLUE = (0.35, 0.62, 1.30)
-SKY_BODY = '    return float4(nxr_sky_clouds(float3(v[6], v[7], v[8]), float3(v[0], v[1], v[2]), -float3(v[3], v[4], v[5]), float3(v[9], v[10], v[11]), float2(v[12], v[13])), 1.0);'
+SKY_BODY = '    return float4(nxr_sky_clouds(float3(v[6], v[7], v[8]), float3(v[0], v[1], v[2]), -float3(v[3], v[4], v[5]), float3(v[9], v[10], v[11]), float2(v[12], v[13]), float2(0.0)), 1.0);'
 
 
 def sky_case(view, sun=SUN, sky=BLUE, sun_col=(1.8, 1.7, 1.65), drift=(0.0, 0.0)): return (*view, *sun, *sky, *sun_col, *drift)
@@ -401,6 +420,67 @@ class SkyOnTheGpu(unittest.TestCase):
         ratios = [luma(o) / luma(BLUE) for o in smooth]
         self.assertGreater(max(ratios), 1.3); self.assertLess(min(ratios), 0.99)   # the cheapest clouds are still lit and shaded
         self.assertGreaterEqual(min(ratios), 0.35 - 1e-3); self.assertLessEqual(max(ratios), 5.0 + 1e-3)
+
+
+PREVIEW_SRC = REPO / 'core/shaders/preview/sky_preview.m'
+
+
+def preview_tool():
+    """Build sky_preview once (outside the repository) → its path, or None."""
+    if 'preview' in _eval: return _eval['preview']
+    _eval['preview'] = None
+    if not eval_tool(): return None
+    out = Path(_eval['dir'].name) / 'sky_preview'
+    r = subprocess.run(['clang', '-O1', '-fobjc-arc', '-o', str(out), str(PREVIEW_SRC), '-framework', 'Metal', '-framework', 'Foundation',
+                        '-framework', 'ImageIO', '-framework', 'CoreGraphics'], capture_output=True)
+    if r.returncode == 0: _eval['preview'] = out
+    return _eval['preview']
+
+
+def preview(*args, w=640, h=360):
+    """A sky_preview frame as rows of linear (r, g, b) → flat list of luminances."""
+    out = Path(_eval['dir'].name) / 'frame.f32'
+    r = subprocess.run([str(preview_tool()), str(SHADERS / phase6.SKY), str(out), f'w={w}', f'h={h}', *args], capture_output=True, text=True)
+    if r.returncode: raise AssertionError(r.stderr)
+    raw = struct.unpack(f'<{w * h * 4}f', out.read_bytes())
+    return [luma(raw[i:i + 3]) for i in range(0, len(raw), 4)]
+
+
+@unittest.skipUnless(preview_tool(), 'no clang or no Metal device')
+class SkyQuadOnTheGpu(unittest.TestCase):
+    """NXR_SKY_QUAD needs real 2x2 quads, so it is checked on whole frames: the same picture as the per-pixel module."""
+
+    def compare(self, *args):
+        a, b = preview(*args, w=1920, h=1080), preview(*args, 'D:NXR_SKY_QUAD=1', w=1920, h=1080)
+        stock = preview(*args, 'stock=1', w=1920, h=1080)
+        rel = sorted(abs(x - y) / max(s, 1e-6) for x, y, s in zip(a, b, stock))
+        clouds = sum(abs(x - s) > 0.03 * s for x, s in zip(a, stock))
+        return rel, clouds / len(a)
+
+    def test_quad_mode_draws_the_same_sky(self):
+        for args in (('pitch=12',), ('pitch=60', 'yaw=40', 'fov=70'), ('pitch=20', 'yaw=200'), ('pitch=10', 'yaw=40', 'sun_el=8')):
+            rel, clouds = self.compare(*args)
+            with self.subTest(args):
+                self.assertGreater(clouds, 0.05)                                    # there are clouds in the frame to compare
+                # At 1080p (at 4K a quad covers half the angle). The shape steps to each pixel along its gradient; the
+                # carve's fine detail is the quad's, so the differences sit on cloud edges and lobes.
+                self.assertLess(rel[len(rel) // 2], 0.005)                          # half the pixels: the same to 0.5% of the sky's luminance
+                self.assertLess(sum(rel) / len(rel), 0.04)                          # 4% on average
+                self.assertLess(rel[int(len(rel) * 0.95)], 0.20)
+
+    def test_quad_mode_keeps_the_identities(self):
+        for extra in (('D:NXR_SKY_STRENGTH=0.0',), ('pitch=-40',)):                 # strength 0; a frame under the horizon line
+            a, s = preview('D:NXR_SKY_QUAD=1', 'D:NXR_SKY_GOLD=0.0', *extra, w=128, h=72), preview('stock=1', *extra, w=128, h=72)
+            for x, y in zip(a, s): self.assertAlmostEqual(x, y, delta=1e-5 * max(y, 1e-3))
+
+    def test_quad_lite_is_lit_and_bounded(self):
+        a = preview('D:NXR_SKY_QUAD=1', 'D:NXR_SKY_NO_CARVE=1', 'D:NXR_SKY_CIRRUS=0.0', 'pitch=40', 'yaw=120')
+        s = preview('stock=1', 'pitch=40', 'yaw=120')
+        r = [x / y for x, y in zip(a, s)]
+        self.assertTrue(all(math.isfinite(x) for x in r))
+        self.assertGreaterEqual(min(r), 0.35 - 1e-3); self.assertLessEqual(max(r), 5.0 + 1e-3)
+        self.assertGreater(max(r), 1.3)                                             # lit clouds in a view away from the sun
+        self.assertGreater(sum(x > 1.05 for x in r) / len(r), 0.05)
 
 
 RIM_BODY = ('    float3 lit = float3(v[9], v[10], v[11]);\n'
@@ -565,10 +645,20 @@ class OnTheGame(unittest.TestCase):
         self.assertEqual((r['selected'], r['patched'], dict(r['skipped'])), (4, 4, {}))
         self.assertEqual(sorted(r['keys']), ['5b048a3e009475fe', '621abac7ea32c844', 'aaf44c8c56ed0efb', 'b8168c026dd08566'])
         for t in texts.values():
-            self.assertIn('.xyz = nxr_sky_clouds(out.m_29.xyz, in.m_24.xyz, (*spvDescriptorSet0.fp_c3)._m0[4].xyz, (*spvDescriptorSet0.fp_c3)._m0[5].xyz, float2(0.0));', t)
+            self.assertIn('.xyz = nxr_sky_clouds(out.m_29.xyz, in.m_24.xyz, (*spvDescriptorSet0.fp_c3)._m0[4].xyz, (*spvDescriptorSet0.fp_c3)._m0[5].xyz, float2(0.0), float2(0.0));', t)
         if HAVE_METAL:
             for k, t in texts.items():
                 with self.subTest(k): self.assertEqual(phase6.warnings(t), (True, []))          # no warning at all, at -Wall -Wextra
+
+    def test_sky_quad_variants_take_the_hook_on_all_four(self):
+        for pid in ('env_sky_clouds_quad', 'env_sky_clouds_lite'):
+            r, texts = self.run_one(pid)
+            self.assertEqual((r['selected'], r['patched'], r['hooks']['quad']), (4, 4, 4), pid)
+            self.assertFalse([n for n in r['notes'] if n.startswith('quad_off')])
+            for t in texts.values(): self.assertIn('float2(0.0), gl_FragCoord.xy);', t)
+            if HAVE_METAL:
+                for k, t in texts.items():
+                    with self.subTest(pid + k): self.assertEqual(phase6.warnings(t), (True, []))
 
     def test_every_character_shader_takes_the_backlit_rim(self):
         r, texts = self.run_one('char_npr_p6')

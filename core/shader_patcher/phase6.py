@@ -67,10 +67,15 @@ def view_input(msl):
     return full[0] if len(full) == 1 else None
 
 
-def sky_clouds(msl, uniforms=None, lit_dir='litDir', lit_col='litCol', buf='fp_c3', defines=None, **_):
+def sky_clouds(msl, uniforms=None, lit_dir='litDir', lit_col='litCol', buf='fp_c3', quad=False, defines=None, **_):
     """uniforms: the shader's reflection. lit_dir: the uniform with the direction the sun's light travels; the shader
     must read it (its own scattering does). lit_col: the sun's colour; a sky shader usually does not read it, so the row
-    is taken on the reflection's word (the module treats 0 as unknown), and the report says so."""
+    is taken on the reflection's word (the module treats 0 as unknown), and the report says so.
+
+    quad: NXR_SKY_QUAD, the noise split over each 2x2 pixel quad and shared. It needs gl_FragCoord and the whole quad
+    at the hook, so the body must be straight-line code (no branch, loop or discard); a body that is not gets the
+    per-pixel module and the report says why (`quad_off`). The define follows this parameter, never the recipe's
+    `defines`: the call and the module must agree."""
     view = view_input(msl)
     if not view: raise PatchError('no view vector: not one stage input with x, y and z read')
     o = _out0(msl)
@@ -82,8 +87,18 @@ def sky_clouds(msl, uniforms=None, lit_dir='litDir', lit_col='litCol', buf='fp_c
             if lc.removesuffix('.xyz') + '.' not in '\n'.join(l for _, l in msl.body()) else lit_col
     except PatchError:
         lc = 'float3(0.0)'; report['lit_col'] = 'none: the sun is taken as white, the scene as day'
+    pixel = 'float2(0.0)'
+    if quad:
+        bent = next((l.strip() for _, l in msl.body() if l.strip() and (not l.startswith('    ') or l.startswith('     ') or re.match(r'^    (if|for|while|do|switch)\b', l) or 'discard_fragment' in l)), None)
+        if bent: report['quad_off'] = 'the body is not straight-line code'
+        else:
+            if not msl.has_fragcoord:
+                msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
+            pixel = 'gl_FragCoord.xy'
+    report['quad'] = pixel != 'float2(0.0)'
+    defines = dict(defines or {}, NXR_SKY_QUAD='1' if report['quad'] else '0')
     msl.add_module('env_sky_clouds', patchers.module_text(SKY, defines))
-    msl.insert_before_return([f'    {o}.xyz = nxr_sky_clouds({o}.xyz, {view}.xyz, {ld}.xyz, {lc}, float2(0.0));'])
+    msl.insert_before_return([f'    {o}.xyz = nxr_sky_clouds({o}.xyz, {view}.xyz, {ld}.xyz, {lc}, float2(0.0), {pixel});'])
     return report
 
 

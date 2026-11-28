@@ -10,7 +10,7 @@
 //     stock=1: the stand-in sky alone     map=1: no camera; x is the azimuth -180..180, y the elevation 90..-10 degrees
 //     exposure (0.9): for the .png only     drift_x, drift_y (0): the module's drift argument
 //     bench=<n>: draw n frames and print the median GPU time of one (ms)
-//     D:NAME=VALUE: a #define ahead of the module (D:NXR_SKY_COVER=0.6)
+//     D:NAME=VALUE: a #define ahead of the module (D:NXR_SKY_COVER=0.6; D:NXR_SKY_QUAD=1 for the quad-shared mode)
 //   out.f32: the target as it is, float32 RGBA rows from the top, linear. out.png: 1 - exp(-c * exposure), sRGB.
 // Build and write outside the repository.
 #import <Metal/Metal.h>
@@ -42,7 +42,7 @@ static const char *k_fs =
     "    else v = u.fwd.xyz + u.right.xyz * (in.ndc.x * u.par.x * u.par.y) + u.up.xyz * (in.ndc.y * u.par.x);\n"
     "    float3 sky = standin(normalize(v), u.sun.xyz, u);\n"
     "    if (u.par2.x > 0.5) return float4(sky, 1.0);\n"
-    "    return float4(nxr_sky_clouds(sky, v * 31622.0, -u.sun.xyz, u.lit.xyz, u.par2.zw), 1.0); }\n";
+    "    return float4(nxr_sky_clouds(sky, v * 31622.0, -u.sun.xyz, u.lit.xyz, u.par2.zw, in.p.xy), 1.0); }\n";
 
 static double opt(int argc, char **argv, const char *key, double dflt) {
     size_t n = strlen(key); for (int i = 3; i < argc; i++) if (!strncmp(argv[i], key, n) && argv[i][n] == '=') return atof(argv[i] + n + 1);

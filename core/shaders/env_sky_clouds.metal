@@ -33,9 +33,13 @@
 //   the scene as day.
 // * drift: an offset of the cloud field in layer units, for wind. A sky shader has no clock: the patcher passes 0 and
 //   the clouds stand still until a host gives it one.
-// * No texture, no screen derivative, no discard: safe in any control flow. Noise evaluations a pixel: 4 in clear sky
-//   (3 the cumulus shape, 1 the cirrus), 6 on cloud (the shape and 3 for the carve; the cirrus is skipped under a
-//   cloud's core); 2 more for each step when NXR_SKY_STEPS > 0; none below NXR_SKY_HORIZON.
+// * No texture, no discard. Noise evaluations: 4 in clear sky (3 the cumulus shape, 1 the cirrus), 7 on cloud (3 more
+//   for the carve); 2 more for each step when NXR_SKY_STEPS > 0; none below NXR_SKY_HORIZON. That is per pixel, or
+//   with NXR_SKY_QUAD 1 two per pixel: the seven are split over the four pixels of a 2x2 quad, taken at the quad's
+//   centre and shared (quad_shuffle), and each pixel steps the shape value to its own place along the analytic
+//   gradient, so cloud edges stay per-pixel. (The march, when on, is still taken per pixel.)
+//   Without NXR_SKY_QUAD the function is safe in any control flow; with it, it must be called at the top level of the
+//   fragment function (the whole quad must reach it).
 //
 // Tunables:
 #ifndef NXR_SKY_STRENGTH
@@ -56,6 +60,9 @@
 #ifndef NXR_SKY_DENSITY
 #define NXR_SKY_DENSITY 6.0              // optical depth of the layer at full thickness, along the view
 #endif
+#ifndef NXR_SKY_QUAD
+#define NXR_SKY_QUAD 0                   // 1: the noise is split over each 2x2 quad and shared (two evaluations a pixel instead of seven).
+#endif                                   // Needs the call at the body's top level and gl_FragCoord.xy as `pixel`; the patcher sees to both
 #ifndef NXR_SKY_NO_CARVE
 #define NXR_SKY_NO_CARVE 0               // 1: no billow carve and no relief (the cheapest clouds: smooth edges, flat bodies)
 #endif
@@ -220,14 +227,140 @@ static inline float nxr_sky_gold_amount(float3 v, float3 s, float day)
     return saturate(float(NXR_SKY_GOLD) * low * az * day * exp(-max(v.y, 0.0) * float(NXR_SKY_GOLD_FALLOFF)));
 }
 
-// The whole module: stock sky colour → sky with clouds.
-static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, float3 sun_col, float2 drift)
+// What a cloud pixel needs from the noise: everything else is cheap arithmetic on these.
+struct nxr_sky_field
 {
-    if (float(NXR_SKY_STRENGTH) <= 0.0) return sky;
+    float n;          // the carved shape value (thickness is nxr_sky_thick of it)
+    float2 gn;        // its gradient in the layer, for a neighbour pixel to step from
+    float dn;         // how the shape changes on the way to the sun (the self-shadow's estimate)
+    float relief;     // 0..1, the lobes' slope towards the sun
+    float wisp;       // the cirrus noise
+    float march;      // NXR_SKY_STEPS > 0: the marched thickness towards the sun
+    float2 p;         // where in the layer it was taken
+    float on;         // 1 when filled in
+};
+
+// The field from its noise pieces. shape: the three smooth octaves (value, gradient). lobes: the billow octaves (value,
+// gradient in the layer). fine: the finest carve noise. wisp: the cirrus noise. p: where they were taken.
+static inline nxr_sky_field nxr_sky_combine(float3 shape, float3 lobes, float fine, float wisp, float2 p, float2 slant, float cover)
+{
+    (void)lobes; (void)fine; (void)cover;                                // NXR_SKY_NO_CARVE leaves them unread
+    nxr_sky_field f;
+    f.n = shape.x; f.gn = shape.yz; f.p = p; f.on = 1.0; f.relief = 0.5; f.march = 0.0;
+    f.wisp = 0.72 * wisp + 0.28 * shape.x;                               // one octave of its own, broken up by the cumulus shape
+    f.dn = clamp(dot(shape.yz, slant), -0.3, 0.3);
+#if !NXR_SKY_NO_CARVE
+    if (f.n > 1.0 - cover - float(NXR_SKY_BILLOW))                       // below this no carve can make a cloud
+    {
+        float carve = lobes.x + 0.35 * fine;
+        float body = saturate((f.n - (1.0 - cover)) / (2.0 * float(NXR_SKY_SOFT)));    // the carve bites the rim, not the core
+        float w = float(NXR_SKY_BILLOW) * (1.0 - 0.75 * body);
+        f.n += (carve - 0.72) * w;
+        f.gn += lobes.yz * w;
+        // The lobes as relief: the billow field falls away towards the sun on a lobe's lit flank, rises on its shaded one.
+        f.relief = saturate(0.5 - dot(lobes.yz, slant) * (0.07 * float(NXR_SKY_RELIEF)));
+    }
+#endif
+    return f;
+}
+
+// Every piece taken at this pixel. p: the view ray's point in the cumulus layer, q: in the cirrus layer.
+static inline nxr_sky_field nxr_sky_sample(float2 p, float2 q, float2 slant, float cover)
+{
+    float3 shape = nxr_sky_fbmd(p, 3);
+    float3 lobes = float3(0.5, 0.0, 0.0);
+    float fine = 0.5;
+#if !NXR_SKY_NO_CARVE
+    if (shape.x > 1.0 - cover - float(NXR_SKY_BILLOW))
+    {
+        lobes = nxr_sky_billowd(p * 3.7 + 9.0, 2) * float3(1.0, 3.7, 3.7);
+        fine = nxr_sky_noise(p * 14.0);
+    }
+#endif
+    return nxr_sky_combine(shape, lobes, fine, float(NXR_SKY_CIRRUS) > 0.0 ? nxr_sky_noise(q) : 0.0, p, slant, cover);
+}
+
+// The marched thickness towards the sun (NXR_SKY_STEPS > 0).
+static inline float nxr_sky_march(float2 p, float2 slant, float cover)
+{
+    (void)p; (void)slant; (void)cover;                                   // unread without a march
+    float m = 0.0;
+#if NXR_SKY_STEPS > 0
+    for (int k = 1; k <= int(NXR_SKY_STEPS); k++)
+    {
+        float s = float(k) / float(NXR_SKY_STEPS);
+        m += nxr_sky_thick(nxr_sky_fbm(p + slant * (s * s), 2) * 0.93 + 0.035, cover) * (1.0 - 0.5 * s);     // near samples count more
+    }
+    m *= 1.6 / float(NXR_SKY_STEPS);
+#endif
+    return m;
+}
+
+// The whole module: stock sky colour → sky with clouds. pixel: gl_FragCoord.xy; only NXR_SKY_QUAD reads it.
+static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, float3 sun_col, float2 drift, float2 pixel)
+{
+    (void)pixel;                                                         // read by NXR_SKY_QUAD only
     float vl = length(view), ll = length(lit_dir);
-    if (!(vl > 1e-6) || !all(isfinite(sky))) return sky;
-    float3 v = view / vl;
+    bool ok = float(NXR_SKY_STRENGTH) > 0.0 && vl > 1e-6 && all(isfinite(sky));
+    float3 v = vl > 1e-6 ? view / vl : float3(0.0, -1.0, 0.0);
     float3 s = ll > 1e-6 ? -lit_dir / ll : float3(0.0, 1.0, 0.0);
+    float horizon = smoothstep(NXR_SKY_HORIZON.x, NXR_SKY_HORIZON.y, v.y);
+
+    // The layer: a plane at height 1 above the camera. dir: where the view ray meets it.
+    float2 dir = v.xz / (max(v.y, 0.0) + float(NXR_SKY_CURVE));
+    // FBM of three octaves keeps to the middle of 0..1: the coverage threshold is taken on the range it fills
+    float cover = 0.38 + 0.30 * float(NXR_SKY_COVER);
+    float2 p = dir * float(NXR_SKY_SCALE) + drift;
+    float2 q = v.xz / (max(v.y, 0.0) + float(NXR_SKY_CURVE) * 0.6) * 0.42 + drift * 0.3;
+    q = float2(0.92 * q.x + 0.39 * q.y, (-0.39 * q.x + 0.92 * q.y) * 3.6);           // cirrus: streaks along one wind direction
+    // Towards the sun: through the layer's thickness, sideways by the sun's slant.
+    float2 slant = s.xz / max(s.y, 0.2) * (float(NXR_SKY_THICKNESS) * float(NXR_SKY_SCALE));
+    float sl2 = length(slant); if (sl2 > 1.1) slant *= 1.1 / sl2;
+
+    nxr_sky_field f;
+    f.n = 0.0; f.gn = float2(0.0); f.dn = 0.0; f.relief = 0.5; f.wisp = 0.0; f.march = 0.0; f.p = p; f.on = 0.0;
+#if NXR_SKY_QUAD
+    // The seven noise evaluations of a cloud pixel are split over the four pixels of a 2x2 quad, two each, all taken at
+    // the quad's centre; the quad shares them, and each pixel steps the shape value from the centre to its own place in
+    // the layer along the gradient. No branch: a quad runs its four pixels together, so a branch one of them takes is
+    // paid by all. Reached by the whole quad: no return above this line.
+    uint2 px = uint2(pixel);
+    uint lane = (px.x & 1u) + 2u * (px.y & 1u);
+    float2 hp = float2((px.x & 1u) != 0u ? -0.5 : 0.5, (px.y & 1u) != 0u ? -0.5 : 0.5);
+    float2 pc = p + hp.x * dfdx(p) + hp.y * dfdy(p);
+    float2 qc = q + hp.x * dfdx(q) + hp.y * dfdy(q);
+    float2 t1 = nxr_sky_turn(pc, 2.03, 11.7), b1 = pc * 3.7 + 9.0;
+    float2 ca = lane == 0u ? pc : lane == 1u ? t1 : lane == 2u ? nxr_sky_turn(t1, 2.03, 11.7) : b1;
+    float2 cb = lane == 0u ? nxr_sky_turn(b1, 2.11, 5.3) : lane == 1u ? pc * 14.0 : qc;
+    float4 ra = float4(0.0), rb = float4(0.0);
+    if (ok && horizon > 0.0)                                                          // (a quad on the horizon line pays for all four, and gets no cloud)
+    {
+        ra = float4(nxr_sky_noised(ca), 1.0); rb = float4(nxr_sky_noised(cb), 1.0);
+    }
+    // quad_shuffle's index is the pixel's place in the quad: 0 upper left, 1 upper right, 2 lower left, 3 lower right,
+    // which is `lane` (the test that compares this mode with the per-pixel one would fail on any other order).
+    float4 a0 = quad_shuffle(ra, 0), a1 = quad_shuffle(ra, 1), a2 = quad_shuffle(ra, 2), a3 = quad_shuffle(ra, 3);
+    float4 b0 = quad_shuffle(rb, 0), b1v = quad_shuffle(rb, 1), b2 = quad_shuffle(rb, 2);
+    if (a0.w * a1.w * a2.w * a3.w > 0.5)                                              // every pixel of the quad is sky above the horizon line
+    {
+        float3 shape = float3(0.5 * a0.x + 0.25 * a1.x + 0.125 * a2.x,
+                              0.5 * a0.yz + 0.25 * nxr_sky_back(a1.yz, 2.03) + 0.125 * nxr_sky_back(nxr_sky_back(a2.yz, 2.03), 2.03)) / 0.875;
+        float s1 = a3.x > 0.5 ? 2.0 : -2.0, s2 = b0.x > 0.5 ? 2.0 : -2.0;            // billow: |2 x - 1|, and its sign for the gradient
+        float3 lobes = float3(0.5 * (s1 * a3.x - 0.5 * s1) + 0.25 * (s2 * b0.x - 0.5 * s2),
+                              (0.5 * s1 * a3.yz + 0.25 * s2 * nxr_sky_back(b0.yz, 2.11)) * 3.7) / 0.75;
+        f = nxr_sky_combine(shape, lobes, b1v.x, b2.x, pc, slant, cover);
+        f.n += dot(f.gn, p - pc);
+        f.march = nxr_sky_march(p, slant, cover);
+    }
+#else
+    if (ok && horizon > 0.0)
+    {
+        f = nxr_sky_sample(p, q, slant, cover);
+        f.march = nxr_sky_march(p, slant, cover);
+    }
+#endif
+    if (!ok) return sky;
+
     float sl = nxr_sky_luma(max(sun_col, float3(0.0)));
     float day = sl > 1e-5 ? smoothstep(NXR_SKY_DAY_LIT.x, NXR_SKY_DAY_LIT.y, sl) : 1.0;
     float3 sun = sl > 1e-5 ? clamp(max(sun_col, float3(0.0)) / sl, float3(0.0), float3(2.5)) : float3(1.0);
@@ -237,62 +370,30 @@ static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, flo
 
     float3 base = max(sky, float3(0.0));
     float3 warm = nxr_sky_gold(sky, nxr_sky_gold_amount(v, s, day));
-    float horizon = smoothstep(NXR_SKY_HORIZON.x, NXR_SKY_HORIZON.y, v.y);
-    if (horizon <= 0.0) return mix(sky, warm, float(NXR_SKY_STRENGTH));
+    if (horizon <= 0.0 || f.on < 0.5) return mix(sky, warm, float(NXR_SKY_STRENGTH));
 
     float lref = nxr_sky_luma(base);
     float cos_t = dot(v, s);
-    float fwd = mix(nxr_sky_phase(cos_t, NXR_SKY_LINING_G.x), nxr_sky_phase(cos_t, NXR_SKY_LINING_G.y), float(NXR_SKY_LINING_WIDE));
     float sun_up = smoothstep(-0.12, 0.05, s.y) * day;                   // direct light on the layer at all
-
-    // The layer: a plane at height 1 above the camera. dir: where the view ray meets it.
-    float inv = 1.0 / (v.y + float(NXR_SKY_CURVE));
-    float2 dir = v.xz * inv;
     float aerial = exp(-length(dir) * float(NXR_SKY_AERIAL)) * horizon;
-    // FBM of three octaves keeps to the middle of 0..1: the coverage threshold is taken on the range it fills
-    float cover = 0.38 + 0.30 * float(NXR_SKY_COVER);
-    float2 p = dir * float(NXR_SKY_SCALE) + drift;
-    float3 shape = nxr_sky_fbmd(p, 3);
-    float n = shape.x;
-    float thick = 0.0;
-    float2 globes = float2(0.0);
-#if NXR_SKY_NO_CARVE
-    thick = nxr_sky_thick(n, cover);                                     // smooth-edged clouds: three noise evaluations a pixel in all
-#else
-    if (n > 1.0 - cover - float(NXR_SKY_BILLOW))                         // below this no carve can make a cloud
-    {
-        float3 lobes = nxr_sky_billowd(p * 3.7 + 9.0, 2);
-        globes = lobes.yz * 3.7;
-        float carve = lobes.x + 0.35 * nxr_sky_noise(p * 14.0);
-        float body = saturate((n - (1.0 - cover)) / (2.0 * float(NXR_SKY_SOFT)));      // the carve bites the rim, not the core
-        n += (carve - 0.72) * float(NXR_SKY_BILLOW) * (1.0 - 0.75 * body);
-        thick = nxr_sky_thick(n, cover);
-    }
-#endif
+    float thick = nxr_sky_thick(f.n, cover);
     float od = thick * float(NXR_SKY_DENSITY);
     float alpha = (1.0 - exp(-od)) * aerial * mix(float(NXR_SKY_NIGHT), 1.0, day);
     float3 col = warm;
+    float wisp = float(NXR_SKY_CIRRUS) > 0.0 ? smoothstep(0.50, 0.84, f.wisp) * (1.0 - alpha) : 0.0;
+    float fwd = 0.0;
+    if (alpha > 0.002 || wisp > 0.0)
+        fwd = mix(nxr_sky_phase(cos_t, NXR_SKY_LINING_G.x), nxr_sky_phase(cos_t, NXR_SKY_LINING_G.y), float(NXR_SKY_LINING_WIDE));
     if (alpha > 0.002)
     {
-        // Towards the sun: through the layer's thickness, sideways by the sun's slant.
-        float2 slant = s.xz / max(s.y, 0.2) * (float(NXR_SKY_THICKNESS) * float(NXR_SKY_SCALE));
-        float sl2 = length(slant); if (sl2 > 1.1) slant *= 1.1 / sl2;
-        float ods = 0.0;
 #if NXR_SKY_STEPS > 0
-        for (int k = 1; k <= int(NXR_SKY_STEPS); k++)
-        {
-            float f = float(k) / float(NXR_SKY_STEPS);
-            ods += nxr_sky_thick(nxr_sky_fbm(p + slant * (f * f), 2) * 0.93 + 0.035, cover) * (1.0 - 0.5 * f);     // near samples count more
-        }
-        ods = (ods / float(NXR_SKY_STEPS) * 1.6 + thick * 0.25) * float(NXR_SKY_SHADOW);
+        float ods = (f.march + thick * 0.25) * float(NXR_SKY_SHADOW);
 #else
         // No sample: the shape's gradient says how the cloud thickens or thins on the way to the sun.
-        float dn = clamp(dot(shape.yz, slant), -0.3, 0.3);
-        ods = ((0.6 * nxr_sky_thick(n + 0.35 * dn, cover) + 0.4 * nxr_sky_thick(n + 0.9 * dn, cover)) * 1.1 + thick * 0.25) * float(NXR_SKY_SHADOW);
+        float ods = ((0.6 * nxr_sky_thick(f.n + 0.35 * f.dn, cover) + 0.4 * nxr_sky_thick(f.n + 0.9 * f.dn, cover)) * 1.1 + thick * 0.25) * float(NXR_SKY_SHADOW);
 #endif
         float beer = exp(-ods);
-        // The lobes as relief: the billow field falls away towards the sun on a lobe's lit flank, rises on its shaded one.
-        float relief = saturate(0.5 - dot(globes, slant) * (0.07 * float(NXR_SKY_RELIEF)));
+        float relief = f.relief;
         float powder = 1.0 - exp(-od * 1.6 - 0.25);
         float front = saturate(0.5 - 0.5 * cos_t);                       // 0 looking at the sun, 1 with it behind the camera
         float lit = mix(beer, 1.0, 0.10 + 0.70 * front) * powder * sun_up * (1.0 + 0.9 * front) * mix(0.55, 1.30, relief);   // the far side of the sky shows lit faces
@@ -305,12 +406,9 @@ static inline float3 nxr_sky_clouds(float3 sky, float3 view, float3 lit_dir, flo
         c *= lc > 1e-6 ? lim / lc : 1.0;
         col = mix(warm, c, alpha);
     }
-    if (float(NXR_SKY_CIRRUS) > 0.0 && alpha < 0.97)                     // nothing shows through a cloud's core
+    if (wisp > 0.0)
     {
-        float2 q = v.xz / (v.y + float(NXR_SKY_CURVE) * 0.6) * 0.42 + drift * 0.3;
-        q = float2(0.92 * q.x + 0.39 * q.y, (-0.39 * q.x + 0.92 * q.y) * 3.6);       // streaks along one wind direction
-        float wisp = smoothstep(0.50, 0.84, 0.72 * nxr_sky_noise(q) + 0.28 * shape.x);  // one octave of its own, broken up by the cumulus shape
-        float a2 = wisp * float(NXR_SKY_CIRRUS) * horizon * (1.0 - alpha) * mix(float(NXR_SKY_NIGHT), 1.0, day);
+        float a2 = wisp * float(NXR_SKY_CIRRUS) * horizon * mix(float(NXR_SKY_NIGHT), 1.0, day);
         float3 c2 = mix(base, float3(lref), 0.5) + sun * (lref * (0.9 + float(NXR_SKY_LINING) * 0.6 * fwd) * sun_up);
         float l2 = nxr_sky_luma(c2);
         c2 *= l2 > 1e-6 ? min(l2, lref * float(NXR_SKY_LUMA_MAX)) / l2 : 1.0;
