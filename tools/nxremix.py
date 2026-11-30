@@ -587,6 +587,15 @@ def cmd_stop(g, a) -> int:
     print(f'{a.name}: stopped' if g.stop(a.name) else f'{a.name}: not running'); return 0
 
 
+def cmd_ui(a) -> int:
+    import launcher
+    if a.install_app:
+        bundle = launcher.install_app_bundle(a.app_dir, game=a.game)
+        print(f'installed {bundle}')
+        return 0
+    return launcher.run_gui(a.game)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
@@ -614,8 +623,14 @@ def main(argv=None) -> int:
     s = sub('revert', cmd_revert)
     s.add_argument('--binary', action='store_true'); s.add_argument('--shaders', action='store_true'); s.add_argument('--purge', action='store_true')
     s = sub('stop', cmd_stop); s.add_argument('--name', default='nxremix')
+    u = sp.add_parser('ui', help='open the desktop launcher UI (or --install-app for a macOS .app shortcut)')
+    u.set_defaults(f=cmd_ui)
+    u.add_argument('--game', default='fire-emblem-three-houses')
+    u.add_argument('--install-app', action='store_true', help='create ~/Applications/NXRemix Launcher.app')
+    u.add_argument('--app-dir', type=Path, help='target folder for --install-app (default ~/Applications)')
     a = ap.parse_args(argv)
     if a.cmd == 'new-game': return a.f(a)
+    if a.cmd == 'ui': return a.f(a)
     try:
         g = Game(a.game, work=a.work, app=a.app, host=a.host, cache=a.cache, patches=getattr(a, 'patches', None))
         return a.f(g, a)
