@@ -63,7 +63,21 @@ SHADOW = {
     0xcb9c08: ('shadow caster scissor width 1022 → size - 2', 'fe030000', {'2048': 'fe070000', '4096': 'fe0f0000'}),
     0xcb9c0c: ('shadow caster scissor height 1022 → size - 2', 'fe030000', {'2048': 'fe070000', '4096': 'fe0f0000'}),
 }
-GROUPS = {'res4k': RES4K, 'pools': POOLS, 'shadow': SHADOW}
+# Render target setup (0x4c92f0) builds row 7 as 768x768 (`mov x8, #0x30000000300`).
+# All four passdumps confirm 768x768 is used exclusively by the two sky cloud passes
+# (CLHEIGHT c85b4ffcde674aba -> CLPLN 7e67ac5a72f644b6); row 6 (2048) is set by movk at 0x4c932c.
+CLOUDS = {
+    0x4c9324: ('square target row 7 (CLHEIGHT / CLPLN clouds) 768 → 2048', 'e80718b2', {'2048': 'e80315b2'}),
+}
+# GrassManager (0x4e3120 -> 0x9e9130) reads stage far distance [x9, #0x8] into [x20, #0x4c0]
+# (used by CPU frustum cull 0x9ede6c, instance fade in.m_30.x at 0x9eb25c, and LOD at 0x9ec248)
+# and caps active chunks [x20, #0x4e4] to 1024 (heap-allocated dynamically at 0x9e92b4..0x9e933c;
+# visible tile buffer at 0x9e9f98 accepts 0xfff = 4095 chunks).
+GRASS = {
+    0x4e31e8: ('grass far distance: ldr w9,[x9,#8] → mov w9,#0x461c0000 (9984.0f ~100m)', '290940b9', {'far': '89c3a852'}),
+    0x4e3278: ('grass max visible chunks 1024 → 4096: orr w3,wzr,#0x400 → #0x1000', 'e3031632', {'far': 'e3031432'}),
+}
+GROUPS = {'res4k': RES4K, 'pools': POOLS, 'shadow': SHADOW, 'clouds': CLOUDS, 'grass': GRASS}
 PROTECTED = ('/Applications/', '_build/')
 
 
@@ -108,10 +122,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('path'); ap.add_argument('--status', action='store_true'); ap.add_argument('--revert', action='store_true')
     ap.add_argument('--res4k', action='store_true'); ap.add_argument('--pools', action='store_true'); ap.add_argument('--shadow', choices=['1024', '2048', '4096'])
+    ap.add_argument('--clouds', choices=['768', '2048']); ap.add_argument('--grass', choices=['stock', 'far'])
     a = ap.parse_args(argv)
     p = Path(a.path).expanduser().resolve()
     data = bytearray(p.read_bytes())
-    if a.status or not (a.res4k or a.pools or a.shadow):
+    if a.status or not (a.res4k or a.pools or a.shadow or a.clouds or a.grass):
         print('\n'.join(describe(data))); return 0
     if any(s in str(p) for s in PROTECTED):
         print(f'refusing to modify {p}: patch a work-folder clone of the dm folder, not the app or the build', file=sys.stderr); return 2
@@ -119,6 +134,8 @@ def main(argv=None):
     if a.res4k: wanted['res4k'] = 'stock' if a.revert else 'on'
     if a.pools: wanted['pools'] = 'stock' if a.revert else 'on'
     if a.shadow: wanted['shadow'] = 'stock' if a.revert or a.shadow == '1024' else a.shadow
+    if a.clouds: wanted['clouds'] = 'stock' if a.revert or a.clouds == '768' else a.clouds
+    if a.grass: wanted['grass'] = 'stock' if a.revert else a.grass
     writes, problems = plan(data, wanted)
     if problems:
         print('nothing changed:\n  ' + '\n  '.join(problems), file=sys.stderr); return 1

@@ -72,10 +72,14 @@ def default_prefs(g: nxremix.Game) -> dict:
     st = g.status()
     set_name = st['shaders'] if st['shaders'] in g.sets else ordered_sets(g.sets)[0]
     set_env = g.set_env(set_name)
+    has_clouds = 'clouds' in g.shadow_mod.GROUPS
+    has_grass_dist = 'grass' in g.shadow_mod.GROUPS
     base = {
         'shaders': set_name,
         'res': _res_label(st['res']),
         'shadows': str(st['shadows'] or g.cfg['shadows']['stock']),
+        'clouds': (st.get('clouds') == 2048) if st.get('clouds') is not None else has_clouds,
+        'grass_dist': (st.get('grass_dist') == 'far') if st.get('grass_dist') is not None else has_grass_dist,
         'upscale': set_env.get('DM_PRESENT_UPSCALE') == 'metalfx',
         'fps': False,
         'audio': True,
@@ -115,11 +119,19 @@ def save_prefs(g: nxremix.Game, prefs: dict):
     nxremix.write_atomic(target, (json.dumps(prefs, indent=1, sort_keys=True) + '\n').encode())
 
 
-def needs_apply(status: dict, want: dict) -> dict[str, bool]:
+def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> dict[str, bool]:
     """Compare desired launcher settings against Game.status() -> {'binary', 'shaders'}."""
     cur_res = _res_label(status.get('res'))
     cur_shadows = str(status.get('shadows') or '')
     binary_dirty = (not status.get('clone_made')) or cur_res != want['res'] or cur_shadows != str(want['shadows'])
+    if game is None or 'clouds' in game.shadow_mod.GROUPS:
+        want_clouds = 2048 if want.get('clouds', True) else 768
+        if status.get('clouds') is not None and status.get('clouds') != want_clouds:
+            binary_dirty = True
+    if game is None or 'grass' in game.shadow_mod.GROUPS:
+        want_gd = 'far' if want.get('grass_dist', True) else 'stock'
+        if status.get('grass_dist') is not None and status.get('grass_dist') != want_gd:
+            binary_dirty = True
     shaders_dirty = status.get('shaders') != want['shaders']
     if not shaders_dirty and status.get('shader_patches') and not status.get('shaders_built'):
         shaders_dirty = True
@@ -210,8 +222,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
 
     root = tk.Tk()
     root.title('NXRemix Launcher')
-    root.geometry('480x560')
-    root.minsize(450, 520)
+    root.geometry('490x665')
+    root.minsize(460, 650)
 
     style = ttk.Style()
     try:
@@ -253,6 +265,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     v_shaders = tk.StringVar()
     v_res = tk.StringVar()
     v_shadows = tk.StringVar()
+    v_clouds = tk.BooleanVar(value=True)
+    v_grass_dist = tk.BooleanVar(value=True)
     v_upscale = tk.BooleanVar()
     v_fps = tk.BooleanVar()
     v_audio = tk.BooleanVar(value=True)
@@ -272,8 +286,12 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     c_shadows = add_combo('Shadow Map:', v_shadows)
     c_shadows['values'] = SHADOW_CHOICES
 
+    chk_clouds = ttk.Checkbutton(cfg_box, text='HD Clouds (2048x2048 render target)', variable=v_clouds)
+    chk_clouds.pack(anchor='w', pady=(8, 2))
+    chk_grass_dist = ttk.Checkbutton(cfg_box, text='Extended Grass Draw Distance (~100m, 4x chunks)', variable=v_grass_dist)
+    chk_grass_dist.pack(anchor='w', pady=2)
     chk_upscale = ttk.Checkbutton(cfg_box, text='MetalFX Upscale to 4K', variable=v_upscale)
-    chk_upscale.pack(anchor='w', pady=(8, 2))
+    chk_upscale.pack(anchor='w', pady=2)
     chk_fps = ttk.Checkbutton(cfg_box, text='Show Metal FPS & GPU HUD (--fps)', variable=v_fps)
     chk_fps.pack(anchor='w', pady=2)
     chk_audio = ttk.Checkbutton(cfg_box, text='Enable macOS Audio', variable=v_audio)
@@ -313,6 +331,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             'shaders': v_shaders.get(),
             'res': v_res.get(),
             'shadows': v_shadows.get(),
+            'clouds': bool(v_clouds.get()),
+            'grass_dist': bool(v_grass_dist.get()),
             'upscale': bool(v_upscale.get()),
             'fps': bool(v_fps.get()),
             'audio': bool(v_audio.get()),
@@ -323,6 +343,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
         g = state['game']
         if not g:
             return
+        chk_clouds.state(['!disabled'] if 'clouds' in g.shadow_mod.GROUPS else ['disabled'])
+        chk_grass_dist.state(['!disabled'] if 'grass' in g.shadow_mod.GROUPS else ['disabled'])
         sh = v_shaders.get()
         if not sh:
             return
@@ -347,9 +369,15 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
         res_txt = nxremix.tier_name(st['res'])
         cache = st['cache']
         cache_txt = f"{cache['files'].get('albedo', 0)} overrides" if cache['exists'] else 'none'
+        extras = []
+        if st.get('clouds') is not None:
+            extras.append(f"Clouds: {st['clouds']}")
+        if st.get('grass_dist') is not None:
+            extras.append(f"Grass Dist: {st['grass_dist']}")
+        extra_line = f"  •  {'  •  '.join(extras)}" if extras else ''
         lines = [
             f"{st['game']}",
-            f"Binary: {res_txt}  •  Shadows: {st['shadows']}  •  Cache: {cache_txt}",
+            f"Binary: {res_txt}  •  Shadows: {st['shadows']}{extra_line}  •  Cache: {cache_txt}",
             f"Shaders: {st['shaders']} ({st['shaders_built']} built)",
         ]
         if st['problems']:
@@ -376,6 +404,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
         v_shaders.set(prefs['shaders'])
         v_res.set(prefs['res'])
         v_shadows.set(prefs['shadows'])
+        v_clouds.set(prefs['clouds'])
+        v_grass_dist.set(prefs['grass_dist'])
         v_upscale.set(prefs['upscale'])
         v_fps.set(prefs['fps'])
         v_audio.set(prefs['audio'])
@@ -395,10 +425,12 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
         want = current_want()
         try:
             save_prefs(g, want)
-            need = needs_apply(g.status(), want)
+            need = needs_apply(g.status(), want, g)
             if need['binary']:
                 root.after(0, lambda: v_msg.set(f"Applying {want['res']} / shadows {want['shadows']}..."))
-                g.apply_binary(want['res'], int(want['shadows']))
+                clouds_arg = (2048 if want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
+                gd_arg = ('far' if want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
+                g.apply_binary(want['res'], int(want['shadows']), clouds=clouds_arg, grass_dist=gd_arg)
             if need['shaders']:
                 root.after(0, lambda: v_msg.set(f"Building/applying shader set `{want['shaders']}`..."))
                 g.apply_shaders(want['shaders'])

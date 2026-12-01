@@ -842,6 +842,19 @@ class BinaryPatch(unittest.TestCase):
             for off in (0xcb9c08, 0xcb9c0c):
                 self.assertEqual(struct.unpack('<I', bytes.fromhex(self.pb.SHADOW[off][2][choice]))[0], int(choice) - 2)
 
+    def test_clouds_and_grass_apply_and_revert(self):
+        pb, img = self.pb, self.img
+        stock = bytes(img)
+        writes, problems = pb.plan(img, {'clouds': '2048', 'grass': 'far'})
+        self.assertEqual((len(writes), problems), (3, []))
+        for off, new in writes: img[off:off + len(new)] = new
+        self.assertEqual(pb.plan(img, {'clouds': '2048', 'grass': 'far'}), ([], []))
+        self.assertEqual(set(pb.state(img, pb.CLOUDS).values()), {'2048'})
+        self.assertEqual(set(pb.state(img, pb.GRASS).values()), {'far'})
+        writes, _ = pb.plan(img, {'clouds': 'stock', 'grass': 'stock'})
+        for off, new in writes: img[off:off + len(new)] = new
+        self.assertEqual(bytes(img), stock)
+
     def test_refuses_the_app_and_the_build(self):
         self.assertTrue(any(s in '/Applications/Fire Emblem Three Houses.app/Contents/Resources/dm/main.patched.bin' for s in self.pb.PROTECTED))
         with tempfile.TemporaryDirectory() as d:

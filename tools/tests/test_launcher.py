@@ -34,6 +34,10 @@ class LauncherTests(Case):
         self.assertEqual(launcher.needs_apply(st, {**want, 'res': '1800p'}), {'binary': True, 'shaders': False})
         self.assertEqual(launcher.needs_apply(st, {**want, 'shadows': '2048'}), {'binary': True, 'shaders': False})
         self.assertEqual(launcher.needs_apply(st, {**want, 'shaders': 'phase6_fast'}), {'binary': False, 'shaders': True})
+        st_ext = {**st, 'clouds': 2048, 'grass_dist': 'far'}
+        self.assertEqual(launcher.needs_apply(st_ext, {**want, 'clouds': True, 'grass_dist': True}, g), {'binary': False, 'shaders': False})
+        self.assertEqual(launcher.needs_apply(st_ext, {**want, 'clouds': False, 'grass_dist': True}, g), {'binary': True, 'shaders': False})
+        self.assertEqual(launcher.needs_apply(st_ext, {**want, 'clouds': True, 'grass_dist': False}, g), {'binary': True, 'shaders': False})
 
     def test_build_run_kwargs_and_plan(self):
         g = self.game()
@@ -60,7 +64,8 @@ class LauncherTests(Case):
         g = self.game()
         g.apply_binary('1440p', 4096)
         g.apply_shaders('phase6_fast_1440p')
-        prefs = {'shaders': 'phase6_fast', 'res': '1800p', 'shadows': '2048', 'upscale': False, 'fps': True, 'audio': False, 'grass': False}
+        prefs = {'shaders': 'phase6_fast', 'res': '1800p', 'shadows': '2048', 'clouds': True, 'grass_dist': False,
+                 'upscale': False, 'fps': True, 'audio': False, 'grass': False}
         launcher.save_prefs(g, prefs)
         self.assertEqual(launcher.default_prefs(g), prefs)
         self.assertIsNone(launcher.running_pid(g))
