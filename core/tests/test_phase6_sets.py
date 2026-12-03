@@ -56,7 +56,8 @@ class Wiring(unittest.TestCase):
         self.assertEqual(hexp, {k: v for k, v in by['env_pbr_p5'].items() if k in hexp})                           # env_pbr_p5 with another patcher
         f6 = by['env_pbr_foliage_p6']['params']
         self.assertEqual({k: v for k, v in f6.items() if k in by['env_pbr_p5']['params']}, by['env_pbr_p5']['params'])
-        self.assertEqual((f6['grass'], f6['hex'], f6['foliage']), (True, True, {}))
+        self.assertEqual((f6['grass'], f6['hex'], f6['foliage']),
+                         (True, True, {'NXR_FOL_LOD_NEAR': 8.0, 'NXR_FOL_LOD_FAR': 16.0, 'NXR_FOL_DENSITY': 1.25, 'NXR_GRASS_SUBSTEPS': 2}))
 
     def test_pcss_is_the_handoffs_entry_narrowed_to_what_it_patches(self):
         """docs/pcss_handoff.md, section 5: the entry, full_size off (the five full-size shaders stay stock). By key, because
@@ -261,23 +262,28 @@ class FastSets(unittest.TestCase):
         for name in ('phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'):
             env = sh['set_env'][name]
             self.assertEqual({k: env[k] for k in ('DM_HALF_RES_AO', 'DM_CAMERA_BLOCK', 'DM_HALF_RES_TEMPORAL')}, {'DM_HALF_RES_AO': '1', 'DM_CAMERA_BLOCK': '1', 'DM_HALF_RES_TEMPORAL': '1'})
-            self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], '{recipe}/camera_uniforms.tsv')
+            expected_table = '{recipe}/camera_uniforms_grass.tsv' if name == 'phase6g_fast' else '{recipe}/camera_uniforms.tsv'
+            self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], expected_table)
             self.assertEqual(env['DM_HALF_RES_AO_TUNE'], 'radius=0.12,power=1.6,fov=0.36397')                # the host handoff's section 4: the exploration camera
             self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE']), ('1', 'zoff=0.0001667'))
             self.assertTrue(sh['set_host'][name].endswith('nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1'))
         self.assertEqual(sh['set_env']['phase6_fast_1440p']['DM_PRESENT_UPSCALE'], 'metalfx')
         self.assertNotIn('DM_PRESENT_UPSCALE', sh['set_env']['phase6_fast'])
-        self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_LAYERS'], '10')
-        self.assertEqual(self.CFG['grass']['set_params']['phase6g_fast'], self.CFG['grass']['set_params']['phase6g'])
+        self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_LAYERS'], '6')
+        self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_CULL'], '1')
+        self.assertEqual(sh['set_env']['phase6g_fast']['DM_PRESENT_UPSCALE'], 'metalfx')
+        self.assertEqual(self.CFG['grass']['set_params']['phase6g_fast'], {'reach': 0.03, 'stand': 0.08, 'lod': '800 1600 0.55 0.60'})
         self.assertEqual((self.CFG['env']['DM_EXPOSE_SCENE_DEPTH'], self.CFG['env']['DM_EXPOSE_SCENE_GBUF']), ('1', '1'))
         self.assertEqual(sh['set_env']['phase6h'], {'DM_HALF_RES_AO': '1', 'DM_HALF_RES_AO_FS': sh['set_env']['phase6_fast']['DM_HALF_RES_AO_FS'], 'DM_HALF_RES_AO_TUNE': 'radius=0.12,power=1.6'})
-        self.assertNotIn('DM_SHELL_GRASS_CULL', json.dumps(self.CFG))                                    # not wired: it needs vertex-layout rows nobody has checked
         pl = (REPO / 'core/shaders/post_light.metal').read_text()
         self.assertIn('#define NXR_PL_DEPTH_OFFSET 0.0001667', pl); self.assertIn('#define NXR_PL_TAN_HALF_FOV_Y 0.36397', pl)   # the same camera
         rows = [r.split('\t') for r in (RECIPE / 'camera_uniforms.tsv').read_text().splitlines() if r and not r.startswith('#')]
         self.assertEqual(len(rows), 121)                                                    # the 121 G-buffer vertex shaders
         for r in rows:
             self.assertRegex(r[0], '^[0-9a-f]{16}$'); self.assertEqual((r[1], r[4]), ('vs', 'mW2P')); self.assertIn(int(r[3]), (0, 16, 32))
+        grows = [r.split('\t') for r in (RECIPE / 'camera_uniforms_grass.tsv').read_text().splitlines() if r and not r.startswith('#')]
+        self.assertGreater(len(grows), 121)
+        self.assertTrue(any(r[4] == 'aPos' for r in grows) and any(r[4] == 'mL2W' for r in grows))
 
     def test_the_contract_has_the_new_slots(self):
         self.assertEqual(V.SLOTS[('texture', 6)], [('texture2d<float>', 'nxr_half_prev')])

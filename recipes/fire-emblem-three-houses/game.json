@@ -434,11 +434,13 @@
     "DM_HALF_RES_AO_FS": "1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599",
     "DM_HALF_RES_AO_TUNE": "radius=0.12,power=1.6,fov=0.36397",
     "DM_CAMERA_BLOCK": "1",
-    "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
+    "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms_grass.tsv",
     "DM_HALF_RES_TEMPORAL": "1",
-    "DM_SHELL_GRASS_LAYERS": "10",
+    "DM_SHELL_GRASS_CULL": "1",
+    "DM_SHELL_GRASS_LAYERS": "6",
     "DM_HALF_RES_SSGI": "1",
-    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667"
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667",
+    "DM_PRESENT_UPSCALE": "metalfx"
    },
    "phase6_live": {
     "DM_HALF_RES_AO": "1",
@@ -484,7 +486,8 @@
    },
    "phase6g_fast": {
     "reach": 0.03,
-    "stand": 0.08
+    "stand": 0.08,
+    "lod": "800 1600 0.55 0.60"
    }
   }
  }

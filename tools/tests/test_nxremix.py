@@ -488,9 +488,11 @@ class Phase6(Case):
         def with_hooks(ids, out):
             texts = patch(ids, out); g.grass_keys = sorted(texts)[:2]; return texts
         g.patch_shaders = with_hooks; g.apply_shaders('phase6g_fast')
-        self.assertIn('stand 0.08', (g.set_dir('phase6g_fast') / 'grass.tsv').read_text())
+        gt = (g.set_dir('phase6g_fast') / 'grass.tsv').read_text()
+        self.assertIn('stand 0.08', gt)
+        self.assertIn('lod 800 1600 0.55 0.60', gt)
         env = g.run_plan(grass=True)['env']
-        self.assertEqual((env['DM_SHELL_GRASS_LAYERS'], env['DM_HALF_RES_TEMPORAL'], env['DM_SHELL_GRASS']), ('10', '1', '1'))
+        self.assertEqual((env['DM_SHELL_GRASS_LAYERS'], env['DM_SHELL_GRASS_CULL'], env['DM_HALF_RES_TEMPORAL'], env['DM_SHELL_GRASS']), ('6', '1', '1', '1'))
 
     def test_phase6g_writes_foliage_values_and_leaves_the_older_grass_sets_theirs(self):
         g = self.game(); patch = g.patch_shaders

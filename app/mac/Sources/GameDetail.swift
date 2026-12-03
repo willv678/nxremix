@@ -253,9 +253,14 @@ struct GameDetail: View {
         .labelsHidden()
         .id("\(game.slug)-\(model.showAllDevPresets)-\(visibleChoices.count)")
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: model.draftPrefs.shaders) { _, newID in
-          if let choice = visibleChoices.first(where: { $0.id == newID }), !choice.hasGrass {
+        .onChange(of: model.draftPrefs.shaders) { oldID, newID in
+          guard let choice = visibleChoices.first(where: { $0.id == newID }) else { return }
+          if !choice.hasGrass {
             model.draftPrefs.grass = false
+          } else if oldID != newID,
+                    let stored = game.profiles[model.selectedProfileName],
+                    stored.shaders != newID {
+            model.draftPrefs.grass = true
           }
         }
 
