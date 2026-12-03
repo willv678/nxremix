@@ -17,9 +17,11 @@ import os
 import plistlib
 import re
 import shlex
+import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -516,6 +518,14 @@ def dump_state_json(game_filter: str | None = None) -> dict:
     return {'repo': str(REPO), 'games': entries}
 
 
+def _studio_listening(host: str = '127.0.0.1', port: int = 8765, timeout: float = 0.15) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
 def _require_str(payload: dict, key: str) -> str:
     val = payload.get(key)
     if not isinstance(val, str) or not val.strip():
@@ -563,15 +573,22 @@ def run_cli_action(payload: dict) -> dict:
         subprocess.Popen(['open', str(g.work)])
         return {'ok': True, 'message': f'Opened {g.work}'}
     if op == 'open_studio':
-        subprocess.Popen(
-            [sys.executable, str(REPO / 'tools' / 'studio' / 'server.py'), '--game', g.name, '--open'],
-            cwd=REPO,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
-        return {'ok': True, 'message': f'Started NXRemix Studio for {g.name}'}
+        if not _studio_listening():
+            subprocess.Popen(
+                [sys.executable, str(REPO / 'tools' / 'studio' / 'server.py'), '--game', g.name],
+                cwd=REPO,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            deadline = time.monotonic() + 1.5
+            while time.monotonic() < deadline and not _studio_listening():
+                time.sleep(0.1)
+        url = f'http://127.0.0.1:8765/#game={g.name}'
+        if payload.get('open_browser', True):
+            subprocess.Popen(['open', url])
+        return {'ok': True, 'url': url, 'message': f'Opened NXRemix Studio for {g.name}'}
     raise nxremix.RemixError(f'unsupported action op: {op!r}')
 
 

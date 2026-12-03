@@ -274,6 +274,39 @@ class LauncherTests(Case):
             with self.assertRaises(nxremix.RemixError):
                 launcher.run_cli_action({'op': 'save_profile', 'game': g.name, 'name': '   ', 'want': want})
 
+    def test_open_studio_cli_action(self):
+        g = self.game()
+        expected_url = 'http://127.0.0.1:8765/#game=fire-emblem-three-houses'
+        with mock.patch('nxremix.Game', return_value=g), \
+             mock.patch('launcher._studio_listening', side_effect=[False, True]), \
+             mock.patch('subprocess.Popen') as popen_mock:
+            res = launcher.run_cli_action({
+                'op': 'open_studio',
+                'game': 'fire-emblem-three-houses',
+                'open_browser': False,
+            })
+            self.assertEqual(res, {
+                'ok': True,
+                'url': expected_url,
+                'message': 'Opened NXRemix Studio for fire-emblem-three-houses',
+            })
+            popen_mock.assert_called_once()
+            cmd = popen_mock.call_args[0][0]
+            self.assertIn('--game', cmd)
+            self.assertNotIn('--open', cmd)
+
+        with mock.patch('nxremix.Game', return_value=g), \
+             mock.patch('launcher._studio_listening', return_value=True), \
+             mock.patch('subprocess.Popen') as popen_mock:
+            res2 = launcher.run_cli_action({
+                'op': 'open_studio',
+                'game': 'fire-emblem-three-houses',
+                'open_browser': True,
+            })
+            self.assertTrue(res2['ok'])
+            self.assertEqual(res2['url'], expected_url)
+            popen_mock.assert_called_once_with(['open', expected_url])
+
 
 if __name__ == '__main__':
     unittest.main()

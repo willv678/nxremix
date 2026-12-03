@@ -222,9 +222,10 @@ struct ActionResult: Codable, Sendable {
   let message: String?
   let error: String?
   let runningPid: Int?
+  let url: String?
 
   enum CodingKeys: String, CodingKey {
-    case ok, message, error
+    case ok, message, error, url
     case runningPid = "running_pid"
   }
 }

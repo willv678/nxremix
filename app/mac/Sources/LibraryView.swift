@@ -5,6 +5,7 @@ import SwiftUI
 struct LibraryView: View {
   @ObservedObject var model: AppModel
   @State private var search = ""
+  @State private var showingAddGame = false
 
   private var filteredGames: [GameEntry] {
     model.games
@@ -74,14 +75,11 @@ struct LibraryView: View {
     .toolbar {
       ToolbarItemGroup(placement: .primaryAction) {
         Button {
-          if let target = model.selectedGame ?? model.games.first {
-            model.openStudio(for: target)
-          }
+          showingAddGame = true
         } label: {
-          Label("Texture Studio", systemImage: "paintbrush.pointed")
+          Label("Add Game", systemImage: "plus")
         }
-        .help("Open Texture Studio")
-        .disabled((model.selectedGame ?? model.games.first) == nil || model.isBusy)
+        .help("Add & Remix a Game")
 
         Button {
           Task { await model.refresh(silent: false) }
@@ -91,6 +89,9 @@ struct LibraryView: View {
         .help("Refresh game state (⌘R)")
         .disabled(model.isRefreshing)
       }
+    }
+    .sheet(isPresented: $showingAddGame) {
+      AddGameSheet(model: model)
     }
     .alert(
       "NXRemix",

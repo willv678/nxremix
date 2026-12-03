@@ -251,7 +251,13 @@ struct GameDetail: View {
           }
         }
         .labelsHidden()
+        .id("\(game.slug)-\(model.showAllDevPresets)-\(visibleChoices.count)")
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: model.draftPrefs.shaders) { _, newID in
+          if let choice = visibleChoices.first(where: { $0.id == newID }), !choice.hasGrass {
+            model.draftPrefs.grass = false
+          }
+        }
 
         if let choice = selectedChoice {
           if !choice.built {
@@ -306,14 +312,18 @@ struct GameDetail: View {
 
       // Native macOS switches
       VStack(alignment: .leading, spacing: 8) {
-        if game.hasClouds {
-          prefToggle("HD Clouds (2048px)", isOn: $model.draftPrefs.clouds)
-        }
-        if game.hasGrassDist {
-          prefToggle("Extended Grass Distance", isOn: $model.draftPrefs.grassDist)
-        }
+        prefToggle("HD Clouds (2048px)", isOn: $model.draftPrefs.clouds, disabled: !game.hasClouds)
+        prefToggle(
+          "Extended Grass Distance",
+          isOn: $model.draftPrefs.grassDist,
+          disabled: !game.hasGrassDist
+        )
         prefToggle("MetalFX 4K Upscale", isOn: $model.draftPrefs.upscale)
-        prefToggle("Experimental Shell Grass", isOn: $model.draftPrefs.grass)
+        prefToggle(
+          "Experimental Shell Grass",
+          isOn: $model.draftPrefs.grass,
+          disabled: !(selectedChoice?.hasGrass ?? false)
+        )
         prefToggle("Metal FPS & GPU HUD", isOn: $model.draftPrefs.fps)
         prefToggle("macOS Audio", isOn: $model.draftPrefs.audio)
       }
@@ -324,13 +334,21 @@ struct GameDetail: View {
     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.45)))
   }
 
-  private func prefToggle(_ title: String, isOn: Binding<Bool>) -> some View {
-    Toggle(isOn: isOn) {
-      Text(title)
-        .font(.callout)
+  private func prefToggle(
+    _ title: String,
+    isOn: Binding<Bool>,
+    disabled: Bool = false
+  ) -> some View {
+    HStack {
+      Text(title).font(.callout)
+      Spacer()
+      Toggle(title, isOn: isOn)
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .controlSize(.small)
     }
-    .toggleStyle(.switch)
-    .controlSize(.small)
+    .disabled(disabled)
+    .opacity(disabled ? 0.55 : 1.0)
   }
 
   // MARK: - Advanced
@@ -338,12 +356,20 @@ struct GameDetail: View {
   private var advancedSection: some View {
     DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
       VStack(alignment: .leading, spacing: 10) {
-        Toggle(
-          "Show all dev presets (\(game.devChoices.count))",
-          isOn: $model.showAllDevPresets
-        )
-        .toggleStyle(.switch)
-        .controlSize(.small)
+        VStack(alignment: .leading, spacing: 4) {
+          Toggle(
+            "Show all dev presets (\(game.devChoices.count))",
+            isOn: $model.showAllDevPresets
+          )
+          .toggleStyle(.switch)
+          .controlSize(.small)
+
+          if model.showAllDevPresets {
+            Text("Showing all \(game.devChoices.count) dev presets in Mode menu above.")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          }
+        }
         .padding(.top, 4)
 
         Divider()

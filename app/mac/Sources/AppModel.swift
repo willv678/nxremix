@@ -298,7 +298,7 @@ final class AppModel: ObservableObject {
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
     Task {
-      let ok = await performAction(
+      let result = await performAction(
         busyText: "Saving profile…",
         payload: [
           "op": "save_profile",
@@ -308,7 +308,7 @@ final class AppModel: ObservableObject {
         ],
         resyncDraft: true
       )
-      if ok {
+      if result?.ok == true {
         selectedProfileName = trimmed
       }
     }
@@ -330,14 +330,21 @@ final class AppModel: ObservableObject {
 
   func openStudio(for game: GameEntry) {
     Task {
-      await performAction(
+      let result = await performAction(
         busyText: "Opening Texture Studio…",
         payload: [
           "op": "open_studio",
           "game": game.slug,
+          "open_browser": false,
         ],
         resyncDraft: false
       )
+      guard let result, result.ok else { return }
+      let rawURL = (result.url?.isEmpty == false ? result.url! : nil)
+        ?? "http://127.0.0.1:8765/#game=\(game.slug)"
+      if let targetURL = URL(string: rawURL) {
+        NSWorkspace.shared.open(targetURL)
+      }
     }
   }
 
@@ -361,11 +368,11 @@ final class AppModel: ObservableObject {
     busyText: String?,
     payload: [String: Any],
     resyncDraft: Bool
-  ) async -> Bool {
+  ) async -> ActionResult? {
     guard let jsonData = try? JSONSerialization.data(withJSONObject: payload),
           let jsonString = String(data: jsonData, encoding: .utf8) else {
       errorMessage = LauncherBridgeError.invalidJSONPayload.localizedDescription
-      return false
+      return nil
     }
 
     isBusy = true
@@ -389,14 +396,14 @@ final class AppModel: ObservableObject {
         if resyncDraft, let game = selectedGame {
           syncDraft(from: game)
         }
-        return true
+        return result
       } else {
         errorMessage = result.error ?? "Action failed."
-        return false
+        return nil
       }
     } catch {
       errorMessage = error.localizedDescription
-      return false
+      return nil
     }
   }
 
