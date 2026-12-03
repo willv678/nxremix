@@ -94,6 +94,103 @@ class LauncherTests(Case):
             self.assertIn('tools/launcher.py', txt)
             self.assertIn('--game fire-emblem-three-houses', txt)
 
+    def test_curated_profiles_and_dev_toggle(self):
+        g = self.game()
+        # Simulate a pre-built cache for phase6_fast_1440p only
+        sdir = g.set_dir('phase6_fast_1440p')
+        msl_dir = sdir / 'msl' / f'b-{g.chain}'
+        msl_dir.mkdir(parents=True, exist_ok=True)
+        (sdir / 'built.json').write_text('{}')
+        (msl_dir / 'dummy.metallib').write_bytes(b'MTLB')
+
+        self.assertTrue(launcher.is_set_built(g, 'phase6_fast_1440p'))
+        self.assertTrue(launcher.is_set_built(g, 'stock'))
+        self.assertFalse(launcher.is_set_built(g, 'phase6h'))
+
+        curated = launcher.visible_shader_choices(g)
+        curated_ids = [sid for sid, _ in curated]
+        self.assertEqual(curated_ids, [sid for sid, _ in launcher.CURATED_PROFILES])
+        self.assertNotIn('phase6_live', curated_ids)
+        labels = dict(curated)
+        self.assertEqual(labels['phase6_fast_1440p'], 'Remastered — Recommended (Fast 1440p)')
+        self.assertEqual(labels['stock'], 'Original (Stock Switch Look)')
+        self.assertTrue(labels['phase6h'].endswith(' [unbuilt — needs Metal Toolchain]'))
+
+        # Active custom preset outside curated list is surfaced when selected
+        with_custom = launcher.visible_shader_choices(g, include_dev=False, current='phase6_live')
+        custom_map = dict(with_custom)
+        self.assertEqual(
+            custom_map['phase6_live'],
+            'phase6_live (Active custom preset) [unbuilt — needs Metal Toolchain]',
+        )
+
+        # include_dev=True exposes all 32 FE3H sets with curated entries first
+        all_choices = launcher.visible_shader_choices(g, include_dev=True)
+        self.assertEqual(len(g.sets), 32)
+        self.assertEqual(len(all_choices), 32)
+        self.assertEqual([sid for sid, _ in all_choices[:len(curated_ids)]], curated_ids)
+        self.assertEqual({sid for sid, _ in all_choices}, set(g.sets))
+
+        # Non-FE3H recipe without curated set names falls back to ordered_sets
+        g.sets = {'custom_a': ['patch_a'], 'custom_b': []}
+        fallback = launcher.visible_shader_choices(g)
+        self.assertEqual(
+            fallback,
+            [('custom_a', 'custom_a [unbuilt — needs Metal Toolchain]'), ('custom_b', 'custom_b')],
+        )
+
+    def test_saved_profiles_round_trip_and_refusals(self):
+        g = self.game()
+        active, profiles = launcher.load_profiles(g)
+        self.assertEqual(active, 'Recommended')
+        self.assertIn('Recommended', profiles)
+        self.assertEqual(profiles['Recommended'], launcher.recommended_profile(g))
+        self.assertEqual(profiles['Recommended']['shaders'], 'phase6_fast_1440p')
+
+        custom = {
+            'shaders': 'phase5',
+            'res': '1800p',
+            'shadows': '2048',
+            'clouds': False,
+            'grass_dist': True,
+            'upscale': False,
+            'fps': True,
+            'audio': False,
+            'grass': False,
+        }
+        doc = launcher.save_profile(g, '  Handheld Test  ', custom, active=True)
+        self.assertEqual(doc['active'], 'Handheld Test')
+        self.assertTrue(launcher.profiles_path(g).is_file())
+
+        active2, profiles2 = launcher.load_profiles(g)
+        self.assertEqual(active2, 'Handheld Test')
+        self.assertEqual(profiles2['Handheld Test'], custom)
+        self.assertIn('Recommended', profiles2)
+
+        doc_sw = launcher.set_active_profile(g, 'Recommended')
+        self.assertEqual(doc_sw['active'], 'Recommended')
+        launcher.set_active_profile(g, 'Handheld Test')
+
+        doc_del = launcher.delete_profile(g, 'Handheld Test')
+        self.assertEqual(doc_del['active'], 'Recommended')
+        self.assertNotIn('Handheld Test', doc_del['profiles'])
+
+        # Refusals: cannot delete Recommended or save empty profile name
+        with self.assertRaises(nxremix.RemixError):
+            launcher.delete_profile(g, 'Recommended')
+        with self.assertRaises(nxremix.RemixError):
+            launcher.save_profile(g, '   ', custom)
+
+        # Refuses real save dir
+        g_bad = self.game()
+        g_bad.work = nxremix.REAL_DATA / 'bad_work'
+        with self.assertRaises(nxremix.RemixError):
+            launcher.save_profile(g_bad, 'Bad', custom)
+        with self.assertRaises(nxremix.RemixError):
+            launcher.delete_profile(g_bad, 'Bad')
+        with self.assertRaises(nxremix.RemixError):
+            launcher.set_active_profile(g_bad, 'Recommended')
+
 
 if __name__ == '__main__':
     unittest.main()

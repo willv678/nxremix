@@ -37,8 +37,19 @@ PRIORITY_SETS = (
     'phase5',
     'stock',
 )
+CURATED_PROFILES: tuple[tuple[str, str], ...] = (
+    ('phase6_fast_1440p', 'Remastered — Recommended (Fast 1440p)'),
+    ('phase6h', 'Remastered — High Quality GI'),
+    ('phase6_fast_water', 'Remastered — Water & Sky'),
+    ('phase6g_fast', 'Remastered — Shell Grass (Phase 6G Fast)'),
+    ('phase5g', 'Remastered — Shell Grass (Phase 5G)'),
+    ('phase5', 'Remastered — Balanced (Lighter GPU)'),
+    ('stock', 'Original (Stock Switch Look)'),
+)
 SHADOW_CHOICES = ('4096', '2048', '1024')
 APP_NAME = 'NXRemix Launcher.app'
+_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass')
+_UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
 
 
 def discover_games(recipes_dir: Path | None = None) -> list[str]:
@@ -56,6 +67,39 @@ def ordered_sets(sets: dict) -> list[str]:
     return head + tail
 
 
+def is_set_built(g: nxremix.Game, set_name: str) -> bool:
+    """Return True if a shader set needs no build (stock) or has a prebuilt .metallib cache."""
+    if not g.sets.get(set_name):
+        return True
+    sdir = g.set_dir(set_name)
+    if not (sdir / 'built.json').is_file():
+        return False
+    msl_dir = sdir / 'msl' / f'b-{g.chain}'
+    return msl_dir.is_dir() and any(msl_dir.glob('*.metallib'))
+
+
+def visible_shader_choices(
+    g: nxremix.Game,
+    include_dev: bool = False,
+    current: str | None = None,
+) -> list[tuple[str, str]]:
+    """Return [(set_id, display_label), ...] filtered to curated presets unless include_dev is True."""
+    curated = [(sid, label) for sid, label in CURATED_PROFILES if sid in g.sets]
+    if include_dev:
+        curated_ids = {sid for sid, _ in curated}
+        items = curated + [(s, s) for s in ordered_sets(g.sets) if s not in curated_ids]
+    else:
+        items = list(curated)
+        if current and current in g.sets and all(sid != current for sid, _ in items):
+            items.append((current, f'{current} (Active custom preset)'))
+        if not items:
+            items = [(s, s) for s in ordered_sets(g.sets)]
+    return [
+        (sid, label if is_set_built(g, sid) else f'{label}{_UNBUILT_SUFFIX}')
+        for sid, label in items
+    ]
+
+
 def _res_label(res) -> str:
     if not res:
         return '1080p'
@@ -65,6 +109,27 @@ def _res_label(res) -> str:
     if tuple(res) == (1920, 1080):
         return '1080p'
     return '1440p'
+
+
+def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
+    """Validate raw launcher preferences against recipe options and fallback defaults."""
+    out = dict(fallback)
+    if not isinstance(raw, dict):
+        return out
+    sh = raw.get('shaders')
+    if isinstance(sh, str) and sh in g.sets:
+        out['shaders'] = sh
+    res = raw.get('res')
+    if isinstance(res, str) and res in nxremix.RES_CHOICES:
+        out['res'] = res
+    shadows = raw.get('shadows')
+    if isinstance(shadows, str) and shadows in SHADOW_CHOICES:
+        out['shadows'] = shadows
+    for k in _BOOL_PREF_KEYS:
+        v = raw.get(k)
+        if isinstance(v, bool):
+            out[k] = v
+    return out
 
 
 def default_prefs(g: nxremix.Game) -> dict:
@@ -85,17 +150,7 @@ def default_prefs(g: nxremix.Game) -> dict:
         'audio': True,
         'grass': False,
     }
-    saved = load_prefs(g)
-    for k, v in saved.items():
-        if k in base and type(v) is type(base[k]):
-            if k == 'shaders' and v not in g.sets:
-                continue
-            if k == 'res' and v not in nxremix.RES_CHOICES:
-                continue
-            if k == 'shadows' and v not in SHADOW_CHOICES:
-                continue
-            base[k] = v
-    return base
+    return normalize_prefs(g, load_prefs(g), base)
 
 
 def prefs_path(g: nxremix.Game) -> Path:
@@ -117,6 +172,107 @@ def save_prefs(g: nxremix.Game, prefs: dict):
     target = g.guard(prefs_path(g))
     target.parent.mkdir(parents=True, exist_ok=True)
     nxremix.write_atomic(target, (json.dumps(prefs, indent=1, sort_keys=True) + '\n').encode())
+
+
+def profiles_path(g: nxremix.Game) -> Path:
+    """Return path to per-game saved profiles inside the game's work directory."""
+    return g.work / 'launcher_profiles.json'
+
+
+def _pick_recommended_set(g: nxremix.Game) -> str:
+    candidates = [sid for sid, _ in CURATED_PROFILES if sid in g.sets] + ordered_sets(g.sets)
+    for sid in candidates:
+        if g.sets.get(sid) and is_set_built(g, sid):
+            return sid
+    if 'phase6_fast_1440p' in g.sets:
+        return 'phase6_fast_1440p'
+    return ordered_sets(g.sets)[0]
+
+
+def recommended_profile(g: nxremix.Game) -> dict:
+    """Return normalized default settings favoring the recommended built preset."""
+    st = g.status()
+    set_name = _pick_recommended_set(g)
+    set_env = g.set_env(set_name)
+    groups = g.shadow_mod.GROUPS
+    stock_shadow = str(g.cfg['shadows']['stock'])
+    raw = {
+        'shaders': set_name,
+        'res': _res_label(st.get('res')),
+        'shadows': str(st.get('shadows') or stock_shadow),
+        'clouds': ('clouds' in groups) and (st.get('clouds') != 768),
+        'grass_dist': ('grass' in groups) and (st.get('grass_dist') != 'stock'),
+        'upscale': set_env.get('DM_PRESENT_UPSCALE') == 'metalfx',
+        'fps': False,
+        'audio': True,
+        'grass': False,
+    }
+    fallback = {**raw, 'shadows': stock_shadow if stock_shadow in SHADOW_CHOICES else SHADOW_CHOICES[0]}
+    return normalize_prefs(g, raw, fallback)
+
+
+def _write_profiles_doc(g: nxremix.Game, active: str, profiles: dict[str, dict]) -> dict:
+    target = g.guard(profiles_path(g))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    doc = {'active': active, 'profiles': profiles}
+    nxremix.write_atomic(target, (json.dumps(doc, indent=1, sort_keys=True) + '\n').encode())
+    return doc
+
+
+def load_profiles(g: nxremix.Game) -> tuple[str, dict[str, dict]]:
+    """Load per-game named profiles, seeding and normalizing 'Recommended'."""
+    rec = recommended_profile(g)
+    p = profiles_path(g)
+    raw_doc: dict = {}
+    if p.is_file():
+        try:
+            loaded = json.loads(p.read_text())
+            if isinstance(loaded, dict):
+                raw_doc = loaded
+        except (OSError, ValueError):
+            raw_doc = {}
+
+    raw_profiles = raw_doc.get('profiles') if isinstance(raw_doc.get('profiles'), dict) else {}
+    profiles: dict[str, dict] = {'Recommended': rec}
+    for name, val in raw_profiles.items():
+        if isinstance(name, str) and name.strip() and isinstance(val, dict):
+            profiles[name.strip()] = normalize_prefs(g, val, rec)
+
+    active = raw_doc.get('active')
+    if not isinstance(active, str) or active not in profiles:
+        active = 'Recommended'
+    return active, profiles
+
+
+def save_profile(g: nxremix.Game, name: str, prefs: dict, active: bool = True) -> dict:
+    """Save or update a named profile in <work>/launcher_profiles.json."""
+    clean = name.strip()
+    if not clean:
+        raise nxremix.RemixError('profile name cannot be empty')
+    g.guard(profiles_path(g))
+    cur_active, profiles = load_profiles(g)
+    profiles[clean] = normalize_prefs(g, prefs, recommended_profile(g))
+    return _write_profiles_doc(g, clean if active else cur_active, profiles)
+
+
+def delete_profile(g: nxremix.Game, name: str) -> dict:
+    """Delete a saved profile by name, refusing to delete 'Recommended'."""
+    clean = name.strip()
+    if clean == 'Recommended':
+        raise nxremix.RemixError("cannot delete the 'Recommended' profile")
+    g.guard(profiles_path(g))
+    cur_active, profiles = load_profiles(g)
+    profiles.pop(clean, None)
+    next_active = cur_active if cur_active in profiles else 'Recommended'
+    return _write_profiles_doc(g, next_active, profiles)
+
+
+def set_active_profile(g: nxremix.Game, name: str) -> dict:
+    """Set the active profile name in <work>/launcher_profiles.json if it exists."""
+    g.guard(profiles_path(g))
+    cur_active, profiles = load_profiles(g)
+    next_active = name if name in profiles else cur_active
+    return _write_profiles_doc(g, next_active, profiles)
 
 
 def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> dict[str, bool]:
@@ -211,7 +367,7 @@ def install_app_bundle(app_dir: Path | None = None, python_exe: Path | None = No
 def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     """Start the Tkinter launcher window."""
     import tkinter as tk
-    from tkinter import messagebox, ttk
+    from tkinter import messagebox, simpledialog, ttk
 
     games = discover_games()
     if not games:
@@ -222,8 +378,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
 
     root = tk.Tk()
     root.title('NXRemix Launcher')
-    root.geometry('490x665')
-    root.minsize(460, 650)
+    root.geometry('760x690')
+    root.minsize(700, 650)
 
     style = ttk.Style()
     try:
@@ -232,37 +388,76 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     except tk.TclError:
         pass
 
-    state: dict = {'game': None, 'busy': False, 'studio_proc': None}
+    state: dict = {
+        'game': None,
+        'busy': False,
+        'studio_proc': None,
+        'profiles': {},
+        'label_to_id': {},
+        'id_to_label': {},
+    }
 
-    main = ttk.Frame(root, padding=16)
-    main.pack(fill='both', expand=True)
+    shell = ttk.Frame(root, padding=14)
+    shell.pack(fill='both', expand=True)
 
-    # Header
-    hdr = ttk.Frame(main)
+    # Left Games sidebar
+    sidebar = ttk.Frame(shell, width=210)
+    sidebar.pack(side='left', fill='y', padx=(0, 14))
+    sidebar.pack_propagate(False)
+
+    ttk.Label(sidebar, text='Games', font=('Helvetica', 13, 'bold')).pack(anchor='w', pady=(0, 6))
+    lb_games = tk.Listbox(sidebar, exportselection=False, activestyle='none', highlightthickness=1)
+    for name in games:
+        lb_games.insert('end', name)
+    init_idx = games.index(initial_game)
+    lb_games.selection_set(init_idx)
+    lb_games.activate(init_idx)
+    lb_games.see(init_idx)
+    lb_games.pack(fill='both', expand=True, pady=(0, 10))
+
+    b_studio = ttk.Button(sidebar, text='Open Texture Studio')
+    b_studio.pack(fill='x', pady=(0, 6))
+    b_folder = ttk.Button(sidebar, text='Open Work Folder')
+    b_folder.pack(fill='x', pady=(0, 8))
+    ttk.Label(
+        sidebar,
+        text='Sandbox-safe: never touches real saves.',
+        foreground='#666666',
+        font=('Helvetica', 11),
+        wraplength=196,
+    ).pack(anchor='w')
+
+    # Right Play & Customize pane
+    right = ttk.Frame(shell)
+    right.pack(side='left', fill='both', expand=True)
+
+    v_game = tk.StringVar(value=initial_game)
+    hdr = ttk.Frame(right)
     hdr.pack(fill='x', pady=(0, 10))
-    ttk.Label(hdr, text='NXRemix Launcher', font=('Helvetica', 18, 'bold')).pack(side='left')
+    ttk.Label(hdr, textvariable=v_game, font=('Helvetica', 18, 'bold')).pack(side='left')
     run_badge = ttk.Label(hdr, text='● Stopped', foreground='#888888', font=('Helvetica', 12, 'bold'))
     run_badge.pack(side='right')
 
-    # Game picker
-    game_row = ttk.Frame(main)
-    game_row.pack(fill='x', pady=(0, 10))
-    ttk.Label(game_row, text='Game:', width=14).pack(side='left')
-    v_game = tk.StringVar(value=initial_game)
-    c_game = ttk.Combobox(game_row, textvariable=v_game, values=games, state='readonly')
-    c_game.pack(side='left', fill='x', expand=True)
-
-    # Active status card
-    status_box = ttk.LabelFrame(main, text='Current Setup', padding=10)
+    status_box = ttk.LabelFrame(right, text='Current Setup', padding=10)
     status_box.pack(fill='x', pady=(0, 10))
     v_status = tk.StringVar(value='Loading...')
-    ttk.Label(status_box, textvariable=v_status, justify='left', wraplength=420).pack(anchor='w')
+    ttk.Label(status_box, textvariable=v_status, justify='left', wraplength=480).pack(anchor='w')
 
-    # Settings card
-    cfg_box = ttk.LabelFrame(main, text='Launch Settings', padding=10)
+    prof_box = ttk.LabelFrame(right, text='Saved Profile', padding=10)
+    prof_box.pack(fill='x', pady=(0, 10))
+    v_profile = tk.StringVar(value='Recommended')
+    c_profile = ttk.Combobox(prof_box, textvariable=v_profile, state='readonly')
+    c_profile.pack(side='left', fill='x', expand=True, padx=(0, 6))
+    b_save_profile = ttk.Button(prof_box, text='Save As...')
+    b_save_profile.pack(side='left', padx=(0, 6))
+    b_del_profile = ttk.Button(prof_box, text='Delete')
+    b_del_profile.pack(side='left')
+
+    cfg_box = ttk.LabelFrame(right, text='Graphics & Customization', padding=10)
     cfg_box.pack(fill='x', pady=(0, 12))
 
     v_shaders = tk.StringVar()
+    v_shader_label = tk.StringVar()
     v_res = tk.StringVar()
     v_shadows = tk.StringVar()
     v_clouds = tk.BooleanVar(value=True)
@@ -271,8 +466,9 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     v_fps = tk.BooleanVar()
     v_audio = tk.BooleanVar(value=True)
     v_grass = tk.BooleanVar(value=False)
+    v_dev = tk.BooleanVar(value=False)
 
-    def add_combo(label: str, var: tk.StringVar):
+    def add_combo(label: str, var: tk.StringVar) -> ttk.Combobox:
         row = ttk.Frame(cfg_box)
         row.pack(fill='x', pady=4)
         ttk.Label(row, text=label, width=16).pack(side='left')
@@ -280,7 +476,7 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
         cb.pack(side='left', fill='x', expand=True)
         return cb
 
-    c_shaders = add_combo('Shader Preset:', v_shaders)
+    c_shaders = add_combo('Graphics Profile:', v_shader_label)
     c_res = add_combo('Render Res:', v_res)
     c_res['values'] = nxremix.RES_CHOICES
     c_shadows = add_combo('Shadow Map:', v_shadows)
@@ -292,23 +488,17 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     chk_grass_dist.pack(anchor='w', pady=2)
     chk_upscale = ttk.Checkbutton(cfg_box, text='MetalFX Upscale to 4K', variable=v_upscale)
     chk_upscale.pack(anchor='w', pady=2)
+    chk_grass = ttk.Checkbutton(cfg_box, text='Experimental Shell Grass (grass presets only)', variable=v_grass)
+    chk_grass.pack(anchor='w', pady=2)
     chk_fps = ttk.Checkbutton(cfg_box, text='Show Metal FPS & GPU HUD (--fps)', variable=v_fps)
     chk_fps.pack(anchor='w', pady=2)
     chk_audio = ttk.Checkbutton(cfg_box, text='Enable macOS Audio', variable=v_audio)
     chk_audio.pack(anchor='w', pady=2)
-    chk_grass = ttk.Checkbutton(cfg_box, text='Experimental Shell Grass (grass presets only)', variable=v_grass)
-    chk_grass.pack(anchor='w', pady=2)
+    chk_dev = ttk.Checkbutton(cfg_box, text='Show all dev presets (Advanced)', variable=v_dev)
+    chk_dev.pack(anchor='w', pady=(6, 0))
 
-    ttk.Label(
-        cfg_box,
-        text='Uses sandbox seed save copy — never modifies your real save.',
-        foreground='#666666',
-        font=('Helvetica', 11),
-    ).pack(anchor='w', pady=(6, 0))
-
-    # Action buttons
-    btns = ttk.Frame(main)
-    btns.pack(fill='x', pady=(0, 10))
+    btns = ttk.Frame(right)
+    btns.pack(fill='x', pady=(0, 8))
     b_play = ttk.Button(btns, text='Apply & Play')
     b_play.pack(side='left', fill='x', expand=True, padx=(0, 6))
     b_apply = ttk.Button(btns, text='Apply Only')
@@ -316,15 +506,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     b_stop = ttk.Button(btns, text='Stop')
     b_stop.pack(side='left')
 
-    tools_row = ttk.Frame(main)
-    tools_row.pack(fill='x', pady=(0, 8))
-    b_studio = ttk.Button(tools_row, text='Open Texture Studio')
-    b_studio.pack(side='left', fill='x', expand=True, padx=(0, 6))
-    b_folder = ttk.Button(tools_row, text='Open Work Folder')
-    b_folder.pack(side='left', fill='x', expand=True)
-
     v_msg = tk.StringVar(value='Ready.')
-    ttk.Label(main, textvariable=v_msg, foreground='#444444', wraplength=440).pack(anchor='w', pady=(4, 0))
+    ttk.Label(right, textvariable=v_msg, foreground='#444444', wraplength=500).pack(anchor='w', pady=(4, 0))
 
     def current_want() -> dict:
         return {
@@ -338,6 +521,15 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             'audio': bool(v_audio.get()),
             'grass': bool(v_grass.get()),
         }
+
+    def profile_names_list(profiles: dict[str, dict]) -> list[str]:
+        return ['Recommended'] + sorted(k for k in profiles if k != 'Recommended')
+
+    def sync_profile_buttons():
+        if state['busy'] or v_profile.get() == 'Recommended':
+            b_del_profile.state(['disabled'])
+        else:
+            b_del_profile.state(['!disabled'])
 
     def sync_set_controls(*_):
         g = state['game']
@@ -354,9 +546,38 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             v_grass.set(False)
             chk_grass.state(['disabled'])
 
+    def rebuild_shader_choices(*_):
+        g = state['game']
+        if not g:
+            return
+        cur = v_shaders.get() or None
+        choices = visible_shader_choices(g, include_dev=bool(v_dev.get()), current=cur)
+        state['label_to_id'] = {label: sid for sid, label in choices}
+        state['id_to_label'] = {sid: label for sid, label in choices}
+        c_shaders['values'] = [label for _, label in choices]
+        if cur and cur in state['id_to_label']:
+            v_shader_label.set(state['id_to_label'][cur])
+        elif choices:
+            v_shaders.set(choices[0][0])
+            v_shader_label.set(choices[0][1])
+
+    def apply_prefs_to_form(g: nxremix.Game, prefs: dict):
+        v_shaders.set(prefs['shaders'])
+        rebuild_shader_choices()
+        v_res.set(prefs['res'])
+        v_shadows.set(prefs['shadows'])
+        v_clouds.set(prefs['clouds'])
+        v_grass_dist.set(prefs['grass_dist'])
+        v_upscale.set(prefs['upscale'])
+        v_fps.set(prefs['fps'])
+        v_audio.set(prefs['audio'])
+        v_grass.set(prefs['grass'])
+        sync_set_controls()
+
     def on_shader_selected(*_):
         g = state['game']
-        sh = v_shaders.get()
+        sh = state['label_to_id'].get(v_shader_label.get()) or v_shaders.get()
+        v_shaders.set(sh)
         if g and sh:
             v_upscale.set(g.set_env(sh).get('DM_PRESENT_UPSCALE') == 'metalfx')
             sync_set_controls()
@@ -393,38 +614,101 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             b_stop.state(['disabled'])
 
     def load_selected_game(*_):
+        name = v_game.get()
         try:
-            g = nxremix.Game(v_game.get())
+            g = nxremix.Game(name)
         except nxremix.RemixError as e:
             messagebox.showerror('NXRemix Error', str(e))
             return
         state['game'] = g
-        c_shaders['values'] = ordered_sets(g.sets)
-        prefs = default_prefs(g)
-        v_shaders.set(prefs['shaders'])
-        v_res.set(prefs['res'])
-        v_shadows.set(prefs['shadows'])
-        v_clouds.set(prefs['clouds'])
-        v_grass_dist.set(prefs['grass_dist'])
-        v_upscale.set(prefs['upscale'])
-        v_fps.set(prefs['fps'])
-        v_audio.set(prefs['audio'])
-        v_grass.set(prefs['grass'])
-        sync_set_controls()
+        active_name, profiles = load_profiles(g)
+        state['profiles'] = profiles
+        c_profile['values'] = profile_names_list(profiles)
+        v_profile.set(active_name)
+        apply_prefs_to_form(g, profiles[active_name])
+        sync_profile_buttons()
         refresh_status()
-        v_msg.set(f'Loaded {v_game.get()}.')
+        v_msg.set(f'Loaded {name} ({active_name}).')
+
+    def on_game_list_select(*_):
+        sel = lb_games.curselection()
+        if not sel:
+            return
+        picked = games[sel[0]]
+        if state['busy']:
+            cur_name = v_game.get()
+            if cur_name in games:
+                lb_games.selection_clear(0, 'end')
+                lb_games.selection_set(games.index(cur_name))
+            return
+        if picked != v_game.get() or state['game'] is None:
+            v_game.set(picked)
+            load_selected_game()
+
+    def on_profile_selected(*_):
+        g = state['game']
+        name = v_profile.get()
+        if not g or name not in state['profiles']:
+            return
+        try:
+            set_active_profile(g, name)
+        except nxremix.RemixError as exc:
+            messagebox.showerror('Profile Error', str(exc))
+            return
+        apply_prefs_to_form(g, state['profiles'][name])
+        sync_profile_buttons()
+        v_msg.set(f'Switched to profile "{name}".')
+
+    def on_save_profile_as():
+        g = state['game']
+        if state['busy'] or not g:
+            return
+        name = simpledialog.askstring('Save Profile', 'Enter profile name:', parent=root)
+        if name is None:
+            return
+        try:
+            doc = save_profile(g, name, current_want(), active=True)
+        except nxremix.RemixError as exc:
+            messagebox.showerror('Save Profile', str(exc))
+            return
+        state['profiles'] = doc['profiles']
+        c_profile['values'] = profile_names_list(doc['profiles'])
+        v_profile.set(doc['active'])
+        sync_profile_buttons()
+        v_msg.set(f"Saved profile \"{doc['active']}\".")
+
+    def on_delete_profile():
+        g = state['game']
+        name = v_profile.get()
+        if state['busy'] or not g or name == 'Recommended':
+            return
+        try:
+            doc = delete_profile(g, name)
+        except nxremix.RemixError as exc:
+            messagebox.showerror('Delete Profile', str(exc))
+            return
+        state['profiles'] = doc['profiles']
+        c_profile['values'] = profile_names_list(doc['profiles'])
+        v_profile.set(doc['active'])
+        apply_prefs_to_form(g, doc['profiles'][doc['active']])
+        sync_profile_buttons()
+        v_msg.set(f'Deleted profile "{name}".')
 
     def set_busy(flag: bool, text: str):
         state['busy'] = flag
-        for w in (b_play, b_apply, c_game, c_shaders, c_res, c_shadows):
+        for w in (b_play, b_apply, c_profile, b_save_profile, c_shaders, c_res, c_shadows, chk_dev):
             w.state(['disabled'] if flag else ['!disabled'])
+        lb_games.configure(state='disabled' if flag else 'normal')
+        sync_profile_buttons()
         v_msg.set(text)
 
-    def run_worker(launch_after: bool):
+    def run_worker(launch_after: bool, want: dict, prof_name: str):
         g = state['game']
-        want = current_want()
         try:
             save_prefs(g, want)
+            updated_profiles = None
+            if prof_name and prof_name != 'Recommended':
+                updated_profiles = save_profile(g, prof_name, want, active=True)['profiles']
             need = needs_apply(g.status(), want, g)
             if need['binary']:
                 root.after(0, lambda: v_msg.set(f"Applying {want['res']} / shadows {want['shadows']}..."))
@@ -442,7 +726,14 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
                 msg = f"Started PID {pid} ({want['shaders']}, {want['res']})."
             else:
                 msg = f"Applied `{want['shaders']}` at {want['res']} (shadows {want['shadows']})."
-            root.after(0, lambda: (set_busy(False, msg), refresh_status()))
+
+            def finish():
+                if updated_profiles is not None:
+                    state['profiles'] = updated_profiles
+                set_busy(False, msg)
+                refresh_status()
+
+            root.after(0, finish)
         except Exception as exc:
             err = str(exc)
             root.after(0, lambda: (set_busy(False, f'Error: {err}'), refresh_status(), messagebox.showerror('NXRemix', err)))
@@ -450,14 +741,18 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     def on_play():
         if state['busy'] or not state['game']:
             return
+        want = current_want()
+        prof = v_profile.get()
         set_busy(True, 'Preparing launch...')
-        threading.Thread(target=run_worker, args=(True,), daemon=True).start()
+        threading.Thread(target=run_worker, args=(True, want, prof), daemon=True).start()
 
     def on_apply():
         if state['busy'] or not state['game']:
             return
+        want = current_want()
+        prof = v_profile.get()
         set_busy(True, 'Applying setup...')
-        threading.Thread(target=run_worker, args=(False,), daemon=True).start()
+        threading.Thread(target=run_worker, args=(False, want, prof), daemon=True).start()
 
     def on_stop():
         g = state['game']
@@ -492,8 +787,12 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             refresh_status()
         root.after(1500, poll)
 
-    c_game.bind('<<ComboboxSelected>>', load_selected_game)
+    lb_games.bind('<<ListboxSelect>>', on_game_list_select)
+    c_profile.bind('<<ComboboxSelected>>', on_profile_selected)
+    b_save_profile.configure(command=on_save_profile_as)
+    b_del_profile.configure(command=on_delete_profile)
     c_shaders.bind('<<ComboboxSelected>>', on_shader_selected)
+    chk_dev.configure(command=rebuild_shader_choices)
     b_play.configure(command=on_play)
     b_apply.configure(command=on_apply)
     b_stop.configure(command=on_stop)
