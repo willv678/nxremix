@@ -1,0 +1,436 @@
+import AppKit
+import SwiftUI
+
+/// Floating inspector card for the selected game: profiles, graphics controls, and launch actions.
+struct GameDetail: View {
+  let game: GameEntry
+  @ObservedObject var model: AppModel
+
+  @State private var showSaveSheet = false
+  @State private var newProfileName = ""
+  @State private var confirmingDelete = false
+  @State private var advancedExpanded = false
+
+  static let width: CGFloat = 390
+  private static let padding: CGFloat = 16
+  private static let contentWidth = width - 2 * padding
+
+  private var visibleChoices: [ShaderChoice] {
+    let base = model.showAllDevPresets ? game.devChoices : game.curatedChoices
+    if base.contains(where: { $0.id == model.draftPrefs.shaders }) {
+      return base
+    }
+    if let match = game.devChoices.first(where: { $0.id == model.draftPrefs.shaders }) {
+      return base + [match]
+    }
+    if !model.draftPrefs.shaders.isEmpty {
+      return base + [
+        ShaderChoice(
+          id: model.draftPrefs.shaders,
+          label: model.draftPrefs.shaders,
+          built: true,
+          hasGrass: false
+        )
+      ]
+    }
+    return base
+  }
+
+  private var selectedChoice: ShaderChoice? {
+    visibleChoices.first { $0.id == model.draftPrefs.shaders }
+  }
+
+  private var canDeleteSelectedProfile: Bool {
+    model.selectedProfileName != "Recommended" && game.profiles.count > 1
+  }
+
+  var body: some View {
+    ScrollView(.vertical) {
+      VStack(alignment: .leading, spacing: 14) {
+        header
+        actionSection
+        Divider()
+        profileSection
+        graphicsCard
+        advancedSection
+      }
+      .frame(width: Self.contentWidth, alignment: .leading)
+      .padding(Self.padding)
+    }
+    .frame(width: Self.width)
+    .sheet(isPresented: $showSaveSheet) {
+      saveProfileSheet
+    }
+    .confirmationDialog(
+      "Delete profile \"\(model.selectedProfileName)\"?",
+      isPresented: $confirmingDelete,
+      titleVisibility: .visible
+    ) {
+      Button("Delete Profile", role: .destructive) {
+        model.deleteProfile(name: model.selectedProfileName, for: game)
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("Your graphics settings will revert to another saved profile.")
+    }
+  }
+
+  // MARK: - Header
+
+  private var header: some View {
+    HStack(alignment: .center, spacing: 12) {
+      GameArt(game: game, size: 60)
+        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+
+      VStack(alignment: .leading, spacing: 3) {
+        Text(game.title)
+          .font(.title3.weight(.semibold))
+          .fixedSize(horizontal: false, vertical: true)
+
+        if game.isRunning, let pid = game.runningPid {
+          HStack(spacing: 6) {
+            Circle()
+              .fill(Color.green)
+              .frame(width: 7, height: 7)
+            Text("Running (PID \(pid))")
+              .font(.callout.weight(.medium))
+              .foregroundStyle(.secondary)
+          }
+        } else {
+          let subtitle = [game.versionLabel, game.appliedSummary]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+          Text(subtitle)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+  }
+
+  // MARK: - Actions
+
+  private var actionSection: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        Button {
+          model.play(game: game)
+        } label: {
+          Label(
+            model.needsApply(for: game) ? "Apply & Play" : "Play",
+            systemImage: "play.fill"
+          )
+          .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(!game.appFound || model.isBusy || game.isRunning)
+
+        if game.isRunning {
+          Button {
+            model.stop(game: game)
+          } label: {
+            Label("Stop", systemImage: "stop.fill")
+          }
+          .buttonStyle(.borderedProminent)
+          .tint(.red)
+          .controlSize(.large)
+          .disabled(model.isBusy)
+        }
+      }
+
+      HStack(spacing: 6) {
+        Button("Apply") {
+          model.apply(game: game)
+        }
+        .disabled(!game.appFound || model.isBusy || !model.needsApply(for: game))
+
+        Button("Save As…") {
+          newProfileName = model.selectedProfileName == "Recommended"
+            ? "Custom"
+            : model.selectedProfileName
+          showSaveSheet = true
+        }
+        .disabled(model.isBusy)
+
+        Spacer(minLength: 0)
+
+        Button {
+          model.openStudio(for: game)
+        } label: {
+          Label("Studio", systemImage: "paintbrush.pointed")
+        }
+        .disabled(model.isBusy)
+
+        Button {
+          model.openWorkFolder(for: game)
+        } label: {
+          Label("Work", systemImage: "folder")
+        }
+        .help("Open work folder in Finder")
+        .disabled(model.isBusy)
+      }
+      .controlSize(.small)
+
+      if !game.appFound {
+        Label("Game app not found at \(game.app)", systemImage: "exclamationmark.triangle.fill")
+          .font(.caption)
+          .foregroundStyle(.orange)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  // MARK: - Saved Profile
+
+  private var profileSection: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 8) {
+        Text("Saved Profile")
+          .font(.subheadline.weight(.medium))
+          .foregroundStyle(.secondary)
+        if model.hasUnsavedChanges(for: game) {
+          Text("Modified")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .foregroundStyle(.orange)
+            .background(Capsule().fill(Color.orange.opacity(0.14)))
+        }
+        Spacer()
+      }
+
+      HStack(spacing: 6) {
+        Picker(
+          "Saved Profile",
+          selection: Binding(
+            get: { model.selectedProfileName },
+            set: { model.selectProfile($0, for: game) }
+          )
+        ) {
+          ForEach(game.orderedProfileNames, id: \.self) { name in
+            Text(name).tag(name)
+          }
+        }
+        .labelsHidden()
+        .disabled(model.isBusy)
+
+        Button {
+          confirmingDelete = true
+        } label: {
+          Image(systemName: "trash")
+        }
+        .help(
+          canDeleteSelectedProfile
+            ? "Delete profile \"\(model.selectedProfileName)\""
+            : "The Recommended profile cannot be deleted"
+        )
+        .disabled(!canDeleteSelectedProfile || model.isBusy)
+      }
+    }
+  }
+
+  // MARK: - Graphics & Customization Card
+
+  private var graphicsCard: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Graphics & Customization")
+        .font(.headline)
+
+      // Mode Picker
+      VStack(alignment: .leading, spacing: 5) {
+        Text("Mode")
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.secondary)
+        Picker("Mode", selection: $model.draftPrefs.shaders) {
+          ForEach(visibleChoices) { choice in
+            Text(choice.cleanLabel).tag(choice.id)
+          }
+        }
+        .labelsHidden()
+        .frame(maxWidth: .infinity, alignment: .leading)
+
+        if let choice = selectedChoice {
+          if !choice.built {
+            Label(
+              "Shader library not built yet — requires Metal Toolchain",
+              systemImage: "hammer.fill"
+            )
+            .font(.caption)
+            .foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+          } else if choice.hasGrass {
+            Label("Includes shell grass shader set", systemImage: "leaf")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          }
+        }
+      }
+
+      // Resolution Picker
+      if !game.resChoices.isEmpty {
+        VStack(alignment: .leading, spacing: 5) {
+          Text("Resolution")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+          Picker("Resolution", selection: $model.draftPrefs.res) {
+            ForEach(game.resChoices, id: \.self) { res in
+              Text(GamePrefs.displayRes(res)).tag(res)
+            }
+          }
+          .labelsHidden()
+          .pickerStyle(.segmented)
+        }
+      }
+
+      // Shadows Picker
+      if !game.shadowChoices.isEmpty {
+        VStack(alignment: .leading, spacing: 5) {
+          Text("Shadows")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+          Picker("Shadows", selection: $model.draftPrefs.shadows) {
+            ForEach(game.shadowChoices, id: \.self) { shadow in
+              Text(shadow).tag(shadow)
+            }
+          }
+          .labelsHidden()
+          .pickerStyle(.segmented)
+        }
+      }
+
+      Divider()
+
+      // Native macOS switches
+      VStack(alignment: .leading, spacing: 8) {
+        if game.hasClouds {
+          prefToggle("HD Clouds (2048px)", isOn: $model.draftPrefs.clouds)
+        }
+        if game.hasGrassDist {
+          prefToggle("Extended Grass Distance", isOn: $model.draftPrefs.grassDist)
+        }
+        prefToggle("MetalFX 4K Upscale", isOn: $model.draftPrefs.upscale)
+        prefToggle("Experimental Shell Grass", isOn: $model.draftPrefs.grass)
+        prefToggle("Metal FPS & GPU HUD", isOn: $model.draftPrefs.fps)
+        prefToggle("macOS Audio", isOn: $model.draftPrefs.audio)
+      }
+    }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(.background.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.45)))
+  }
+
+  private func prefToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+    Toggle(isOn: isOn) {
+      Text(title)
+        .font(.callout)
+    }
+    .toggleStyle(.switch)
+    .controlSize(.small)
+  }
+
+  // MARK: - Advanced
+
+  private var advancedSection: some View {
+    DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
+      VStack(alignment: .leading, spacing: 10) {
+        Toggle(
+          "Show all dev presets (\(game.devChoices.count))",
+          isOn: $model.showAllDevPresets
+        )
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .padding(.top, 4)
+
+        Divider()
+
+        VStack(alignment: .leading, spacing: 5) {
+          statusRow("Applied Shader", value: game.status.shaders ?? "Stock")
+          if let built = game.status.shadersBuilt {
+            statusRow("Shaders Built", value: "\(built)")
+          }
+          if let overrides = game.status.cacheOverrides {
+            statusRow("Texture Overrides", value: "\(overrides)")
+          }
+          if let clouds = game.status.cloudsText {
+            statusRow("Clouds", value: clouds)
+          }
+          if let grassDist = game.status.grassDist {
+            statusRow("Grass Distance", value: grassDist)
+          }
+          statusRow("Host Binary", value: game.status.hostFound ? "Found" : "Missing")
+          statusRow("Sandbox Clone", value: game.status.cloneMade ? "Ready" : "Will create on apply")
+        }
+
+        if !game.status.problems.isEmpty {
+          VStack(alignment: .leading, spacing: 4) {
+            Label("Problems", systemImage: "exclamationmark.triangle.fill")
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(.orange)
+            ForEach(game.status.problems, id: \.self) { problem in
+              Text("• \(problem)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+          }
+          .padding(8)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+        }
+      }
+      .padding(.top, 4)
+    }
+    .font(.subheadline.weight(.medium))
+  }
+
+  private func statusRow(_ label: String, value: String) -> some View {
+    HStack {
+      Text(label)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      Spacer()
+      Text(value)
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.primary)
+    }
+  }
+
+  // MARK: - Save Profile Sheet
+
+  private var saveProfileSheet: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Save Profile")
+        .font(.title3.weight(.semibold))
+      Text("Save your current graphics settings for \(game.title).")
+        .font(.callout)
+        .foregroundStyle(.secondary)
+
+      TextField("Profile name", text: $newProfileName)
+        .textFieldStyle(.roundedBorder)
+        .onSubmit { commitSaveProfile() }
+
+      HStack {
+        Spacer()
+        Button("Cancel") { showSaveSheet = false }
+          .keyboardShortcut(.cancelAction)
+        Button("Save") { commitSaveProfile() }
+          .keyboardShortcut(.defaultAction)
+          .disabled(newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+    }
+    .padding(20)
+    .frame(width: 340)
+  }
+
+  private func commitSaveProfile() {
+    let trimmed = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    showSaveSheet = false
+    model.saveProfile(name: trimmed, for: game)
+  }
+}

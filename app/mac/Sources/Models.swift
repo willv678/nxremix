@@ -1,0 +1,230 @@
+import Foundation
+
+/// Top-level JSON payload from `python3 tools/launcher.py --dump-state`.
+struct DumpState: Codable, Sendable {
+  let repo: String
+  let games: [GameEntry]
+}
+
+/// One remixed game recipe discovered under `recipes/`.
+struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
+  let slug: String
+  let title: String
+  let rawName: String
+  let app: String
+  let appFound: Bool
+  let iconPath: String?
+  let work: String
+  let runningPid: Int?
+  let activeProfile: String
+  let profiles: [String: GamePrefs]
+  let curatedChoices: [ShaderChoice]
+  let devChoices: [ShaderChoice]
+  let resChoices: [String]
+  let shadowChoices: [String]
+  let hasClouds: Bool
+  let hasGrassDist: Bool
+  let status: GameStatus
+
+  var id: String { slug }
+  var isRunning: Bool { runningPid != nil }
+
+  var hasIssues: Bool {
+    !status.problems.isEmpty || !appFound || !status.hostFound
+  }
+
+  /// Extracts a trailing version string such as "1.2.0" when `rawName` extends `title`.
+  var versionLabel: String? {
+    guard rawName.count > title.count,
+          rawName.lowercased().hasPrefix(title.lowercased()) else {
+      return nil
+    }
+    let suffix = String(rawName.dropFirst(title.count)).trimmingCharacters(in: .whitespaces)
+    return suffix.isEmpty ? nil : suffix
+  }
+
+  /// Profile names ordered with "Recommended" first, then alphabetically.
+  var orderedProfileNames: [String] {
+    profiles.keys.sorted { a, b in
+      if a == "Recommended" { return true }
+      if b == "Recommended" { return false }
+      return a.localizedCaseInsensitiveCompare(b) == .orderedAscending
+    }
+  }
+
+  /// Concise one-line summary of the currently applied game state.
+  var appliedSummary: String {
+    var parts: [String] = []
+    if !status.res.isEmpty {
+      parts.append(GamePrefs.displayRes(status.res))
+    }
+    if !status.shadows.isEmpty {
+      parts.append("Shadows \(status.shadows)")
+    }
+    if let overrides = status.cacheOverrides, overrides > 0 {
+      parts.append("\(overrides) textures")
+    }
+    if parts.isEmpty {
+      return appFound ? "Ready to configure" : "App not found"
+    }
+    return parts.joined(separator: " · ")
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case slug, title, app, work, profiles, status
+    case rawName = "raw_name"
+    case appFound = "app_found"
+    case iconPath = "icon_path"
+    case runningPid = "running_pid"
+    case activeProfile = "active_profile"
+    case curatedChoices = "curated_choices"
+    case devChoices = "dev_choices"
+    case resChoices = "res_choices"
+    case shadowChoices = "shadow_choices"
+    case hasClouds = "has_clouds"
+    case hasGrassDist = "has_grass_dist"
+  }
+}
+
+/// Shader preset choice for either the curated list or all developer presets.
+struct ShaderChoice: Codable, Identifiable, Equatable, Hashable, Sendable {
+  let id: String
+  let label: String
+  let built: Bool
+  let hasGrass: Bool
+
+  /// Removes redundant bracketed unbuilt notices so the UI can show a clean badge instead.
+  var cleanLabel: String {
+    label
+      .replacingOccurrences(of: " [unbuilt — needs Metal Toolchain]", with: "")
+      .replacingOccurrences(of: " [unbuilt]", with: "")
+      .trimmingCharacters(in: .whitespaces)
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id, label, built
+    case hasGrass = "has_grass"
+  }
+}
+
+/// Editable launcher preferences for a game profile.
+struct GamePrefs: Codable, Equatable, Hashable, Sendable {
+  var shaders: String
+  var res: String
+  var shadows: String
+  var clouds: Bool
+  var grassDist: Bool
+  var upscale: Bool
+  var fps: Bool
+  var audio: Bool
+  var grass: Bool
+
+  static let `default` = GamePrefs(
+    shaders: "phase6_fast_1440p",
+    res: "1440p",
+    shadows: "4096",
+    clouds: true,
+    grassDist: true,
+    upscale: true,
+    fps: false,
+    audio: true,
+    grass: false
+  )
+
+  /// Dictionary representation matching the `--cli-action` `want` payload.
+  var cliDictionary: [String: Any] {
+    [
+      "shaders": shaders,
+      "res": res,
+      "shadows": shadows,
+      "clouds": clouds,
+      "grass_dist": grassDist,
+      "upscale": upscale,
+      "fps": fps,
+      "audio": audio,
+      "grass": grass,
+    ]
+  }
+
+  static func displayRes(_ raw: String) -> String {
+    raw.lowercased() == "4k" ? "4K" : raw
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case shaders, res, shadows, clouds, upscale, fps, audio, grass
+    case grassDist = "grass_dist"
+  }
+}
+
+/// Applied build/patch state reported by `nxremix.py` for a game.
+struct GameStatus: Codable, Equatable, Hashable, Sendable {
+  let res: String
+  let shadows: String
+  let cloudsText: String?
+  let grassDist: String?
+  let shaders: String?
+  let shadersBuilt: Int?
+  let cacheOverrides: Int?
+  let hostFound: Bool
+  let cloneMade: Bool
+  let problems: [String]
+
+  enum CodingKeys: String, CodingKey {
+    case res, shadows, clouds, shaders, problems
+    case grassDist = "grass_dist"
+    case shadersBuilt = "shaders_built"
+    case cacheOverrides = "cache_overrides"
+    case hostFound = "host_found"
+    case cloneMade = "clone_made"
+  }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    res = try c.decodeIfPresent(String.self, forKey: .res) ?? ""
+    shadows = try c.decodeIfPresent(String.self, forKey: .shadows) ?? ""
+    grassDist = try c.decodeIfPresent(String.self, forKey: .grassDist)
+    shaders = try c.decodeIfPresent(String.self, forKey: .shaders)
+    shadersBuilt = try c.decodeIfPresent(Int.self, forKey: .shadersBuilt)
+    cacheOverrides = try c.decodeIfPresent(Int.self, forKey: .cacheOverrides)
+    hostFound = try c.decodeIfPresent(Bool.self, forKey: .hostFound) ?? false
+    cloneMade = try c.decodeIfPresent(Bool.self, forKey: .cloneMade) ?? false
+    problems = try c.decodeIfPresent([String].self, forKey: .problems) ?? []
+
+    if let intVal = try? c.decodeIfPresent(Int.self, forKey: .clouds) {
+      cloudsText = "\(intVal)px"
+    } else if let boolVal = try? c.decodeIfPresent(Bool.self, forKey: .clouds) {
+      cloudsText = boolVal ? "On" : "Off"
+    } else if let strVal = try? c.decodeIfPresent(String.self, forKey: .clouds) {
+      cloudsText = strVal
+    } else {
+      cloudsText = nil
+    }
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(res, forKey: .res)
+    try c.encode(shadows, forKey: .shadows)
+    try c.encodeIfPresent(cloudsText, forKey: .clouds)
+    try c.encodeIfPresent(grassDist, forKey: .grassDist)
+    try c.encodeIfPresent(shaders, forKey: .shaders)
+    try c.encodeIfPresent(shadersBuilt, forKey: .shadersBuilt)
+    try c.encodeIfPresent(cacheOverrides, forKey: .cacheOverrides)
+    try c.encode(hostFound, forKey: .hostFound)
+    try c.encode(cloneMade, forKey: .cloneMade)
+    try c.encode(problems, forKey: .problems)
+  }
+}
+
+/// JSON response from `python3 tools/launcher.py --cli-action <json>`.
+struct ActionResult: Codable, Sendable {
+  let ok: Bool
+  let message: String?
+  let error: String?
+  let runningPid: Int?
+
+  enum CodingKeys: String, CodingKey {
+    case ok, message, error
+    case runningPid = "running_pid"
+  }
+}

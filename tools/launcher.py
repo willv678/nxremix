@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import plistlib
+import re
 import shlex
 import subprocess
 import sys
@@ -38,18 +39,15 @@ PRIORITY_SETS = (
     'stock',
 )
 CURATED_PROFILES: tuple[tuple[str, str], ...] = (
-    ('phase6_fast_1440p', 'Remastered — Recommended (Fast 1440p)'),
-    ('phase6h', 'Remastered — High Quality GI'),
-    ('phase6_fast_water', 'Remastered — Water & Sky'),
-    ('phase6g_fast', 'Remastered — Shell Grass (Phase 6G Fast)'),
-    ('phase5g', 'Remastered — Shell Grass (Phase 5G)'),
-    ('phase5', 'Remastered — Balanced (Lighter GPU)'),
-    ('stock', 'Original (Stock Switch Look)'),
+    ('phase6_fast_1440p', 'Remastered (Recommended)'),
+    ('phase6g_fast', 'Remastered + Shell Grass'),
+    ('stock', 'Original (Stock)'),
 )
 SHADOW_CHOICES = ('4096', '2048', '1024')
 APP_NAME = 'NXRemix Launcher.app'
 _BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass')
 _UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
+_TRAILING_VERSION_RE = re.compile(r'\s+\d+(?:\.\d+)+$')
 
 
 def discover_games(recipes_dir: Path | None = None) -> list[str]:
@@ -78,26 +76,79 @@ def is_set_built(g: nxremix.Game, set_name: str) -> bool:
     return msl_dir.is_dir() and any(msl_dir.glob('*.metallib'))
 
 
+def _shader_choice_items(
+    g: nxremix.Game,
+    include_dev: bool = False,
+    current: str | None = None,
+) -> list[tuple[str, str]]:
+    """Return [(set_id, clean_label), ...] without unbuilt status suffixes."""
+    curated = [(sid, label) for sid, label in CURATED_PROFILES if sid in g.sets]
+    if include_dev:
+        curated_ids = {sid for sid, _ in curated}
+        return curated + [(s, s) for s in ordered_sets(g.sets) if s not in curated_ids]
+    items = list(curated)
+    if current and current in g.sets and all(sid != current for sid, _ in items):
+        items.append((current, f'{current} (Active custom preset)'))
+    if not items:
+        return [(s, s) for s in ordered_sets(g.sets)]
+    return items
+
+
 def visible_shader_choices(
     g: nxremix.Game,
     include_dev: bool = False,
     current: str | None = None,
 ) -> list[tuple[str, str]]:
     """Return [(set_id, display_label), ...] filtered to curated presets unless include_dev is True."""
-    curated = [(sid, label) for sid, label in CURATED_PROFILES if sid in g.sets]
-    if include_dev:
-        curated_ids = {sid for sid, _ in curated}
-        items = curated + [(s, s) for s in ordered_sets(g.sets) if s not in curated_ids]
-    else:
-        items = list(curated)
-        if current and current in g.sets and all(sid != current for sid, _ in items):
-            items.append((current, f'{current} (Active custom preset)'))
-        if not items:
-            items = [(s, s) for s in ordered_sets(g.sets)]
     return [
         (sid, label if is_set_built(g, sid) else f'{label}{_UNBUILT_SUFFIX}')
-        for sid, label in items
+        for sid, label in _shader_choice_items(g, include_dev=include_dev, current=current)
     ]
+
+
+def _read_app_plist(app_dir: Path | None) -> dict:
+    if not app_dir:
+        return {}
+    plist_path = app_dir / 'Contents' / 'Info.plist'
+    if not plist_path.is_file():
+        return {}
+    try:
+        with open(plist_path, 'rb') as f:
+            doc = plistlib.load(f)
+        return doc if isinstance(doc, dict) else {}
+    except Exception:
+        return {}
+
+
+def display_title(g: nxremix.Game) -> str:
+    """Return a clean human-readable game title without trailing version numbers."""
+    app_dir = g.app.expanduser() if getattr(g, 'app', None) else None
+    if (not app_dir or not (app_dir / 'Contents' / 'Info.plist').is_file()) and g.cfg.get('app'):
+        app_dir = Path(str(g.cfg['app'])).expanduser()
+    plist = _read_app_plist(app_dir)
+    raw = g.cfg.get('name') or plist.get('CFBundleDisplayName') or plist.get('CFBundleName') or g.name
+    title = str(raw).strip()
+    ver = str(plist.get('CFBundleShortVersionString') or '').strip()
+    if ver and title.endswith(f' {ver}'):
+        title = title[: -len(ver) - 1].rstrip()
+    return _TRAILING_VERSION_RE.sub('', title).strip()
+
+
+def app_icon_path(g: nxremix.Game) -> str | None:
+    """Return resolved path to the game .app bundle's .icns icon if it exists on disk."""
+    raw_app = g.cfg.get('app', '')
+    if not raw_app:
+        return None
+    app_dir = Path(str(raw_app)).expanduser()
+    plist = _read_app_plist(app_dir)
+    icon_file = str(plist.get('CFBundleIconFile') or 'AppIcon').strip() or 'AppIcon'
+    if not icon_file.lower().endswith('.icns'):
+        icon_file = f'{icon_file}.icns'
+    res_dir = app_dir / 'Contents' / 'Resources'
+    for candidate in (res_dir / icon_file, res_dir / 'AppIcon.icns'):
+        if candidate.is_file():
+            return str(candidate.resolve())
+    return None
 
 
 def _res_label(res) -> str:
@@ -364,6 +415,166 @@ def install_app_bundle(app_dir: Path | None = None, python_exe: Path | None = No
     return bundle
 
 
+def _apply_and_maybe_launch(
+    g: nxremix.Game,
+    want: dict,
+    prof_name: str | None,
+    launch_after: bool,
+    progress_cb=None,
+) -> dict:
+    """Persist prefs/profile, apply dirty binary or shader changes, and optionally start the game."""
+    clean_want = normalize_prefs(g, want, recommended_profile(g))
+    save_prefs(g, clean_want)
+    updated_profiles = None
+    if isinstance(prof_name, str) and prof_name.strip() and prof_name.strip() != 'Recommended':
+        updated_profiles = save_profile(g, prof_name.strip(), clean_want, active=True)['profiles']
+
+    need = needs_apply(g.status(), clean_want, g)
+    if need['binary']:
+        if progress_cb:
+            progress_cb(f"Applying {clean_want['res']} / shadows {clean_want['shadows']}...")
+        clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
+        gd_arg = ('far' if clean_want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
+        g.apply_binary(clean_want['res'], int(clean_want['shadows']), clouds=clouds_arg, grass_dist=gd_arg)
+    if need['shaders']:
+        if progress_cb:
+            progress_cb(f"Building/applying shader set `{clean_want['shaders']}`...")
+        g.apply_shaders(clean_want['shaders'])
+
+    if launch_after:
+        if running_pid(g):
+            raise nxremix.RemixError('Game is already running (use Stop first).')
+        if progress_cb:
+            progress_cb(f'Starting {g.name}...')
+        pid = g.run(name='nxremix', **build_run_kwargs(g, clean_want))
+        return {
+            'ok': True,
+            'pid': pid,
+            'message': f"Started PID {pid} ({clean_want['shaders']}, {clean_want['res']}).",
+            'profiles': updated_profiles,
+        }
+    return {
+        'ok': True,
+        'message': f"Applied `{clean_want['shaders']}` at {clean_want['res']} (shadows {clean_want['shadows']}).",
+        'profiles': updated_profiles,
+    }
+
+
+def _choice_dicts(g: nxremix.Game, include_dev: bool) -> list[dict]:
+    return [
+        {
+            'id': sid,
+            'label': label,
+            'built': is_set_built(g, sid),
+            'has_grass': g.set_has_grass(sid),
+        }
+        for sid, label in _shader_choice_items(g, include_dev=include_dev)
+    ]
+
+
+def dump_state_json(game_filter: str | None = None) -> dict:
+    """Return full JSON-serializable state for discovered games and their launcher settings."""
+    slugs = discover_games()
+    if game_filter is not None:
+        slugs = [s for s in slugs if s == game_filter]
+    entries = []
+    for slug in slugs:
+        g = nxremix.Game(slug)
+        st = g.status()
+        active_name, profiles = load_profiles(g)
+        app_path = g.app.expanduser() if getattr(g, 'app', None) else Path(str(g.cfg.get('app', ''))).expanduser()
+        entries.append({
+            'slug': slug,
+            'title': display_title(g),
+            'raw_name': g.cfg.get('name') or slug,
+            'app': str(app_path),
+            'app_found': bool(st.get('app_found')) if 'app_found' in st else app_path.exists(),
+            'icon_path': app_icon_path(g),
+            'work': str(g.work),
+            'running_pid': running_pid(g),
+            'active_profile': active_name,
+            'profiles': profiles,
+            'curated_choices': _choice_dicts(g, include_dev=False),
+            'dev_choices': _choice_dicts(g, include_dev=True),
+            'res_choices': list(nxremix.RES_CHOICES),
+            'shadow_choices': list(SHADOW_CHOICES),
+            'has_clouds': 'clouds' in g.shadow_mod.GROUPS,
+            'has_grass_dist': 'grass' in g.shadow_mod.GROUPS,
+            'status': {
+                'res': _res_label(st.get('res')),
+                'shadows': str(st.get('shadows') or ''),
+                'clouds': st.get('clouds'),
+                'grass_dist': st.get('grass_dist'),
+                'shaders': st.get('shaders'),
+                'shaders_built': st.get('shaders_built', 0),
+                'cache_overrides': st.get('cache', {}).get('files', {}).get('albedo', 0),
+                'host_found': bool(st.get('host_found')),
+                'clone_made': bool(st.get('clone_made')),
+                'problems': list(st.get('problems', [])),
+            },
+        })
+    return {'repo': str(REPO), 'games': entries}
+
+
+def _require_str(payload: dict, key: str) -> str:
+    val = payload.get(key)
+    if not isinstance(val, str) or not val.strip():
+        raise nxremix.RemixError(f'missing {key}')
+    return val
+
+
+def run_cli_action(payload: dict) -> dict:
+    """Execute a launcher JSON action against a game recipe and return a JSON result dict."""
+    if not isinstance(payload, dict):
+        raise nxremix.RemixError('action payload must be a JSON object')
+    op = payload.get('op')
+    if not isinstance(op, str):
+        raise nxremix.RemixError(f'unsupported action op: {op!r}')
+    g = nxremix.Game(_require_str(payload, 'game'))
+
+    if op in ('apply', 'play'):
+        want = payload.get('want')
+        if not isinstance(want, dict):
+            raise nxremix.RemixError('missing want settings')
+        res = _apply_and_maybe_launch(g, want, payload.get('profile'), launch_after=(op == 'play'))
+        res.pop('profiles', None)
+        return res
+    if op == 'stop':
+        stopped = g.stop('nxremix')
+        return {'ok': True, 'stopped': bool(stopped), 'message': 'Stopped game cleanly.' if stopped else 'Game is not running.'}
+    if op == 'save_profile':
+        name = _require_str(payload, 'name') if 'name' in payload else ''
+        want = payload.get('want')
+        if not isinstance(want, dict):
+            raise nxremix.RemixError('missing want settings')
+        doc = save_profile(g, name, want, active=True)
+        return {'ok': True, 'active': doc['active'], 'profiles': doc['profiles'], 'message': f"Saved profile \"{doc['active']}\"."}
+    if op == 'delete_profile':
+        name = _require_str(payload, 'name')
+        doc = delete_profile(g, name)
+        return {'ok': True, 'active': doc['active'], 'profiles': doc['profiles'], 'message': f'Deleted profile "{name.strip()}".'}
+    if op == 'set_profile':
+        name = _require_str(payload, 'name')
+        doc = set_active_profile(g, name)
+        return {'ok': True, 'active': doc['active'], 'profiles': doc['profiles'], 'message': f"Switched to profile \"{doc['active']}\"."}
+    if op == 'open_work':
+        if not g.work.exists():
+            raise nxremix.RemixError(f'work folder does not exist yet: {g.work}')
+        subprocess.Popen(['open', str(g.work)])
+        return {'ok': True, 'message': f'Opened {g.work}'}
+    if op == 'open_studio':
+        subprocess.Popen(
+            [sys.executable, str(REPO / 'tools' / 'studio' / 'server.py'), '--game', g.name, '--open'],
+            cwd=REPO,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return {'ok': True, 'message': f'Started NXRemix Studio for {g.name}'}
+    raise nxremix.RemixError(f'unsupported action op: {op!r}')
+
+
 def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     """Start the Tkinter launcher window."""
     import tkinter as tk
@@ -375,6 +586,13 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
         return 1
     if initial_game not in games:
         initial_game = games[0]
+
+    game_labels: list[str] = []
+    for slug in games:
+        try:
+            game_labels.append(display_title(nxremix.Game(slug)))
+        except nxremix.RemixError:
+            game_labels.append(slug)
 
     root = tk.Tk()
     root.title('NXRemix Launcher')
@@ -407,8 +625,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
 
     ttk.Label(sidebar, text='Games', font=('Helvetica', 13, 'bold')).pack(anchor='w', pady=(0, 6))
     lb_games = tk.Listbox(sidebar, exportselection=False, activestyle='none', highlightthickness=1)
-    for name in games:
-        lb_games.insert('end', name)
+    for label in game_labels:
+        lb_games.insert('end', label)
     init_idx = games.index(initial_game)
     lb_games.selection_set(init_idx)
     lb_games.activate(init_idx)
@@ -432,9 +650,10 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     right.pack(side='left', fill='both', expand=True)
 
     v_game = tk.StringVar(value=initial_game)
+    v_game_title = tk.StringVar(value=game_labels[init_idx])
     hdr = ttk.Frame(right)
     hdr.pack(fill='x', pady=(0, 10))
-    ttk.Label(hdr, textvariable=v_game, font=('Helvetica', 18, 'bold')).pack(side='left')
+    ttk.Label(hdr, textvariable=v_game_title, font=('Helvetica', 18, 'bold')).pack(side='left')
     run_badge = ttk.Label(hdr, text='● Stopped', foreground='#888888', font=('Helvetica', 12, 'bold'))
     run_badge.pack(side='right')
 
@@ -621,6 +840,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             messagebox.showerror('NXRemix Error', str(e))
             return
         state['game'] = g
+        title = display_title(g)
+        v_game_title.set(title)
         active_name, profiles = load_profiles(g)
         state['profiles'] = profiles
         c_profile['values'] = profile_names_list(profiles)
@@ -628,7 +849,7 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
         apply_prefs_to_form(g, profiles[active_name])
         sync_profile_buttons()
         refresh_status()
-        v_msg.set(f'Loaded {name} ({active_name}).')
+        v_msg.set(f'Loaded {title} ({active_name}).')
 
     def on_game_list_select(*_):
         sel = lb_games.curselection()
@@ -705,27 +926,15 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     def run_worker(launch_after: bool, want: dict, prof_name: str):
         g = state['game']
         try:
-            save_prefs(g, want)
-            updated_profiles = None
-            if prof_name and prof_name != 'Recommended':
-                updated_profiles = save_profile(g, prof_name, want, active=True)['profiles']
-            need = needs_apply(g.status(), want, g)
-            if need['binary']:
-                root.after(0, lambda: v_msg.set(f"Applying {want['res']} / shadows {want['shadows']}..."))
-                clouds_arg = (2048 if want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
-                gd_arg = ('far' if want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
-                g.apply_binary(want['res'], int(want['shadows']), clouds=clouds_arg, grass_dist=gd_arg)
-            if need['shaders']:
-                root.after(0, lambda: v_msg.set(f"Building/applying shader set `{want['shaders']}`..."))
-                g.apply_shaders(want['shaders'])
-            if launch_after:
-                if running_pid(g):
-                    raise nxremix.RemixError('Game is already running (use Stop first).')
-                root.after(0, lambda: v_msg.set(f"Starting {g.name}..."))
-                pid = g.run(name='nxremix', **build_run_kwargs(g, want))
-                msg = f"Started PID {pid} ({want['shaders']}, {want['res']})."
-            else:
-                msg = f"Applied `{want['shaders']}` at {want['res']} (shadows {want['shadows']})."
+            res = _apply_and_maybe_launch(
+                g,
+                want,
+                prof_name,
+                launch_after=launch_after,
+                progress_cb=lambda text: root.after(0, lambda t=text: v_msg.set(t)),
+            )
+            msg = res['message']
+            updated_profiles = res.get('profiles')
 
             def finish():
                 if updated_profiles is not None:
@@ -810,7 +1019,20 @@ def main(argv=None) -> int:
     ap.add_argument('--game', default='fire-emblem-three-houses', help='initial recipe name')
     ap.add_argument('--install-app', action='store_true', help='create ~/Applications/NXRemix Launcher.app')
     ap.add_argument('--app-dir', type=Path, help='target folder for --install-app (default ~/Applications)')
+    ap.add_argument('--dump-state', action='store_true', help='print JSON launcher state and exit')
+    ap.add_argument('--cli-action', help='execute JSON launcher action and print JSON response')
     a = ap.parse_args(argv)
+    if a.dump_state:
+        print(json.dumps(dump_state_json()))
+        return 0
+    if a.cli_action is not None:
+        try:
+            payload = json.loads(a.cli_action)
+            print(json.dumps(run_cli_action(payload)))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'ok': False, 'error': str(exc)}))
+            return 1
     if a.install_app:
         bundle = install_app_bundle(a.app_dir, game=a.game)
         print(f'installed {bundle}')

@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(REPO / 'tools'), str(REPO)]
@@ -105,16 +106,16 @@ class LauncherTests(Case):
 
         self.assertTrue(launcher.is_set_built(g, 'phase6_fast_1440p'))
         self.assertTrue(launcher.is_set_built(g, 'stock'))
-        self.assertFalse(launcher.is_set_built(g, 'phase6h'))
+        self.assertFalse(launcher.is_set_built(g, 'phase6g_fast'))
 
         curated = launcher.visible_shader_choices(g)
         curated_ids = [sid for sid, _ in curated]
-        self.assertEqual(curated_ids, [sid for sid, _ in launcher.CURATED_PROFILES])
+        self.assertEqual(curated_ids, ['phase6_fast_1440p', 'phase6g_fast', 'stock'])
         self.assertNotIn('phase6_live', curated_ids)
         labels = dict(curated)
-        self.assertEqual(labels['phase6_fast_1440p'], 'Remastered — Recommended (Fast 1440p)')
-        self.assertEqual(labels['stock'], 'Original (Stock Switch Look)')
-        self.assertTrue(labels['phase6h'].endswith(' [unbuilt — needs Metal Toolchain]'))
+        self.assertEqual(labels['phase6_fast_1440p'], 'Remastered (Recommended)')
+        self.assertEqual(labels['stock'], 'Original (Stock)')
+        self.assertEqual(labels['phase6g_fast'], 'Remastered + Shell Grass [unbuilt — needs Metal Toolchain]')
 
         # Active custom preset outside curated list is surfaced when selected
         with_custom = launcher.visible_shader_choices(g, include_dev=False, current='phase6_live')
@@ -190,6 +191,88 @@ class LauncherTests(Case):
             launcher.delete_profile(g_bad, 'Bad')
         with self.assertRaises(nxremix.RemixError):
             launcher.set_active_profile(g_bad, 'Recommended')
+
+    def test_display_title_and_app_icon(self):
+        with tempfile.TemporaryDirectory() as td:
+            app_dir = Path(td) / 'FE3H.app'
+            res_dir = app_dir / 'Contents' / 'Resources'
+            res_dir.mkdir(parents=True)
+            icon_file = res_dir / 'CustomIcon.icns'
+            icon_file.write_bytes(b'icns')
+            with open(app_dir / 'Contents' / 'Info.plist', 'wb') as f:
+                plistlib.dump({
+                    'CFBundleDisplayName': 'Plist Game Name',
+                    'CFBundleShortVersionString': '1.2.0',
+                    'CFBundleIconFile': 'CustomIcon',
+                }, f)
+
+            g = self.game()
+            g.app = app_dir
+            g.cfg = {**g.cfg, 'name': 'Fire Emblem: Three Houses 1.2.0', 'app': str(app_dir)}
+            self.assertEqual(launcher.display_title(g), 'Fire Emblem: Three Houses')
+            self.assertEqual(launcher.app_icon_path(g), str(icon_file.resolve()))
+
+            # Fallback to Info.plist display name when recipe lacks 'name', and AppIcon.icns fallback
+            g.cfg = {**g.cfg, 'name': ''}
+            icon_file.unlink()
+            fallback_icon = res_dir / 'AppIcon.icns'
+            fallback_icon.write_bytes(b'icns')
+            self.assertEqual(launcher.display_title(g), 'Plist Game Name')
+            self.assertEqual(launcher.app_icon_path(g), str(fallback_icon.resolve()))
+
+            # Preserves single numeric installment number while stripping dotted versions without plist
+            g.app = Path(td) / 'Missing.app'
+            g.cfg = {**g.cfg, 'name': 'Xenoblade Chronicles 3', 'app': ''}
+            self.assertEqual(launcher.display_title(g), 'Xenoblade Chronicles 3')
+            self.assertIsNone(launcher.app_icon_path(g))
+            g.cfg['name'] = 'Some Title 2.0.1'
+            self.assertEqual(launcher.display_title(g), 'Some Title')
+
+    def test_dump_state_json_and_cli_action(self):
+        state = launcher.dump_state_json('fire-emblem-three-houses')
+        self.assertEqual(state['repo'], str(launcher.REPO))
+        self.assertEqual(len(state['games']), 1)
+        entry = state['games'][0]
+        self.assertEqual(entry['slug'], 'fire-emblem-three-houses')
+        self.assertEqual([c['id'] for c in entry['curated_choices']], ['phase6_fast_1440p', 'phase6g_fast', 'stock'])
+        self.assertTrue(all('unbuilt' not in c['label'] for c in entry['curated_choices']))
+        self.assertEqual(len(entry['dev_choices']), 32)
+        self.assertIn('has_grass', entry['curated_choices'][0])
+        self.assertIn('built', entry['curated_choices'][0])
+        self.assertIn('res_choices', entry)
+        self.assertIn('shadow_choices', entry)
+        self.assertIn('status', entry)
+
+        g = self.game()
+        want = {
+            'shaders': 'phase6_fast_1440p',
+            'res': '1440p',
+            'shadows': '2048',
+            'clouds': True,
+            'grass_dist': True,
+            'upscale': True,
+            'fps': False,
+            'audio': True,
+            'grass': False,
+        }
+        with mock.patch('nxremix.Game', return_value=g):
+            saved = launcher.run_cli_action({'op': 'save_profile', 'game': g.name, 'name': 'Custom', 'want': want})
+            self.assertTrue(saved['ok'])
+            self.assertEqual(saved['active'], 'Custom')
+            self.assertEqual(saved['profiles']['Custom']['shadows'], '2048')
+
+            switched = launcher.run_cli_action({'op': 'set_profile', 'game': g.name, 'name': 'Recommended'})
+            self.assertTrue(switched['ok'])
+            self.assertEqual(switched['active'], 'Recommended')
+
+            deleted = launcher.run_cli_action({'op': 'delete_profile', 'game': g.name, 'name': 'Custom'})
+            self.assertTrue(deleted['ok'])
+            self.assertNotIn('Custom', deleted['profiles'])
+
+            with self.assertRaises(nxremix.RemixError):
+                launcher.run_cli_action({'op': 'bogus_op', 'game': g.name})
+            with self.assertRaises(nxremix.RemixError):
+                launcher.run_cli_action({'op': 'save_profile', 'game': g.name, 'name': '   ', 'want': want})
 
 
 if __name__ == '__main__':
