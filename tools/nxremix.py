@@ -51,7 +51,7 @@ from core.res_scaler import patcher as res_patcher                     # noqa: E
 from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
 
-RES_CHOICES = ('1080p', '1440p', '1800p', '4k')
+RES_CHOICES = ('1080p', '1152p', '1440p', '1800p', '4k')
 REAL_DATA = Path.home() / 'Library/Application Support/nxnative'       # real saves: never a write target
 
 

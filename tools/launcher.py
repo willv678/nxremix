@@ -156,12 +156,11 @@ def app_icon_path(g: nxremix.Game) -> str | None:
 def _res_label(res) -> str:
     if not res:
         return '1080p'
-    name = nxremix.tier_name(res)
-    if name in nxremix.RES_CHOICES:
-        return name
-    if tuple(res) == (1920, 1080):
-        return '1080p'
-    return '1440p'
+    tup = tuple(res)
+    for choice in nxremix.RES_CHOICES:
+        if nxremix.NAMED.get(choice) == tup:
+            return choice
+    return '1080p'
 
 
 def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
@@ -243,19 +242,18 @@ def _pick_recommended_set(g: nxremix.Game) -> str:
 
 
 def recommended_profile(g: nxremix.Game) -> dict:
-    """Return normalized default settings favoring the recommended built preset."""
+    """Return normalized default settings favoring 1080p + MetalFX upscale for 60 FPS."""
     st = g.status()
     set_name = _pick_recommended_set(g)
-    set_env = g.set_env(set_name)
     groups = g.shadow_mod.GROUPS
     stock_shadow = str(g.cfg['shadows']['stock'])
     raw = {
         'shaders': set_name,
-        'res': _res_label(st.get('res')),
+        'res': '1080p',
         'shadows': str(st.get('shadows') or stock_shadow),
         'clouds': ('clouds' in groups) and (st.get('clouds') != 768),
         'grass_dist': ('grass' in groups) and (st.get('grass_dist') != 'stock'),
-        'upscale': set_env.get('DM_PRESENT_UPSCALE') == 'metalfx',
+        'upscale': True,
         'fps': False,
         'audio': True,
         'grass': False,

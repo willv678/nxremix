@@ -147,10 +147,12 @@ class LauncherTests(Case):
         self.assertIn('Recommended', profiles)
         self.assertEqual(profiles['Recommended'], launcher.recommended_profile(g))
         self.assertEqual(profiles['Recommended']['shaders'], 'phase6_fast_1440p')
+        self.assertEqual(profiles['Recommended']['res'], '1080p')
+        self.assertTrue(profiles['Recommended']['upscale'])
 
         custom = {
             'shaders': 'phase5',
-            'res': '1800p',
+            'res': '1152p',
             'shadows': '2048',
             'clouds': False,
             'grass_dist': True,

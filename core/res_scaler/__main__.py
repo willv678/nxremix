@@ -21,7 +21,7 @@ from .tiers import NAMED, parse_resolution
 
 def tiers_text(profile) -> str:
     rows = ['tier\tsize\tpool A\tpool B\tmain heap\tregion 1\tadded MB\tDM_APP_POOL_MB\tnote']
-    for name in ('1080p', '1440p', '1800p', '2160p'):
+    for name in ('1080p', '1152p', '1440p', '1800p', '2160p'):
         w, h = NAMED[name]
         m = patcher.target_for(profile, w, h).memory
         s = m.sizes

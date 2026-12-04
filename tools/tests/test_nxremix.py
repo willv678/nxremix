@@ -25,7 +25,7 @@ RECIPE = REPO / 'recipes' / GAME
 CFG = json.loads((RECIPE / 'game.json').read_text())
 PROFILE = nxremix.load_module(RECIPE / CFG['res_profile']).PROFILE
 SHADOW = nxremix.load_module(RECIPE / CFG['shadows']['module'])
-POOL_MB = {'1080p': None, '1440p': 4096, '1800p': 6144, '4k': 6144}     # python3 -m core.res_scaler --tiers
+POOL_MB = {'1080p': None, '1152p': 3840, '1440p': 4096, '1800p': 6144, '4k': 6144}     # python3 -m core.res_scaler --tiers
 
 
 def stock_image() -> bytearray:

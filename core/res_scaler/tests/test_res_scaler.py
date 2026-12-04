@@ -15,7 +15,7 @@ from core.res_scaler.games import PROFILES
 PROFILE = PROFILES['fe3h']
 from core.res_scaler.tiers import MB, NAMED, memory_plan, parse_resolution, validate
 
-TIERS = ['1080p', '1440p', '1800p', '2160p']
+TIERS = ['1080p', '1152p', '1440p', '1800p', '2160p']
 EXTRA = [(2880, 1620), (3520, 1980)]          # arbitrary 16:9 sizes between the named tiers
 TABLES = Path(__file__).resolve().parent.parent / 'tables'
 

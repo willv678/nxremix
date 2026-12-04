@@ -323,7 +323,7 @@ struct GameDetail: View {
           isOn: $model.draftPrefs.grassDist,
           disabled: !game.hasGrassDist
         )
-        prefToggle("MetalFX 4K Upscale", isOn: $model.draftPrefs.upscale)
+        prefToggle("MetalFX Upscale", isOn: $model.draftPrefs.upscale)
         prefToggle(
           "Experimental Shell Grass",
           isOn: $model.draftPrefs.grass,
@@ -361,6 +361,27 @@ struct GameDetail: View {
   private var advancedSection: some View {
     DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
       VStack(alignment: .leading, spacing: 10) {
+        if game.resChoices.contains("1152p") {
+          VStack(alignment: .leading, spacing: 4) {
+            Toggle(
+              "1152p Foliage Clarity (2048×1152)",
+              isOn: Binding(
+                get: { model.draftPrefs.res == "1152p" },
+                set: { model.draftPrefs.res = $0 ? "1152p" : "1080p" }
+              )
+            )
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
+            Text("A/B internal scale vs 1080p (36% fewer pixels than 1440p) with MetalFX upscale.")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          }
+          .padding(.top, 4)
+
+          Divider()
+        }
+
         VStack(alignment: .leading, spacing: 4) {
           Toggle(
             "Show all dev presets (\(game.devChoices.count))",
@@ -375,7 +396,7 @@ struct GameDetail: View {
               .foregroundStyle(.secondary)
           }
         }
-        .padding(.top, 4)
+        .padding(.top, game.resChoices.contains("1152p") ? 0 : 4)
 
         Divider()
 

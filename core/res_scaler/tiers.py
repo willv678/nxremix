@@ -8,7 +8,7 @@ measured growth as it has of the extra pixels, rounded up.
 from dataclasses import dataclass
 
 MB = 1 << 20
-NAMED = {'1080p': (1920, 1080), '1440p': (2560, 1440), '1800p': (3200, 1800), '2160p': (3840, 2160), '4k': (3840, 2160)}
+NAMED = {'1080p': (1920, 1080), '1152p': (2048, 1152), '1440p': (2560, 1440), '1800p': (3200, 1800), '2160p': (3840, 2160), '4k': (3840, 2160)}
 
 
 def parse_resolution(text: str) -> tuple[int, int]:
