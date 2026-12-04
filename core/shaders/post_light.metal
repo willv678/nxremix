@@ -402,7 +402,7 @@ static inline float nxr_pl_contact(float2 uv, float4 sun, depth2d<float> depth)
         l = normalize(l);
         float3 p = nxr_pl_pos(uv, z, aspect);
         float reach = NXR_PL_CS_REACH * p.z;
-        float jit = nxr_pl_ign(floor(uv * size * 0.5) + float2(31.0, 7.0));
+        float jit = nxr_pl_ign(floor(uv * size) + float2(31.0, 7.0));
         for (int k = 0; k < (NXR_PL_CS_STEPS + 3) / 4; k++)
         {
             float t = (float(k * 4) + lane + jit) / float(NXR_PL_CS_STEPS);
@@ -416,13 +416,16 @@ static inline float nxr_pl_contact(float2 uv, float4 sun, depth2d<float> depth)
         }
         occ *= 1.0 - smoothstep(NXR_PL_CS_MAXZ * 0.6, NXR_PL_CS_MAXZ, z);
     }
-    float m = 0.0;
+    float m = occ;
+    float wsum = 1.0;
     for (ushort i = 0; i < 4; i++)
     {
         float oi = quad_shuffle(occ, i), zi = quad_shuffle(z, i);
-        m = max(m, abs(zi - z) < 0.02 * z ? oi : 0.0);
+        float w = exp(-abs(zi - z) / max(0.015 * z, 1.0)) * 0.5;
+        m += oi * w;
+        wsum += w;
     }
-    return 1.0 - m * NXR_PL_CS_STRENGTH;
+    return 1.0 - (m / wsum) * NXR_PL_CS_STRENGTH;
 }
 
 // ---- all of it -----------------------------------------------------------------------------------

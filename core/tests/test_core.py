@@ -876,7 +876,7 @@ class Fe3hOffline(unittest.TestCase):
                                               only=[p['id'] for p in cls.patches['patches'] if p['id'] not in ('env_pbr_grass', 'env_pbr_lite', 'env_pbr_nopom', 'env_pbr_mid', 'sun_post_p5', 'env_light_p5', 'char_npr_p5', 'gtao_p5', 'env_pbr_p5', 'gtao_half', 'char_npr_p5f',
                                                     # Phase 6's patches (variants of the same hooks; core/tests/test_phase6_sets.py has them)
                                                     'sun_post_ag', 'adaptive_grade', 'grade_key', 'ssgi_bounce', 'env_sky_clouds', 'env_sky_clouds_lite', 'env_sky_clouds_quad',
-                                                    'env_sky_clouds_march', 'char_npr_p6', 'backlit_wrap_p6', 'env_pbr_hex', 'env_pbr_foliage', 'env_pbr_foliage_p6', 'gtao_p6h',
+                                                    'env_sky_clouds_march', 'char_npr_p6', 'char_npr_p6_crisp', 'char_mip_crisp', 'backlit_wrap_p6', 'env_pbr_hex', 'env_pbr_foliage', 'env_pbr_foliage_p6', 'gtao_p6h',
                                                     'char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen', 'water_surface_p6', 'water_light_p6', 'pcss', 'ssgi_bounce_half')])   # alternatives, never with the patch they replace (Phase 5's: test_post_light.py)
 
     def test_shell_grass_goes_to_the_shaders_whose_colour_is_one_albedo(self):

@@ -63,10 +63,10 @@
 #define NXR_GRASS_DARK 0.06           // a root whose baked light (nxr_grass_unlit) is below this grows no blade
 #endif
 #ifndef NXR_GRASS_GREEN_LO
-#define NXR_GRASS_GREEN_LO -0.02      // (green - the larger of red and blue) / green of the ground under a cell: no blades at or below this,
+#define NXR_GRASS_GREEN_LO -0.01      // (green - the larger of red and blue) / green of the ground under a cell: no blades at or below this,
 #endif
 #ifndef NXR_GRASS_GREEN_HI
-#define NXR_GRASS_GREEN_HI 0.14       // every cell's blade from this on. Set both below -100 to grow blades whatever the ground's colour
+#define NXR_GRASS_GREEN_HI 0.06       // every cell's blade from this on. Set both below -100 to grow blades whatever the ground's colour
 #endif
 #ifndef NXR_GRASS_LEAN
 #define NXR_GRASS_LEAN 0.30           // how far a tip leans from its root without wind, as a fraction of the blade's length; neighbours lean together
@@ -85,13 +85,13 @@
 #define NXR_FOL_CLUMP 6.1             // its second: tufts, and what breaks the bare patches' outlines
 #endif
 #ifndef NXR_FOL_BALD
-#define NXR_FOL_BALD 0.25             // the field value below which the ground is bare (0: no bare patches; 0.5: half the lawn)
+#define NXR_FOL_BALD 0.06             // the field value below which the ground is bare (0: no bare patches; 0.5: half the lawn)
 #endif
 #ifndef NXR_FOL_BALD_EDGE
-#define NXR_FOL_BALD_EDGE 0.07        // how soft a bare patch's edge is, in field values
+#define NXR_FOL_BALD_EDGE 0.08        // how soft a bare patch's edge is, in field values
 #endif
 #ifndef NXR_FOL_THIN
-#define NXR_FOL_THIN 0.60             // the part of the cells that grows a blade between the tufts (1: an even carpet)
+#define NXR_FOL_THIN 0.88             // the part of the cells that grows a blade between the tufts (1: an even carpet)
 #endif
 #ifndef NXR_FOL_SOIL
 #define NXR_FOL_SOIL float3(0.46, 0.33, 0.21)   // bare earth, as a factor of the ground's own brightness

@@ -421,15 +421,17 @@ class Phase6(Case):
         self.assertEqual(s['phase6_ng'], self.P6 + ['char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen'])
         self.assertEqual(s['phase6_water'], self.P6 + ['water_surface_p6', 'water_light_p6'])
         self.assertEqual(s['phase6_nopcss'], [i for i in self.P6 if i != 'pcss']); self.assertEqual(s['phase6_fast'], s['phase6h'] + ['ssgi_bounce_half'])
-        self.assertEqual(s['phase6_fast_1440p'], [i for i in s['phase6_fast'] if i != 'env_sky_clouds_quad'])
-        self.assertEqual(s['phase6g_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']] + ['ssgi_bounce_half'])
+        want_crisp = lambda ids: [x for i in ids if i != 'env_sky_clouds_quad'
+                                  for x in (('char_npr_p6_crisp', 'char_mip_crisp') if i == 'char_npr_p6' else (i,))]
+        self.assertEqual(s['phase6_fast_1440p'], want_crisp(s['phase6_fast']))
+        self.assertEqual(s['phase6g_fast'], want_crisp([('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']] + ['ssgi_bounce_half']))
         # Phase 5 is what it was (the A/B baseline)
         p5 = ['agx_hdr', 'gtao_p5', 'char_npr_p5', 'char_npr_p5f', 'env_pbr_p5', 'bloom_warm', 'env_light_p5', 'sun_post_p5', 'sun_relay', 'bloom_bright']
         for name in ('phase5', 'phase5_1440p', 'phase5_1800p'): self.assertEqual(s[name], p5, name)
         for name, ids in s.items():                                                              # never two patches for one hook
             if not name.startswith('phase6'): continue
             for group in (('env_pbr',), ('gtao',), ('char_npr',), ('sun_post',), ('env_sky_clouds',), ('env_light',)):
-                if group == ('env_sky_clouds',) and name == 'phase6_fast_1440p':
+                if group == ('env_sky_clouds',) and name in ('phase6_fast_1440p', 'phase6g_fast'):
                     self.assertEqual(len([i for i in ids if i.startswith(group)]), 0, (name, group))
                 else:
                     self.assertEqual(len([i for i in ids if i.startswith(group)]), 1, (name, group))

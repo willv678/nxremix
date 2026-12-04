@@ -123,7 +123,7 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
     shaders: "phase6_fast_1440p",
     res: "1080p",
     shadows: "4096",
-    clouds: true,
+    clouds: false,
     grassDist: true,
     upscale: true,
     fps: false,

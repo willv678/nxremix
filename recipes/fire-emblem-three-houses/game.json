@@ -315,7 +315,8 @@
    "phase6_fast_1440p": [
     "agx_hdr",
     "gtao_p6h",
-    "char_npr_p6",
+    "char_npr_p6_crisp",
+    "char_mip_crisp",
     "env_pbr_hex",
     "bloom_warm",
     "env_light_p5",
@@ -330,7 +331,8 @@
    "phase6g_fast": [
     "agx_hdr",
     "gtao_p6h",
-    "char_npr_p6",
+    "char_npr_p6_crisp",
+    "char_mip_crisp",
     "env_pbr_foliage_p6",
     "bloom_warm",
     "env_light_p5",
@@ -340,7 +342,6 @@
     "bloom_bright",
     "adaptive_grade",
     "grade_key",
-    "env_sky_clouds_quad",
     "ssgi_bounce_half"
    ],
    "phase6_nopcss": [

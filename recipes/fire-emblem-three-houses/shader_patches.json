@@ -996,6 +996,48 @@
    "status": "compiles offline on all 127 selected shaders with no new warning; not run in the game. Strengths are first guesses: char_npr_p5's key rim speckled cloth at 0.35 from depth-rebuilt normals; this one uses the shader's own normal, which should not, but it has to be looked at."
   },
   {
+   "id": "char_npr_p6_crisp",
+   "patcher": "char_npr_p6",
+   "what": "char_npr_p6 with a tighter backlit rim width and softer inner shoulder to reduce grain on distant characters at 1080p->1440p MetalFX.",
+   "select": {
+    "role": "CHAR_CEL",
+    "sub": [
+     "deferred_light",
+     "forward"
+    ],
+    "stage": "ps",
+    "has_samplers": [
+     "sRamp"
+    ]
+   },
+   "members": {
+    "ramp": "sRamp",
+    "depth": "sDepth"
+   },
+   "params": {
+    "lit_dir": "litDir",
+    "lit_col": "litCol",
+    "eye": "vEye"
+   },
+   "defines": {
+    "NXR_NPR_SPEC_STRENGTH": "0.0",
+    "NXR_NPR_RIM_STRENGTH": "0.15",
+    "NXR_NPR_RIM_WIDTH": "3.0",
+    "NXR_NPR_KEY_STRENGTH": "0.0",
+    "NXR_NPR_BOUNCE_STRENGTH": "0.06",
+    "NXR_TAN_HALF_FOV_Y": "0.36397",
+    "NXR_BLR_STRENGTH": "0.9",
+    "NXR_BLR_BAND": "float2(0.55, 0.78)",
+    "NXR_BLR_SIDE": "0.22",
+    "NXR_BLR_SHADE": "0.35",
+    "NXR_BLR_INNER": "0.30",
+    "NXR_BLR_EDGE_ONLY": "0.35",
+    "NXR_BLR_WIDTH": "1.75",
+    "NXR_NPR_ALPHA_MIN": "0.98",
+    "NXR_NPR_RED_GUARD": "float2(1.4, 1.8)"
+   }
+  },
+  {
    "id": "char_ng_tag_hair",
    "patcher": "char_tag",
    "what": "Character G-buffer shaders that have the engine's hair-highlight cube (RampHairHighlight) write material id 2 into the normal target's z, which every character G-buffer shader leaves at constant 0 and the character lighting pass does not fetch.",
@@ -1375,6 +1417,31 @@
    },
    "needs_host": "nxnative branch worktree-nxremix-p6-host at 48b3fabc or later (dmhost-ac039319bdb1) started with DM_EXPOSE_SCENE_DEPTH=1, DM_HALF_RES_AO=1, DM_CAMERA_BLOCK=1 and DM_HALF_RES_SSGI=1: the fragment texture table has slot 7 only then. Do not load this patch on any other host.",
    "status": "compiles offline on the three composites; the host's pick of the lit scene has never run on a real frame (nxnative docs/phase6_host_handoff.md, section 4); not run in the game"
+  },
+  {
+   "id": "char_mip_crisp",
+   "patcher": "char_tag",
+   "select": {
+    "role": "CHAR_CEL",
+    "sub": [
+     "gbuffer",
+     "forward"
+    ],
+    "stage": "ps",
+    "has_samplers": [
+     "sStage0"
+    ]
+   },
+   "members": {
+    "albedo": "sStage0",
+    "occ": "sOcc",
+    "nmap": "sNMap",
+    "retouch": "sAlbedoRetouchMap",
+    "emi": "sEmi"
+   },
+   "params": {
+    "mip_bias": -0.85
+   }
   }
  ]
 }

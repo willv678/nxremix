@@ -20,7 +20,7 @@ Importing this module adds both to patchers.PATCHERS.
 """
 import re
 
-from .msl import PatchError, SET, _DECL
+from .msl import PatchError, SET, _DECL, call_args, split_args
 
 MODULE = 'char_nextgen.metal'
 TAG_SCALE = 8
@@ -98,8 +98,51 @@ def _mask_expr(msl, mask):
     return None
 
 
-def char_tag(msl, material, mask=None, target=1, channel='z', **_):
-    """material: 'skin' | 'hair' | 'metal'. mask: (member, channel) of a 0..1 map that limits the tag to its texels."""
+def _apply_mip_bias(msl, members, mip_bias):
+    """Append `bias(<mip_bias>)` to plain `.sample(sampler, coord)` calls on 2D character surface textures."""
+    bias_arg = f'bias({float(mip_bias):.4g})'
+    targets = {f'{SET}.{mem}' for mem in members if mem and mem in msl.members and msl.members[mem][0].startswith('texture2d<')}
+    if not targets:
+        raise PatchError('no 2d character surface texture to mip-bias')
+    hooks = 0
+    for i, l in msl.body():
+        if '.sample(' not in l:
+            continue
+        pos, out_parts, changed = 0, [], False
+        while pos < len(l):
+            best = None
+            for tex in targets:
+                needle = tex + '.sample('
+                idx = l.find(needle, pos)
+                if idx != -1 and (best is None or idx < best[0]):
+                    best = (idx, needle)
+            if best is None:
+                out_parts.append(l[pos:])
+                break
+            idx, needle = best
+            open_p = idx + len(needle) - 1
+            args, end_p = call_args(l, open_p)
+            if len(split_args(args)) == 2:
+                out_parts.append(l[pos:end_p - 1] + f', {bias_arg})')
+                hooks += 1
+                changed = True
+            else:
+                out_parts.append(l[pos:end_p])
+            pos = end_p
+        if changed:
+            msl.lines[i] = ''.join(out_parts)
+    if not hooks:
+        raise PatchError('no plain 2d sample call on character surface textures')
+    return hooks
+
+
+def char_tag(msl, material=None, mask=None, target=1, channel='z', mip_bias=None,
+             albedo=None, occ=None, nmap=None, retouch=None, emi=None, **_):
+    """material: 'skin' | 'hair' | 'metal' (optional with mip_bias). mask: (member, channel) limiting the tag."""
+    if material is None:
+        if mip_bias is None:
+            raise PatchError('char_tag needs `material` or `mip_bias`')
+        return {'mip_hooks': _apply_mip_bias(msl, (albedo, occ, nmap, retouch, emi), mip_bias)}
     if material not in TAGS: raise PatchError(f'unknown material `{material}`')
     if target not in msl.outputs: raise PatchError(f'no colour target {target}')
     if msl.output_constant(target, channel) != 0.0:
@@ -111,6 +154,8 @@ def char_tag(msl, material, mask=None, target=1, channel='z', **_):
         if not got: raise PatchError(f'no top-level sample of the mask `{mask[0]}`')
         value = f'(({got[1]} > 0.5) ? {value} : 0.0)'; report['masked'] = True
     msl.insert_before_return([f'    out.{msl.outputs[target][1]}.{channel} = {value};'])
+    if mip_bias is not None:
+        report['mip_hooks'] = _apply_mip_bias(msl, (albedo, occ, nmap, retouch, emi), mip_bias)
     return report
 
 

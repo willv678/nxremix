@@ -252,8 +252,10 @@ class FastSets(unittest.TestCase):
     def test_the_sets(self):
         s = self.CFG['shaders']['sets']
         self.assertEqual(s['phase6_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6']] + ['ssgi_bounce_half'])
-        self.assertEqual(s['phase6_fast_1440p'], [i for i in s['phase6_fast'] if i != 'env_sky_clouds_quad'])
-        self.assertEqual(s['phase6g_fast'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']] + ['ssgi_bounce_half'])
+        want_crisp = lambda ids: [x for i in ids if i != 'env_sky_clouds_quad'
+                                  for x in (('char_npr_p6_crisp', 'char_mip_crisp') if i == 'char_npr_p6' else (i,))]
+        self.assertEqual(s['phase6_fast_1440p'], want_crisp(s['phase6_fast']))
+        self.assertEqual(s['phase6g_fast'], want_crisp([('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6g']] + ['ssgi_bounce_half']))
         self.assertEqual(s['phase6h'], [('gtao_p6h' if i == 'gtao_p5' else i) for i in s['phase6']])     # the occlusion alone
         for name, ids in s.items(): self.assertFalse('ssgi_bounce' in ids and 'ssgi_bounce_half' in ids, name)
 
@@ -341,7 +343,7 @@ class Fe3h(unittest.TestCase):
                 'sun_post_ag': [3, 3], 'sun_relay': [1, 1], 'bloom_bright': [1, 1], 'adaptive_grade': [3, 3], 'grade_key': [1, 1], 'env_sky_clouds_quad': [4, 4]}
         self.assertEqual(self.res['phase6']['patches'], want)
         self.assertEqual(self.res['phase6_1800p'], self.res['phase6'])
-        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 331, 'phase6_water': 266, 'phase6_nopcss': 264, 'phase6_fast_1440p': 261}.get(name, 265), name)
+        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 331, 'phase6_water': 266, 'phase6_nopcss': 264, 'phase6_fast_1440p': 407, 'phase6g_fast': 407}.get(name, 265), name)
         ng, wa = self.res['phase6_ng'], self.res['phase6_water']
         self.assertEqual([ng['patches'][i] for i in ('char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen')], [[44, 44], [10, 10], [12, 12], [71, 71]])
         self.assertEqual((ng['modules']['char_nextgen'], ng['modules']['char_backlit_rim']), (71, 127))      # behind char_npr_p6, in the same shaders
