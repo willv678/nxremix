@@ -175,6 +175,31 @@ struct GameDetail: View {
       }
       .controlSize(.small)
 
+      if model.isBusy {
+        VStack(alignment: .leading, spacing: 5) {
+          HStack(spacing: 6) {
+            ProgressView().controlSize(.small)
+            Text(model.busyDetail ?? model.busyLabel ?? "Working…")
+              .font(.caption.weight(.medium))
+              .foregroundStyle(.primary)
+              .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if let fraction = model.busyProgress {
+              Text("\(Int((fraction * 100).rounded()))%")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+            }
+          }
+          if let fraction = model.busyProgress {
+            ProgressView(value: fraction)
+              .progressViewStyle(.linear)
+          }
+        }
+        .padding(9)
+        .background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator.opacity(0.5)))
+      }
+
       if !game.appFound {
         Label("Game app not found at \(game.app)", systemImage: "exclamationmark.triangle.fill")
           .font(.caption)

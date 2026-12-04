@@ -12,6 +12,8 @@ installed .app, real save folder, or this repository.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import inspect
 import json
 import os
 import plistlib
@@ -415,6 +417,20 @@ def install_app_bundle(app_dir: Path | None = None, python_exe: Path | None = No
     return bundle
 
 
+def _notify_progress(progress_cb, message: str, fraction: float | None = None) -> None:
+    """Invoke a 1-arg or 2-arg progress callback cleanly."""
+    if not progress_cb:
+        return
+    try:
+        n = len(inspect.signature(progress_cb).parameters)
+    except (TypeError, ValueError):
+        n = 1
+    if n >= 2:
+        progress_cb(message, fraction)
+    else:
+        progress_cb(message)
+
+
 def _apply_and_maybe_launch(
     g: nxremix.Game,
     want: dict,
@@ -431,21 +447,34 @@ def _apply_and_maybe_launch(
 
     need = needs_apply(g.status(), clean_want, g)
     if need['binary']:
-        if progress_cb:
-            progress_cb(f"Applying {clean_want['res']} / shadows {clean_want['shadows']}...")
+        _notify_progress(progress_cb, f"Patching binary ({clean_want['res']}, {clean_want['shadows']} shadows)…")
         clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
         gd_arg = ('far' if clean_want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
         g.apply_binary(clean_want['res'], int(clean_want['shadows']), clouds=clouds_arg, grass_dist=gd_arg)
     if need['shaders']:
-        if progress_cb:
-            progress_cb(f"Building/applying shader set `{clean_want['shaders']}`...")
-        g.apply_shaders(clean_want['shaders'])
+        sh_name = clean_want['shaders']
+        if is_set_built(g, sh_name):
+            _notify_progress(progress_cb, f"Activating shader preset `{sh_name}`…")
+        else:
+            _notify_progress(
+                progress_cb,
+                f"Building shader preset `{sh_name}` for {clean_want['res']} (first compile takes ~1 min)…",
+                0.0,
+            )
+        if 'progress_cb' in inspect.signature(g.apply_shaders).parameters:
+            g.apply_shaders(sh_name, progress_cb=lambda msg, frac=None: _notify_progress(progress_cb, msg, frac))
+        else:
+            g.apply_shaders(sh_name)
+    if not need['binary'] and not need['shaders']:
+        _notify_progress(progress_cb, 'Settings already applied — launching directly…')
 
     if launch_after:
         if running_pid(g):
             raise nxremix.RemixError('Game is already running (use Stop first).')
-        if progress_cb:
-            progress_cb(f'Starting {g.name}...')
+        extras = [f"MetalFX {'on' if clean_want.get('upscale') else 'off'}"]
+        if clean_want.get('grass') and g.set_has_grass(clean_want['shaders']):
+            extras.append('shell grass')
+        _notify_progress(progress_cb, f"Starting {display_title(g)} ({clean_want['res']}, {', '.join(extras)})…")
         pid = g.run(name='nxremix', **build_run_kwargs(g, clean_want))
         return {
             'ok': True,
@@ -531,7 +560,7 @@ def _require_str(payload: dict, key: str) -> str:
     return val
 
 
-def run_cli_action(payload: dict) -> dict:
+def run_cli_action(payload: dict, progress_cb=None) -> dict:
     """Execute a launcher JSON action against a game recipe and return a JSON result dict."""
     if not isinstance(payload, dict):
         raise nxremix.RemixError('action payload must be a JSON object')
@@ -544,7 +573,7 @@ def run_cli_action(payload: dict) -> dict:
         want = payload.get('want')
         if not isinstance(want, dict):
             raise nxremix.RemixError('missing want settings')
-        res = _apply_and_maybe_launch(g, want, payload.get('profile'), launch_after=(op == 'play'))
+        res = _apply_and_maybe_launch(g, want, payload.get('profile'), launch_after=(op == 'play'), progress_cb=progress_cb)
         res.pop('profiles', None)
         return res
     if op == 'stop':
@@ -1041,12 +1070,20 @@ def main(argv=None) -> int:
         print(json.dumps(dump_state_json()))
         return 0
     if a.cli_action is not None:
+        real_stdout = sys.stdout
+        def emit_progress(message: str, fraction: float | None = None) -> None:
+            event: dict[str, object] = {'message': message}
+            if fraction is not None:
+                event['fraction'] = max(0.0, min(1.0, float(fraction)))
+            print('NXR_STATUS: ' + json.dumps(event), file=sys.stderr, flush=True)
         try:
             payload = json.loads(a.cli_action)
-            print(json.dumps(run_cli_action(payload)))
+            with contextlib.redirect_stdout(sys.stderr):
+                result = run_cli_action(payload, progress_cb=emit_progress)
+            print(json.dumps(result), file=real_stdout, flush=True)
             return 0
         except Exception as exc:
-            print(json.dumps({'ok': False, 'error': str(exc)}))
+            print(json.dumps({'ok': False, 'error': str(exc)}), file=real_stdout, flush=True)
             return 1
     if a.install_app:
         bundle = install_app_bundle(a.app_dir, game=a.game)

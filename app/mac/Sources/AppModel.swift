@@ -66,6 +66,8 @@ final class AppModel: ObservableObject {
   @Published private(set) var isRefreshing: Bool = false
   @Published private(set) var isBusy: Bool = false
   @Published private(set) var busyLabel: String?
+  @Published private(set) var busyDetail: String?
+  @Published private(set) var busyProgress: Double?
   @Published private(set) var hasLoadedOnce: Bool = false
 
   @Published var toastMessage: String?
@@ -377,16 +379,23 @@ final class AppModel: ObservableObject {
 
     isBusy = true
     busyLabel = busyText
+    busyDetail = nil
+    busyProgress = nil
     defer {
       isBusy = false
       busyLabel = nil
+      busyDetail = nil
+      busyProgress = nil
     }
 
     do {
       let data = try await Self.runLauncher(
         repo: repoPath,
         arguments: ["tools/launcher.py", "--cli-action", jsonString]
-      )
+      ) { [weak self] message, fraction in
+        self?.busyDetail = message
+        self?.busyProgress = fraction
+      }
       let result = try JSONDecoder().decode(ActionResult.self, from: data)
       if result.ok {
         if let msg = result.message, !msg.isEmpty {
@@ -419,7 +428,63 @@ final class AppModel: ObservableObject {
 
   // MARK: - Detached Process Runner
 
-  nonisolated private static func runLauncher(repo: String, arguments: [String]) async throws -> Data {
+  private final class LinePipeAccumulator: @unchecked Sendable {
+    private let lock = NSLock()
+    private var buffer = Data()
+    private var fullData = Data()
+    private let onLine: (@Sendable (String) -> Void)?
+
+    init(onLine: (@Sendable (String) -> Void)? = nil) {
+      self.onLine = onLine
+    }
+
+    func append(_ chunk: Data) {
+      guard !chunk.isEmpty else { return }
+      var lines: [String] = []
+      lock.lock()
+      fullData.append(chunk)
+      if onLine != nil {
+        buffer.append(chunk)
+        while let nl = buffer.firstIndex(of: 0x0a) {
+          let lineData = buffer.subdata(in: buffer.startIndex..<nl)
+          buffer.removeSubrange(buffer.startIndex...nl)
+          if let s = String(data: lineData, encoding: .utf8) {
+            lines.append(s)
+          }
+        }
+      }
+      lock.unlock()
+      for line in lines {
+        onLine?(line)
+      }
+    }
+
+    func finish() -> Data {
+      var trailing: String?
+      lock.lock()
+      if onLine != nil, !buffer.isEmpty {
+        trailing = String(data: buffer, encoding: .utf8)
+        buffer.removeAll()
+      }
+      let out = fullData
+      lock.unlock()
+      if let trailing, !trailing.isEmpty {
+        onLine?(trailing)
+      }
+      return out
+    }
+  }
+
+  private struct StatusEvent: Decodable {
+    let message: String
+    let fraction: Double?
+  }
+
+  nonisolated private static func runLauncher(
+    repo: String,
+    arguments: [String],
+    onProgress: (@MainActor @Sendable (String, Double?) -> Void)? = nil
+  ) async throws -> Data {
     guard let python = resolvePythonPath() else {
       throw LauncherBridgeError.pythonNotFound
     }
@@ -428,7 +493,8 @@ final class AppModel: ObservableObject {
       throw LauncherBridgeError.launcherScriptMissing(scriptPath)
     }
 
-    return try await Task.detached(priority: .userInitiated) {
+    let (status, outData, errData) = try await withCheckedThrowingContinuation {
+      (continuation: CheckedContinuation<(Int32, Data, Data), Error>) in
       let proc = Process()
       proc.executableURL = URL(fileURLWithPath: python)
       proc.arguments = arguments
@@ -443,26 +509,72 @@ final class AppModel: ObservableObject {
       proc.standardOutput = stdoutPipe
       proc.standardError = stderrPipe
 
-      try proc.run()
-
-      let outData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-      let errData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-      proc.waitUntilExit()
-
-      // If stdout has a JSON object (even on non-zero exit for --cli-action errors), return it.
-      let trimmedOut = String(data: outData, encoding: .utf8)?
-        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-      if trimmedOut.hasPrefix("{") || trimmedOut.hasPrefix("[") {
-        return Data(trimmedOut.utf8)
+      let outAcc = LinePipeAccumulator()
+      let errAcc = LinePipeAccumulator { rawLine in
+        guard let onProgress else { return }
+        let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else { return }
+        if line.hasPrefix("NXR_STATUS:") {
+          let jsonText = String(line.dropFirst("NXR_STATUS:".count))
+            .trimmingCharacters(in: .whitespaces)
+          if let data = jsonText.data(using: .utf8),
+             let event = try? JSONDecoder().decode(StatusEvent.self, from: data) {
+            Task { @MainActor in
+              onProgress(event.message, event.fraction)
+            }
+          }
+        }
       }
 
-      if proc.terminationStatus != 0 {
-        let errText = String(data: errData, encoding: .utf8) ?? ""
-        let detail = errText.isEmpty ? trimmedOut : errText
-        throw LauncherBridgeError.processFailed(proc.terminationStatus, detail)
+      stdoutPipe.fileHandleForReading.readabilityHandler = { fh in
+        let chunk = fh.availableData
+        if chunk.isEmpty {
+          fh.readabilityHandler = nil
+        } else {
+          outAcc.append(chunk)
+        }
+      }
+      stderrPipe.fileHandleForReading.readabilityHandler = { fh in
+        let chunk = fh.availableData
+        if chunk.isEmpty {
+          fh.readabilityHandler = nil
+        } else {
+          errAcc.append(chunk)
+        }
       }
 
-      return outData
-    }.value
+      proc.terminationHandler = { finished in
+        stdoutPipe.fileHandleForReading.readabilityHandler = nil
+        stderrPipe.fileHandleForReading.readabilityHandler = nil
+        outAcc.append(stdoutPipe.fileHandleForReading.readDataToEndOfFile())
+        errAcc.append(stderrPipe.fileHandleForReading.readDataToEndOfFile())
+        let finalOut = outAcc.finish()
+        let finalErr = errAcc.finish()
+        continuation.resume(returning: (finished.terminationStatus, finalOut, finalErr))
+      }
+
+      do {
+        try proc.run()
+      } catch {
+        stdoutPipe.fileHandleForReading.readabilityHandler = nil
+        stderrPipe.fileHandleForReading.readabilityHandler = nil
+        continuation.resume(throwing: error)
+      }
+    }
+
+    // If stdout has a JSON object (even on non-zero exit for --cli-action errors), return it.
+    let trimmedOut = String(data: outData, encoding: .utf8)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if trimmedOut.hasPrefix("{") || trimmedOut.hasPrefix("[") {
+      return Data(trimmedOut.utf8)
+    }
+
+    if status != 0 {
+      let errText = String(data: errData, encoding: .utf8) ?? ""
+      let detail = errText.isEmpty ? trimmedOut : errText
+      throw LauncherBridgeError.processFailed(status, detail)
+    }
+
+    return outData
   }
 }

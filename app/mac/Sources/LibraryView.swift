@@ -127,8 +127,13 @@ struct LibraryView: View {
       if model.isBusy || model.isRefreshing {
         HStack(spacing: 6) {
           ProgressView().controlSize(.small)
-          Text(model.busyLabel ?? "Refreshing…")
-            .foregroundStyle(.secondary)
+          let label = model.busyDetail ?? model.busyLabel ?? "Refreshing…"
+          Text(
+            model.busyProgress.map { "\(label) (\(Int(($0 * 100).rounded()))%)" } ?? label
+          )
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+          .truncationMode(.tail)
         }
       } else if let toast = model.toastMessage {
         Label(toast, systemImage: "checkmark.circle.fill")

@@ -346,19 +346,22 @@ class Game:
         if r.returncode not in (0, 2) or not (out / f'{key}_b.metallib').is_file():     # 2 = built, differs from stock (it should)
             raise RemixError(f'shader {key} did not build:\n{(r.stderr or r.stdout)[-800:]}')
 
-    def apply_shaders(self, name, dry_run=False) -> dict:
+    def apply_shaders(self, name, dry_run=False, progress_cb=None) -> dict:
         if name not in self.sets: raise RemixError(f'no shader set `{name}` in {self.dir.name}/game.json (have: {", ".join(self.sets)})')
         ids = self.sets[name]
         have = {p['id'] for p in self.patches['patches']}
         missing = [i for i in ids if i not in have]
         if missing: raise RemixError(f'shader set `{name}` names patch(es) that {self.patches_file or "the recipe"} does not have: {", ".join(missing)}')
         if not ids:
-            if not dry_run: self.save_state(shaders=name, patches_file=None)
+            if not dry_run:
+                if progress_cb: progress_cb(f'Restoring stock shaders (`{name}`)…', 1.0)
+                self.save_state(shaders=name, patches_file=None)
             return {'set': name, 'patches': [], 'shaders': 0, 'built': 0}
         if dry_run: return {'set': name, 'patches': ids, 'shaders': None, 'built': None}
         d = self.guard(self.set_dir(name)); src, lib = d / 'src', d / 'msl' / f'b-{self.chain}'
         src.mkdir(parents=True, exist_ok=True); lib.mkdir(parents=True, exist_ok=True)
         self.grass_keys = []
+        if progress_cb: progress_cb(f'Patching shader sources for `{name}`…', None)
         texts = self.patch_shaders(ids, src)
         if not texts: raise RemixError(f'shader set `{name}` patched no shader')
         if self.set_has_grass(name) and self.grass_keys and self.grass_hashes(): write_atomic(d / 'grass.tsv', self.grass_tsv(self.grass_keys, name).encode())
@@ -369,12 +372,18 @@ class Game:
         for key in [k for k in done if k not in texts]:                 # a shader the set no longer patches: back to the stock library
             for f in lib.glob(f'{key}_b*.metallib'): f.unlink()
             del done[key]
-        for key in sorted(texts):
-            digest = hashlib.sha256(texts[key].encode()).hexdigest()
-            if done.get(key) == digest and (lib / f'{key}_b.metallib').is_file(): continue
-            self.build_shader(key, src / f'{key}_b.metal', lib)
-            done[key] = digest; built += 1
-            write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
+        digests = {key: hashlib.sha256(texts[key].encode()).hexdigest() for key in sorted(texts)}
+        to_build = [key for key in sorted(texts) if not (done.get(key) == digests[key] and (lib / f'{key}_b.metallib').is_file())]
+        total = len(to_build)
+        if total:
+            for idx, key in enumerate(to_build, 1):
+                if progress_cb: progress_cb(f'Compiling Metal shader {idx}/{total}…', (idx - 1) / total)
+                self.build_shader(key, src / f'{key}_b.metal', lib)
+                done[key] = digests[key]; built += 1
+                write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
+            if progress_cb: progress_cb(f'Compiled {total}/{total} Metal shaders — activating…', 1.0)
+        elif progress_cb:
+            progress_cb(f'Shaders `{name}` already cached ({len(texts)} ready)…', 1.0)
         write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
         half = next((p for p in self.patches['patches'] if p['id'] in ids and 'half_slot' in p.get('params', {})), None)
         if half:                                                                # the compute kernel the host runs for it (our code)

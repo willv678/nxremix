@@ -309,6 +309,41 @@ class LauncherTests(Case):
             self.assertEqual(res2['url'], expected_url)
             popen_mock.assert_called_once_with(['open', expected_url])
 
+    def test_cli_action_streams_progress_to_stderr_and_keeps_stdout_json(self):
+        import contextlib, io
+        g = self.game()
+        g.apply_binary('1080p', 4096)
+        orig_apply_shaders = g.apply_shaders
+        def noisy_apply_shaders(name, dry_run=False, progress_cb=None):
+            print('noisy shader log that must not reach stdout')
+            if progress_cb:
+                progress_cb('Compiling Metal shader 1/2…', 0.5)
+            return orig_apply_shaders(name, dry_run=dry_run)
+        g.apply_shaders = noisy_apply_shaders
+        want = {
+            'shaders': 'phase1',
+            'res': '1080p',
+            'shadows': '4096',
+            'clouds': True,
+            'grass_dist': True,
+            'upscale': True,
+            'fps': False,
+            'audio': True,
+            'grass': False,
+        }
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch('nxremix.Game', return_value=g), \
+             contextlib.redirect_stdout(out), \
+             contextlib.redirect_stderr(err):
+            rc = launcher.main(['--cli-action', json.dumps({'op': 'apply', 'game': g.name, 'want': want})])
+        self.assertEqual(rc, 0)
+        parsed = json.loads(out.getvalue())
+        self.assertTrue(parsed['ok'])
+        err_lines = err.getvalue().splitlines()
+        self.assertIn('noisy shader log that must not reach stdout', err_lines)
+        status_events = [json.loads(l[len('NXR_STATUS: '):]) for l in err_lines if l.startswith('NXR_STATUS: ')]
+        self.assertTrue(any(e.get('fraction') == 0.5 and '1/2' in e.get('message', '') for e in status_events))
+
 
 if __name__ == '__main__':
     unittest.main()
