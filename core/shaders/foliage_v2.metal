@@ -367,7 +367,7 @@ static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, f
     if (g.mode == 2u && g.shift_lo >= len * (0.55 + 0.60 * near_k)) { o.kill = true; return o; }
     float2 a0 = float2(uv.x * aspect, uv.y);
     nxr_fol_place here = nxr_fol_field(a0);
-    here.tall *= 0.40 + 0.60 * near_k;   // shorter as they thin out with distance: the upper shells end early out there
+    here.tall *= 0.15 + 0.85 * near_k;   // taper height down to the ground over the outer fade zone
     if (g.mode == 1u)
     {
         // the ground: soil where nothing grows, and under the blades darker and browner the more of them there are; all of it fades in with the blades

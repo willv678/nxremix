@@ -42,7 +42,7 @@ status  what the binary holds now, the active shader set, the cache, and what `r
 revert  puts the stock binary back (byte for byte, from the kept copy) and switches the shader set
         to stock. --purge also deletes the built shader sets.
 """
-import argparse, hashlib, importlib.util, json, os, re, shutil, signal, subprocess, sys, time
+import argparse, hashlib, importlib.util, json, os, plistlib, re, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -481,6 +481,40 @@ class Game:
         return {'cmd': [str(host), str(dm)], 'cwd': str(d), 'env': dict(sorted(env.items())), 'notes': notes, 'problems': problems,
                 'res': b['res'], 'shadows': b['shadows'], 'shaders': shaders}
 
+    def _runtime_bundle_cmd(self, d: Path, cmd: list[str]) -> list[str]:
+        """Wrap windowed dmhost inside a run-local .app bundle with Game Mode Info.plist keys."""
+        if sys.platform != 'darwin':
+            return cmd
+        host = Path(cmd[0])
+        if not host.is_file():
+            return cmd
+        bundle = d / 'NXRemix Game.app'
+        macos = bundle / 'Contents' / 'MacOS'
+        macos.mkdir(parents=True, exist_ok=True)
+        plist = {
+            'CFBundleDevelopmentRegion': 'en',
+            'CFBundleExecutable': host.name,
+            'CFBundleIdentifier': f'com.nxremix.game.{self.title.lower()}',
+            'CFBundleInfoDictionaryVersion': '6.0',
+            'CFBundleName': self.cfg.get('name') or self.name,
+            'CFBundleDisplayName': self.cfg.get('name') or self.name,
+            'CFBundlePackageType': 'APPL',
+            'CFBundleShortVersionString': '1.0',
+            'CFBundleVersion': '1',
+            'LSApplicationCategoryType': 'public.app-category.games',
+            'LSSupportsGameMode': True,
+            'NSHighResolutionCapable': True,
+        }
+        with open(bundle / 'Contents' / 'Info.plist', 'wb') as f:
+            plistlib.dump(plist, f)
+        exe = macos / host.name
+        exe.unlink(missing_ok=True)
+        try:
+            os.link(host, exe)
+        except OSError:
+            shutil.copy2(host, exe)
+        return [str(exe), *cmd[1:]]
+
     def run(self, name='nxremix', new_save=False, **kw) -> int:
         plan = self.run_plan(name, **kw)
         if plan['problems']: raise RemixError('not started:\n  ' + '\n  '.join(plan['problems']))
@@ -494,11 +528,12 @@ class Game:
         else: shutil.copytree(seed, d / 'save', symlinks=True)
         if kw.get('grass'): shutil.copyfile(self.set_dir(plan['shaders']) / 'grass.tsv', self.guard(self.cache / 'grass.tsv'))
         (d / 'ctl').touch()
+        cmd = self._runtime_bundle_cmd(d, list(plan['cmd'])) if kw.get('window', True) else list(plan['cmd'])
         (d / 'env.txt').write_text(''.join(f'{k}={v}\n' for k, v in plan['env'].items()))
         (d / 'host.txt').write_text(plan['cmd'][0] + '\n')
         env = dict(os.environ, **plan['env']); env.pop('DM_SAVE_SYNC_CHOICE', None)
         with open(d / 'log.txt', 'w') as log:
-            p = subprocess.Popen(plan['cmd'], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            p = subprocess.Popen(cmd, cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         (d / 'pid').write_text(str(p.pid))
         return p.pid
 

@@ -74,7 +74,7 @@
 #define NXR_SUN_SHAFT_THRESHOLD 0.6       // HDR luminance where sky starts to emit
 #endif
 #ifndef NXR_SUN_SHAFT_TAPS
-#define NXR_SUN_SHAFT_TAPS 6
+#define NXR_SUN_SHAFT_TAPS 8
 #endif
 #ifndef NXR_SUN_SHAFT_LENGTH
 #define NXR_SUN_SHAFT_LENGTH 0.6          // fraction of the way to the sun a pixel looks
@@ -238,17 +238,21 @@ static inline float3 nxr_sun_shafts(float2 uv, float3 sun_uv, float exposure, te
     float len = length(step * float2(aspect, 1.0));
     if (len > NXR_SUN_SHAFT_MAX) step *= NXR_SUN_SHAFT_MAX / len;
     step /= float(NXR_SUN_SHAFT_TAPS);
-    float2 p = uv + step * nxr_sun_ign(uv * size);
+    float2 d_px = dist > 1e-5 ? (d * float2(aspect, 1.0)) / dist : float2(0.0, 1.0);
+    float2 perp = float2(-d_px.y / aspect, d_px.x) * (1.5 / size.y);
+    float ign = nxr_sun_ign(floor(uv * size));
     float3 acc = float3(0.0);
-    float w = 1.0, wsum = 0.0;
+    float wsum = 0.0;
     for (int i = 0; i < NXR_SUN_SHAFT_TAPS; i++)
     {
+        float ti = float(i) + ign;
+        float jit_side = ((i & 1) == 0 ? 1.0 : -1.0) * (ign - 0.5);
+        float2 p = uv + step * ti + perp * jit_side;
+        float w = pow(float(NXR_SUN_SHAFT_DECAY), ti);
         float sky = depth.sample(nxr_sun_point, p, level(0)) <= NXR_SUN_SHAFT_SKY_DEPTH ? 1.0 : 0.0;
         float3 c = shaft.sample(nxr_sun_linear, p, level(0)).xyz * exposure;
         acc += nxr_sun_bright(c, NXR_SUN_SHAFT_THRESHOLD, NXR_SUN_SHAFT_THRESHOLD * 0.5) * (sky * w);
         wsum += w;
-        w *= NXR_SUN_SHAFT_DECAY;
-        p += step;
     }
     return acc / wsum * (fall * fall * sun_uv.z * NXR_SUN_SHAFT_STRENGTH) * nxr_sun_unit_tint(NXR_SUN_SHAFT_TINT);
 }

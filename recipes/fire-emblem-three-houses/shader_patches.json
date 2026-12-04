@@ -1265,8 +1265,8 @@
     ],
     "grass_dark": 0.06,
     "foliage": {
-     "NXR_FOL_LOD_NEAR": 8.0,
-     "NXR_FOL_LOD_FAR": 16.0,
+     "NXR_FOL_LOD_NEAR": 19.0,
+     "NXR_FOL_LOD_FAR": 24.0,
      "NXR_FOL_DENSITY": 1.25,
      "NXR_GRASS_SUBSTEPS": 2
     },

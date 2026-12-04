@@ -42,7 +42,7 @@
 #define NXR_PL_SHAFT_OUTDOOR 0.35        // share of that strength under open sky
 #endif
 #ifndef NXR_PL_SHAFT_TAPS
-#define NXR_PL_SHAFT_TAPS 5
+#define NXR_PL_SHAFT_TAPS 8
 #endif
 #ifndef NXR_PL_SHAFT_LENGTH
 #define NXR_PL_SHAFT_LENGTH 0.30         // march length, frame heights
@@ -90,7 +90,7 @@
 #define NXR_PL_SSR_STEPS 16
 #endif
 #ifndef NXR_PL_SSR_REFINE
-#define NXR_PL_SSR_REFINE 4
+#define NXR_PL_SSR_REFINE 6
 #endif
 #ifndef NXR_PL_SSR_REACH
 #define NXR_PL_SSR_REACH 8000.0          // longest ray, view units (cm)
@@ -161,13 +161,18 @@ static inline float3 nxr_pl_pos_at(depth2d<float> d, float2 uv, float aspect)
 {
     return nxr_pl_pos(uv, nxr_pl_z(d.sample(nxr_pl_pt, uv, level(0))), aspect);
 }
-// Normal facing the camera from the nearer neighbour on each axis.
+// Normal facing the camera from the nearer neighbour on each axis, widening to 2px central diffs on coplanar surfaces
+// so 1080p reversed depth quantization does not create normal facets across flat marble floors.
 static inline float3 nxr_pl_normal(depth2d<float> d, float2 uv, float3 p, float aspect, float2 px)
 {
     float3 l = nxr_pl_pos_at(d, uv - float2(px.x, 0.0), aspect), r = nxr_pl_pos_at(d, uv + float2(px.x, 0.0), aspect);
     float3 u = nxr_pl_pos_at(d, uv - float2(0.0, px.y), aspect), b = nxr_pl_pos_at(d, uv + float2(0.0, px.y), aspect);
-    float3 dx = abs(l.z - p.z) < abs(r.z - p.z) ? p - l : r - p;
-    float3 dy = abs(u.z - p.z) < abs(b.z - p.z) ? p - u : b - p;
+    float3 l2 = nxr_pl_pos_at(d, uv - float2(px.x * 2.0, 0.0), aspect), r2 = nxr_pl_pos_at(d, uv + float2(px.x * 2.0, 0.0), aspect);
+    float3 u2 = nxr_pl_pos_at(d, uv - float2(0.0, px.y * 2.0), aspect), b2 = nxr_pl_pos_at(d, uv + float2(0.0, px.y * 2.0), aspect);
+    float3 dx = abs(l2.z + r2.z - 2.0 * p.z) < 0.004 * p.z ? 0.5 * (r2 - l2)
+              : (abs(l.z - p.z) < abs(r.z - p.z) ? p - l : r - p);
+    float3 dy = abs(u2.z + b2.z - 2.0 * p.z) < 0.004 * p.z ? 0.5 * (b2 - u2)
+              : (abs(u.z - p.z) < abs(b.z - p.z) ? p - u : b - p);
     float3 n = normalize(cross(dx, dy));
     return dot(n, p) > 0.0 ? -n : n;
 }
@@ -211,7 +216,7 @@ static inline float3 nxr_pl_bloom(texture2d<float> b, float2 uv)
 }
 
 // ---- window shafts -------------------------------------------------------------------------------
-static inline float3 nxr_pl_shafts(texture2d<float> b, float2 uv, float4 sun, float aspect, float z, float sky, depth2d<float> depth)
+static inline float3 nxr_pl_shafts(texture2d<float> b, float2 uv, float4 sun, float aspect, float z, float sky, depth2d<float> depth, float2 scr_size)
 {
     float k = NXR_PL_SHAFT_STRENGTH * mix(1.0, NXR_PL_SHAFT_OUTDOOR, smoothstep(0.05, 0.4, sky));
     k *= smoothstep(NXR_PL_SHAFT_AIR.x, NXR_PL_SHAFT_AIR.y, z);
@@ -225,21 +230,26 @@ static inline float3 nxr_pl_shafts(texture2d<float> b, float2 uv, float4 sun, fl
         if (dot(d, d) > 1e-8) dir = normalize(d) * front;
     }
     float2 step = dir * (NXR_PL_SHAFT_LENGTH / float(NXR_PL_SHAFT_TAPS)) / float2(aspect, 1.0);
-    float2 p = uv + step * nxr_pl_ign(uv * float2(b.get_width(), b.get_height()) * 4.0);
+    float2 perp = float2(-dir.y / aspect, dir.x) * (1.5 / max(scr_size.y, 1.0));
+    float jit = nxr_pl_ign(floor(uv * scr_size));
     float3 acc = float3(0.0);
-    float w = 1.0, ws = 0.0;
+    float ws = 0.0;
     for (int i = 0; i < NXR_PL_SHAFT_TAPS; i++)
     {
+        float ti = float(i) + jit;
+        float jit_side = ((i & 1) == 0 ? 1.0 : -1.0) * (jit - 0.5);
+        float2 p = uv + step * ti + perp * jit_side;
+        float w = pow(float(NXR_PL_SHAFT_DECAY), ti);
         float g = 1.0;
         if (NXR_PL_SHAFT_OCCLUDE > 0.0 && depth.get_width() > 1u)
         {
             float zt = nxr_pl_z(depth.sample(nxr_pl_pt, p, level(0)));          // the bright thing's depth
             float air = smoothstep(0.25, 0.9, z / min(zt, NXR_PL_SHAFT_SRC_FAR));  // the pixel's share of the air column in front of it
-            float behind = zt >= z * 0.6 ? 1.0 : 0.0;                                     // not a source that is in front of the pixel
+            float behind = smoothstep(0.45 * z, 0.75 * z, zt);                     // smooth occlusion threshold so silhouettes do not stripe
             g = mix(1.0, air * behind, NXR_PL_SHAFT_OCCLUDE);
         }
         acc += b.sample(nxr_pl_lin, p, level(0)).xyz * (w * g);
-        ws += w; w *= NXR_PL_SHAFT_DECAY; p += step;
+        ws += w;
     }
     acc = mix(acc, float3(nxr_pl_luma(acc)), NXR_PL_SHAFT_DESAT);
     return acc / ws * k * nxr_pl_unit(NXR_PL_SHAFT_TINT);
@@ -269,78 +279,104 @@ static inline float3 nxr_pl_ssr(float3 hdr, float2 uv, float exposure, texture2d
     if (NXR_PL_SSR_STRENGTH <= 0.0 || gbuf.get_width() <= 1u || depth.get_width() <= 1u) return hdr;
     float2 size = float2(depth.get_width(), depth.get_height());
     float aspect = size.x / size.y;
-    uint2 px = uint2(uv * size);
-    float lane = float((px.x & 1u) + 2u * (px.y & 1u));
-    float jit = nxr_pl_ign(floor(uv * size * 0.5));
+    float jit = nxr_pl_ign(floor(uv * size));
     float4 gb = gbuf.sample(nxr_pl_pt, uv, level(0));
     float g = nxr_pl_ssr_gloss(gb.NXR_PL_GLOSS_CH);                             // 0 on a tagged character pixel
     if (NXR_PL_SSR_UP.x > -1.0) g *= smoothstep(NXR_PL_SSR_UP.x, NXR_PL_SSR_UP.y, nxr_pl_oct(gb.xy).y);   // floors only
     float raw = depth.sample(nxr_pl_pt, uv, level(0));
     bool on = g > 0.0 && raw > NXR_PL_SKY_DEPTH;
-    float2 u0 = uv, u1 = uv;
-    float iz0 = 1.0, iz1 = 1.0, t0 = 1.0, ndv = 1.0, rz = 0.0;
+    float z = on ? nxr_pl_z(raw) : 1e6;
+    float3 n = float3(0.0, -1.0, 0.0);
+    bool hit = false;
+    float3 refl = float3(0.0);
+    float refl_w = 0.0;
     if (on)
     {
-        float3 p = nxr_pl_pos(uv, nxr_pl_z(raw), aspect);
-        float3 n = nxr_pl_normal(depth, uv, p, aspect, 1.0 / size);
+        float3 p = nxr_pl_pos(uv, z, aspect);
+        n = nxr_pl_normal(depth, uv, p, aspect, 1.0 / size);
         float3 v = normalize(-p);
         float3 r = reflect(-v, n);
-        ndv = saturate(dot(n, v)); rz = r.z;
+        float ndv = saturate(dot(n, v));
         float L = NXR_PL_SSR_REACH;
         if (r.z < 0.0) L = min(L, (p.z - NXR_PL_DEPTH_NEAR * 4.0) / max(-r.z, 1e-4));   // stay in front of the lens
         float3 q = p + r * max(L, 0.0);
-        u1 = nxr_pl_uv(q, aspect); iz0 = 1.0 / p.z; iz1 = 1.0 / max(q.z, 1e-3);
+        float2 u0 = uv, u1 = nxr_pl_uv(q, aspect);
+        float iz0 = 1.0 / p.z, iz1 = 1.0 / max(q.z, 1e-3);
         float lenpx = length((u1 - u0) * size);
-        on = L > 1.0 && lenpx >= 2.0 && all(isfinite(u1));
-        t0 = on ? 2.0 / lenpx : 1.0;                                            // start two pixels out: no self-hit
-    }
-    float idx = 1e4;                                                            // first step behind the scene, this pixel's share
-    if (on)
-    {
-        for (int k = 0; k < (NXR_PL_SSR_STEPS + 3) / 4; k++)
+        if (L > 1.0 && lenpx >= 2.0 && all(isfinite(u1)))
         {
-            float i = float(k * 4) + lane;
-            if (i >= float(NXR_PL_SSR_STEPS)) break;
-            float t = nxr_pl_ssr_t(t0, i, jit);
-            float2 s = mix(u0, u1, t);
-            if (any(s < 0.0) || any(s > 1.0)) break;
-            float zr = 1.0 / mix(iz0, iz1, t);
-            if (zr > nxr_pl_z(depth.sample(nxr_pl_pt, s, level(0)))) { idx = i; break; }
+            float t0 = 2.0 / lenpx;                                             // start two pixels out: no self-hit
+            float prev_t = t0, hit_t = -1.0;
+            for (int i = 0; i < NXR_PL_SSR_STEPS; i++)
+            {
+                float t = nxr_pl_ssr_t(t0, float(i), jit);
+                float2 s = mix(u0, u1, t);
+                if (any(s < 0.0) || any(s > 1.0)) break;
+                float zr = 1.0 / mix(iz0, iz1, t);
+                if (zr > nxr_pl_z(depth.sample(nxr_pl_pt, s, level(0)))) { hit_t = t; break; }
+                prev_t = t;
+            }
+            if (hit_t > 0.0)
+            {
+                float lo = prev_t, hi = hit_t;
+                for (int i = 0; i < NXR_PL_SSR_REFINE; i++)
+                {
+                    float m = 0.5 * (lo + hi);
+                    float zr = 1.0 / mix(iz0, iz1, m);
+                    if (zr > nxr_pl_z(depth.sample(nxr_pl_pt, mix(u0, u1, m), level(0)))) hi = m; else lo = m;
+                }
+                float2 hs = mix(u0, u1, hi);
+                float zr = 1.0 / mix(iz0, iz1, hi), zs = nxr_pl_z(depth.sample(nxr_pl_pt, hs, level(0)));
+                if (zr - zs <= NXR_PL_SSR_THICK * zs)
+                {
+                    hit = true;
+                    float rough = saturate(1.0 - gb.NXR_PL_GLOSS_CH);
+                    float2 blur_r = (0.55 + 2.25 * rough) / size;
+                    float3 c = scene.sample(nxr_pl_lin, hs, level(0)).xyz * 2.0
+                             + scene.sample(nxr_pl_lin, hs + float2(blur_r.x, 0.0), level(0)).xyz
+                             + scene.sample(nxr_pl_lin, hs - float2(blur_r.x, 0.0), level(0)).xyz
+                             + scene.sample(nxr_pl_lin, hs + float2(0.0, blur_r.y), level(0)).xyz
+                             + scene.sample(nxr_pl_lin, hs - float2(0.0, blur_r.y), level(0)).xyz;
+                    c = max(c * (exposure / 6.0), float3(0.0));
+                    float clum = nxr_pl_luma(c);
+                    if (clum > 1.0 && NXR_PL_SSR_LUMA_CAP > 0.0)
+                    {
+                        float over = clum - 1.0;
+                        c *= (1.0 + over / (1.0 + over / float(NXR_PL_SSR_LUMA_CAP))) / clum;
+                    }
+                    float2 e = min(hs, 1.0 - hs);
+                    float fade = smoothstep(0.0, NXR_PL_SSR_EDGE, min(e.x, e.y));
+                    fade *= 1.0 - smoothstep(0.7, 1.0, hi);                     // the far end of the ray
+                    fade *= r.z < 0.0 ? 0.5 : 1.0;                              // towards the camera: half
+                    float F = NXR_PL_SSR_F0 + (1.0 - NXR_PL_SSR_F0) * pow(1.0 - ndv, 5.0);
+                    float w = min(g * F * fade * NXR_PL_SSR_STRENGTH, NXR_PL_SSR_MAX);
+                    if (NXR_PL_DEBUG == 3) { c = float3(3.0, 0.0, 3.0); w = g * fade; }
+                    refl = c;
+                    refl_w = w;
+                }
+            }
         }
     }
-    float qi = min(min(quad_shuffle(idx, 0), quad_shuffle(idx, 1)), min(quad_shuffle(idx, 2), quad_shuffle(idx, 3)));
-    if (!on || qi > 1e3) return hdr;
-    float lo = qi > 0.5 ? nxr_pl_ssr_t(t0, qi - 1.0, jit) : t0, hi = nxr_pl_ssr_t(t0, qi, jit);
+    // Depth/normal-aware 2x2 quad bilateral filter over reflection color and weight (all lanes uniform).
+    float3 bsum = refl * refl_w;
+    float wsum = refl_w;
+    float bil_norm = hit ? 1.0 : 0.0;
+    for (ushort q = 0; q < 4; q++)
     {
-        float2 s = mix(u0, u1, hi);
-        if (any(s < 0.0) || any(s > 1.0)) return hdr;
-        if (1.0 / mix(iz0, iz1, hi) <= nxr_pl_z(depth.sample(nxr_pl_pt, s, level(0)))) return hdr;   // a neighbour's hit, not on this ray
+        float qh = quad_shuffle(hit ? 1.0 : 0.0, q);
+        float qz = quad_shuffle(z, q);
+        float3 qn = float3(quad_shuffle(n.x, q), quad_shuffle(n.y, q), quad_shuffle(n.z, q));
+        float3 qc = float3(quad_shuffle(refl.x, q), quad_shuffle(refl.y, q), quad_shuffle(refl.z, q));
+        float qw = quad_shuffle(refl_w, q);
+        float bil = qh * exp(-abs(qz - z) / max(0.015 * z, 1.0)) * pow(max(dot(qn, n), 0.0), 8.0);
+        bsum += qc * (qw * bil * 0.5);
+        wsum += qw * (bil * 0.5);
+        bil_norm += bil * 0.5;
     }
-    for (int i = 0; i < NXR_PL_SSR_REFINE; i++)
-    {
-        float m = 0.5 * (lo + hi);
-        float zr = 1.0 / mix(iz0, iz1, m);
-        if (zr > nxr_pl_z(depth.sample(nxr_pl_pt, mix(u0, u1, m), level(0)))) hi = m; else lo = m;
-    }
-    float2 hs = mix(u0, u1, hi);
-    float zr = 1.0 / mix(iz0, iz1, hi), zs = nxr_pl_z(depth.sample(nxr_pl_pt, hs, level(0)));
-    if (zr - zs > NXR_PL_SSR_THICK * zs) return hdr;                            // went behind something thin: no hit
-    float3 c = max(scene.sample(nxr_pl_lin, hs, level(0)).xyz * exposure, float3(0.0));
-    float clum = nxr_pl_luma(c);
-    if (clum > 1.0 && NXR_PL_SSR_LUMA_CAP > 0.0)
-    {
-        float over = clum - 1.0;
-        c *= (1.0 + over / (1.0 + over / float(NXR_PL_SSR_LUMA_CAP))) / clum;
-    }
-    if (NXR_PL_DEBUG == 3) c = float3(3.0, 0.0, 3.0);
-    float2 e = min(hs, 1.0 - hs);
-    float fade = smoothstep(0.0, NXR_PL_SSR_EDGE, min(e.x, e.y));
-    fade *= 1.0 - smoothstep(0.7, 1.0, hi);                                     // the far end of the ray
-    fade *= rz < 0.0 ? 0.5 : 1.0;                                               // towards the camera: half
-    float F = NXR_PL_SSR_F0 + (1.0 - NXR_PL_SSR_F0) * pow(1.0 - ndv, 5.0);
-    float w = min(g * F * fade * NXR_PL_SSR_STRENGTH, NXR_PL_SSR_MAX);
-    if (NXR_PL_DEBUG == 3) w = g * fade;
-    float3 o = mix(hdr, c, w);
+    if (!on || wsum <= 1e-5 || bil_norm <= 1e-5) return hdr;
+    float3 filtered_c = bsum / wsum;
+    float filtered_w = hit ? mix(refl_w, wsum / bil_norm, 0.45) : (wsum / bil_norm) * 0.55;
+    float3 o = mix(hdr, filtered_c, filtered_w);
     return select(o, hdr, isnan(o) || isinf(o));
 }
 
@@ -413,7 +449,22 @@ static inline float3 nxr_pl_post(float3 hdr, float2 uv, float exposure, texture2
     if (has_bloom > 0.5)
     {
         if (NXR_PL_BLOOM_STRENGTH > 0.0) o += nxr_pl_bloom(bloom, uv) * (NXR_PL_BLOOM_STRENGTH * nxr_pl_unit(NXR_PL_BLOOM_TINT));
-        if (NXR_PL_SHAFT_STRENGTH > 0.0) o += nxr_pl_shafts(bloom, uv, sun, aspect, z, sky, depth);
+        if (NXR_PL_SHAFT_STRENGTH > 0.0)
+        {
+            float2 scr_size = float2(max(scene.get_width(), 1u), max(scene.get_height(), 1u));
+            float3 sh = nxr_pl_shafts(bloom, uv, sun, aspect, z, sky, depth, scr_size);
+            float3 ssum = sh;
+            float sw = 1.0;
+            for (ushort q = 0; q < 4; q++)
+            {
+                float qz = quad_shuffle(z, q);
+                float3 qsh = float3(quad_shuffle(sh.x, q), quad_shuffle(sh.y, q), quad_shuffle(sh.z, q));
+                float dw = exp(-abs(qz - z) / max(0.05 * z, 1.0)) * 0.55;
+                ssum += qsh * dw;
+                sw += dw;
+            }
+            o += ssum / sw;
+        }
     }
     return o;
 }

@@ -57,7 +57,7 @@ class Wiring(unittest.TestCase):
         f6 = by['env_pbr_foliage_p6']['params']
         self.assertEqual({k: v for k, v in f6.items() if k in by['env_pbr_p5']['params']}, by['env_pbr_p5']['params'])
         self.assertEqual((f6['grass'], f6['hex'], f6['foliage']),
-                         (True, True, {'NXR_FOL_LOD_NEAR': 8.0, 'NXR_FOL_LOD_FAR': 16.0, 'NXR_FOL_DENSITY': 1.25, 'NXR_GRASS_SUBSTEPS': 2}))
+                         (True, True, {'NXR_FOL_LOD_NEAR': 19.0, 'NXR_FOL_LOD_FAR': 24.0, 'NXR_FOL_DENSITY': 1.25, 'NXR_GRASS_SUBSTEPS': 2}))
 
     def test_pcss_is_the_handoffs_entry_narrowed_to_what_it_patches(self):
         """docs/pcss_handoff.md, section 5: the entry, full_size off (the five full-size shaders stay stock). By key, because
@@ -272,7 +272,7 @@ class FastSets(unittest.TestCase):
         self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_LAYERS'], '6')
         self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_CULL'], '1')
         self.assertEqual(sh['set_env']['phase6g_fast']['DM_PRESENT_UPSCALE'], 'metalfx')
-        self.assertEqual(self.CFG['grass']['set_params']['phase6g_fast'], {'reach': 0.03, 'stand': 0.08, 'lod': '800 1600 0.55 0.60'})
+        self.assertEqual(self.CFG['grass']['set_params']['phase6g_fast'], {'reach': 0.03, 'stand': 0.08, 'lod': '800 2400 0.55 0.60'})
         self.assertEqual((self.CFG['env']['DM_EXPOSE_SCENE_DEPTH'], self.CFG['env']['DM_EXPOSE_SCENE_GBUF']), ('1', '1'))
         self.assertEqual(sh['set_env']['phase6h'], {'DM_HALF_RES_AO': '1', 'DM_HALF_RES_AO_FS': sh['set_env']['phase6_fast']['DM_HALF_RES_AO_FS'], 'DM_HALF_RES_AO_TUNE': 'radius=0.12,power=1.6'})
         pl = (REPO / 'core/shaders/post_light.metal').read_text()

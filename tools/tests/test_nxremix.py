@@ -388,7 +388,8 @@ class Run(Case):
         with mock.patch.object(nxremix.subprocess, 'Popen', popen): pid = g.run(extra_env=['DM_X=1'])
         d = self.work / 'runs/nxremix'
         self.assertEqual((pid, (d / 'pid').read_text(), (d / 'save/slot').read_text()), (4194001, '4194001', 'seed'))
-        self.assertEqual(got['cmd'], [str(self.host), str(g.clone)]); self.assertTrue(got['start_new_session'])
+        expected_cmd0 = str(d.resolve() / 'NXRemix Game.app/Contents/MacOS' / self.host.name) if sys.platform == 'darwin' else str(self.host)
+        self.assertEqual(got['cmd'], [expected_cmd0, str(g.clone)]); self.assertTrue(got['start_new_session'])
         env = got['env']
         self.assertEqual((env['DM_APP_POOL_MB'], env['DM_NVN_ANISO'], env['DM_EXPOSE_SCENE_DEPTH'], env['DM_SAVE_SYNC'], env['DM_X']), ('6144', '16', '1', '0', '1'))
         for k in ('DM_ROOT', 'DM_SAVE', 'DM_TEMP', 'DM_SYSTEM_DIR', 'DM_ALBUM_DIR', 'DM_CTL'):
@@ -398,6 +399,9 @@ class Run(Case):
         self.assertEqual((d / 'host.txt').read_text(), f'{self.host}\n')               # nxr.py's files, so its ctl / shot / stop work on the run
         self.assertIn('DM_APP_POOL_MB=6144\n', (d / 'env.txt').read_text())
         self.assertEqual((self.work / 'seed/save/slot').read_text(), 'seed')
+        if sys.platform == 'darwin':
+            with mock.patch.object(nxremix.subprocess, 'Popen', popen): g.run(name='nxremix_hl', window=False)
+            self.assertEqual(got['cmd'], [str(self.host), str(g.clone)])
         self.assertFalse(g.stop())                                                     # that pid is not a process
         with self.assertRaises(nxremix.RemixError): self.game().run_plan(extra_env=['broken']) and self.game().run(extra_env=['broken'])
 
@@ -490,7 +494,7 @@ class Phase6(Case):
         g.patch_shaders = with_hooks; g.apply_shaders('phase6g_fast')
         gt = (g.set_dir('phase6g_fast') / 'grass.tsv').read_text()
         self.assertIn('stand 0.08', gt)
-        self.assertIn('lod 800 1600 0.55 0.60', gt)
+        self.assertIn('lod 800 2400 0.55 0.60', gt)
         env = g.run_plan(grass=True)['env']
         self.assertEqual((env['DM_SHELL_GRASS_LAYERS'], env['DM_SHELL_GRASS_CULL'], env['DM_HALF_RES_TEMPORAL'], env['DM_SHELL_GRASS']), ('6', '1', '1', '1'))
 
@@ -590,6 +594,19 @@ class CommandLine(Case):
         self.assertEqual(g.binary.read_bytes(), self.stock)
         self.cli('revert', '--purge')
         self.assertFalse((self.work / 'cli/shaders').exists()); self.assertTrue(g.backup.is_file())
+
+    def test_runtime_bundle_game_mode_plist(self):
+        import plistlib
+        g = self.game()
+        d = self.work / 'runs/gm_test'
+        d.mkdir(parents=True)
+        cmd = g._runtime_bundle_cmd(d, [str(self.host), str(g.clone)])
+        exe = Path(cmd[0])
+        self.assertEqual(exe.name, self.host.name)
+        self.assertTrue(exe.is_file())
+        plist = plistlib.loads((d / 'NXRemix Game.app/Contents/Info.plist').read_bytes())
+        self.assertEqual(plist['LSApplicationCategoryType'], 'public.app-category.games')
+        self.assertIs(plist['LSSupportsGameMode'], True)
 
     def test_refusals(self):
         self.assertIn('nothing to apply', self.cli('apply', expect=1))
