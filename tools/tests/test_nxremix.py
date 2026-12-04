@@ -610,7 +610,7 @@ class CommandLine(Case):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             nxremix.main(['status', '--game', GAME]); nxremix.main(['run', '--game', GAME, '--dry-run'])
         self.assertEqual((g.cli.exists(), (g.work / 'runs/nxremix').exists()), before)
-        self.assertIn('DM_NVN_ANISO=16', out.getvalue())
+        self.assertRegex(out.getvalue(), r'DM_NVN_ANISO=(8|16)')
 
 
 if __name__ == '__main__':

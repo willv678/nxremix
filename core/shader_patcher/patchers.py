@@ -472,7 +472,12 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
                 report['pom_light'] = 'world'
             elif light_world:
                 report['pom_light'] = 'fixed: ' + (f'no {view_matrix} rows read from the uniform buffer' if view_matrix else 'no view_matrix')
-            top.append(f'    float4 {POM} = nxr_env_pom(nxr_normal, {AUV if at_albedo else uv}, gl_FragCoord' + (', nxr_lv);' if rows else ');'))
+            pom_call = f'nxr_env_pom(nxr_normal, {AUV if at_albedo else uv}, gl_FragCoord' + (', nxr_lv)' if rows else ')')
+            if grass and greg is not None:
+                top.append(f'    float4 {POM} = float4(0.0, 0.0, 1.0, 0.0);')
+                top.append(f'    if (nxr_gh.mode != 2u) {POM} = {pom_call};')
+            else:
+                top.append(f'    float4 {POM} = {pom_call};')
             seen = set()
             for s in base + others:
                 if s.line in seen: continue
@@ -508,15 +513,20 @@ def env_pbr(msl, normal=None, spec=None, albedo=None, gloss_channel=None, normal
     msl.add_module('env_pbr_sample', module_text('env_pbr_sample.metal', defines))
     if nh: msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({normal_slot})]]')
     if gh: msl.add_entry_param('texture2d<float> nxr_rough', f'[[texture({rough_slot})]]')
+    shell_guard = bool(grass and greg is not None)
     for s, c in nh:
         if at_albedo:
             ng = f'nxr_gx{s.var}, nxr_gy{s.var}' if s.line in moved else f'dfdx({s.coord}), dfdy({s.coord})'
-            msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal_at({c}, nxr_normal, {AUVP}, {AGX}, {AGY}, {ng});'])
+            rhs = f'nxr_env_normal_at({c}, nxr_normal, {AUVP}, {AGX}, {AGY}, {ng})'
         else:
-            msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_normal({c}, nxr_normal, {moved.get(s.line, s.coord)});'])
+            rhs = f'nxr_env_normal({c}, nxr_normal, {moved.get(s.line, s.coord)})'
+        expr = f'(nxr_gh.mode == 2u) ? {c} : {rhs}' if shell_guard else rhs
+        msl.insert_after(s.line, [f'{s.ind}{c} = {expr};'])
     for s, c in gh:
         args = f'{AUVP}, {AGX}, {AGY}' if at_albedo else moved.get(s.line, s.coord)
-        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_env_gloss({c}, nxr_rough, {args});'])
+        rhs = f'nxr_env_gloss({c}, nxr_rough, {args})'
+        expr = f'(nxr_gh.mode == 2u) ? {c} : {rhs}' if shell_guard else rhs
+        msl.insert_after(s.line, [f'{s.ind}{c} = {expr};'])
     return report
 
 

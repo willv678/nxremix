@@ -1274,6 +1274,8 @@
    },
    "defines": {
     "NXR_ENV_NORMAL_STRENGTH": "0.7",
+    "NXR_POM_LOD_LAYERS": "2",
+    "NXR_POM_SHADOW_STEPS": "2",
     "NXR_POM_TAN_HALF_FOV_Y": "0.36397",
     "NXR_POM_FADE_COS": "float2(0.2, 0.45)"
    },

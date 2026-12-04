@@ -106,7 +106,9 @@ def env_pbr_hex(msl, hex_range=None, hex_mode=None, hex_scale=None, defines=None
     if not msl.has_fragcoord:
         msl.add_entry_param('float4 gl_FragCoord', '[[position]]'); msl.has_fragcoord = True
     msl.add_entry_param('texture2d<float> nxr_normal', f'[[texture({int(kw.get("normal_slot", 2))})]]')
-    msl.insert_after(msl.body_first, [f'    nxr_hex_t {HX} = nxr_hex_setup(nxr_normal, {patchers.AUV}, {patchers.AGX}, {patchers.AGY}, gl_FragCoord);'])
+    hx_call = f'nxr_hex_setup(nxr_normal, {patchers.AUV}, {patchers.AGX}, {patchers.AGY}, gl_FragCoord)'
+    hx_expr = f'(nxr_gh.mode == 2u) ? nxr_hex_t{{}} : {hx_call}' if report.get('grass') and not report.get('grass_terrain') else hx_call
+    msl.insert_after(msl.body_first, [f'    nxr_hex_t {HX} = {hx_expr};'])
     msl.add_module('env_hextile', patchers.module_text('env_hextile.metal', hex_defs))
     report['hex'] = True
     return report

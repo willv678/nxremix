@@ -364,6 +364,7 @@ static inline nxr_grass_hit nxr_grass(constant nxr_grass_params& g, float2 uv, f
     len = min(len, g.reach);
     // Too far or too flat on for blades: the ground as it was and no shell, before the field is read
     if (!(far > 0.0) || abs(det) < 1e-24 || !(len > 0.0)) { o.kill = g.mode != 1u; return o; }
+    if (g.mode == 2u && g.shift_lo >= len * (0.55 + 0.60 * near_k)) { o.kill = true; return o; }
     float2 a0 = float2(uv.x * aspect, uv.y);
     nxr_fol_place here = nxr_fol_field(a0);
     here.tall *= 0.40 + 0.60 * near_k;   // shorter as they thin out with distance: the upper shells end early out there

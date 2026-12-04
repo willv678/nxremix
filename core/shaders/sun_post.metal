@@ -74,7 +74,7 @@
 #define NXR_SUN_SHAFT_THRESHOLD 0.6       // HDR luminance where sky starts to emit
 #endif
 #ifndef NXR_SUN_SHAFT_TAPS
-#define NXR_SUN_SHAFT_TAPS 10
+#define NXR_SUN_SHAFT_TAPS 6
 #endif
 #ifndef NXR_SUN_SHAFT_LENGTH
 #define NXR_SUN_SHAFT_LENGTH 0.6          // fraction of the way to the sun a pixel looks

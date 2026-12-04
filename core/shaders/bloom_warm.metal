@@ -25,13 +25,13 @@ static inline float3 nxr_bloom_warm(float3 b, texture2d<float> t, sampler s, flo
 {
     float2 px = float(NXR_BLOOM_RADIUS) / float2(max(t.get_width(), 1u), max(t.get_height(), 1u));
     float3 wide = float3(0.0);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 4; ++i)
     {
-        float a = (float(i) + 0.5) * 0.78539816;
+        float a = (float(i) + 0.5) * 1.57079633;
         float2 d = float2(cos(a), sin(a)) * px;
         wide += t.sample(s, uv + d).xyz * 0.65 + t.sample(s, uv + d * 2.1).xyz * 0.35;
     }
-    wide *= 1.0 / 8.0;
+    wide *= 0.25;
     float3 tint = NXR_BLOOM_TINT / dot(NXR_BLOOM_TINT, float3(0.2126, 0.7152, 0.0722));
     return (max(b, float3(0.0)) * float(NXR_BLOOM_GAIN) + wide * float(NXR_BLOOM_WIDE)) * tint;
 }

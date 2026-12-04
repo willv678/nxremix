@@ -440,6 +440,7 @@
     "DM_SHELL_GRASS_LAYERS": "6",
     "DM_HALF_RES_SSGI": "1",
     "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667",
+    "DM_NVN_ANISO": "8",
     "DM_PRESENT_UPSCALE": "metalfx"
    },
    "phase6_live": {

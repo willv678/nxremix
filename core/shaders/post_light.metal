@@ -42,7 +42,7 @@
 #define NXR_PL_SHAFT_OUTDOOR 0.35        // share of that strength under open sky
 #endif
 #ifndef NXR_PL_SHAFT_TAPS
-#define NXR_PL_SHAFT_TAPS 8
+#define NXR_PL_SHAFT_TAPS 5
 #endif
 #ifndef NXR_PL_SHAFT_LENGTH
 #define NXR_PL_SHAFT_LENGTH 0.30         // march length, frame heights
@@ -117,7 +117,7 @@
 #define NXR_PL_CS_MAXZ 3000.0            // no contact shadows past this view depth (cm): the shadow map holds there
 #endif
 #ifndef NXR_PL_CS_STEPS
-#define NXR_PL_CS_STEPS 12
+#define NXR_PL_CS_STEPS 8
 #endif
 #ifndef NXR_PL_CS_REACH
 #define NXR_PL_CS_REACH 0.03             // march length, fraction of the pixel's own distance
