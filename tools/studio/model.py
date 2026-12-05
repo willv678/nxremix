@@ -464,6 +464,39 @@ class Game:
                                      'pbr': m.get('pbr'), 'upscaler': m.get('upscaler')}
         return t
 
+    def upscale_anime_char(self, max_size=2048, model='realesr-animevideov3', alpha_filter='lanczos',
+                           dry_run=False, force=False, limit=None, cache=None) -> dict:
+        import upscale_anime_char
+        if int(max_size) not in (1024, 2048) and not (256 <= int(max_size) <= 4096):
+            raise StudioError('max_size: 256..4096')
+        if model not in upscale_anime_char.MODELS:
+            raise StudioError(f'model: one of {", ".join(upscale_anime_char.MODELS)}')
+        if alpha_filter not in ('lanczos', 'bilinear'):
+            raise StudioError('alpha_filter: lanczos or bilinear')
+        target_cache = self.work / (cache or self.cfg.get('pbr_cache', 'pbr-cache-p5'))
+        try:
+            import astc_encoder  # noqa: F401
+        except ImportError:
+            for sp in (upscale_anime_char.CACHE_DIR / 'venv' / 'lib').glob('python*/site-packages'):
+                if str(sp) not in sys.path:
+                    sys.path.insert(0, str(sp))
+        rep = upscale_anime_char.upscale_anime_char(
+            game_name=self.name,
+            recipes_dir=self.dir.parent,
+            work_dir=self.work,
+            cache_dir=target_cache,
+            max_size=int(max_size),
+            model_name=model,
+            alpha_filter=alpha_filter,
+            dry_run=dry_run,
+            force=force,
+            limit=int(limit) if limit is not None else None,
+        )
+        with self._lock:
+            self._cache.pop('caches', None)
+            self._cache.pop(('manifest', target_cache.name), None)
+        return rep
+
     # ---- thumbnails ----------------------------------------------------------------------------------------------
     def native(self):
         """The metal_replay binary, or None where it cannot be built (no macOS, no compiler)."""

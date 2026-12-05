@@ -143,6 +143,11 @@ def make_handler(studio):
                 if what == 'rules': return self.json(g.edit_rule(b.get('hash'), b.get('set') or {}, b.get('unset') or []))
                 if what == 'presets': return self.json(g.export_preset(b.get('name'), b.get('set'), b.get('changes') or {}), 201)
                 if what == 'replay': return self.json(g.replay(b.get('harness'), b.get('set'), b.get('changes') or {}, b.get('size') or '1440p', b.get('capture') or None, b.get('curve') or 'agx'))
+                if what == 'upscale-char':
+                    return self.json(g.upscale_anime_char(
+                        max_size=b.get('max_size', 2048), model=b.get('model', 'realesr-animevideov3'),
+                        alpha_filter=b.get('alpha_filter', 'lanczos'), dry_run=bool(b.get('dry_run', False)),
+                        force=bool(b.get('force', False)), limit=b.get('limit'), cache=b.get('cache')))
             if method == 'DELETE' and what == 'rules':
                 origin = self.headers.get('Origin')
                 if origin and urllib.parse.urlsplit(origin).netloc != self.headers.get('Host'): raise StudioError('changes are taken from the studio page only', 403)

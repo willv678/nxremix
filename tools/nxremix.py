@@ -8,6 +8,7 @@
   nxremix.py revert --game <recipe> [--binary] [--shaders] [--purge]
   nxremix.py stop   --game <recipe> [--name RUN]
   nxremix.py new-game --title <id> --app <.app> --shaders <library> ...   (tools/nxremix_init.py: a starter recipe)
+  nxremix.py upscale-char --game <recipe> [--max-size 2048] [--dry-run]   (tools/upscale_anime_char.py)
 
 <recipe> is a folder name under recipes/ (fire-emblem-three-houses). Everything game-specific comes
 from that folder's game.json: where the app, nxnative's build and the work folder are, which recipe
@@ -666,6 +667,19 @@ def cmd_ui(a) -> int:
     return launcher.run_gui(a.game)
 
 
+def cmd_upscale_char(g, a) -> int:
+    import upscale_anime_char
+    py = str(upscale_anime_char.VENV_PYTHON) if upscale_anime_char.VENV_PYTHON.is_file() else sys.executable
+    cmd = [py, str(REPO / 'tools/upscale_anime_char.py'), '--game', g.name, '--work', str(g.work), '--cache', str(g.cache),
+           '--max-size', str(a.max_size), '--model', a.model, '--alpha-filter', a.alpha_filter]
+    if a.limit is not None: cmd += ['--limit', str(a.limit)]
+    if a.force: cmd.append('--force')
+    if a.dry_run: cmd.append('--dry-run')
+    if a.setup_only: cmd.append('--setup-only')
+    if a.json: cmd.append('--json')
+    return subprocess.run(cmd).returncode
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
@@ -699,6 +713,9 @@ def main(argv=None) -> int:
     u.add_argument('--game', default='fire-emblem-three-houses')
     u.add_argument('--install-app', action='store_true', help='create ~/Applications/NXRemix Launcher.app')
     u.add_argument('--app-dir', type=Path, help='target folder for --install-app (default ~/Applications)')
+    import upscale_anime_char
+    uc = sub('upscale-char', cmd_upscale_char)
+    upscale_anime_char.add_args(uc)
     a = ap.parse_args(argv)
     if a.cmd == 'new-game': return a.f(a)
     if a.cmd == 'ui': return a.f(a)
