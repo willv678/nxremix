@@ -39,9 +39,9 @@ while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, sh
 
 | Layer | Path | What it does |
 |---|---|---|
-| **Native Launcher App** | `app/mac/` | SwiftUI macOS app (`/Applications/NXRemaster.app`) with game library, profiles, strictly per-game enhancement toggles, resolution/shadow pickers, live shader compile progress, Studio launcher, and `Advanced` (`Metal FPS & GPU HUD`, `Mute audio`). |
-| **CLI & Studio** | `tools/` | `nxremix.py` (`apply`, `run`, `status`, `revert`, `stop`, `new-game`, `upscale-char`, `export-prompts`, `import-pack`, `ui`), `validate_recipes.py`, and NXRemaster Studio (`tools/studio/`). |
-| **Core Modules** | `core/` | Engine-agnostic MSL modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `env_pcss`, `env_pbr_sample`, `env_hextile`, `shell_grass`, `sun_post`, `post_light`, `char_npr_upgrade`, `char_backlit_rim`, `adaptive_grade`, `env_water_p6`, `env_sky_clouds`), structural patchers, `core/scanner/`, `core/res_scaler/`, `core/assets/`, and `core/critic/`. |
+| **Native Launcher App** | `app/mac/` | SwiftUI macOS app (`/Applications/NXRemaster.app`) with game library, drag-and-drop `.nsp`/`.xci`/`.nup`/dump import, profiles, strictly per-game enhancement toggles, resolution/shadow pickers, live shader compile progress, Studio launcher, and `Advanced` (`Metal FPS & GPU HUD`, `Mute audio`, `Rebuild 6 GiB Host`). |
+| **CLI & Studio** | `tools/` | `nxremix.py` (`import-nsp`, `build-host`, `apply`, `run`, `status`, `revert`, `stop`, `new-game`, `upscale-char`, `export-prompts`, `import-pack`, `ui`), `validate_recipes.py`, and NXRemaster Studio (`tools/studio/`). |
+| **Core Modules** | `core/` | Engine-agnostic MSL modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `god_rays`, `ssr`, `env_pcss`, `env_pbr_sample`, `env_hextile`, `shell_grass`, `sun_post`, `post_light`, `char_npr_upgrade`, `char_backlit_rim`, `adaptive_grade`, `env_water_p6`, `env_sky_clouds`), structural patchers, `core/scanner/` (NVN shader classifier + res/shadow/pool/ultrawide-aspect binary probe), `core/res_scaler/` (16:9 + ultrawide `f32_aspect`/`f64_aspect` site support), `core/assets/`, and `core/critic/`. |
 | **Community Recipes** | `recipes/` | Zero-game-asset recipes keyed by Title ID (offsets, shader roles/patches, texture rules). |
 | **Agent Skill** | `skills/nxremaster/` | End-to-end `SKILL.md` workflow: point an agent at any `.nsp`/`.xci`/`.nup` or existing `nxnative` `.app`. |
 
@@ -79,7 +79,13 @@ python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --sha
 # Launch in an isolated sandboxed run folder (never touches real saves)
 python3 tools/nxremix.py run --game fire-emblem-three-houses
 
-# Scaffold a new game recipe from an nxnative build (NVN b-<chain> or Vulkan shader/vk/)
+# Import an NSP/XCI/NUP directly (builds via nxnative + scaffolds draft recipe)
+python3 tools/nxremix.py import-nsp ~/Downloads/Game.nsp --name "My Game"
+
+# Rebuild a higher-memory dmhost (e.g. 6 GiB app_pool for 4K / 4096 shadows)
+python3 tools/nxremix.py build-host --game super-mario-odyssey --app-pool-mb 6144
+
+# Scaffold a new game recipe from an existing nxnative build (NVN b-<chain> or Vulkan shader/vk/)
 python3 tools/nxremix.py new-game --title <TITLE_ID> --app "/Applications/<Game>.app" --shaders <BUILD>/shader/cache/b-<chain>
 
 # Optional: automated character diffuse upscaling (Real-ESRGAN -> ASTC KTX2)
@@ -94,9 +100,10 @@ python3 tools/validate_recipes.py --strict
 ```
 
 ## Remastering Any Game: What's Automatic vs Recipe-Driven
-1. **Shared across games:** resolution/output scaling framework, MetalFX upscaling, anisotropic filtering, AgX tonemapping, GTAO/SSGI, PCSS shadows, automated Real-ESRGAN diffuse upscaling, Sobel/Depth-Anything PBR synthesis, and QA gating.
-2. **Per-game recipe (community PRs):** confirmed ExeFS binary offsets (internal/dynamic res, ultrawide, shadow maps, draw/cull distance, memory pools), camera uniform tables, and low-confidence shader role overrides.
+1. **Shared across games:** resolution & ultrawide-aspect scaling framework (`core/res_scaler/`), MetalFX upscaling, anisotropic filtering, AgX tonemapping, GTAO/SSGI, screen-space volumetric god rays (`god_rays.metal`), SSR (`ssr.metal`), PCSS shadows, automated Real-ESRGAN diffuse upscaling, Sobel/Depth-Anything PBR synthesis, and QA gating.
+2. **Per-game recipe (community PRs):** confirmed ExeFS binary offsets (internal/dynamic res, ultrawide aspect ratios, shadow maps, draw/cull distance, memory pools), camera uniform tables, and low-confidence shader role overrides.
 3. **Optional art packs:** curated/generative retexturing via `export-prompts` / `import-pack` (checked by `pbr_qa.py` for data maps, seams, palette drift, and cutout alpha integrity).
+4. **Framerate note (fixed-step games):** `nxnative` handles display presentation rates, while fixed-step Switch engines (like Super Mario Odyssey `1.0.0`, where `sead::GameFrameworkNx::procCalc_` takes no delta-time float) run at 2× speed under raw 120 Hz. True 120 fps for those titles requires either a per-game tick patch or host-side optical-flow / MetalFX frame generation inside `nxnative`.
 
 ## Repo Hygiene & Tests
 Zero copyrighted payloads, keys, or game dumps live in this repo. Note that the repository directory and internal Python CLI module names (`tools/nxremix.py`, `NXREMIX_*` env vars) retain `nxremix` identifiers for backwards compatibility while the user-facing app and documentation are branded **NXRemaster**.
