@@ -11,6 +11,9 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   let slug: String
   let title: String
   let rawName: String
+  let titleId: String?
+  let engine: String?
+  let recipeStatus: String?
   let app: String
   let appFound: Bool
   let iconPath: String?
@@ -71,8 +74,10 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case slug, title, app, work, profiles, status
+    case slug, title, app, work, profiles, status, engine
     case rawName = "raw_name"
+    case titleId = "title_id"
+    case recipeStatus = "recipe_status"
     case appFound = "app_found"
     case iconPath = "icon_path"
     case runningPid = "running_pid"

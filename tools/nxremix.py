@@ -9,6 +9,8 @@
   nxremix.py stop   --game <recipe> [--name RUN]
   nxremix.py new-game --title <id> --app <.app> --shaders <library> ...   (tools/nxremix_init.py: a starter recipe)
   nxremix.py upscale-char --game <recipe> [--max-size 2048] [--dry-run]   (tools/upscale_anime_char.py)
+  nxremix.py export-prompts --game <recipe> --out <pack dir>              (tools/texture_pack.py)
+  nxremix.py import-pack  --game <recipe> --pack <pack dir>               (tools/texture_pack.py)
 
 <recipe> is a folder name under recipes/ (fire-emblem-three-houses). Everything game-specific comes
 from that folder's game.json: where the app, nxnative's build and the work folder are, which recipe
@@ -684,6 +686,27 @@ def cmd_upscale_char(g, a) -> int:
     return subprocess.run(cmd).returncode
 
 
+def cmd_export_prompts(g, a) -> int:
+    import upscale_anime_char
+    py = str(upscale_anime_char.VENV_PYTHON) if upscale_anime_char.VENV_PYTHON.is_file() else sys.executable
+    cmd = [py, str(REPO / 'tools/texture_pack.py'), 'export', '--game', g.name, '--work', str(g.work),
+           '--out', str(a.out), '--classes', a.classes]
+    if a.limit is not None: cmd += ['--limit', str(a.limit)]
+    if a.json: cmd.append('--json')
+    return subprocess.run(cmd).returncode
+
+
+def cmd_import_pack(g, a) -> int:
+    import upscale_anime_char
+    py = str(upscale_anime_char.VENV_PYTHON) if upscale_anime_char.VENV_PYTHON.is_file() else sys.executable
+    cmd = [py, str(REPO / 'tools/texture_pack.py'), 'import', '--game', g.name, '--work', str(g.work),
+           '--cache', str(g.cache), '--pack', str(a.pack), '--max-size', str(a.max_size), '--pbr-mode', a.pbr_mode]
+    if a.no_qa: cmd.append('--no-qa')
+    if a.dry_run: cmd.append('--dry-run')
+    if a.json: cmd.append('--json')
+    return subprocess.run(cmd).returncode
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
@@ -720,6 +743,18 @@ def main(argv=None) -> int:
     import upscale_anime_char
     uc = sub('upscale-char', cmd_upscale_char)
     upscale_anime_char.add_args(uc)
+    ep = sub('export-prompts', cmd_export_prompts)
+    ep.add_argument('--out', type=Path, required=True, help='output folder for source PNGs, replacements/, and prompts.md (outside repo)')
+    ep.add_argument('--classes', default='ENV_PBR,ANIME_CHAR', help='comma-separated texture classes to export')
+    ep.add_argument('--limit', type=int, help='export at most N textures')
+    ep.add_argument('--json', action='store_true')
+    ip = sub('import-pack', cmd_import_pack)
+    ip.add_argument('--pack', type=Path, required=True, help='pack folder containing manifest.json and replacements/')
+    ip.add_argument('--max-size', type=int, default=2048)
+    ip.add_argument('--pbr-mode', choices=('sobel', 'learned'), default='sobel')
+    ip.add_argument('--no-qa', action='store_true')
+    ip.add_argument('--dry-run', action='store_true')
+    ip.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
     if a.cmd == 'new-game': return a.f(a)
     if a.cmd == 'ui': return a.f(a)

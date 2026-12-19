@@ -210,6 +210,13 @@ class Report(unittest.TestCase):
         self.assertEqual(P.probe(b''), {'res': [], 'shadow': [], 'pools': []})
         self.assertEqual(P.probe(b'\x00' * 7), {'res': [], 'shadow': [], 'pools': []})
 
+    def test_ascii_tag_literals_are_not_pools(self):
+        # 0x33300000 ("03") and 0x4e500000 ("PN") are packed 2-byte ASCII tags, not heap sizes.
+        self.assertTrue(P._ascii_tag_like(0x33300000))
+        self.assertTrue(P._ascii_tag_like(0x4e500000))
+        self.assertFalse(P._ascii_tag_like(0x12c00000))  # 300 MB
+        self.assertFalse(P._ascii_tag_like(0x40000000))  # 1024 MB
+
 
 if __name__ == '__main__':
     unittest.main()

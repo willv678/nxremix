@@ -87,6 +87,22 @@ struct GameDetail: View {
           .font(.title3.weight(.semibold))
           .fixedSize(horizontal: false, vertical: true)
 
+        if let status = game.recipeStatus, !status.isEmpty {
+          HStack(spacing: 6) {
+            Text(status.uppercased())
+              .font(.system(size: 10, weight: .bold))
+              .padding(.horizontal, 6)
+              .padding(.vertical, 2)
+              .background(statusBadgeColor(status).opacity(0.16), in: Capsule())
+              .foregroundStyle(statusBadgeColor(status))
+            if let engine = game.engine, !engine.isEmpty, engine != "unknown" {
+              Text(engine)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+          }
+        }
+
         if game.isRunning, let pid = game.runningPid {
           HStack(spacing: 6) {
             Circle()
@@ -108,6 +124,15 @@ struct GameDetail: View {
         }
       }
       Spacer(minLength: 0)
+    }
+  }
+
+  private func statusBadgeColor(_ status: String) -> Color {
+    switch status.lowercased() {
+    case "verified": return .green
+    case "playable": return .blue
+    case "experimental": return .orange
+    default: return .secondary
     }
   }
 

@@ -10,10 +10,10 @@ struct AddGameSheet: View {
   @State private var copiedCLI = false
 
   private static let aiPromptText =
-    "Remaster /Applications/<Game>.app with NXRemaster (nx-remix): run tools/nxremix_init.py new-game, confirm shader & binary sites, build PBR overrides, and create a Recommended profile."
+    "Use skills/nxremaster/SKILL.md to remaster /Applications/<Game>.app (or my .nsp/.nup): run tools/nxremix.py new-game, confirm shader & binary sites, verify with captures, and validate with tools/validate_recipes.py --strict."
 
   private static let cliSnippetText =
-    "python3 tools/nxremix_init.py new-game --title <TITLE_ID> --app \"/Applications/<Game>.app\" --shaders <SHADER_CACHE>"
+    "python3 tools/nxremix.py new-game --title <TITLE_ID> --app \"/Applications/<Game>.app\" --shaders <SHADER_CACHE>"
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {

@@ -1,150 +1,114 @@
 <h1 align="center">
-  <img src="docs/img/wordmark-light.png#gh-light-mode-only" height="72" alt="NXRemix">
-  <img src="docs/img/wordmark-dark.png#gh-dark-mode-only" height="72" alt="NXRemix">
+  <img src="docs/img/wordmark-light.png#gh-light-mode-only" height="72" alt="NXRemaster">
+  <img src="docs/img/wordmark-dark.png#gh-dark-mode-only" height="72" alt="NXRemaster">
 </h1>
 
 <p align="center">
   <b>Switch games, remastered by agents. Native on Apple Silicon.</b><br>
-  NXRemix reads a game's own shaders, rewrites its lighting, rebuilds its textures,<br>
-  checks every change against the real frame, and shares the result as a recipe with no game files in it.
+  NXRemaster reads a game's translated Metal shaders, rewrites its lighting and shadows,<br>
+  rebuilds its textures offline, verifies changes against deterministic frames,<br>
+  and shares the result as a tiny recipe with zero game files in it.
 </p>
 
 <p align="center">
   <img alt="Apple Silicon: native" src="https://img.shields.io/badge/Apple%20Silicon-native-8b5cff?style=flat-square&labelColor=1b1730">
   <img alt="Metal: MSL rewrites" src="https://img.shields.io/badge/Metal-MSL%20rewrites-ff5e7e?style=flat-square&labelColor=1b1730">
   <img alt="Runs on nxnative" src="https://img.shields.io/badge/runs%20on-nxnative-ffba49?style=flat-square&labelColor=1b1730">
-  <img alt="Phase 0: done" src="https://img.shields.io/badge/phase%200-done-78dcbe?style=flat-square&labelColor=1b1730">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-9ea6bc?style=flat-square&labelColor=1b1730">
 </p>
 
 <p align="center">
-  <img src="docs/showcase/hero.webp" width="100%" alt="Fire Emblem: Three Houses: a glowing seam wipes across the courtyard, a battle and the classroom, turning the stock Switch frame into the remastered target look">
+  <img src="docs/showcase/hero.webp" width="100%" alt="Fire Emblem: Three Houses: stock Switch frame vs remastered look">
 </p>
-
-<p align="center"><sub>
-  Fire Emblem: Three Houses. <b>On the left:</b> the game untouched, running via nxnative.
-  <b>On the right:</b> our target, a mockup of what <i>should</i> be achievable with the same frame.
-</sub></p>
 
 ---
 
-## Sharper mud is still mud
+## Why not just upscale?
 
-Run a 2019 Switch game on an M-series Mac (or any piece of tech in the past 5+ years) and you have far more GPU than it will ever ask for.
-4K, 60 fps, no problem. Yet it still looks like an Xbox 360 game: milky tonemapping, soft shadow maps, no
-ambient occlusion, 512px textures on every wall. Upscalers, like what most emulators employ, can't fix that. DLSS and MetalFX
-reconstruct pixels, but they don't add light that was never rendered.
+Run a 2019 Switch game on an M-series Mac and you have far more GPU than it ever asked for.
+Yet upscalers alone (DLSS/MetalFX) cannot add light that was never rendered: milky tonemapping,
+soft 1024px shadow maps, missing ambient occlusion, short draw distances, and low-resolution textures stay flat.
 
-NXRemix goes after the ingredients instead. Thanks to some people much smarter than me, we have access to the internals and don't have to guess from the outside anymore.
+[nxnative](https://github.com/seedds/nxnative) turns Switch and Switch 2 games into native Apple Silicon apps
+and translates every shader into **readable Metal Shading Language (MSL)**. NXRemaster builds on top of it:
+instead of maintaining bespoke engine forks per game, **shared core tooling** (`core/`) handles shader scanning,
+hook injection, resolution/pool patching, offline texture/PBR generation, and deterministic verification —
+while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, shader keys, binary offsets, and rules.
 
-[nxnative](https://github.com/seedds/nxnative) runs Switch games as native Apple Silicon apps,
-and it translates every one of the game's shaders into **readable Metal Shading Language**.
-That's our opening. The renderer stops being this black box and becomes source code an agent can
-read, reason about and rewrite: find the tonemap pass, swap in a filmic curve, inject contact
-shadows from the depth buffer, give the cel-shader a rim light. Then render the exact same frame
-again and prove it got better.
+## What's Inside
 
-<p align="center">
-  <img src="docs/img/loop.png" width="100%" alt="The loop: 01 Run (nxnative runs the game natively on Metal), 02 Read (frame graph, passes, uniforms, textures), 03 Rewrite (agents edit the game's own shaders and assets), 04 Judge (same frame, stock vs new, pixel diff plus vision critic; not better, try again), 05 Recipe (diffs, rules, prompts, zero game files)">
-</p>
-
-## The target
-
-Three scenes, three different problems. Every pair is the same frame: stock on the left, what
-I'm going for on the right, plus a 2x crop so you can actually see the difference.
-
-<table>
-<tr><td>
-<b>Garreg Mach courtyard.</b> Right now the ground has no idea anyone is standing on it. The target has an
-actual sun, a real cast shadow, contact shadows under the knees, and cobblestones with some depth to them.
-<img src="docs/showcase/compare-courtyard.jpg" width="100%" alt="Courtyard: stock vs target, with a 2x crop of Byleth kneeling, flat ground on the left and a hard cast shadow on lit cobblestone on the right">
-</td></tr>
-<tr><td>
-<b>Battle.</b> A flat green floor and a clear-blue skybox. The target has depth, haze, golden-hour light
-and grass you'd believe. Same camera, same units, same UI.
-<img src="docs/showcase/compare-battle.jpg" width="100%" alt="Battle view: stock vs target, with a 2x crop of the archer standing on flat ground on the left and dense lit grass on the right">
-</td></tr>
-<tr><td>
-<b>Classroom.</b> This one's my favorite. Look at the curtain: stock is dim, even and grey, and the target
-has sunlight pouring through it, dust in the air, and wood and stone that actually react to light.
-The dialogue box and the portrait don't change at all, which is the point.
-<img src="docs/showcase/compare-classroom.jpg" width="100%" alt="Classroom: stock vs target, with a 2x crop of the curtain and window, flat on the left and a sunbeam with dust on the right">
-</td></tr>
-</table>
-
-<sub>Full honesty: the right-hand frames are mockups an image model made from the stock screenshots.
-They're the bar, not results. I'll swap in real NXRemix captures as milestones land.</sub>
-
-## How it gets there
-
-| Layer | What changes | How |
+| Layer | Path | What it does |
 |---|---|---|
-| **Shaders** | Tonemap, AO, rim light, shadow filtering, cel-shading | Edit the game's translated MSL by shader key, rebuild only those libraries, point `DM_MSL_DIR` at them. Pattern rules, not hand patches, so one rule covers every permutation. |
-| **Engine** | Internal resolution, shadow map size, LOD distance | nxnative's own switches first; ExeFS patches where the engine hardcodes a number. |
-| **Textures** | Walls, ground, wood, skyboxes | Dump, classify by what each texture *is* (UI, anime face, stone, sky), then upscale and generate normal and roughness maps per class, locally on the Mac. Faces and UI are never repainted. |
-| **The critic** | Nothing, on purpose | Every change renders the same deterministic frame (`DM_DETCLOCK`) and gets diffed against stock: pixels for the UI, a vision model for "did faces survive". |
-| **Recipe** | What you share | Shader diffs, rules, prompts, scene scripts. Kilobytes. Apply it to your own copy of the game. |
+| **Native Launcher App** | `app/mac/` | SwiftUI macOS app (`/Applications/NXRemaster.app`) with game library, profiles, resolution/shadow/grass/upscale toggles, live shader compile progress, and Studio launcher. |
+| **CLI & Studio** | `tools/` | `nxremix.py` (`apply`, `run`, `status`, `revert`, `stop`, `new-game`, `upscale-char`, `export-prompts`, `import-pack`, `ui`), `validate_recipes.py`, and NXRemaster Studio (`tools/studio/`). |
+| **Core Modules** | `core/` | Engine-agnostic MSL modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `env_pcss`, `env_pbr_sample`, `env_hextile`, `shell_grass`, `sun_post`, `post_light`, `char_npr_upgrade`, `char_backlit_rim`, `adaptive_grade`, `env_water_p6`, `env_sky_clouds`), structural patchers, `core/scanner/`, `core/res_scaler/`, `core/assets/`, and `core/critic/`. |
+| **Community Recipes** | `recipes/` | Zero-game-asset recipes keyed by Title ID (offsets, shader roles/patches, texture rules). |
+| **Agent Skill** | `skills/nxremaster/` | End-to-end `SKILL.md` workflow: point an agent at any `.nsp`/`.xci`/`.nup` or existing `nxnative` `.app`. |
 
-Why not just slap a real-time AI filter over the frame? Because it boils between frames, mutates
-faces and melts UI text. NXRemix does the heavy AI work once, offline, and then the game runs on
-plain, deterministic Metal at full frame rate.
+## Supported Recipes
 
-## Where it is today
+| Game | Title ID | Version | Engine | Status | Highlights |
+|---|---|---|---|---|---|
+| Fire Emblem: Three Houses | `010055D009F78000` | 1.2.0 | KTGL | `verified` | 1152p–4K internal res, MetalFX, 4096 shadows, extended NPC/grass draw distance, AgX HDR, half-res GTAO + SSGI, PCSS, PBR environment maps, alpha-preserving Real-ESRGAN `ANIME_CHAR` upscale, shell grass |
 
-Phase 0 is done for now. That's why I'm starting this repo: to track everything in public.
+*(Want to add a game? See [CONTRIBUTING.md](CONTRIBUTING.md) and [skills/nxremaster/SKILL.md](skills/nxremaster/SKILL.md).)*
 
-- [x] One pixel shader rebuilt from MSL through nxnative's own build steps, **byte-identical to
-  stock** when unedited (`tools/psrebuild.py`).
-- [x] FE3H's tonemap and composite pass found in the frame graph (fragment `1abcf3e67b889673`).
-- [x] A first grade injected into it and running live in the game, from a recipe that contains
-  no game code (`recipes/fire-emblem-three-houses/shaders/grade_v1.metal`).
-- [x] Live shader reload: swap the rebuilt shader and see before and after in the same run
-  (a small nxnative change, in a local branch for now).
-- [ ] **Milestone 1:** a 3D benchmark scene and a verified frame graph: depth, shadows, world,
-  characters, the last pass before the UI, camera and light in the uniforms.
-- [ ] **Milestone 2:** AgX filmic tonemapping before the UI, plus resolution and shadow map
-  unlocks. Proven UI-untouched by pixel diff.
-- [ ] **Milestone 3:** GTAO contact shadows and the character cel-shader upgrade: rim light, warm
-  shadow ramps, cleaner metal.
-- [ ] **Milestone 4:** runtime texture swaps and a local PBR material factory for stone, wood and
-  terrain.
+## Quickstart
 
-The full plan is in [docs/vision.md](docs/vision.md); the Phase 0 write-up, with every command,
-is in [docs/phase0.md](docs/phase0.md).
+### Prerequisites
+- Apple Silicon Mac (macOS 14+)
+- Xcode + Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`)
+- [nxnative](https://github.com/seedds/nxnative) installed (default `~/dev/nxnative`)
+- Your own legally dumped game files (`.nsp`, `.xci`, `.nup`, or dump folder)
 
-## Beyond Fire Emblem
-
-FE3H is the first target because I want to play it again. It also has gorgeous art and a great
-style that's held back by its renderer. Nothing about the approach is FE3H-specific, though. Each
-game gets a recipe; the tools, the shader rules and the playbooks for finding a frame graph are
-shared. Most Switch games sit on a handful of engines (Koei Tecmo's, Unreal 4, Unity, Monolith
-Soft's, Nintendo's own), so one engine adapter carries a whole shelf of games.
-
-What's next isn't locked in. The big one I want is the new Fire Emblem, Fortune's Weave. After
-that: once this is proven on Switch 1, seeing how much better newer Switch 2 games can look too.
-
-## Repo layout
-
-```text
-tools/          the runner, shader rebuild, MSL patcher (Python 3.12+)
-recipes/<game>/ shareable output: shader snippets, rules, scene scripts. No game data.
-docs/           vision, phase reports, findings
+### Build & Install the Main App
+```zsh
+bash app/mac/build.sh
+# Installs /Applications/NXRemaster.app
 ```
 
-## The rules
+### CLI Examples
+```zsh
+# Check status of an installed recipe
+python3 tools/nxremix.py status --game fire-emblem-three-houses
 
-NXRemix contains no Nintendo code and no game assets, and never will. Recipes hold diffs, rules
-and prompts; you apply them to a game you **legally own** and dumped yourself. Built shader libraries, dumped
-textures and captures stay on your machine. The only game imagery here is the handful of
-comparison frames in `docs/showcase/` for this page.
+# Apply resolution, shadow map, and shader preset
+python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --shadows 2048 --shaders phase6_fast_1440p
 
-Not affiliated with Nintendo, Intelligent Systems or Koei Tecmo. Only use it with games you own.
+# Launch in an isolated sandboxed run folder (never touches real saves)
+python3 tools/nxremix.py run --game fire-emblem-three-houses
 
-## Also by me
+# Scaffold a new game recipe from an nxnative build
+python3 tools/nxremix.py new-game --title <TITLE_ID> --app "/Applications/<Game>.app" --shaders <BUILD>/shader/cache/b-<chain>
 
-[WarpPoint](https://github.com/willv678/WarpPoint): keeps your Switch saves and your Mac's Switch
-games in sync, on its own. Play on the Switch, pick up in an nxnative port, go back.
+# Optional: automated character diffuse upscaling (Real-ESRGAN -> ASTC KTX2)
+python3 tools/nxremix.py upscale-char --game fire-emblem-three-houses --max-size 2048
 
-## License
+# Optional: export filtered diffuse textures + prompts.md for custom/art-directed packs, then re-import with QA
+python3 tools/nxremix.py export-prompts --game fire-emblem-three-houses --out ~/games/fe3h-pack
+python3 tools/nxremix.py import-pack --game fire-emblem-three-houses --pack ~/games/fe3h-pack
 
-MIT. See [LICENSE](LICENSE).
+# Validate all community recipes
+python3 tools/validate_recipes.py --strict
+```
+
+## Remastering Any Game: What's Automatic vs Recipe-Driven
+1. **Shared across games:** resolution/output scaling framework, MetalFX upscaling, anisotropic filtering, AgX tonemapping, GTAO/SSGI, PCSS shadows, automated Real-ESRGAN diffuse upscaling, Sobel/Depth-Anything PBR synthesis, and QA gating.
+2. **Per-game recipe (community PRs):** confirmed ExeFS binary offsets (internal/dynamic res, ultrawide, shadow maps, draw/cull distance, memory pools), camera uniform tables, and low-confidence shader role overrides.
+3. **Optional art packs:** curated/generative retexturing via `export-prompts` / `import-pack` (checked by `pbr_qa.py` for data maps, seams, palette drift, and cutout alpha integrity).
+
+## Repo Hygiene & Tests
+Zero copyrighted payloads, keys, or game dumps live in this repo. Note that the repository directory and internal Python CLI module names (`tools/nxremix.py`, `NXREMIX_*` env vars) retain `nxremix` identifiers for backwards compatibility while the user-facing app and documentation are branded **NXRemaster**.
+
+```zsh
+python3 tools/validate_recipes.py --strict
+python3 -m unittest discover -s core/res_scaler/tests -t .
+python3 -m unittest discover -s core/scanner/tests -t .
+python3 -m unittest discover -s tools/tests -p "test_nxremix.py"
+python3 -m unittest discover -s tools/tests -p "test_launcher.py"
+python3 -m unittest discover -s tools/tests -p "test_validate_recipes.py"
+python3 -m unittest discover -s tools/tests -p "test_texture_pack.py"
+python3 -m unittest discover -s tools/tests -p "test_upscale_anime_char.py"
+```
+
+See [docs/vision.md](docs/vision.md), [docs/architecture.md](docs/architecture.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for deeper technical details.

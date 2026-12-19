@@ -114,6 +114,10 @@ def game_json(a, slug, chain, binary_rel):
         'how_to_read': 'Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder '
                        'are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.',
         'draft': True,
+        'status': 'draft',
+        'engine': getattr(a, 'engine', None) or 'unknown',
+        'game_version': getattr(a, 'version', None) or '',
+        'features': [],
         'name': a.name or a.title, 'title_id': a.title,
         'app': tilde(Path(a.app).expanduser()), 'work': tilde(work), 'build': tilde(build),
         'extract': 'extract', 'chain': chain or 'UNKNOWN',
@@ -379,6 +383,7 @@ def add_arguments(s):
     s.add_argument('--app', required=True, help='the installed .app nxnative built')
     s.add_argument('--shaders', required=True, help='shader dump: b-<chain> library (or .img) with MSL sources, or a folder of <key>_b.metal')
     s.add_argument('--name'); s.add_argument('--slug'); s.add_argument('--binary'); s.add_argument('--build'); s.add_argument('--work')
+    s.add_argument('--engine'); s.add_argument('--version', help='game version string (e.g. 1.2.0)')
     s.add_argument('--nxnative', default='~/dev/nxnative'); s.add_argument('--host')
     s.add_argument('--passdump', action='append', default=[]); s.add_argument('--base', help='the game\'s own render size, WxH (default: read from the binary)')
     s.add_argument('--shadow-stock', type=int, default=1024, help='the stock shadow-map size, when known (default 1024)')

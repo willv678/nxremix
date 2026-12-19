@@ -178,6 +178,53 @@ def _float_use(ws, i, rd):
     return any(w & 0xfffffc00 == 0x1e270000 and (w >> 5) & 31 == rd for w in ws[i + 1:i + 4])
 
 
+def _ascii_tag_like(size):
+    """True when a 32-bit size literal with zero low half looks like a packed 2-byte ASCII tag (e.g. '03', 'PN')."""
+    if (size & 0xffff) != 0:
+        return False
+    b2, b3 = (size >> 16) & 0xff, (size >> 24) & 0xff
+    def _tag_byte(b): return (0x30 <= b <= 0x39) or (0x41 <= b <= 0x5a) or b == 0x5f
+    return _tag_byte(b2) and _tag_byte(b3)
+
+
+_NON_GPU_HEAP_RE = ('audio', 'sound', 'voice', 'movie', 'network', 'save', 'debug', 'font')
+_GPU_HEAP_RE = ('gfx', 'gpu', 'graphic', 'render', 'draw', 'texture', 'display', 'shader', 'frame', 'shadow')
+
+
+def _nearby_heap_label(data, ws, i, back=8):
+    """Best-effort ASCII string loaded by an `adrp`+`add` pair within `back` instructions before `i`."""
+    pages = {}
+    start = max(0, i - back)
+    pc_base = 0
+    for j in range(start, min(len(ws), i + 2)):
+        w = ws[j]
+        pc = j * 4
+        # ADRP: op=1, immlo[30:29], 10000, immhi[23:5], rd[4:0]
+        if (w & 0x9f000000) == 0x90000000:
+            immlo = (w >> 29) & 3
+            immhi = (w >> 5) & 0x7ffff
+            imm = (immhi << 2) | immlo
+            if imm & (1 << 20):
+                imm -= 1 << 21
+            rd = w & 31
+            pages[rd] = (pc & ~0xfff) + (imm << 12) + pc_base
+        # ADD (immediate, 64-bit, shift=0): 0x91000000 | (imm12 << 10) | (rn << 5) | rd
+        elif (w & 0xffc00000) == 0x91000000:
+            imm12 = (w >> 10) & 0xfff
+            rn = (w >> 5) & 31
+            if rn in pages:
+                addr = pages[rn] + imm12
+                if 0 <= addr < len(data) - 3:
+                    end = data.find(b'\x00', addr, min(len(data), addr + 64))
+                    if end > addr + 2:
+                        raw = data[addr:end]
+                        if all(32 <= b < 127 for b in raw):
+                            s = raw.decode('ascii')
+                            if any(ch.isalpha() for ch in s):
+                                return s
+    return None
+
+
 def near_bonus(groups, span=0x1000, bonus=0.3):
     """Raise shadow and pool code candidates that sit within `span` bytes of a strong render-size code site: the
     function that sets up render targets usually also names their fixed sizes and the pools they come from."""
@@ -220,11 +267,21 @@ def find_pools(data, ws):
             if size >= POOL_MIN and size % MB == 0: hits[i] = (m[2], size)
     hits = {i: v for i, v in hits.items() if not _float_use(ws, i, v[0])}
     for i, (rd, size) in hits.items():
-        near = [hits[j][1] for j in range(max(0, i - POOL_NEAR), min(len(ws), i + POOL_NEAR + 1)) if j != i and j in hits and not _float_like(hits[j][1])]
+        if _ascii_tag_like(size):
+            continue
+        near = [hits[j][1] for j in range(max(0, i - POOL_NEAR), min(len(ws), i + POOL_NEAR + 1)) if j != i and j in hits and not _float_like(hits[j][1]) and not _ascii_tag_like(hits[j][1])]
         score = min(0.8, 0.3 + 0.2 * min(len(near), 2) + (0.1 if size >= 256 * MB else 0))
         if _float_like(size): score *= 0.3           # the same instruction loads float constants: 0x3f800000 is 1.0f and 1016 MB
-        out.append(Candidate('pools', i * 4, 'size32', ws[i], size, f'movz w{rd}, lsl #16', score,
-                             f'{size // MB} MB' + (f'; {len(near)} more size literal(s) within {POOL_NEAR} instructions' if near else '')))
+        note = f'{size // MB} MB' + (f'; {len(near)} more size literal(s) within {POOL_NEAR} instructions' if near else '')
+        label = _nearby_heap_label(data, ws, i)
+        if label:
+            low = label.lower()
+            note += f"; near '{label}'"
+            if any(k in low for k in _NON_GPU_HEAP_RE):
+                score *= 0.35
+            elif any(k in low for k in _GPU_HEAP_RE):
+                score = min(0.9, score + 0.2)
+        out.append(Candidate('pools', i * 4, 'size32', ws[i], size, f'movz w{rd}, lsl #16', score, note))
     for i in range(0, len(ws) - 1, 2):                # 64-bit data sizes sit on 8-byte boundaries
         v = ws[i] | (ws[i + 1] << 32)
         if 256 * MB <= v <= 16384 * MB and v % (2 * MB) == 0 and v & (v - 1):
