@@ -34,6 +34,21 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   var id: String { slug }
   var isRunning: Bool { runningPid != nil }
 
+  /// True for Nintendo Switch 2 titles / Switch 2 Editions (title IDs starting with `04`).
+  var isSwitch2: Bool {
+    if let tid = titleId, tid.hasPrefix("04") { return true }
+    return title.localizedCaseInsensitiveContains("Switch 2")
+  }
+
+  /// Clean title for the library grid without redundant `(Switch 2)` suffix once badged.
+  var displayTitle: String {
+    guard isSwitch2 else { return title }
+    return title
+      .replacingOccurrences(of: " (Switch 2)", with: "")
+      .replacingOccurrences(of: " – Nintendo Switch 2 Edition", with: "")
+      .trimmingCharacters(in: .whitespaces)
+  }
+
   var hasIssues: Bool {
     !status.problems.isEmpty || !appFound || !status.hostFound
   }

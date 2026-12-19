@@ -285,7 +285,7 @@ private struct GameTile: View {
           .offset(x: 6, y: 6)
       }
 
-      Text(game.title)
+      Text(game.displayTitle)
         .font(.callout.weight(.medium))
         .multilineTextAlignment(.center)
         .lineLimit(2)
@@ -298,11 +298,6 @@ private struct GameTile: View {
           .padding(.vertical, 2)
           .foregroundStyle(.white)
           .background(Capsule().fill(Color.green))
-          .padding(.top, -4)
-      } else if !game.status.res.isEmpty {
-        Text(GamePrefs.displayRes(game.status.res))
-          .font(.caption2.weight(.medium))
-          .foregroundStyle(.secondary)
           .padding(.top, -4)
       }
     }
@@ -348,12 +343,16 @@ private struct GameTile: View {
   }
 }
 
-/// Renders the game's `.icns` artwork or falls back cleanly to a controller symbol.
+/// Renders the game's `.icns` artwork with a tasteful Nintendo Switch 2 Edition red frame/header when applicable.
 struct GameArt: View {
   let game: GameEntry
   let size: CGFloat
 
+  private static let switch2Red = Color(red: 0.902, green: 0.0, blue: 0.071) // #E60012
+
   var body: some View {
+    let radius = size * 0.14
+    let isLarge = size >= 72
     Group {
       if let image = IconCache.image(for: game) {
         Image(nsImage: image)
@@ -361,7 +360,7 @@ struct GameArt: View {
           .interpolation(.high)
       } else {
         ZStack {
-          RoundedRectangle(cornerRadius: size * 0.14)
+          RoundedRectangle(cornerRadius: radius)
             .fill(.quaternary)
           Image(systemName: "gamecontroller")
             .font(.system(size: size * 0.3))
@@ -370,7 +369,25 @@ struct GameArt: View {
       }
     }
     .frame(width: size, height: size)
-    .clipShape(RoundedRectangle(cornerRadius: size * 0.14))
+    .overlay(alignment: .top) {
+      if game.isSwitch2 && isLarge {
+        ZStack {
+          Rectangle().fill(Self.switch2Red.opacity(0.95))
+          Text("SWITCH 2")
+            .font(.system(size: max(8, size * 0.072), weight: .heavy, design: .rounded))
+            .tracking(0.8)
+            .foregroundStyle(.white)
+        }
+        .frame(height: max(13, size * 0.125))
+      }
+    }
+    .clipShape(RoundedRectangle(cornerRadius: radius))
+    .overlay {
+      if game.isSwitch2 {
+        RoundedRectangle(cornerRadius: radius)
+          .strokeBorder(Self.switch2Red, lineWidth: isLarge ? 2.5 : 1.5)
+      }
+    }
   }
 }
 

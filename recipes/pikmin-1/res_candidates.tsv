@@ -1,0 +1,6 @@
+offset	kind	score	note
+0x1cd160	pair_lo	0.95	1920x1080 packed x8 (confirmed)
+0x1dec78	pair_lo	0.95	1920x1080 packed x8 (confirmed)
+0x2d6f14	pair_lo	0.95	1920x1080 packed x9 (confirmed)
+0x155d60	cmp	0.95	output clamp 1920 (confirmed)
+0x155d7c	cmp	0.95	output clamp 1080 (confirmed)

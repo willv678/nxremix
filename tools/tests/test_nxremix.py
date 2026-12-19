@@ -388,7 +388,7 @@ class Run(Case):
         with mock.patch.object(nxremix.subprocess, 'Popen', popen): pid = g.run(extra_env=['DM_X=1'])
         d = self.work / 'runs/nxremix'
         self.assertEqual((pid, (d / 'pid').read_text(), (d / 'save/slot').read_text()), (4194001, '4194001', 'seed'))
-        expected_cmd0 = str(d.resolve() / 'NXRemix Game.app/Contents/MacOS' / self.host.name) if sys.platform == 'darwin' else str(self.host)
+        expected_cmd0 = str(d.resolve() / 'Fire Emblem  Three Houses 1.2.0.app/Contents/MacOS' / self.host.name) if sys.platform == 'darwin' else str(self.host)
         self.assertEqual(got['cmd'], [expected_cmd0, str(g.clone)]); self.assertTrue(got['start_new_session'])
         env = got['env']
         self.assertEqual((env['DM_APP_POOL_MB'], env['DM_NVN_ANISO'], env['DM_EXPOSE_SCENE_DEPTH'], env['DM_SAVE_SYNC'], env['DM_X']), ('6144', '16', '1', '0', '1'))
@@ -606,7 +606,7 @@ class CommandLine(Case):
         exe = Path(cmd[0])
         self.assertEqual(exe.name, self.host.name)
         self.assertTrue(exe.is_file())
-        plist = plistlib.loads((d / 'NXRemix Game.app/Contents/Info.plist').read_bytes())
+        plist = plistlib.loads((d / 'Fire Emblem  Three Houses 1.2.0.app/Contents/Info.plist').read_bytes())
         self.assertEqual(plist['LSApplicationCategoryType'], 'public.app-category.games')
         self.assertIs(plist['LSSupportsGameMode'], True)
 

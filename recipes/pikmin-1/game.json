@@ -1,0 +1,44 @@
+{
+ "how_to_read": "Pikmin 1 (Switch 1, Vulkan/Hagi) recipe. Full-frame native 2560x1440 verified live using DM_VK_RES=2560x1440.",
+ "draft": false,
+ "status": "verified",
+ "engine": "Hagi (Vulkan)",
+ "game_version": "1.0.0",
+ "backend": "vulkan",
+ "features": [
+  "res_unlock"
+ ],
+ "name": "Pikmin 1",
+ "title_id": "0100AA80194B0000",
+ "app": "/Applications/Pikmin 1.app",
+ "work": "~/games/Pikmin1-nxnative/0100AA80194B0000-work/nxremix",
+ "build": "~/games/Pikmin1-nxnative/0100AA80194B0000_build",
+ "extract": "extract",
+ "chain": "vulkan",
+ "nxnative": "~/dev/nxnative",
+ "host": "~/dev/nxnative/dm/host/gen/0100AA80194B0000/dmhost",
+ "binary": "main.patched.bin",
+ "res_profile": "res_profile.py",
+ "shadows": {
+  "module": "shadow_patches.py",
+  "group": "shadow",
+  "stock": 512,
+  "sizes": [
+   512
+  ]
+ },
+ "shaders": {
+  "roles": "shader_roles.json",
+  "patches": "shader_patches.json",
+  "sets": {
+   "stock": []
+  },
+  "labels": {
+   "stock": "Original (Vulkan)"
+  }
+ },
+ "env": {
+  "DM_VK_RES": "2560x1440"
+ },
+ "pbr_cache": "pbr-cache"
+}

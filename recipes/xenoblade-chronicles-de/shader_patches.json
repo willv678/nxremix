@@ -825,27 +825,29 @@
    "patcher": "epd_agx",
    "select": {
     "keys": [
-     "df90d0a9013e75cd"
+     "df90d0a9013e75cd",
+     "4c9d696feb099bf4"
     ]
    },
    "defines": {
-    "NXR_EPD_EXPOSURE": "1.06",
+    "NXR_EPD_EXPOSURE": "1.04",
     "NXR_EPD_TOE": "0.012",
-    "NXR_EPD_CONTRAST": "1.20",
-    "NXR_EPD_SAT": "1.22",
-    "NXR_EPD_VIBRANCE": "0.42",
-    "NXR_EPD_WARM": "0.055",
-    "NXR_EPD_COOL": "0.06",
+    "NXR_EPD_CONTRAST": "1.14",
+    "NXR_EPD_SAT": "1.08",
+    "NXR_EPD_VIBRANCE": "0.16",
+    "NXR_EPD_WARM": "0.03",
+    "NXR_EPD_COOL": "0.045",
     "NXR_EPD_LIFT": "0.0"
    },
-   "note": "Confirmed live via bringup/f27.log pass 505405 (960x540 linear composite reading 16x16x16 3D LUT ser=1296 + scene + bloom before UI)."
+   "note": "Confirmed live via passdump: df90d0a9013e75cd (title) and 4c9d696feb099bf4 (Colony 9 3D field, pass 293664)."
   },
   {
    "id": "xcde_deband_vig",
    "patcher": "universal_post",
    "select": {
     "keys": [
-     "df90d0a9013e75cd"
+     "df90d0a9013e75cd",
+     "4c9d696feb099bf4"
     ]
    },
    "params": {
@@ -871,15 +873,16 @@
    "patcher": "aa_cas",
    "select": {
     "keys": [
-     "df90d0a9013e75cd"
+     "df90d0a9013e75cd",
+     "4c9d696feb099bf4"
     ]
    },
    "params": {
     "scene": "fp_t_tcb_8"
    },
    "defines": {
-    "NXR_CAS_SHARPNESS": "0.32",
-    "NXR_CAS_MAX_BOOST": "0.14",
+    "NXR_CAS_SHARPNESS": "0.46",
+    "NXR_CAS_MAX_BOOST": "0.18",
     "NXR_CAS_MIN_DIM": "256u",
     "NXR_AA_EDGE_THRESH": "0.055",
     "NXR_AA_EDGE_MIN": "0.022",

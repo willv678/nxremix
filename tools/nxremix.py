@@ -540,29 +540,64 @@ class Game:
                 'res': b['res'], 'shadows': b['shadows'], 'shaders': shaders}
 
     def _runtime_bundle_cmd(self, d: Path, cmd: list[str]) -> list[str]:
-        """Wrap windowed dmhost inside a run-local .app bundle with Game Mode Info.plist keys."""
+        """Wrap windowed dmhost inside a run-local .app bundle with the game's real title, icon, and Game Mode keys."""
         if sys.platform != 'darwin':
             return cmd
         host = Path(cmd[0])
         if not host.is_file():
             return cmd
-        bundle = d / 'NXRemix Game.app'
+        display_name = str(self.cfg.get('name') or self.name).strip() or 'NXRemaster Game'
+        safe_name = re.sub(r'[/:\\]+', ' ', display_name).strip() or 'NXRemaster Game'
+        bundle = d / f'{safe_name}.app'
         macos = bundle / 'Contents' / 'MacOS'
+        resources = bundle / 'Contents' / 'Resources'
         macos.mkdir(parents=True, exist_ok=True)
+        resources.mkdir(parents=True, exist_ok=True)
+
+        # Copy the real .icns from the installed source app so macOS Dock/Cmd-Tab show real artwork.
+        icon_name = None
+        src_info = self.app / 'Contents' / 'Info.plist'
+        src_res = self.app / 'Contents' / 'Resources'
+        if src_info.is_file():
+            try:
+                with open(src_info, 'rb') as f:
+                    src_plist = plistlib.load(f)
+                cand = src_plist.get('CFBundleIconFile')
+                if isinstance(cand, str) and cand:
+                    if not cand.endswith('.icns'):
+                        cand += '.icns'
+                    if (src_res / cand).is_file():
+                        icon_name = cand
+            except Exception:
+                icon_name = None
+        if not icon_name and src_res.is_dir():
+            first_icns = next(iter(sorted(src_res.glob('*.icns'))), None)
+            if first_icns:
+                icon_name = first_icns.name
+        if icon_name:
+            dst_icon = resources / icon_name
+            dst_icon.unlink(missing_ok=True)
+            try:
+                os.link(src_res / icon_name, dst_icon)
+            except OSError:
+                shutil.copy2(src_res / icon_name, dst_icon)
+
         plist = {
             'CFBundleDevelopmentRegion': 'en',
             'CFBundleExecutable': host.name,
-            'CFBundleIdentifier': f'com.nxremix.game.{self.title.lower()}',
+            'CFBundleIdentifier': f'com.nxremaster.game.{self.title.lower()}',
             'CFBundleInfoDictionaryVersion': '6.0',
-            'CFBundleName': self.cfg.get('name') or self.name,
-            'CFBundleDisplayName': self.cfg.get('name') or self.name,
+            'CFBundleName': display_name,
+            'CFBundleDisplayName': display_name,
             'CFBundlePackageType': 'APPL',
-            'CFBundleShortVersionString': '1.0',
+            'CFBundleShortVersionString': str(self.cfg.get('game_version') or '1.0'),
             'CFBundleVersion': '1',
             'LSApplicationCategoryType': 'public.app-category.games',
             'LSSupportsGameMode': True,
             'NSHighResolutionCapable': True,
         }
+        if icon_name:
+            plist['CFBundleIconFile'] = icon_name
         with open(bundle / 'Contents' / 'Info.plist', 'wb') as f:
             plistlib.dump(plist, f)
         exe = macos / host.name
