@@ -365,30 +365,37 @@ struct GameDetail: View {
         }
       }
 
-      if visibleChoices.count > 1 || game.resChoices.count > 1 || game.shadowChoices.count > 1 {
-        Divider()
-      }
+      let hasMainToggles =
+        game.hasClouds ||
+        game.hasGrassDist ||
+        (game.hasUpscale ?? true) ||
+        (game.hasGrass ?? false) ||
+        (selectedChoice?.hasGrass ?? false)
 
-      // Per-game enhancement switches + universal macOS runtime toggles
-      VStack(alignment: .leading, spacing: 8) {
-        if game.hasClouds {
-          prefToggle("HD Clouds (2048px)", isOn: $model.draftPrefs.clouds)
+      if hasMainToggles {
+        if visibleChoices.count > 1 || game.resChoices.count > 1 || game.shadowChoices.count > 1 {
+          Divider()
         }
-        if game.hasGrassDist {
-          prefToggle("Extended Grass Distance", isOn: $model.draftPrefs.grassDist)
+
+        // Per-game enhancement switches only
+        VStack(alignment: .leading, spacing: 8) {
+          if game.hasClouds {
+            prefToggle("HD Clouds (2048px)", isOn: $model.draftPrefs.clouds)
+          }
+          if game.hasGrassDist {
+            prefToggle("Extended Grass Distance", isOn: $model.draftPrefs.grassDist)
+          }
+          if game.hasUpscale ?? true {
+            prefToggle("MetalFX Upscale", isOn: $model.draftPrefs.upscale)
+          }
+          if (game.hasGrass ?? false) || (selectedChoice?.hasGrass ?? false) {
+            prefToggle(
+              "Experimental Shell Grass",
+              isOn: $model.draftPrefs.grass,
+              disabled: !(selectedChoice?.hasGrass ?? false)
+            )
+          }
         }
-        if game.hasUpscale ?? true {
-          prefToggle("MetalFX Upscale", isOn: $model.draftPrefs.upscale)
-        }
-        if (game.hasGrass ?? false) || (selectedChoice?.hasGrass ?? false) {
-          prefToggle(
-            "Experimental Shell Grass",
-            isOn: $model.draftPrefs.grass,
-            disabled: !(selectedChoice?.hasGrass ?? false)
-          )
-        }
-        prefToggle("Metal FPS & GPU HUD", isOn: $model.draftPrefs.fps)
-        prefToggle("macOS Audio", isOn: $model.draftPrefs.audio)
       }
     }
     .padding(12)
@@ -419,6 +426,24 @@ struct GameDetail: View {
   private var advancedSection: some View {
     DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
       VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+          Toggle("Metal FPS & GPU HUD", isOn: $model.draftPrefs.fps)
+            .toggleStyle(.switch)
+            .controlSize(.small)
+          Toggle(
+            "Mute audio",
+            isOn: Binding(
+              get: { !model.draftPrefs.audio },
+              set: { model.draftPrefs.audio = !$0 }
+            )
+          )
+          .toggleStyle(.switch)
+          .controlSize(.small)
+        }
+        .padding(.top, 4)
+
+        Divider()
+
         if game.hasGrassDist && game.resChoices.contains("1152p") {
           VStack(alignment: .leading, spacing: 4) {
             Toggle(
