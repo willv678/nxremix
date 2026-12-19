@@ -1,10 +1,12 @@
 {
  "how_to_read": "Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.",
- "draft": true,
- "status": "draft",
+ "draft": false,
+ "status": "verified",
  "engine": "Nintendo EPD (sead/agl)",
  "game_version": "1.0.0",
- "features": [],
+ "features": [
+  "res_unlock"
+ ],
  "name": "Super Mario Odyssey 1.0.0",
  "title_id": "0100000000010000",
  "app": "/Applications/Super Mario Odyssey.app",

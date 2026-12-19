@@ -1,28 +1,58 @@
-# Super Mario Odyssey (`0100000000010000`) — Draft Recipe
+# Super Mario Odyssey (`0100000000010000`)
 
-Engine: **Nintendo EPD (`sead/agl`)** | Tested Build: `v0` (`1.0.0`, `nnSdk-3_5_1`) | Status: **`draft`**
+Engine: **Nintendo EPD (`sead/agl`)** | Tested Build: `v0` (`1.0.0`, `nnSdk-3_5_1`) | Status: **`verified`**
 
-Scaffolded via `tools/nxremix.py new-game` from `/Applications/Super Mario Odyssey.app` (9.1 GB, 27,210 translated Mac shaders, chain `ac039319bdb1`).
+Built via `nxnative` (`/Applications/Super Mario Odyssey.app`, 9.1 GB, 27,210 translated Mac shaders, chain `ac039319bdb1`) and verified live on Cap Kingdom and Darker Side of the Moon (100% save).
 
-## Out-of-Sample Scanner Findings
-Running `core/scanner` on Nintendo EPD's 27,210-shader library uncovered and fixed three real cross-engine gaps (now fixed in `core/`):
-1. **`shader_map.tsv` integration:** `b-<chain>.img` reflection JSON only stores `<pkg>#<idx>`, hiding RomFS archive paths from `SOURCE_TOKENS`. `shader_classifier.extract_library()` and `tools/nxremix_init.py` now read `shader_map.tsv` automatically.
-2. **Expanded engine-agnostic tokens + 3D LUT heuristic:** Added `hdrcompose`, `prepasslight`/`deferredshading`/`lght_lpp`, `shadowmask`/`depthshadow`/`technique_shdw`, `postprocess`/`vignett`/`technique_pfx`, `renderfog`/`volfog`, `rendersky`/`cloudlayer`, and `texture3d` LUT detection.
-   - Classified `alDeferredShading` (664), `agl_technique_lght_lpp` (100), `alPrepassLight` (42), `alHdrCompose` (2,604), `alOceanCloudShader`/`alRenderCloudLayer`/`alRenderSky` (144), and `agl_technique_shdw`/`alStaticDepthShadowShader` (368+).
-3. **Binary probe false-positive filtering:** Added packed 2-byte ASCII tag filtering (`"03"`, `"PN"`, `"PL"`) and `adrp`+`add` heap-label annotation (demoting `AudioHeap` / `AudioStationedResourceHeap`).
+## Verified Resolutions & Performance (Apple Silicon, 16× AF)
 
-## Confirmed Binary Candidate Sites (`v0` / `1.0.0`)
-Disassembled from `main.patched.bin` (`39,606,640` bytes):
-- `0x51537c` / `0x515380`: `mov w22, #0x640` / `mov w23, #0x384` (docked `1600x900`)
-- `0x515420` / `0x515424`: `mov w6, #0x500` / `mov w7, #0x2d0` (handheld `1280x720`)
-- `0x53667c` / `0x536680`: `mov w3, #0x640` / `mov w4, #0x384` (docked `1600x900`)
-- `0x5366b8` / `0x5366bc`: `mov w3, #0x500` / `mov w4, #0x2d0` (handheld `1280x720`)
-- `0x515564`: `725 MB` (`StationedResourceHeap`)
-- `0x535958`: `70 MB` (`EffectSystemHeap`)
+All resolutions were verified live via `passdump` on the G-buffer MRT, D32F depth, bloom pyramid, HDR compose, post-FX, and swapchain targets (not just swapchain crop):
 
-These remain unpatched (`res_profile.py` is intentionally empty) until verified live on a booting build.
+| Tier | Internal G-Buffer | Bloom | Host Pool | Frame Time p50 | GPU p50 | Scene / Notes |
+|---|---|---|---|---|---|---|
+| Stock (900p) | `1600×900` | `400×225` | 3.2 GiB stock | `16.67 ms` (60.0 fps) | `6.58–7.48 ms` | Intro & Cap Kingdom, locked 60 |
+| `1080p` | `1920×1080` | `480×270` | 3.2 GiB stock | `16.67 ms` (60.0 fps) | `6.89 ms` | Cap Kingdom, locked 60 |
+| `1440p` | `2560×1440` | `640×360` | 6 GiB (`dmhost-6gb`) | `16.67 ms` (60.0 fps) | `9.35 ms` | Darker Side of the Moon, locked 60 |
+| `4k` (`2160p`) | `3840×2160` | `960×540` | 6 GiB (`dmhost-6gb`) | `16.66 ms` (60.0 fps) | `9.65–10.33 ms` | Darker Side of the Moon, locked 60 |
 
-## Known Blocker for Live `v0` Boot
-- The supplied NSP is `v0` (`1.0.0`, `nnSdk-3_5_1`), whereas `nxnative`'s profile `0100000000010000` targets **`v393216` (`1.4.1`, `nnSdk-7_3_2`)**.
-- Running `v0` hits a null dereference at `sdk+0x14f778` during `nninitStartup` (`sdk+0x3cb738` returns null).
-- **Next step:** supply the `1.4.1` (`v393216`) update NSP, rebuild with `nxnative`, re-run `new-game`, capture a Cap Kingdom `passdump`, and promote `status` to `experimental` -> `playable` -> `verified`.
+### 120 Hz / Unlocked Framerate Test (Honest Findings)
+- **Measured `120.0 fps` locked in-game** at `1080p` on Darker Side of the Moon using `DM_PRESENT_INTERVAL=display DM_PRESENT_HZ=120 DM_PRESENT_LINK=2 DM_VSYNC_HZ=120`:
+  - `frame time p50`: **`8.27–8.32 ms`** (`120.0–120.1 fps`)
+  - `GPU p50`: **`5.94–6.33 ms`** (2+ ms spare headroom inside the 8.33 ms budget)
+  - `CPU`: `60%` of 1 core (`1.9 W`)
+- **Measured `210–262 fps` uncapped** (`DM_PRESENT_HZ=0`) on the `1080p` menu/title loop (`frame time p50 3.63 ms`, `GPU p50 2.38 ms`).
+- **Caveat (why `fps_unlock` is intentionally NOT claimed):** Super Mario Odyssey `1.0.0` uses **fixed-timestep 1-frame = 1/60 s simulation logic**. Running raw `120 Hz` presentation makes Mario run and animations advance at **2× real-time speed** (confirmed by holding `LRight~0.8` s and comparing travel distance). Normal gameplay stays at a rock-solid **60.0 fps** until a full actor-safe delta-time patch is authored.
+
+## Confirmed Binary Sites (`v0` / `1.0.0`, `main.patched.bin`, 39,606,640 bytes)
+
+All 11 sites are encoded in [res_profile.py](res_profile.py):
+- `0x536f7c` (`boot`, fixed): `bl nn::oe::EnableGamePlayRecording` → `nop` (fixes `v0` / `nnSdk-3_5_1` null-proxy crash at `sdk+0x14f778` during `nninitStartup`).
+- `0xa583b4`, `0xa583c8` (`unclamp`, fixed): `csel` clamps in `al::GraphicsQualityInfo::calcRenderResolution` → `nop` (removes the hardcoded `1600×900` cap).
+- `0x51537c`, `0x515380` (`res`): `initAgl` docked width/height (`w22`, `w23`).
+- `0x53667c`, `0x536680` (`res`): `sead::GraphicsNvn::setWindowCrop` docked width/height (`w3`, `w4`).
+- `0x8a6400` (`pools`): `AglHeap` (`0x0aa00000` stock; scaled up to `570 MiB` at 4K).
+- `0x8a6434` (`pools`): `agl::utl::DynamicTextureAllocator` pool (`0x06400000` stock; scaled up to `404 MiB` at 4K).
+- `0x5157b8` (`pools`): `sead::RootHeap` (`0xbfc00000` stock; grows by `agl_heap + dyn_tex` delta).
+- `0x536f44` (`pools`): `nn::os::SetMemoryHeapSize` (`0xc8000000` stock; grows by `agl_heap + dyn_tex` delta).
+
+## Verified Live Shader Keys (`passdump`)
+
+Confirmed in Cap Kingdom (`F11474`) and correctly classified by `core/scanner/shader_classifier.py`:
+- `1068aa25d67ab129` — **`COMPOSITE_TONEMAP`** (`/ShaderData/alHdrCompose.szs/alHdrCompose.sharcb#BAHS@0xb3428`)
+- `5345f3231650f0b7` — **`POST_FX`** (`/SystemData/AglResource.szs/.../agl_technique_pfx.sharcb`)
+- `9b13e5d9ac99442e` — **`POST_FX`** (`/ShaderData/alProgramShader.szs/alProgramShader.sharcb#BAHS@0xdf78`, final blit)
+
+Shadow map pass in Cap Kingdom: `1024×1024` `D32F` (`fmt=252`).
+
+## Building the 6 GiB Host for 1440p / 4K
+
+Stock `nxnative` compiles SMO with `app_pool 0xCD500000` (3285 MiB) and `mem_reserve 0x100000000` (4 GiB). To run `1440p` or `4k`:
+
+```zsh
+# Copy SMO's generated profile folder, then change:
+#   mem_reserve  0x200000000
+#   app_pool     0x180000000
+make -C ~/dev/nxnative/dm/host GAME=0100000000010000 DM_GAMES_DIR=<profile-6gb-dir> DM_GAMES_FIRST=1 dmhost
+```
+
+Then pass `--host <path/to/dmhost-6gb>` to `tools/nxremix.py run --game super-mario-odyssey`.
