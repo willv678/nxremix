@@ -19387,6 +19387,46 @@
     "mean_confidence": null
    },
    "todo": "Applies to the bright pass only: pick it from this list with a pass dump (the first reduced-size pass after the scene)."
+  },
+  {
+   "id": "smo_agx_grade",
+   "patcher": "epd_agx",
+   "select": {
+    "keys": [
+     "5ad440c473fa05dd",
+     "1068aa25d67ab129"
+    ]
+   },
+   "params": {},
+   "note": "Confirmed live via passdump in Darker Side (5ad440c473fa05dd, exp->AgX HDR) and Cap Kingdom (1068aa25d67ab129, filmic LUT grade). Runs in alHdrCompose before UI.",
+   "defines": {
+    "NXR_AGX_EXPOSURE": "0.62",
+    "NXR_AGX_POWER": "1.18",
+    "NXR_AGX_SATURATION": "1.22",
+    "NXR_AGX_PEAK": "1.0",
+    "NXR_AGX_MIX": "1.0",
+    "NXR_EPD_AGX_EXPOSURE": "1.25",
+    "NXR_EPD_EXPOSURE": "1.06",
+    "NXR_EPD_TOE": "0.014",
+    "NXR_EPD_CONTRAST": "1.20",
+    "NXR_EPD_SAT": "1.22",
+    "NXR_EPD_WARM": "0.05"
+   }
+  },
+  {
+   "id": "smo_bloom",
+   "patcher": "epd_bloom",
+   "select": {
+    "keys": [
+     "4761cab3adf56549"
+    ]
+   },
+   "params": {},
+   "note": "Confirmed live via passdump in Darker Side pass 68685 (960x540 bloom bright pass).",
+   "defines": {
+    "NXR_EPD_BLOOM_GAIN": "1.55",
+    "NXR_EPD_BLOOM_CAP": "3.0"
+   }
   }
  ]
 }

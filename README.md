@@ -50,7 +50,7 @@ while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, sh
 | Game | Title ID | Version | Engine | Status | Highlights |
 |---|---|---|---|---|---|
 | Fire Emblem: Three Houses | `010055D009F78000` | 1.2.0 | KTGL | `verified` | 1152p–4K internal res, MetalFX, 4096 shadows, extended NPC/grass draw distance, AgX HDR, half-res GTAO + SSGI, PCSS, PBR environment maps, alpha-preserving Real-ESRGAN `ANIME_CHAR` upscale, shell grass |
-| Super Mario Odyssey | `0100000000010000` | 1.0.0 | Nintendo EPD (`sead/agl`) | `verified` | True native `1080p` / `1440p` / `4K` G-buffer + swapchain, `2048` & `4096` world shadows (`D32F` + `R16`, actor shadows `256×256`; **4K + 4096** locked 60.0 fps, `GPU p50 11.80 ms`), 16× AF, `v0` `EnableGamePlayRecording` boot fix, pool scaling (`AglHeap`, `DynamicTextureAllocator`, `RootHeap`, `SetMemoryHeapSize`) |
+| Super Mario Odyssey | `0100000000010000` | 1.0.0 | Nintendo EPD (`sead/agl`) | `verified` | `remastered` preset (**AgX HDR + filmic grade + bloom**, locked 60.0 fps), native `1080p` / `1440p` / `4K`, `2048` & `4096` world shadows (`D32F` + `R16`, actor shadows `256×256`; **4K + 4096** `GPU p50 11.80 ms`), 16× AF, `v0` boot fix, pool scaling |
 
 *(Want to add a game? See [CONTRIBUTING.md](CONTRIBUTING.md) and [skills/nxremaster/SKILL.md](skills/nxremaster/SKILL.md).)*
 

@@ -6,7 +6,8 @@
  "game_version": "1.0.0",
  "features": [
   "res_unlock",
-  "shadows"
+  "shadows",
+  "lighting"
  ],
  "name": "Super Mario Odyssey 1.0.0",
  "title_id": "0100000000010000",
@@ -33,7 +34,15 @@
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
   "sets": {
-   "stock": []
+   "stock": [],
+   "remastered": [
+    "smo_agx_grade",
+    "smo_bloom"
+   ]
+  },
+  "labels": {
+   "remastered": "Remastered (AgX HDR + Bloom)",
+   "stock": "Original (Stock)"
   }
  },
  "env": {

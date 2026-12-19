@@ -35,6 +35,16 @@ All 11 sites are encoded in [res_profile.py](res_profile.py):
 - `0x5157b8` (`pools`): `sead::RootHeap` (`0xbfc00000` stock; grows by `agl_heap` delta, since `dyn_tex` sits inside `agl_heap`).
 - `0x536f44` (`pools`): `nn::os::SetMemoryHeapSize` (`0xc8000000` stock; grows by `agl_heap` delta; stays under the 32-bit `movz` 4 GiB ceiling even at `4K + 4096` shadows).
 
+## Verified Shader Remaster (`remastered` preset)
+
+Engine-agnostic Nintendo EPD patchers in `core/shader_patcher/epd_grade.py` (`epd_agx`, `epd_bloom`), confirmed live in `alHdrCompose` **before** UI draws so Mario's coins, hearts, compass, and prompts stay untouched:
+
+- `5ad440c473fa05dd` (**Darker Side of the Moon**): replaces `1.0 - exp(-hdr)` with `core/shaders/agx_hdr.metal` (`NXR_AGX_EXPOSURE=0.62`, `POWER=1.18`, `SATURATION=1.22`). **96.4%** of pixels updated (`p5` black floor `17.9 → 5.2`, saturation `28.9 → 33.0`), locked `60.0 fps` (`16.67 ms`, `GPU p50 9.64 ms`).
+- `1068aa25d67ab129` (**Cap Kingdom**): filmic display-linear look grade (`NXR_EPD_TOE=0.014`, `CONTRAST=1.20`, `SAT=1.22`, `WARM=0.05`) right before `dm_blend0`. Deep midnight sky, golden moon glow, locked `60.0 fps` (`16.67 ms`, `GPU p50 8.58 ms`).
+- `4761cab3adf56549` (bloom bright pass, `960×540`): soft HDR highlight boost (`NXR_EPD_BLOOM_GAIN=1.55`, `CAP=3.0`).
+
+Apply with: `python3 tools/nxremix.py apply --game super-mario-odyssey --res 1440p --shadows 4096 --shaders remastered`
+
 ## Verified Live Shader Keys (`passdump`)
 
 Confirmed in Cap Kingdom (`F11474`) and correctly classified by `core/scanner/shader_classifier.py`:
