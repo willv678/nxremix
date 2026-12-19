@@ -27,6 +27,8 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   let shadowChoices: [String]
   let hasClouds: Bool
   let hasGrassDist: Bool
+  let hasGrass: Bool?
+  let hasUpscale: Bool?
   let status: GameStatus
 
   var id: String { slug }
@@ -88,6 +90,8 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
     case shadowChoices = "shadow_choices"
     case hasClouds = "has_clouds"
     case hasGrassDist = "has_grass_dist"
+    case hasGrass = "has_grass"
+    case hasUpscale = "has_upscale"
   }
 }
 

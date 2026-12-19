@@ -239,6 +239,27 @@ class LoadsInNxremix(Case):
         with contextlib.redirect_stderr(err): rc = nxremix.main(['status', '--game', 'no-such-recipe'])
         self.assertEqual(rc, 1); self.assertIn('no recipe', err.getvalue())                  # the existing commands behave as before
 
+    def test_vulkan_shader_dir_scaffolds_cleanly(self):
+        vk_dir = self.tmp / 'shader/vk'
+        vk_dir.mkdir(parents=True)
+        (vk_dir / 'vk_shaders.tsv').write_text(
+            '# Vulkan shaders\n'
+            '0095ae916becac32\tfrag\tu:0.1=1\t/0095ae916becac32.spv\n'
+            '01f1fa35f9cee60c\tvert\tu:3.0=0*4\t/01f1fa35f9cee60c.spv\n'
+        )
+        (vk_dir / 'vk_shaders.metallib').write_bytes(b'MTLB')
+        out, s = self.make('--slug', 'vk-game', '--shaders', str(vk_dir))
+        self.assertEqual((s['backend'], s['shaders'], s['chain']), ('vulkan', 2, None))
+        g = json.loads((out / 'game.json').read_text())
+        self.assertEqual((g['backend'], g['chain'], g['env']), ('vulkan', 'vulkan', {}))
+        roles = json.loads((out / 'shader_roles.json').read_text())
+        self.assertEqual((roles['backend'], roles['shaders']), ('vulkan', {}))
+        patches = json.loads((out / 'shader_patches.json').read_text())
+        self.assertEqual((patches['backend'], patches['patches']), ('vulkan', []))
+        self.assertIn('Backend: Vulkan.', (out / 'README.md').read_text())
+        vk_game = nxremix.Game('vk-game', recipes=self.recipes, work=self.tmp / 'work', app=self.app)
+        self.assertEqual(vk_game.status()['problems'], [])
+
 
 if __name__ == '__main__':
     unittest.main()

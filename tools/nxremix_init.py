@@ -103,14 +103,32 @@ def find_binary(app: Path, given=None):
 
 
 # ---- file bodies ---------------------------------------------------------------------------------
-def game_json(a, slug, chain, binary_rel):
+def is_vulkan_dir(shaders: Path) -> bool:
+    """True when `shaders` holds nxnative's Vulkan shader table/metallib instead of NVN b-<chain> MSL."""
+    return shaders.is_dir() and ((shaders / 'vk_shaders.tsv').is_file() or (shaders / 'vk_shaders.metallib').is_file())
+
+
+def count_vulkan_shaders(shaders: Path) -> int:
+    tsv = shaders / 'vk_shaders.tsv'
+    if not tsv.is_file():
+        return 0
+    return sum(1 for line in tsv.read_text(errors='replace').splitlines() if line.strip() and not line.startswith('#'))
+
+
+def game_json(a, slug, chain, binary_rel, backend='nvn'):
     home = str(Path.home())
     def tilde(p): return str(p).replace(home, '~', 1) if str(p).startswith(home) else str(p)
     build = Path(a.build).expanduser() if a.build else Path(a.app).expanduser().parent / f'{a.title}_build'
     work = Path(a.work).expanduser() if a.work else build.parent / f'{a.title}-work/nxremix'
     nxn = Path(a.nxnative).expanduser()
-    host = Path(a.host).expanduser() if a.host else nxn / 'dm/host/gen' / a.title / 'dmhost'
-    return {
+    if a.host:
+        host = Path(a.host).expanduser()
+    else:
+        std_host = nxn / 'dm/host/gen' / a.title / 'dmhost'
+        build_host = build / 'tools/dmhost'
+        host = std_host if std_host.is_file() or not build_host.is_file() else build_host
+    env = {'DM_NVN_ANISO': '16'} if backend == 'nvn' else {}
+    out = {
         'how_to_read': 'Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder '
                        'are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.',
         'draft': True,
@@ -120,15 +138,18 @@ def game_json(a, slug, chain, binary_rel):
         'features': [],
         'name': a.name or a.title, 'title_id': a.title,
         'app': tilde(Path(a.app).expanduser()), 'work': tilde(work), 'build': tilde(build),
-        'extract': 'extract', 'chain': chain or 'UNKNOWN',
+        'extract': 'extract', 'chain': chain or ('vulkan' if backend == 'vulkan' else 'UNKNOWN'),
         'nxnative': tilde(nxn), 'host': tilde(host),
         'binary': binary_rel,
         'res_profile': 'res_profile.py',
         'shadows': {'module': 'shadow_patches.py', 'group': 'shadow', 'stock': a.shadow_stock, 'sizes': [a.shadow_stock]},
         'shaders': {'roles': 'shader_roles.json', 'patches': 'shader_patches.json', 'sets': {'stock': []}},
-        'env': {'DM_NVN_ANISO': '16'},
+        'env': env,
         'pbr_cache': 'pbr-cache',
     }
+    if backend != 'nvn':
+        out['backend'] = backend
+    return out
 
 
 RES_PROFILE = '''"""{name} ({title}): resolution profile. DRAFT written by tools/nxremix_init.py: no site is confirmed yet.
@@ -241,18 +262,23 @@ def ui_masks(title):
                                    'verified': False, 'boxes': []}}}
 
 
-def readme(a, slug, counts, probe_counts, chain, binary, n_shaders):
-    rows = '\n'.join(f'| `{r}` | {n} |' for r, n in counts if n)
+def readme(a, slug, counts, probe_counts, chain, binary, n_shaders, backend='nvn'):
+    rows = '\n'.join(f'| `{r}` | {n} |' for r, n in counts if n) or ('| `(vulkan backend — no NVN MSL roles)` | 0 |' if backend == 'vulkan' else '')
     probe = ('\n'.join(f'| {g} | {n[0]} | {n[1]} |' for g, n in probe_counts.items()) if probe_counts
              else '| (no binary was found: run core/scanner/binary_probe.py on the game\'s `main.patched.bin`) | | |')
+    vk_note = ('\n> **Backend: Vulkan.** This build ships SPIR-V shaders translated to `shader/vk/vk_shaders.metallib` '
+               '(`vk_shaders.tsv`) rather than NVN `b-<chain>` MSL libraries, so NVN shader patching and MetalFX '
+               'upscaling are disabled by default. Binary resolution/shadow probing still applies.\n'
+               if backend == 'vulkan' else '')
     return f'''# {a.name or a.title} ({a.title}): starter recipe
 
 Written by `tools/nxremix_init.py new-game`. Everything here is a draft. Nothing in this folder was
 run against the game, and nothing is game data: shader keys (hashes), offsets, 4- or 8-byte words and
 labels only.
-
+{vk_note}
 ## What was read
 
+- backend: `{backend}`
 - shader dump: {n_shaders} shaders{f", chain `{chain}`" if chain else ""}
 - binary: {f"`{binary}`" if binary else "not found"}
 
@@ -304,14 +330,23 @@ def plan_files(a):
     app_smap = Path(a.app).expanduser() / 'Contents/Resources/dm/shader_map.tsv'
     nxn_smap = Path(a.nxnative).expanduser() / 'dm/games' / a.title / 'shader_map.tsv'
     smap = app_smap if app_smap.is_file() else (nxn_smap if nxn_smap.is_file() else None)
-    feats, sources = read_shaders(shaders, a.jobs, shader_map=smap)
-    if not feats: raise InitError(f'no shader with MSL source in {shaders}')
-    passes = []
-    if a.passdump:
-        from core.shader_classify import passdump
-        passes = [passdump.parse(p) for p in a.passdump]
-    results = shader_classifier.classify(feats, sources, passes)
-    chain = chain_of(shaders)
+    backend = 'nvn'
+    if is_vulkan_dir(shaders) and not any(shaders.glob('*_b.metal')):
+        backend = 'vulkan'
+        vk_count = count_vulkan_shaders(shaders)
+        results = {}
+        passes = []
+        chain = None
+    else:
+        feats, sources = read_shaders(shaders, a.jobs, shader_map=smap)
+        if not feats: raise InitError(f'no shader with MSL source in {shaders}')
+        passes = []
+        if a.passdump:
+            from core.shader_classify import passdump
+            passes = [passdump.parse(p) for p in a.passdump]
+        results = shader_classifier.classify(feats, sources, passes)
+        chain = chain_of(shaders)
+        vk_count = len(results)
     binary = find_binary(app, a.binary)
     base = tuple(int(v) for v in a.base.lower().split('x')) if a.base else None
     groups, size, binary_rel = None, 0, 'main.patched.bin'
@@ -332,10 +367,22 @@ def plan_files(a):
     from collections import Counter
     counts = Counter(r['role'] for r in results.values())
     probe_counts = {g: (len(rows), sum(1 for c in rows if c['score'] >= 0.6)) for g, rows in groups.items()} if groups else {}
+    roles_doc = (
+        {'game': a.title, 'backend': 'vulkan', 'source': shaders.name,
+         'note': 'Vulkan backend (SPIR-V translated via vk_shaders.py): NVN MSL shader role classification is not applicable.',
+         'shaders': {}}
+        if backend == 'vulkan'
+        else shader_classifier.draft_roles(results, a.title, shaders.name)
+    )
+    patches_doc = (
+        {'game': f'{name} ({a.title})', 'backend': 'vulkan', 'patches': []}
+        if backend == 'vulkan'
+        else shader_classifier.draft_patches(results, f'{name} ({a.title})', a.min_confidence)
+    )
     files = {
-        'game.json': json.dumps(game_json(a, slug, chain, binary_rel), indent=1) + '\n',
-        'shader_roles.json': json.dumps(shader_classifier.draft_roles(results, a.title, shaders.name), indent=1) + '\n',
-        'shader_patches.json': json.dumps(shader_classifier.draft_patches(results, f'{name} ({a.title})', a.min_confidence), indent=1) + '\n',
+        'game.json': json.dumps(game_json(a, slug, chain, binary_rel, backend=backend), indent=1) + '\n',
+        'shader_roles.json': json.dumps(roles_doc, indent=1) + '\n',
+        'shader_patches.json': json.dumps(patches_doc, indent=1) + '\n',
         'res_candidates.tsv': binary_probe.draft_table(groups) if groups else '# No binary was found. Run: python3 -m core.scanner.binary_probe <main.patched.bin> --tsv res_candidates.tsv\noffset\tkind\twas\tgroup\tscore\tnote\n',
         'res_profile.py': RES_PROFILE.format(name=name, title=a.title, bw=base[0], bh=base[1], rw=ref[0], rh=ref[1], pool_mb=pool_mb, pool_note=pool_note,
                                              binary=binary_rel, size=size),
@@ -343,9 +390,9 @@ def plan_files(a):
         'texture_rules.yaml': texture_rules(a.title),
         'ui_masks.json': json.dumps(ui_masks(a.title), indent=1) + '\n',
         'critic_rubric.txt': (REPO / 'core/critic/rubric_default.txt').read_text(),
-        'README.md': readme(a, slug, [(r, counts.get(r, 0)) for r in shader_classifier.ROLES], probe_counts, chain, binary_rel if groups else None, len(results)),
+        'README.md': readme(a, slug, [(r, counts.get(r, 0)) for r in shader_classifier.ROLES], probe_counts, chain, binary_rel if groups else None, vk_count, backend=backend),
     }
-    summary = {'slug': slug, 'shaders': len(results), 'roles': dict(counts), 'chain': chain, 'binary': str(binary) if groups else None,
+    summary = {'slug': slug, 'backend': backend, 'shaders': vk_count, 'roles': dict(counts), 'chain': chain, 'binary': str(binary) if groups else None,
                'base': list(base), 'probe': probe_counts, 'pass_dumps': len(passes)}
     return slug, files, summary
 

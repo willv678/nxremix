@@ -5,7 +5,8 @@
  "engine": "Nintendo EPD (sead/agl)",
  "game_version": "1.0.0",
  "features": [
-  "res_unlock"
+  "res_unlock",
+  "shadows"
  ],
  "name": "Super Mario Odyssey 1.0.0",
  "title_id": "0100000000010000",
@@ -23,7 +24,9 @@
   "group": "shadow",
   "stock": 1024,
   "sizes": [
-   1024
+   1024,
+   2048,
+   4096
   ]
  },
  "shaders": {

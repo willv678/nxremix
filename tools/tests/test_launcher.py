@@ -344,6 +344,26 @@ class LauncherTests(Case):
         status_events = [json.loads(l[len('NXR_STATUS: '):]) for l in err_lines if l.startswith('NXR_STATUS: ')]
         self.assertTrue(any(e.get('fraction') == 0.5 and '1/2' in e.get('message', '') for e in status_events))
 
+    def test_dump_state_reports_per_game_capability_flags(self):
+        g = self.game()
+        g.cfg['backend'] = 'vulkan'
+        g.set_has_grass = lambda _s: False
+        with mock.patch('launcher.discover_games', return_value=[g.name]), \
+             mock.patch('nxremix.Game', return_value=g):
+            d = launcher.dump_state_json(g.name)
+            entry = d['games'][0]
+            self.assertFalse(entry['has_grass'])
+            self.assertFalse(entry['has_upscale'])
+            self.assertFalse(launcher.recommended_profile(g)['upscale'])
+        g.cfg.pop('backend')
+        g.set_has_grass = lambda s: s == 'phase1'
+        with mock.patch('launcher.discover_games', return_value=[g.name]), \
+             mock.patch('nxremix.Game', return_value=g):
+            entry = launcher.dump_state_json(g.name)['games'][0]
+            self.assertTrue(entry['has_grass'])
+            self.assertTrue(entry['has_upscale'])
+            self.assertTrue(launcher.recommended_profile(g)['upscale'])
+
 
 if __name__ == '__main__':
     unittest.main()

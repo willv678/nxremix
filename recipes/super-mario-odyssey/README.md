@@ -42,9 +42,19 @@ Confirmed in Cap Kingdom (`F11474`) and correctly classified by `core/scanner/sh
 - `5345f3231650f0b7` — **`POST_FX`** (`/SystemData/AglResource.szs/.../agl_technique_pfx.sharcb`)
 - `9b13e5d9ac99442e` — **`POST_FX`** (`/ShaderData/alProgramShader.szs/alProgramShader.sharcb#BAHS@0xdf78`, final blit)
 
-Shadow map pass in Cap Kingdom: `1024×1024` `D32F` (`fmt=252`).
+## Verified Shadow Map Unlock (`2048` & `4096`)
 
-## Building the 6 GiB Host for 1440p / 4K
+Both world shadow maps are unlocked in [shadow_patches.py](shadow_patches.py) while keeping actor shadow maps at `256×256` (avoiding `DynamicTextureAllocator` exhaustion):
+
+- `0xa1df64..0xa1df6c`: `al::ShadowDirector::update` `ShadowMapSize` clamp (`2048` max) → `mov w8, #<size>; nop; nop` before `agl::sdw::ShadowMap::setSize` (`0xbc0274`). Scales the main `D32F` directional shadow map (`shadow_map_depth`) and keeps `adjustTexelStable` / projection snapping in sync automatically.
+- `0xa18088` → stub at `0xbf1840` (executable zero-padding after `TEXT_END` `0xbf1838`): guarded `>= 512.0f` hook on `al::DepthShadowMapDirector::createDepthTexture` (`0xa18110`). Scales `R16` static/baked stage depth shadow maps (`DepthShadowMapDepthTex`) while leaving `256×256` actor shadows untouched.
+
+Verified live via `passdump` (`tools/nxremix.py apply`):
+- **`1080p` + `shadows 2048` (Cap Kingdom, stock `3285 MiB` `app_pool`):** both `D32F` (`ser=35362`) and `R16` (`ser=38315`) bumped from `1024×1024` → **`2048×2048`**, locked `60.0 fps` (`16.66 ms`, `GPU p50 6.82–8.22 ms`).
+- **`1440p` + `shadows 4096` (Darker Side of the Moon, `6144 MiB` `dmhost-6gb`):** both `D32F` (`ser=35313`) and `R16` (`ser=38220`) bumped from `2048×2048` → **`4096×4096`** with `sc=0,0,4096,4096` / `vp=0,0,4096,4096`, actor shadows remained `256×256`, locked `60.0 fps` (`16.66 ms`, `GPU p50 8.17 ms`).
+- **`POOL_HEADROOM` for `4096`:** `tools/nxremix.py` adds `+320 MiB` `agl_heap` and `+272 MiB` `dyn_tex` (and bumps `root_heap`/`os_heap`/`app_pool_mb` accordingly) when `4096` shadows are active, keeping `1080p` + `2048` safely inside stock `3285 MiB`.
+
+## Building the 6 GiB Host for 1440p / 4K / 4096 Shadows
 
 Stock `nxnative` compiles SMO with `app_pool 0xCD500000` (3285 MiB) and `mem_reserve 0x100000000` (4 GiB). To run `1440p` or `4k`:
 

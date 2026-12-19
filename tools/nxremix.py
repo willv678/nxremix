@@ -204,6 +204,14 @@ class Game:
                 gs = set(self.shadow_mod.state(data, gt).values())
                 grass_dist = next(iter(gs)) if len(gs) == 1 and None not in gs else None
         pool = res_patcher.target_for(prof, *res).memory.app_pool_mb if res else None
+        extra_sh = (getattr(self.shadow_mod, 'POOL_HEADROOM', {}) or {}).get(str(shadows) if shadows is not None else '')
+        if extra_sh and res and res != prof.memory.base:
+            from core.res_scaler.tiers import MB
+            t_mp = res_patcher.target_for(prof, *res).memory
+            if 'os_heap' in t_mp.sizes:
+                need_mb = (t_mp.sizes['os_heap'] + max(extra_sh.values())) // MB + prof.memory.app_pool_headroom_mb
+                stp_mb = prof.memory.app_pool_step_mb
+                pool = max(pool or 0, ((need_mb + stp_mb - 1) // stp_mb) * stp_mb)
         return {'groups': groups, 'res': res, 'shadows': shadows, 'clouds': clouds, 'grass_dist': grass_dist,
                 'app_pool_mb': pool, 'problems': problems}
 
@@ -225,10 +233,46 @@ class Game:
     def plan_binary(self, data, res=None, shadows=None, clouds=None, grass_dist=None):
         """→ (res writes, shadow/binary writes, problems) for a bytearray; nothing is written."""
         rw, sw, problems = [], [], []
+        # Resolve effective shadow size so shadow_mod.POOL_HEADROOM can bump resolution pools when needed.
+        eff_sh = None
+        if shadows is not None:
+            c = self.cfg['shadows']
+            eff_sh = 'stock' if int(shadows) == c['stock'] else str(int(shadows))
+        elif self.shadow_table:
+            st_sh = set(self.shadow_mod.state(data, self.shadow_table).values())
+            if len(st_sh) == 1 and None not in st_sh:
+                eff_sh = next(iter(st_sh))
+        pool_headroom = getattr(self.shadow_mod, 'POOL_HEADROOM', {}) or {}
+        if res is None and shadows is not None and pool_headroom and getattr(self.profile, 'sites', ()):
+            g_res = res_patcher.summary(self.profile, data).get('res', '')
+            if 'x' in g_res:
+                res = tuple(int(v) for v in g_res.split('x'))
         if res is not None:
             w, h = parse_resolution(res) if isinstance(res, str) else res
             try: target = None if (w, h) == self.profile.memory.base else res_patcher.target_for(self.profile, w, h)
             except ValueError as e: return rw, sw, [str(e)]
+            extra = pool_headroom.get(eff_sh or '')
+            if target is not None and extra:
+                from core.res_scaler.tiers import MB, MemoryPlan
+                sizes = dict(target.memory.sizes)
+                for k, add_b in extra.items():
+                    if k in sizes: sizes[k] += add_b
+                step = self.profile.memory.step
+                growth_add = max(extra.values())
+                for cont, members in self.profile.memory.containers.items():
+                    if cont in sizes and any(m in extra for m in members):
+                        # Grow each container by the largest pool bump it holds (dyn_tex sits inside agl_heap).
+                        sizes[cont] = self.profile.memory.stock[cont] + ((sizes[cont] - self.profile.memory.stock[cont] + growth_add + step - 1) // step) * step
+                app_mb = target.memory.app_pool_mb
+                floor_mb = target.memory.app_pool_floor_mb
+                if 'os_heap' in sizes:
+                    need_mb = sizes['os_heap'] // MB + self.profile.memory.app_pool_headroom_mb
+                    stp_mb = self.profile.memory.app_pool_step_mb
+                    floor_mb = max(floor_mb or 0, ((need_mb + stp_mb - 1) // stp_mb) * stp_mb)
+                    if app_mb is None or app_mb < floor_mb: app_mb = floor_mb
+                mp = MemoryPlan(sizes=sizes, growth_mb=target.memory.growth_mb + growth_add // MB,
+                                app_pool_mb=app_mb, app_pool_floor_mb=floor_mb, app_pool_verified=target.memory.app_pool_verified)
+                target = res_patcher.Target(w, h, mp)
             rw, p = res_patcher.plan(self.profile, data, target, self.profile.default_groups); problems += p
         wanted = {}
         if shadows is not None:

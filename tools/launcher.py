@@ -281,7 +281,7 @@ def recommended_profile(g: nxremix.Game) -> dict:
         'shadows': default_sh,
         'clouds': False,
         'grass_dist': ('grass' in groups) and (st.get('grass_dist') != 'stock'),
-        'upscale': True,
+        'upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
         'fps': False,
         'audio': True,
         'grass': False,
@@ -561,6 +561,8 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'shadow_choices': _game_shadow_choices(g),
             'has_clouds': 'clouds' in g.shadow_mod.GROUPS,
             'has_grass_dist': 'grass' in g.shadow_mod.GROUPS,
+            'has_grass': any(g.set_has_grass(s) for s in g.sets),
+            'has_upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
             'status': {
                 'res': _res_label(st.get('res')),
                 'shadows': str(st.get('shadows') or ''),

@@ -290,43 +290,45 @@ struct GameDetail: View {
       Text("Graphics & Customization")
         .font(.headline)
 
-      // Mode Picker
-      VStack(alignment: .leading, spacing: 5) {
-        Text("Mode")
-          .font(.caption.weight(.medium))
-          .foregroundStyle(.secondary)
-        Picker("Mode", selection: $model.draftPrefs.shaders) {
-          ForEach(visibleChoices) { choice in
-            Text(choice.cleanLabel).tag(choice.id)
+      // Mode Picker (only show when this recipe offers multiple shader presets)
+      if visibleChoices.count > 1 {
+        VStack(alignment: .leading, spacing: 5) {
+          Text("Mode")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+          Picker("Mode", selection: $model.draftPrefs.shaders) {
+            ForEach(visibleChoices) { choice in
+              Text(choice.cleanLabel).tag(choice.id)
+            }
           }
-        }
-        .labelsHidden()
-        .id("\(game.slug)-\(model.showAllDevPresets)-\(visibleChoices.count)")
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: model.draftPrefs.shaders) { oldID, newID in
-          guard let choice = visibleChoices.first(where: { $0.id == newID }) else { return }
-          if !choice.hasGrass {
-            model.draftPrefs.grass = false
-          } else if oldID != newID,
-                    let stored = game.profiles[model.selectedProfileName],
-                    stored.shaders != newID {
-            model.draftPrefs.grass = true
+          .labelsHidden()
+          .id("\(game.slug)-\(model.showAllDevPresets)-\(visibleChoices.count)")
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .onChange(of: model.draftPrefs.shaders) { oldID, newID in
+            guard let choice = visibleChoices.first(where: { $0.id == newID }) else { return }
+            if !choice.hasGrass {
+              model.draftPrefs.grass = false
+            } else if oldID != newID,
+                      let stored = game.profiles[model.selectedProfileName],
+                      stored.shaders != newID {
+              model.draftPrefs.grass = true
+            }
           }
-        }
 
-        if let choice = selectedChoice {
-          if !choice.built {
-            Label(
-              "Shader library not built yet — compiles on Apply",
-              systemImage: "hammer.fill"
-            )
-            .font(.caption)
-            .foregroundStyle(.orange)
-            .fixedSize(horizontal: false, vertical: true)
-          } else if choice.hasGrass {
-            Label("Includes shell grass shader set", systemImage: "leaf")
+          if let choice = selectedChoice {
+            if !choice.built {
+              Label(
+                "Shader library not built yet — compiles on Apply",
+                systemImage: "hammer.fill"
+              )
               .font(.caption)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(.orange)
+              .fixedSize(horizontal: false, vertical: true)
+            } else if choice.hasGrass {
+              Label("Includes shell grass shader set", systemImage: "leaf")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
           }
         }
       }
@@ -363,22 +365,28 @@ struct GameDetail: View {
         }
       }
 
-      Divider()
+      if visibleChoices.count > 1 || game.resChoices.count > 1 || game.shadowChoices.count > 1 {
+        Divider()
+      }
 
-      // Native macOS switches
+      // Per-game enhancement switches + universal macOS runtime toggles
       VStack(alignment: .leading, spacing: 8) {
-        prefToggle("HD Clouds (2048px)", isOn: $model.draftPrefs.clouds, disabled: !game.hasClouds)
-        prefToggle(
-          "Extended Grass Distance",
-          isOn: $model.draftPrefs.grassDist,
-          disabled: !game.hasGrassDist
-        )
-        prefToggle("MetalFX Upscale", isOn: $model.draftPrefs.upscale)
-        prefToggle(
-          "Experimental Shell Grass",
-          isOn: $model.draftPrefs.grass,
-          disabled: !(selectedChoice?.hasGrass ?? false)
-        )
+        if game.hasClouds {
+          prefToggle("HD Clouds (2048px)", isOn: $model.draftPrefs.clouds)
+        }
+        if game.hasGrassDist {
+          prefToggle("Extended Grass Distance", isOn: $model.draftPrefs.grassDist)
+        }
+        if game.hasUpscale ?? true {
+          prefToggle("MetalFX Upscale", isOn: $model.draftPrefs.upscale)
+        }
+        if (game.hasGrass ?? false) || (selectedChoice?.hasGrass ?? false) {
+          prefToggle(
+            "Experimental Shell Grass",
+            isOn: $model.draftPrefs.grass,
+            disabled: !(selectedChoice?.hasGrass ?? false)
+          )
+        }
         prefToggle("Metal FPS & GPU HUD", isOn: $model.draftPrefs.fps)
         prefToggle("macOS Audio", isOn: $model.draftPrefs.audio)
       }
@@ -411,7 +419,7 @@ struct GameDetail: View {
   private var advancedSection: some View {
     DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
       VStack(alignment: .leading, spacing: 10) {
-        if game.resChoices.contains("1152p") {
+        if game.hasGrassDist && game.resChoices.contains("1152p") {
           VStack(alignment: .leading, spacing: 4) {
             Toggle(
               "1152p Foliage Clarity (2048×1152)",
@@ -432,23 +440,25 @@ struct GameDetail: View {
           Divider()
         }
 
-        VStack(alignment: .leading, spacing: 4) {
-          Toggle(
-            "Show all dev presets (\(game.devChoices.count))",
-            isOn: $model.showAllDevPresets
-          )
-          .toggleStyle(.switch)
-          .controlSize(.small)
+        if game.devChoices.count > game.curatedChoices.count {
+          VStack(alignment: .leading, spacing: 4) {
+            Toggle(
+              "Show all dev presets (\(game.devChoices.count))",
+              isOn: $model.showAllDevPresets
+            )
+            .toggleStyle(.switch)
+            .controlSize(.small)
 
-          if model.showAllDevPresets {
-            Text("Showing all \(game.devChoices.count) dev presets in Mode menu above.")
-              .font(.caption)
-              .foregroundStyle(.secondary)
+            if model.showAllDevPresets {
+              Text("Showing all \(game.devChoices.count) dev presets in Mode menu above.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
           }
-        }
-        .padding(.top, game.resChoices.contains("1152p") ? 0 : 4)
+          .padding(.top, (game.hasGrassDist && game.resChoices.contains("1152p")) ? 0 : 4)
 
-        Divider()
+          Divider()
+        }
 
         VStack(alignment: .leading, spacing: 5) {
           statusRow("Applied Shader", value: game.status.shaders ?? "Stock")
