@@ -1,0 +1,38 @@
+{
+ "how_to_read": "Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.",
+ "draft": true,
+ "status": "draft",
+ "engine": "unknown",
+ "game_version": "",
+ "features": [],
+ "name": "Bayonetta",
+ "title_id": "010076F0049A2000",
+ "app": "/Applications/Bayonetta.app",
+ "work": "~/games/010076F0049A2000-work/nxremix",
+ "build": "~/games/bayonetta-nxnative",
+ "extract": "extract",
+ "chain": "ac039319bdb1",
+ "nxnative": "~/dev/nxnative",
+ "host": "~/games/bayonetta-nxnative/tools/dmhost",
+ "binary": "main.patched.bin",
+ "res_profile": "res_profile.py",
+ "shadows": {
+  "module": "shadow_patches.py",
+  "group": "shadow",
+  "stock": 1024,
+  "sizes": [
+   1024
+  ]
+ },
+ "shaders": {
+  "roles": "shader_roles.json",
+  "patches": "shader_patches.json",
+  "sets": {
+   "stock": []
+  }
+ },
+ "env": {
+  "DM_NVN_ANISO": "16"
+ },
+ "pbr_cache": "pbr-cache"
+}

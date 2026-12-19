@@ -19400,13 +19400,13 @@
    "params": {},
    "note": "Confirmed live via passdump in Darker Side (5ad440c473fa05dd, exp->AgX HDR) and Cap Kingdom (1068aa25d67ab129, filmic LUT grade). Runs in alHdrCompose before UI.",
    "defines": {
-    "NXR_AGX_EXPOSURE": "0.86",
-    "NXR_AGX_POWER": "1.10",
-    "NXR_AGX_SATURATION": "1.28",
+    "NXR_AGX_EXPOSURE": "0.72",
+    "NXR_AGX_POWER": "1.20",
+    "NXR_AGX_SATURATION": "1.24",
     "NXR_AGX_PEAK": "1.0",
     "NXR_AGX_MIX": "1.0",
-    "NXR_EPD_AGX_EXPOSURE": "1.48",
-    "NXR_EPD_AGX_LIFT": "1.10",
+    "NXR_EPD_AGX_EXPOSURE": "1.20",
+    "NXR_EPD_AGX_LIFT": "1.00",
     "NXR_EPD_EXPOSURE": "1.14",
     "NXR_EPD_TOE": "0.009",
     "NXR_EPD_CONTRAST": "1.18",
@@ -19454,8 +19454,8 @@
     "NXR_POST_WARM": "0.0",
     "NXR_POST_COOL": "0.0",
     "NXR_POST_SHOULDER": "0.0",
-    "NXR_POST_VIGNETTE": "0.10",
-    "NXR_POST_DITHER": "0.004"
+    "NXR_POST_VIGNETTE": "0.08",
+    "NXR_POST_DITHER": "0.0015"
    },
    "note": "IGN gradient de-banding + subtle radial vignette in alHdrCompose before UI."
   },
@@ -19472,12 +19472,12 @@
     "scene": "fp_t_tcb_10"
    },
    "defines": {
-    "NXR_CAS_SHARPNESS": "0.32",
+    "NXR_CAS_SHARPNESS": "0.26",
     "NXR_CAS_MAX_BOOST": "0.14",
     "NXR_CAS_MIN_DIM": "256u",
-    "NXR_AA_EDGE_THRESH": "0.055",
+    "NXR_AA_EDGE_THRESH": "0.075",
     "NXR_AA_EDGE_MIN": "0.022",
-    "NXR_AA_SUBPIX": "0.45",
+    "NXR_AA_SUBPIX": "0.25",
     "NXR_AA_SEARCH_STEPS": "6",
     "NXR_AA_STRENGTH": "1.0"
    },

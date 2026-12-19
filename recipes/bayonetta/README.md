@@ -1,0 +1,53 @@
+# Bayonetta (010076F0049A2000): starter recipe
+
+Written by `tools/nxremix_init.py new-game`. Everything here is a draft. Nothing in this folder was
+run against the game, and nothing is game data: shader keys (hashes), offsets, 4- or 8-byte words and
+labels only.
+
+## What was read
+
+- backend: `nvn`
+- shader dump: 458 shaders, chain `ac039319bdb1`
+- binary: `main.patched.bin`
+
+## Draft roles (`shader_roles.json`)
+
+| role | shaders |
+|---|---|
+| `BLOOM_CHAIN` | 6 |
+| `POST_FX` | 63 |
+| `SHADOW_CAST` | 41 |
+| `UI_2D` | 54 |
+| `OTHER` | 294 |
+
+Roles come from shader structure (`core/scanner/shader_classifier.py`), each with a confidence and a
+runner-up. G-buffer writers, deferred lighting, the tone-curve composite and ramp-lit characters are
+the reliable ones; `BLOOM_CHAIN`, `SHADOW_CAST` and `SKYBOX` are candidates that a pass dump should
+confirm (`--passdump` on a rerun of the scanner).
+
+## Candidate binary sites (`res_candidates.tsv`)
+
+| group | candidates | at score >= 0.6 |
+|---|---|---|
+| res | 229 | 229 |
+| shadow | 128 | 2 |
+| pools | 5932 | 321 |
+| aspect | 1 | 1 |
+
+Candidates are places to look. A size in a table can be a UI design size that must not change.
+
+## Order of work
+
+1. Check every path in `game.json` (`app`, `build`, `work`, `nxnative`, `host`, `chain`, `binary`).
+   `python3 tools/nxremix.py status --game bayonetta` must print no PROBLEM line.
+2. One repeatable scene: a seed save in the work folder, a scene script, a stock capture with
+   `DM_DETCLOCK`. Take a pass dump of the arrival frame and rerun the scanner with `--passdump`.
+3. Draw the HUD boxes of that scene into `ui_masks.json`; a stock-vs-stock strict run must report 0.
+4. Complete one patch in `shader_patches.json` (start with `agx_hdr`: one composite, easiest to judge):
+   fill in what its `todo` names, add a set to `game.json` `shaders.sets`, then
+   `python3 tools/nxremix.py apply --game bayonetta --shaders <set>`.
+5. Confirm render-size sites one at a time on the work-folder clone and move them into `res_profile.py`.
+6. Dump the scene's textures, classify them into `texture_rules.yaml`, build the PBR cache.
+
+Rules that hold for every game: never save in the game, never write to the real save folder, never
+commit anything dumped or captured from the game.

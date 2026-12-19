@@ -1,0 +1,123 @@
+{
+ "game": "Bayonetta (010076F0049A2000)",
+ "draft": true,
+ "generated_by": "core/scanner/shader_classifier.py",
+ "how_to_read": "Draft. Each patch names a core/shader_patcher patcher and the shaders the scanner picked for it, by key. `todo` says what a person still has to fill in (texture members, parameters) before core.shader_patcher.apply can run it. `members`, `params` and `defines` are left out on purpose: copy them from a finished recipe and adjust.",
+ "patches": [
+  {
+   "id": "agx_hdr",
+   "patcher": "filmic_to_agx",
+   "status": "draft: selected by the scanner, not compiled, not seen live",
+   "select": {
+    "role": "COMPOSITE_TONEMAP",
+    "stage": "ps",
+    "keys": []
+   },
+   "scanner": {
+    "role": "COMPOSITE_TONEMAP",
+    "selected": 0,
+    "held_back_low_confidence": [],
+    "min_confidence": 0.6,
+    "mean_confidence": null
+   },
+   "todo": "Finds a Hable curve by structure. Another curve needs its own finder in core/shader_patcher/patchers.py."
+  },
+  {
+   "id": "gtao",
+   "patcher": "scene_ao",
+   "status": "draft: selected by the scanner, not compiled, not seen live",
+   "select": {
+    "role": "COMPOSITE_TONEMAP",
+    "stage": "ps",
+    "keys": []
+   },
+   "scanner": {
+    "role": "COMPOSITE_TONEMAP",
+    "selected": 0,
+    "held_back_low_confidence": [],
+    "min_confidence": 0.6,
+    "mean_confidence": null
+   },
+   "todo": "Needs `members.scene`: the argument-buffer texture that holds the HDR scene. Host: DM_EXPOSE_SCENE_DEPTH=1."
+  },
+  {
+   "id": "env_pbr",
+   "patcher": "env_pbr",
+   "status": "draft: selected by the scanner, not compiled, not seen live",
+   "select": {
+    "role": "GBUF_WORLD",
+    "stage": "ps",
+    "keys": []
+   },
+   "scanner": {
+    "role": "GBUF_WORLD",
+    "selected": 0,
+    "held_back_low_confidence": [],
+    "min_confidence": 0.6,
+    "mean_confidence": null
+   },
+   "todo": "Needs `members.normal` / `spec` / `albedo` per shader, and the G-buffer channel that holds gloss. Host: DM_TEX_OVERRIDE_DIR."
+  },
+  {
+   "id": "env_light",
+   "patcher": "env_light",
+   "status": "draft: selected by the scanner, not compiled, not seen live",
+   "select": {
+    "role": "DEFERRED_LIGHT",
+    "stage": "ps",
+    "keys": []
+   },
+   "scanner": {
+    "role": "DEFERRED_LIGHT",
+    "selected": 0,
+    "held_back_low_confidence": [],
+    "min_confidence": 0.6,
+    "mean_confidence": null
+   },
+   "todo": "Needs the G-buffer and ambient texture members of the lighting pass."
+  },
+  {
+   "id": "char_npr",
+   "patcher": "char_npr",
+   "status": "draft: selected by the scanner, not compiled, not seen live",
+   "select": {
+    "role": "CHAR_NPR",
+    "stage": "ps",
+    "keys": []
+   },
+   "scanner": {
+    "role": "CHAR_NPR",
+    "selected": 0,
+    "held_back_low_confidence": [],
+    "min_confidence": 0.6,
+    "mean_confidence": null
+   },
+   "todo": "Needs `members.ramp`: the ramp lookup texture."
+  },
+  {
+   "id": "bloom_bright",
+   "patcher": "bloom_bright",
+   "status": "draft: selected by the scanner, not compiled, not seen live",
+   "select": {
+    "role": "BLOOM_CHAIN",
+    "stage": "ps",
+    "keys": []
+   },
+   "scanner": {
+    "role": "BLOOM_CHAIN",
+    "selected": 0,
+    "held_back_low_confidence": [
+     "11b919ba983dbd9f",
+     "17d3feecff6367bf",
+     "1b80379d935a6d6e",
+     "959dc56212a65991",
+     "ea5f50c0b250b47e",
+     "f97463f3ab01c21e"
+    ],
+    "min_confidence": 0.6,
+    "mean_confidence": null
+   },
+   "todo": "Applies to the bright pass only: pick it from this list with a pass dump (the first reduced-size pass after the scene)."
+  }
+ ]
+}

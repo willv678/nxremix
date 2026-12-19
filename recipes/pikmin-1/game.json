@@ -1,5 +1,5 @@
 {
- "how_to_read": "Pikmin 1 (Switch 1, Vulkan/Hagi) recipe. Full-frame native 2560x1440 verified live using DM_VK_RES=2560x1440.",
+ "how_to_read": "Pikmin 1 (Switch 1, Vulkan/Hagi) recipe. Full-frame native 2560x1440 and 3840x2160 (4K) verified live using DM_VK_RES.",
  "draft": false,
  "status": "verified",
  "engine": "Hagi (Vulkan)",
@@ -38,7 +38,7 @@
   }
  },
  "env": {
-  "DM_VK_RES": "2560x1440"
+  "DM_VK_RES": "3840x2160"
  },
  "pbr_cache": "pbr-cache"
 }

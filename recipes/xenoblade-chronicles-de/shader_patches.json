@@ -830,13 +830,13 @@
     ]
    },
    "defines": {
-    "NXR_EPD_EXPOSURE": "1.04",
-    "NXR_EPD_TOE": "0.012",
-    "NXR_EPD_CONTRAST": "1.14",
-    "NXR_EPD_SAT": "1.08",
-    "NXR_EPD_VIBRANCE": "0.16",
-    "NXR_EPD_WARM": "0.03",
-    "NXR_EPD_COOL": "0.045",
+    "NXR_EPD_EXPOSURE": "1.02",
+    "NXR_EPD_TOE": "0.010",
+    "NXR_EPD_CONTRAST": "1.12",
+    "NXR_EPD_SAT": "1.04",
+    "NXR_EPD_VIBRANCE": "0.08",
+    "NXR_EPD_WARM": "0.02",
+    "NXR_EPD_COOL": "0.035",
     "NXR_EPD_LIFT": "0.0"
    },
    "note": "Confirmed live via passdump: df90d0a9013e75cd (title) and 4c9d696feb099bf4 (Colony 9 3D field, pass 293664)."
@@ -863,8 +863,8 @@
     "NXR_POST_WARM": "0.0",
     "NXR_POST_COOL": "0.0",
     "NXR_POST_SHOULDER": "0.0",
-    "NXR_POST_VIGNETTE": "0.10",
-    "NXR_POST_DITHER": "0.004"
+    "NXR_POST_VIGNETTE": "0.06",
+    "NXR_POST_DITHER": "0.0015"
    },
    "note": "IGN gradient de-banding + subtle radial vignette in XCDE composite before UI."
   },
@@ -881,16 +881,16 @@
     "scene": "fp_t_tcb_8"
    },
    "defines": {
-    "NXR_CAS_SHARPNESS": "0.46",
-    "NXR_CAS_MAX_BOOST": "0.18",
+    "NXR_CAS_SHARPNESS": "0.56",
+    "NXR_CAS_MAX_BOOST": "0.20",
     "NXR_CAS_MIN_DIM": "256u",
-    "NXR_AA_EDGE_THRESH": "0.055",
+    "NXR_AA_EDGE_THRESH": "0.11",
     "NXR_AA_EDGE_MIN": "0.022",
-    "NXR_AA_SUBPIX": "0.45",
+    "NXR_AA_SUBPIX": "0.12",
     "NXR_AA_SEARCH_STEPS": "6",
-    "NXR_AA_STRENGTH": "1.0"
+    "NXR_AA_STRENGTH": "0.0"
    },
-   "note": "Gentle HDR-safe CAS interior sharpening followed by FXAA 3.11 edge AA on XCDE composite (fp_t_tcb_8)."
+   "note": "Pure HDR-safe CAS sharpening on XCDE (AA disabled so fine 960x540 Colony 9 grass blades stay razor-crisp)."
   }
  ]
 }

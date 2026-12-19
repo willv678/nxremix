@@ -1,0 +1,10 @@
+# NXRemix texture rules: texture hash -> class, for core/assets/build_pbr_cache.py.
+# Hash = xxHash64 of the texture's level 0 as nxnative's DM_TEX_DUMP_DIR names it.
+# Holds hashes and labels only, never pixels. Set `source: manual` on an entry to keep it on rerun.
+# Fill it by dumping a scene (DM_CTL `texdump_scene`) and running core/assets/classify_mlx.py on the dump.
+# Classes: UI_FONT, ANIME_CHAR, ENV_PBR, SKYBOX.
+version: 1
+game: "010076F0049A2000"
+classifier: {backend: mlx, model: mlx-community/Qwen2.5-VL-7B-Instruct-4bit}
+counts: {UI_FONT: 0, ANIME_CHAR: 0, ENV_PBR: 0, SKYBOX: 0}
+textures: {}

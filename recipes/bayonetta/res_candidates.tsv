@@ -1,0 +1,402 @@
+# DRAFT candidate sites from core/scanner/binary_probe.py. Not a patch: confirm each site before use.
+offset	kind	was	group	score	note
+0xf008b8	u32	0x500	res	0.9	1280x720: width, height at +4
+0xf008bc	u32	0x2d0	res	0.9	1280x720: height, width at -4
+0x1039e78	u32	0x500	res	0.9	1280x720: width, height at +4
+0x1039e7c	u32	0x2d0	res	0.9	1280x720: height, width at -4
+0x1039e80	u32	0x500	res	0.9	1280x720: width, height at +4
+0x1039e84	u32	0x2d0	res	0.9	1280x720: height, width at -4
+0x1039e88	u32	0x500	res	0.9	1280x720: width, height at +4
+0x1039e8c	u32	0x2d0	res	0.9	1280x720: height, width at -4
+0xde8ec	mov32	0x5280a002	res	0.85	1280x720: mov w2,#1280; height 1 instruction(s) away
+0xde8f0	mov32	0x52805a03	res	0.85	1280x720: mov w3,#720
+0xfa5bc	mov32	0x321603ea	res	0.85	1024x576: mov w10,#1024; height 2 instruction(s) away
+0xfa5c4	mov32	0x52804808	res	0.85	1024x576: mov w8,#576
+0xfa624	mov32	0x5280a009	res	0.85	1280x720: mov w9,#1280; height 2 instruction(s) away
+0xfa62c	mov32	0x52805a08	res	0.85	1280x720: mov w8,#720
+0xfb6e4	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0xfb6e8	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x10df58	mov32	0x5280a013	res	0.85	1280x720: mov w19,#1280; height 1 instruction(s) away
+0x10df5c	mov32	0x52805a14	res	0.85	1280x720: mov w20,#720
+0x1112cc	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x1112d0	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x12fe64	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x12fe68	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1301e4	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1301e8	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x130690	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x130694	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x130b78	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x130b7c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x130d48	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x130d4c	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x130dcc	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x130dd0	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x130eec	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x130ef0	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x130f64	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x130f68	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x131100	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x131104	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1311ac	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1311b0	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x131428	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x13142c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x13146c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x131470	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1314ac	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1314b0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x131538	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x13153c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x131690	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x131694	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1317d8	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1317dc	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x131d50	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x131d54	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x140624	mov32	0x5280a004	res	0.85	1280x720: mov w4,#1280; height 1 instruction(s) away
+0x140628	mov32	0x52805a05	res	0.85	1280x720: mov w5,#720
+0x173680	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x173684	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1737e0	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1737e4	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x178f68	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x178f6c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17a7f0	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17a7f4	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17a824	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17a828	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17a8e8	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17a8ec	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17b510	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17b514	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17bb08	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17bb0c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17c0f4	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17c0f8	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17c180	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17c184	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17c4d4	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17c4d8	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17d5f0	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17d5f4	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17d6f8	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17d6fc	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17d874	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17d878	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x17e010	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x17e014	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18011c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x180120	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1801c4	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1801c8	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x180448	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18044c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18055c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x180560	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x180738	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18073c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18083c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x180840	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1809f4	mov32	0x52805a14	res	0.85	1280x720: mov w20,#720
+0x1809f8	mov32	0x5280a015	res	0.85	1280x720: mov w21,#1280; height 1 instruction(s) away
+0x180bbc	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x180bc0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x180bfc	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x180c00	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18139c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1813a0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x181444	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x181448	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x181564	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x181568	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x181d14	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x181d18	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x181dbc	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x181dc0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x181ebc	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x181ec0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1821f0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1821f4	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x182a44	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x182a48	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x182aec	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x182af0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x182d50	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x182d54	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x183474	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x183478	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18351c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x183520	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x183758	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18375c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x183c40	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x183c44	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x183ce8	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x183cec	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x184848	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18484c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x184c04	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x184c08	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18a594	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18a598	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18bca4	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18bca8	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18c0e4	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18c0e8	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18c144	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18c148	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18c434	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18c438	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x18cbe0	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x18cbe4	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x197694	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x197698	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x198394	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x198398	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x199a20	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x199a24	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a1d18	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a1d1c	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a240c	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a2410	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a24ac	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1a24b0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1a2768	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1a276c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1a2f9c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1a2fa0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1a2fec	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a2ff0	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a30c0	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1a30c4	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1a5098	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a509c	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a5628	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a562c	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a599c	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1a59a0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1a5a0c	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a5a10	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a5af8	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1a5afc	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1a5b3c	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a5b40	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a6434	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a6438	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a6b2c	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a6b30	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a6cf0	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1a6cf4	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1a7da0	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1a7da4	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1a7df4	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a7df8	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a99a0	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a99a4	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1a9e08	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1a9e0c	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1aec6c	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1aec70	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x1af578	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1af57c	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1b0144	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x1b0148	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x1b0198	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x1b019c	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x715604	mov32	0x52804806	res	0.85	1024x576: mov w6,#576
+0x71560c	mov32	0x321603e5	res	0.85	1024x576: mov w5,#1024; height 2 instruction(s) away
+0x715884	mov32	0x52804806	res	0.85	1024x576: mov w6,#576
+0x71588c	mov32	0x321603e5	res	0.85	1024x576: mov w5,#1024; height 2 instruction(s) away
+0x7d8bcc	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x7d8bd0	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x7d8cb0	mov32	0x5280a005	res	0.85	1280x720: mov w5,#1280; height 1 instruction(s) away
+0x7d8cb4	mov32	0x52805a06	res	0.85	1280x720: mov w6,#720
+0x862df8	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x862dfc	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x8637e8	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x8637ec	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x863acc	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x863ad0	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x863f1c	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x863f20	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x8aa1e8	mov32	0x52804381	res	0.85	960x540: mov w1,#540
+0x8aa1ec	mov32	0x321a0fe0	res	0.85	960x540: mov w0,#960; height 1 instruction(s) away
+0x92ddf0	mov32	0x5280a009	res	0.85	1280x720: mov w9,#1280; height 2 instruction(s) away
+0x92ddf8	mov32	0x52805a08	res	0.85	1280x720: mov w8,#720
+0xfa5e4	mov32	0x321603e9	res	0.65	1024x576: mov w9,#1024; height 8 instruction(s) away
+0xfa668	mov32	0x5280a00c	res	0.65	1280x720: mov w12,#1280; height 8 instruction(s) away
+0xfa688	mov32	0x52805a08	res	0.65	1280x720: mov w8,#720
+0xc99998	f32	0x44a00000	res	0.6	1280.0 x 720.0 as floats
+0xc9999c	f32	0x44340000	res	0.6	1280.0 x 720.0 as floats
+0x12fea0	size32	0x52b40400	pools	0.95	2562 MB; 2 more size literal(s) within 64 instructions; 0x38 bytes from a render-size site
+0x12ff58	size32	0x52b40400	pools	0.95	2562 MB; 2 more size literal(s) within 64 instructions; 0xf0 bytes from a render-size site
+0x131ed0	size32	0x52aa000a	pools	0.95	1280 MB; 5 more size literal(s) within 64 instructions; 0x17c bytes from a render-size site
+0x131f10	size32	0x52b2000a	pools	0.95	2304 MB; 4 more size literal(s) within 64 instructions; 0x1bc bytes from a render-size site
+0x131f20	size32	0x52b4000a	pools	0.95	2560 MB; 4 more size literal(s) within 64 instructions; 0x1cc bytes from a render-size site
+0x131f30	size32	0x52b6000a	pools	0.95	2816 MB; 4 more size literal(s) within 64 instructions; 0x1dc bytes from a render-size site
+0x131f50	size32	0x52ba000a	pools	0.95	3328 MB; 4 more size literal(s) within 64 instructions; 0x1fc bytes from a render-size site
+0x1a9170	size32	0x52ac0a09	pools	0.95	1541 MB; 5 more size literal(s) within 64 instructions; 0x830 bytes from a render-size site
+0x1a9180	size32	0x52ac0a09	pools	0.95	1541 MB; 5 more size literal(s) within 64 instructions; 0x820 bytes from a render-size site
+0x1a9190	size32	0x52ac0a09	pools	0.95	1541 MB; 5 more size literal(s) within 64 instructions; 0x810 bytes from a render-size site
+0x1a91a0	size32	0x52ac0a09	pools	0.95	1541 MB; 5 more size literal(s) within 64 instructions; 0x800 bytes from a render-size site
+0x1a91bc	size32	0x52ac0a09	pools	0.95	1541 MB; 5 more size literal(s) within 64 instructions; 0x7e4 bytes from a render-size site
+0x1a91cc	size32	0x52ac0a09	pools	0.95	1541 MB; 5 more size literal(s) within 64 instructions; 0x7d4 bytes from a render-size site
+0x7d7e20	size32	0x52b40415	pools	0.95	2562 MB; 4 more size literal(s) within 64 instructions; 0xdac bytes from a render-size site
+0x7d7e3c	size32	0x52b40001	pools	0.95	2560 MB; 4 more size literal(s) within 64 instructions; 0xd90 bytes from a render-size site
+0x7d7e4c	size32	0x52b60001	pools	0.95	2816 MB; 4 more size literal(s) within 64 instructions; 0xd80 bytes from a render-size site
+0x7d7e78	size32	0x52b40a01	pools	0.95	2565 MB; 4 more size literal(s) within 64 instructions; 0xd54 bytes from a render-size site
+0x7d7e84	size32	0x52b40801	pools	0.95	2564 MB; 4 more size literal(s) within 64 instructions; 0xd48 bytes from a render-size site
+0x86205c	size32	0x52aa1014	pools	0.95	1288 MB; 2 more size literal(s) within 64 instructions; 0xd9c bytes from a render-size site
+0x862078	size32	0x52ae0215	pools	0.95	1793 MB; 2 more size literal(s) within 64 instructions; 0xd80 bytes from a render-size site
+0x862094	size32	0x52b60015	pools	0.95	2816 MB; 2 more size literal(s) within 64 instructions; 0xd64 bytes from a render-size site
+0x12fdc8	size32	0x52b40400	pools	0.9	2562 MB; 1 more size literal(s) within 64 instructions; 0x9c bytes from a render-size site
+0x12ffac	size32	0x52b40414	pools	0.9	2562 MB; 1 more size literal(s) within 64 instructions; 0x144 bytes from a render-size site
+0x131de0	size32	0x52b40401	pools	0.9	2562 MB; 1 more size literal(s) within 64 instructions; 0x8c bytes from a render-size site
+0x180e5c	size32	0x52ac0216	pools	0.9	1537 MB; 1 more size literal(s) within 64 instructions; 0x25c bytes from a render-size site
+0x180f48	size32	0x52b20001	pools	0.9	2304 MB; 1 more size literal(s) within 64 instructions; 0x348 bytes from a render-size site
+0x7d845c	size32	0x52a40014	pools	0.9	512 MB; 1 more size literal(s) within 64 instructions; 0x770 bytes from a render-size site
+0x7d84cc	size32	0x52b40014	pools	0.9	2560 MB; 1 more size literal(s) within 64 instructions; 0x700 bytes from a render-size site
+0x34268	size32	0x52a20001	pools	0.8	256 MB; 2 more size literal(s) within 64 instructions
+0x37ae4	size32	0x52a40016	pools	0.8	512 MB; 3 more size literal(s) within 64 instructions
+0x37b84	size32	0x52b00208	pools	0.8	2049 MB; 3 more size literal(s) within 64 instructions
+0x37b94	size32	0x52a40008	pools	0.8	512 MB; 3 more size literal(s) within 64 instructions
+0x37ba4	size32	0x52a40008	pools	0.8	512 MB; 4 more size literal(s) within 64 instructions
+0x113138	size32	0x52aa000a	pools	0.8	1280 MB; 4 more size literal(s) within 64 instructions
+0x113178	size32	0x52b2000a	pools	0.8	2304 MB; 4 more size literal(s) within 64 instructions
+0x113188	size32	0x52b4000a	pools	0.8	2560 MB; 4 more size literal(s) within 64 instructions
+0x113198	size32	0x52b6000a	pools	0.8	2816 MB; 4 more size literal(s) within 64 instructions
+0x1131b8	size32	0x52ba000a	pools	0.8	3328 MB; 4 more size literal(s) within 64 instructions
+0x113540	size32	0x52aa000d	pools	0.8	1280 MB; 4 more size literal(s) within 64 instructions
+0x113580	size32	0x52b2000d	pools	0.8	2304 MB; 4 more size literal(s) within 64 instructions
+0x113590	size32	0x52b4000d	pools	0.8	2560 MB; 4 more size literal(s) within 64 instructions
+0x1135a0	size32	0x52b6000d	pools	0.8	2816 MB; 4 more size literal(s) within 64 instructions
+0x1135c0	size32	0x52ba000d	pools	0.8	3328 MB; 4 more size literal(s) within 64 instructions
+0x1137d0	size32	0x52aa000b	pools	0.8	1280 MB; 4 more size literal(s) within 64 instructions
+0x113810	size32	0x52b2000b	pools	0.8	2304 MB; 4 more size literal(s) within 64 instructions
+0x113820	size32	0x52b4000b	pools	0.8	2560 MB; 4 more size literal(s) within 64 instructions
+0x113830	size32	0x52b6000b	pools	0.8	2816 MB; 4 more size literal(s) within 64 instructions
+0x113850	size32	0x52ba000b	pools	0.8	3328 MB; 4 more size literal(s) within 64 instructions
+0x113a78	size32	0x52aa000b	pools	0.8	1280 MB; 4 more size literal(s) within 64 instructions
+0x113ab8	size32	0x52b2000b	pools	0.8	2304 MB; 4 more size literal(s) within 64 instructions
+0x113ac8	size32	0x52b4000b	pools	0.8	2560 MB; 4 more size literal(s) within 64 instructions
+0x113ad8	size32	0x52b6000b	pools	0.8	2816 MB; 4 more size literal(s) within 64 instructions
+0x113af8	size32	0x52ba000b	pools	0.8	3328 MB; 4 more size literal(s) within 64 instructions
+0x120fcc	size32	0x52aa000a	pools	0.8	1280 MB; 4 more size literal(s) within 64 instructions
+0x12100c	size32	0x52b2000a	pools	0.8	2304 MB; 4 more size literal(s) within 64 instructions
+0x12101c	size32	0x52b4000a	pools	0.8	2560 MB; 5 more size literal(s) within 64 instructions
+0x12102c	size32	0x52b6000a	pools	0.8	2816 MB; 5 more size literal(s) within 64 instructions
+0x12104c	size32	0x52ba000a	pools	0.8	3328 MB; 5 more size literal(s) within 64 instructions
+0x121114	size32	0x52b20008	pools	0.8	2304 MB; 3 more size literal(s) within 64 instructions
+0x12a6f4	size32	0x52aa0001	pools	0.8	1280 MB; 2 more size literal(s) within 64 instructions
+0x134290	size32	0x52aa000d	pools	0.8	1280 MB; 4 more size literal(s) within 64 instructions
+0x134294	size32	0x52b2000c	pools	0.8	2304 MB; 4 more size literal(s) within 64 instructions
+0x134298	size32	0x52b4000b	pools	0.8	2560 MB; 4 more size literal(s) within 64 instructions
+0x13429c	size32	0x52b6000a	pools	0.8	2816 MB; 4 more size literal(s) within 64 instructions
+0x1342a0	size32	0x52ba0009	pools	0.8	3328 MB; 4 more size literal(s) within 64 instructions
+0x13a234	size32	0x52a40008	pools	0.8	512 MB; 2 more size literal(s) within 64 instructions
+0x13e26c	size32	0x52a40001	pools	0.8	512 MB; 2 more size literal(s) within 64 instructions
+0x149ebc	size32	0x52ae0001	pools	0.8	1792 MB; 2 more size literal(s) within 64 instructions
+0x149f38	size32	0x52ae0001	pools	0.8	1792 MB; 3 more size literal(s) within 64 instructions
+0x149f88	size32	0x52ae0001	pools	0.8	1792 MB; 3 more size literal(s) within 64 instructions
+0x14a004	size32	0x52ae0014	pools	0.8	1792 MB; 2 more size literal(s) within 64 instructions
+0x14ae2c	size32	0x52ae1201	pools	0.8	1801 MB; 2 more size literal(s) within 64 instructions
+0x14ae64	size32	0x52ae1201	pools	0.8	1801 MB; 2 more size literal(s) within 64 instructions
+0x14aea8	size32	0x52ae1201	pools	0.8	1801 MB; 3 more size literal(s) within 64 instructions
+0x14af6c	size32	0x52ae1201	pools	0.8	1801 MB; 2 more size literal(s) within 64 instructions
+0x15656c	size32	0x52ac0601	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x1565a8	size32	0x52ac0601	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x1565f0	size32	0x52ac0601	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x15663c	size32	0x52ac0615	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x1567a0	size32	0x52ac0601	pools	0.8	1539 MB; 2 more size literal(s) within 64 instructions
+0x1567e8	size32	0x52ac0614	pools	0.8	1539 MB; 2 more size literal(s) within 64 instructions
+0x1568a0	size32	0x52ac0614	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x15752c	size32	0x52ac0601	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x157568	size32	0x52ac0601	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x1575b0	size32	0x52ac0601	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x1575f8	size32	0x52ac0601	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x1577a8	size32	0x52ac0616	pools	0.8	1539 MB; 3 more size literal(s) within 64 instructions
+0x1577e0	size32	0x52b60401	pools	0.8	2818 MB; 3 more size literal(s) within 64 instructions
+0x157860	size32	0x52ac0613	pools	0.8	1539 MB; 5 more size literal(s) within 64 instructions
+0x15788c	size32	0x52b60401	pools	0.8	2818 MB; 5 more size literal(s) within 64 instructions
+0x157934	size32	0x52ac0615	pools	0.8	1539 MB; 4 more size literal(s) within 64 instructions
+0x15793c	size32	0x52b60417	pools	0.8	2818 MB; 4 more size literal(s) within 64 instructions
+0x1579ec	size32	0x52ac0201	pools	0.8	1537 MB; 2 more size literal(s) within 64 instructions
+0x15c544	size32	0x52b60401	pools	0.8	2818 MB; 2 more size literal(s) within 64 instructions
+0x15c59c	size32	0x52b60401	pools	0.8	2818 MB; 2 more size literal(s) within 64 instructions
+0x15c5dc	size32	0x52b60415	pools	0.8	2818 MB; 2 more size literal(s) within 64 instructions
+0x169ff0	size32	0x52aa0401	pools	0.8	1282 MB; 3 more size literal(s) within 64 instructions
+0x16a000	size32	0x52aa0201	pools	0.8	1281 MB; 3 more size literal(s) within 64 instructions
+0x16a0c0	size32	0x52aa0401	pools	0.8	1282 MB; 5 more size literal(s) within 64 instructions
+0x16a0d0	size32	0x52aa0201	pools	0.8	1281 MB; 5 more size literal(s) within 64 instructions
+0x16a130	size32	0x52aa0401	pools	0.8	1282 MB; 4 more size literal(s) within 64 instructions
+0x16a140	size32	0x52aa0201	pools	0.8	1281 MB; 4 more size literal(s) within 64 instructions
+0x16a1f0	size32	0x52aa0201	pools	0.8	1281 MB; 2 more size literal(s) within 64 instructions
+0x16b384	size32	0x52ac0201	pools	0.8	1537 MB; 2 more size literal(s) within 64 instructions
+0x16b3e0	size32	0x52ac0201	pools	0.8	1537 MB; 2 more size literal(s) within 64 instructions
+0x16b424	size32	0x52ac0215	pools	0.8	1537 MB; 2 more size literal(s) within 64 instructions
+0x16bb2c	size32	0x52ac0601	pools	0.8	1539 MB; 2 more size literal(s) within 64 instructions
+0x16bb88	size32	0x52ac0601	pools	0.8	1539 MB; 2 more size literal(s) within 64 instructions
+0x16bbcc	size32	0x52ac0615	pools	0.8	1539 MB; 2 more size literal(s) within 64 instructions
+0x16c584	size32	0x52b60014	pools	0.8	2816 MB; 2 more size literal(s) within 64 instructions
+0x1ac71c	size32	0x52b4000b	pools	0.8	2560 MB; 2 more size literal(s) within 64 instructions; near 'core'
+0x1ac738	size32	0x52b4000b	pools	0.8	2560 MB; 2 more size literal(s) within 64 instructions
+0x1ac748	size32	0x52b4000b	pools	0.8	2560 MB; 2 more size literal(s) within 64 instructions
+0x1ac920	size32	0x52b40009	pools	0.8	2560 MB; 2 more size literal(s) within 64 instructions
+0x1ac930	size32	0x52b40009	pools	0.8	2560 MB; 2 more size literal(s) within 64 instructions
+0x1ac9f0	size32	0x52b40009	pools	0.8	2560 MB; 3 more size literal(s) within 64 instructions
+0x1acaec	size32	0x52b40008	pools	0.8	2560 MB; 3 more size literal(s) within 64 instructions
+0x1acafc	size32	0x52b40008	pools	0.8	2560 MB; 2 more size literal(s) within 64 instructions
+0x1acb0c	size32	0x52b4000a	pools	0.8	2560 MB; 2 more size literal(s) within 64 instructions
+0x1b9318	size32	0x52b40008	pools	0.8	2560 MB; 4 more size literal(s) within 64 instructions
+0x1b933c	size32	0x52ae0008	pools	0.8	1792 MB; 4 more size literal(s) within 64 instructions
+0x1b936c	size32	0x52aa0208	pools	0.8	1281 MB; 4 more size literal(s) within 64 instructions
+0x1b9384	size32	0x52b60008	pools	0.8	2816 MB; 4 more size literal(s) within 64 instructions
+0x1b939c	size32	0x52ac0408	pools	0.8	1538 MB; 4 more size literal(s) within 64 instructions
+0x1bcb0c	size32	0x52a42408	pools	0.8	530 MB; 3 more size literal(s) within 64 instructions
+0x1bcb1c	size32	0x52a42208	pools	0.8	529 MB; 3 more size literal(s) within 64 instructions
+0x1bcb2c	size32	0x52a42214	pools	0.8	529 MB; 3 more size literal(s) within 64 instructions
+0x1bcb38	size32	0x52a42414	pools	0.8	530 MB; 3 more size literal(s) within 64 instructions
+0x1bcfec	size32	0x52b00216	pools	0.8	2049 MB; 3 more size literal(s) within 64 instructions
+0x1bd048	size32	0x52b00213	pools	0.8	2049 MB; 2 more size literal(s) within 64 instructions
+0x1bd0b0	size32	0x52b00215	pools	0.8	2049 MB; 2 more size literal(s) within 64 instructions
+0x1bde2c	size32	0x52b00201	pools	0.8	2049 MB; 2 more size literal(s) within 64 instructions
+0x1bdebc	size32	0x52b00201	pools	0.8	2049 MB; 2 more size literal(s) within 64 instructions
+0x1bdf20	size32	0x52b00201	pools	0.8	2049 MB; 3 more size literal(s) within 64 instructions
+0x1bdfd4	size32	0x52b00201	pools	0.8	2049 MB; 2 more size literal(s) within 64 instructions
+0x44d420	size32	0x52b00014	pools	0.8	2048 MB; 2 more size literal(s) within 64 instructions
+0x7d7980	size32	0x52b40416	pools	0.8	2562 MB; 4 more size literal(s) within 64 instructions
+0x7d79ac	size32	0x52b40001	pools	0.8	2560 MB; 4 more size literal(s) within 64 instructions
+0x7d79cc	size32	0x52b60001	pools	0.8	2816 MB; 4 more size literal(s) within 64 instructions
+0x7d7a08	size32	0x52b40a01	pools	0.8	2565 MB; 5 more size literal(s) within 64 instructions
+0x7d7a24	size32	0x52b40801	pools	0.8	2564 MB; 6 more size literal(s) within 64 instructions
+0x7d7aec	size32	0x52b40414	pools	0.8	2562 MB; 6 more size literal(s) within 64 instructions
+0x7d7b18	size32	0x52b40001	pools	0.8	2560 MB; 5 more size literal(s) within 64 instructions
+0x7d7b30	size32	0x52b60001	pools	0.8	2816 MB; 4 more size literal(s) within 64 instructions
+0x7d7b64	size32	0x52b40a01	pools	0.8	2565 MB; 4 more size literal(s) within 64 instructions
+0x7d7b78	size32	0x52b40801	pools	0.8	2564 MB; 4 more size literal(s) within 64 instructions
+0x861acc	size32	0x52aa1014	pools	0.8	1288 MB; 2 more size literal(s) within 64 instructions
+0x861ae4	size32	0x52ae0216	pools	0.8	1793 MB; 2 more size literal(s) within 64 instructions
+0x861b60	size32	0x52b60016	pools	0.8	2816 MB; 2 more size literal(s) within 64 instructions
+0x86cd18	size32	0x52ac0a17	pools	0.8	1541 MB; 2 more size literal(s) within 64 instructions
+0x86cd6c	size32	0x52aa1601	pools	0.8	1291 MB; 2 more size literal(s) within 64 instructions
+0x86cd88	size32	0x52b20a17	pools	0.8	2309 MB; 2 more size literal(s) within 64 instructions
+0x86d7d0	size32	0x52ac0a16	pools	0.8	1541 MB; 2 more size literal(s) within 64 instructions
+0x86d804	size32	0x52aa1601	pools	0.8	1291 MB; 2 more size literal(s) within 64 instructions
+0x86d810	size32	0x52b20a16	pools	0.8	2309 MB; 2 more size literal(s) within 64 instructions
+0xfb91c	size32	0x52b00009	pools	0.7	2048 MB; 0x234 bytes from a render-size site
+0x10e248	size32	0x52bff004	pools	0.7	4088 MB; 0x2ec bytes from a render-size site
+0x10e798	size32	0x52b00009	pools	0.7	2048 MB; 0x83c bytes from a render-size site
+0x111850	size32	0x52b00009	pools	0.7	2048 MB; 0x580 bytes from a render-size site
+0x1305f4	size32	0x52a40014	pools	0.7	512 MB; 0x9c bytes from a render-size site
+0x130778	size32	0x52b40401	pools	0.7	2562 MB; 0xe4 bytes from a render-size site
+0x13fe70	size32	0x52a58001	pools	0.7	704 MB; 0x7b4 bytes from a render-size site
+0x140118	size32	0x52a58001	pools	0.7	704 MB; 0x50c bytes from a render-size site
+0x140604	size32	0x52a58001	pools	0.7	704 MB; 0x20 bytes from a render-size site
+0x179a84	size32	0x52ac1614	pools	0.7	1547 MB; 0xb18 bytes from a render-size site
+0x17a2f0	size32	0x52ac1608	pools	0.7	1547 MB; 0x500 bytes from a render-size site
+0x17a3fc	size32	0x52ac1617	pools	0.7	1547 MB; 0x3f4 bytes from a render-size site
+0x17a7a8	size32	0x52ac1608	pools	0.7	1547 MB; 0x48 bytes from a render-size site
+0x17eaec	size32	0x52ac0214	pools	0.7	1537 MB; 0xad8 bytes from a render-size site
+0x17f384	size32	0x52ac0201	pools	0.7	1537 MB; 0xd98 bytes from a render-size site
+0x17f5b8	size32	0x52ac0201	pools	0.7	1537 MB; 0xb64 bytes from a render-size site
