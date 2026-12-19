@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Guide sheet explaining how to scaffold and remaster a new game into `recipes/<game>/`.
 struct AddGameSheet: View {
@@ -38,11 +39,20 @@ struct AddGameSheet: View {
       Divider()
 
       VStack(alignment: .leading, spacing: 14) {
-        stepRow(
-          number: 1,
-          title: "Build .app with nxnative",
-          subtitle: "Package your Switch .nsp or .xci into a standalone Mac .app in /Applications."
-        )
+        HStack(alignment: .top, spacing: 10) {
+          stepRow(
+            number: 1,
+            title: "Build .app with nxnative",
+            subtitle: "Import a Switch .nsp, .xci, .nup, or dump folder directly — or build one yourself."
+          )
+          Spacer()
+          Button("Import File…") {
+            pickAndImport()
+          }
+          .buttonStyle(.borderedProminent)
+          .controlSize(.small)
+          .disabled(model.isBusy)
+        }
 
         VStack(alignment: .leading, spacing: 10) {
           stepRow(
@@ -153,6 +163,24 @@ struct AddGameSheet: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator.opacity(0.5)))
+  }
+
+  private func pickAndImport() {
+    let panel = NSOpenPanel()
+    panel.title = "Choose a Switch NSP, XCI, NUP, or Dump Folder"
+    panel.canChooseFiles = true
+    panel.canChooseDirectories = true
+    panel.allowsMultipleSelection = false
+    if #available(macOS 11.0, *) {
+      var types: [UTType] = [.folder]
+      for ext in ["nsp", "xci", "nup"] {
+        if let t = UTType(filenameExtension: ext) { types.append(t) }
+      }
+      panel.allowedContentTypes = types
+    }
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    dismiss()
+    model.importGame(source: url)
   }
 
   private func copyToPasteboard(_ text: String) {

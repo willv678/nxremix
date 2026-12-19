@@ -45,7 +45,7 @@ status  what the binary holds now, the active shader set, the cache, and what `r
 revert  puts the stock binary back (byte for byte, from the kept copy) and switches the shader set
         to stock. --purge also deletes the built shader sets.
 """
-import argparse, hashlib, importlib.util, json, os, plistlib, re, shutil, signal, subprocess, sys, time
+import argparse, hashlib, importlib.util, json, os, plistlib, re, shlex, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -751,6 +751,136 @@ def cmd_import_pack(g, a) -> int:
     return subprocess.run(cmd).returncode
 
 
+def plan_build_host(g: Game, app_pool_mb: int = 6144, mem_reserve_mb: int | None = None) -> dict:
+    """Compute the profile override and make command for rebuilding a higher-memory dmhost."""
+    if app_pool_mb < 1024 or app_pool_mb > 16384:
+        raise RemixError(f'app-pool-mb {app_pool_mb} out of range (1024..16384)')
+    reserve_mb = mem_reserve_mb or max(app_pool_mb + 2048, 8192)
+    if reserve_mb <= app_pool_mb:
+        raise RemixError(f'mem-reserve-mb ({reserve_mb}) must exceed app-pool-mb ({app_pool_mb})')
+    nxn = Path(g.cfg['nxnative']).expanduser()
+    src_prof = nxn / 'dm/games' / g.title
+    if not (src_prof / 'game.tsv').is_file():
+        alt = g.build / 'profile' / g.title
+        if (alt / 'game.tsv').is_file():
+            src_prof = alt
+        else:
+            raise RemixError(f'no nxnative game.tsv found for {g.title} under {nxn / "dm/games"} or {g.build / "profile"}')
+    prof_root = g.work / 'host' / f'profile-{app_pool_mb}mb'
+    out_prof = prof_root / g.title
+    host_out = nxn / 'dm/host/gen' / g.title / 'dmhost'
+    cmd = ['make', '-C', str(nxn / 'dm/host'), f'GAME={g.title}', f'DM_GAMES_DIR={prof_root}', 'DM_GAMES_FIRST=1', 'dmhost']
+    return {'src_profile': src_prof, 'override_dir': out_prof, 'prof_root': prof_root,
+            'app_pool_mb': app_pool_mb, 'mem_reserve_mb': reserve_mb,
+            'backup': g.work / 'host/dmhost-stock', 'host': host_out, 'cmd': cmd}
+
+
+def _rewrite_tsv_pool(text: str, app_pool_mb: int, mem_reserve_mb: int) -> str:
+    app_hex = f'{app_pool_mb * (1 << 20):#x}'
+    res_hex = f'{mem_reserve_mb * (1 << 20):#x}'
+    out, seen_app, seen_res = [], False, False
+    for line in text.splitlines():
+        if line.startswith('app_pool\t'):
+            parts = line.split('\t')
+            parts[1] = app_hex
+            out.append('\t'.join(parts)); seen_app = True
+        elif line.startswith('mem_reserve\t'):
+            parts = line.split('\t')
+            parts[1] = res_hex
+            out.append('\t'.join(parts)); seen_res = True
+        else:
+            out.append(line)
+    if not seen_app: out.append(f'app_pool\t{app_hex}')
+    if not seen_res: out.append(f'mem_reserve\t{res_hex}')
+    return '\n'.join(out) + '\n'
+
+
+def cmd_build_host(g: Game, a) -> int:
+    plan = plan_build_host(g, app_pool_mb=a.app_pool_mb, mem_reserve_mb=a.mem_reserve_mb)
+    if a.dry_run:
+        print(f'dry run: would copy {plan["src_profile"]} -> {plan["override_dir"]}')
+        print(f'         set app_pool={plan["app_pool_mb"]} MiB, mem_reserve={plan["mem_reserve_mb"]} MiB')
+        print(f'         run: {" ".join(shlex.quote(c) for c in plan["cmd"])}')
+        return 0
+    if plan['override_dir'].exists():
+        shutil.rmtree(plan['override_dir'])
+    plan['override_dir'].parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(plan['src_profile'], plan['override_dir'])
+    tsv = plan['override_dir'] / 'game.tsv'
+    tsv.write_text(_rewrite_tsv_pool(tsv.read_text(), plan['app_pool_mb'], plan['mem_reserve_mb']))
+    if plan['host'].is_file() and not plan['backup'].is_file():
+        plan['backup'].parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(plan['host'], plan['backup'])
+        print(f'backed up stock dmhost -> {plan["backup"]}')
+    print(f'building {plan["app_pool_mb"]} MiB dmhost (mem_reserve {plan["mem_reserve_mb"]} MiB)...')
+    return subprocess.run(plan['cmd']).returncode
+
+
+def _find_built_shaders(build_dir: Path) -> Path | None:
+    cache_dir = build_dir / 'shader/cache'
+    if cache_dir.is_dir():
+        imgs = sorted(cache_dir.glob('b-*.img'))
+        if imgs: return imgs[0]
+        dirs = sorted(p for p in cache_dir.glob('b-*') if p.is_dir())
+        if dirs: return dirs[0]
+    vk_dir = build_dir / 'shader/vk'
+    if vk_dir.is_dir() and ((vk_dir / 'vk_shaders.tsv').is_file() or (vk_dir / 'vk_shaders.metallib').is_file()):
+        return vk_dir
+    return None
+
+
+def cmd_import_nsp(a) -> int:
+    src = Path(a.source).expanduser().resolve()
+    if not src.exists():
+        print(f'nxremix import-nsp: not found: {src}', file=sys.stderr); return 1
+    nxn = Path(a.nxnative).expanduser()
+    script = nxn / 'scripts/build_ipa_from_nsp.py'
+    venv_py = nxn / '.venv/bin/python'
+    py = str(venv_py) if venv_py.is_file() else sys.executable
+    if not script.is_file() and not a.dry_run:
+        print(f'nxremix import-nsp: nxnative build script missing at {script}', file=sys.stderr); return 1
+    slug = a.slug or nxremix_init.slugify(a.name or src.stem)
+    work_dir = Path(a.work_dir).expanduser() if a.work_dir else Path.home() / 'games' / f'{slug}-nxnative'
+    nsp_arg = src
+    if src.is_file() and src.suffix.lower() in ('.nsp', '.xci'):
+        nsp_dir = work_dir / 'nsp'
+        nsp_arg = nsp_dir
+        if not a.dry_run:
+            nsp_dir.mkdir(parents=True, exist_ok=True)
+            link = nsp_dir / f'base{src.suffix.lower()}'
+            if not link.exists():
+                link.symlink_to(src)
+    app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / f'{a.name or src.stem}.app'
+    cmd = [py, str(script), str(nsp_arg), '--platform', 'mac-app', '--provisional', '--keep-extracted',
+           '--progress', 'lines', '--work-dir', str(work_dir), '-o', str(app_out)]
+    if a.title_id: cmd += ['--title-id', a.title_id]
+    if a.name: cmd += ['--app-name', a.name]
+    if a.keys: cmd += ['-k', str(Path(a.keys).expanduser())]
+    if a.dry_run:
+        print(f'dry run: would build {src} -> {app_out}')
+        print(f'         work-dir: {work_dir}')
+        print(f'         run: {" ".join(shlex.quote(c) for c in cmd)}')
+        print(f'         then scaffold recipes/{slug}/ via nxremix_init.py new-game')
+        return 0
+    rc = subprocess.run(cmd).returncode
+    if rc != 0:
+        return rc
+    builds = sorted(work_dir.glob('*_build'))
+    if not builds:
+        print(f'nxremix import-nsp: build finished but no *_build directory found in {work_dir}', file=sys.stderr); return 1
+    build_dir = builds[0]
+    title = a.title_id or build_dir.name.split('_')[0]
+    shaders = _find_built_shaders(build_dir)
+    if shaders is None:
+        print(f'nxremix import-nsp: no shader cache found under {build_dir / "shader"}', file=sys.stderr); return 1
+    init_cmd = [sys.executable, str(REPO / 'tools/nxremix_init.py'), 'new-game',
+                '--title', title, '--app', str(app_out), '--shaders', str(shaders),
+                '--build', str(build_dir), '--work', str(work_dir / f'{title}-work/nxremix'),
+                '--nxnative', str(nxn), '--slug', slug]
+    if a.name: init_cmd += ['--name', a.name]
+    return subprocess.run(init_cmd).returncode
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
@@ -799,9 +929,25 @@ def main(argv=None) -> int:
     ip.add_argument('--no-qa', action='store_true')
     ip.add_argument('--dry-run', action='store_true')
     ip.add_argument('--json', action='store_true')
+    bh = sub('build-host', cmd_build_host)
+    bh.add_argument('--app-pool-mb', type=int, default=6144, help='guest application pool size in MiB (default 6144)')
+    bh.add_argument('--mem-reserve-mb', type=int, help='guest memory reserve in MiB (default max(app_pool + 2048, 8192))')
+    bh.add_argument('--dry-run', action='store_true')
+    imp = sp.add_parser('import-nsp', help='build an .nsp/.xci/.nup/dump via nxnative and scaffold a draft recipe')
+    imp.set_defaults(f=cmd_import_nsp)
+    imp.add_argument('source', help='path to .nsp, .xci, .nup file, or dump/NSP directory')
+    imp.add_argument('--name', help='display name for the app and recipe')
+    imp.add_argument('--slug', help='recipe directory name under recipes/')
+    imp.add_argument('--title-id', help='16-hex-digit title ID when a folder holds several games')
+    imp.add_argument('--keys', help='path to prod.keys (not needed for .nup or dump folder)')
+    imp.add_argument('--work-dir', help='nxnative build directory (default ~/games/<slug>-nxnative)')
+    imp.add_argument('--app-out', help='installed .app output path (default /Applications/<name>.app)')
+    imp.add_argument('--nxnative', default='~/dev/nxnative')
+    imp.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(argv)
     if a.cmd == 'new-game': return a.f(a)
     if a.cmd == 'ui': return a.f(a)
+    if a.cmd == 'import-nsp': return a.f(a)
     try:
         g = Game(a.game, work=a.work, app=a.app, host=a.host, cache=a.cache, patches=getattr(a, 'patches', None))
         return a.f(g, a)

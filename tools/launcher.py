@@ -601,7 +601,46 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
     op = payload.get('op')
     if not isinstance(op, str):
         raise nxremix.RemixError(f'unsupported action op: {op!r}')
+
+    if op == 'import_game':
+        source = _require_str(payload, 'source')
+        src_path = Path(source).expanduser()
+        if not src_path.exists():
+            raise nxremix.RemixError(f'source not found: {src_path}')
+        cmd = [sys.executable, str(REPO / 'tools/nxremix.py'), 'import-nsp', str(src_path)]
+        name = payload.get('name')
+        if isinstance(name, str) and name.strip():
+            cmd += ['--name', name.strip()]
+        slug = payload.get('slug')
+        if isinstance(slug, str) and slug.strip():
+            cmd += ['--slug', slug.strip()]
+        if payload.get('dry_run'):
+            cmd.append('--dry-run')
+        if progress_cb:
+            progress_cb(f'Importing {src_path.name} via nxnative…', 0.1)
+        rc = subprocess.run(cmd, cwd=REPO).returncode
+        if rc != 0:
+            raise nxremix.RemixError(f'import-nsp exited with status {rc}')
+        if progress_cb:
+            progress_cb('Import complete.', 1.0)
+        return {'ok': True, 'message': f'Imported {src_path.name} into NXRemaster.'}
+
     g = nxremix.Game(_require_str(payload, 'game'))
+
+    if op == 'build_host':
+        pool_mb = int(payload.get('app_pool_mb', 6144))
+        dry_run = bool(payload.get('dry_run', False))
+        cmd = [sys.executable, str(REPO / 'tools/nxremix.py'), 'build-host', '--game', g.name, '--app-pool-mb', str(pool_mb)]
+        if dry_run:
+            cmd.append('--dry-run')
+        if progress_cb:
+            progress_cb(f'Rebuilding {pool_mb} MiB host for {g.name}…', 0.2)
+        rc = subprocess.run(cmd, cwd=REPO).returncode
+        if rc != 0:
+            raise nxremix.RemixError(f'build-host exited with status {rc}')
+        if progress_cb:
+            progress_cb('Host rebuilt.', 1.0)
+        return {'ok': True, 'message': f'Built {pool_mb} MiB dmhost for {g.name}.'}
 
     if op in ('apply', 'play'):
         want = payload.get('want')

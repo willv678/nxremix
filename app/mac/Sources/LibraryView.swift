@@ -1,11 +1,13 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Main NXRemaster library window: reflowing game grid with a floating material inspector.
 struct LibraryView: View {
   @ObservedObject var model: AppModel
   @State private var search = ""
   @State private var showingAddGame = false
+  @State private var dropTargeted = false
 
   private var filteredGames: [GameEntry] {
     model.games
@@ -70,6 +72,27 @@ struct LibraryView: View {
       }
       .animation(.spring(response: 0.32, dampingFraction: 0.86), value: model.selectedSlug)
     }
+    .overlay {
+      if dropTargeted {
+        RoundedRectangle(cornerRadius: 12)
+          .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
+          .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+          .overlay {
+            VStack(spacing: 8) {
+              Image(systemName: "square.and.arrow.down.fill")
+                .font(.system(size: 32))
+                .foregroundStyle(Color.accentColor)
+              Text("Drop .nsp, .xci, .nup, or dump folder to import")
+                .font(.headline)
+            }
+          }
+          .padding(12)
+          .allowsHitTesting(false)
+      }
+    }
+    .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+      handleDrop(providers)
+    }
     .onExitCommand { model.selectGame(nil) }
     .searchable(text: $search, placement: .toolbar, prompt: "Search games")
     .toolbar {
@@ -106,6 +129,29 @@ struct LibraryView: View {
     }
     .onAppear { model.start() }
     .onDisappear { model.stopPolling() }
+  }
+
+  private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+    guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }) else {
+      return false
+    }
+    provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+      let url: URL?
+      if let data = item as? Data {
+        url = URL(dataRepresentation: data, relativeTo: nil)
+      } else {
+        url = item as? URL
+      }
+      guard let dropped = url else { return }
+      let ext = dropped.pathExtension.lowercased()
+      var isDir: ObjCBool = false
+      let exists = FileManager.default.fileExists(atPath: dropped.path, isDirectory: &isDir)
+      guard exists && (isDir.boolValue || ["nsp", "xci", "nup"].contains(ext)) else { return }
+      Task { @MainActor in
+        model.importGame(source: dropped)
+      }
+    }
+    return true
   }
 
   // MARK: - Subviews

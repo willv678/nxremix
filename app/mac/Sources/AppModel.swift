@@ -280,6 +280,37 @@ final class AppModel: ObservableObject {
     }
   }
 
+  func buildHost(for game: GameEntry, appPoolMB: Int = 6144) {
+    Task {
+      await performAction(
+        busyText: "Rebuilding \(appPoolMB) MiB host for \(game.title)…",
+        payload: [
+          "op": "build_host",
+          "game": game.slug,
+          "app_pool_mb": appPoolMB,
+        ],
+        resyncDraft: false
+      )
+    }
+  }
+
+  func importGame(source: URL, name: String? = nil) {
+    Task {
+      var payload: [String: Any] = [
+        "op": "import_game",
+        "source": source.path,
+      ]
+      if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        payload["name"] = name.trimmingCharacters(in: .whitespacesAndNewlines)
+      }
+      await performAction(
+        busyText: "Importing \(source.lastPathComponent) via nxnative…",
+        payload: payload,
+        resyncDraft: true
+      )
+    }
+  }
+
   func selectProfile(_ name: String, for game: GameEntry) {
     selectedProfileName = name
     if let prefs = game.profiles[name] {

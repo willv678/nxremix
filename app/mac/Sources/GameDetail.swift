@@ -503,6 +503,22 @@ struct GameDetail: View {
           statusRow("Sandbox Clone", value: game.status.cloneMade ? "Ready" : "Will create on apply")
         }
 
+        if game.hasUpscale ?? true {
+          HStack {
+            Text("High-Memory Host (6 GiB)")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+            Spacer()
+            Button("Rebuild 6 GiB Host") {
+              model.buildHost(for: game, appPoolMB: 6144)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(model.isBusy)
+          }
+          .padding(.top, 2)
+        }
+
         if !game.status.problems.isEmpty {
           VStack(alignment: .leading, spacing: 4) {
             Label("Problems", systemImage: "exclamationmark.triangle.fill")

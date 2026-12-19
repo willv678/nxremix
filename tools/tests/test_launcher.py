@@ -364,6 +364,26 @@ class LauncherTests(Case):
             self.assertTrue(entry['has_upscale'])
             self.assertTrue(launcher.recommended_profile(g)['upscale'])
 
+    def test_cli_action_import_game_and_build_host_dry_run(self):
+        with tempfile.TemporaryDirectory() as td:
+            nsp = Path(td) / 'Demo.nsp'
+            nsp.write_bytes(b'fake')
+            with mock.patch('subprocess.run', return_value=mock.Mock(returncode=0)) as run_mock:
+                res = launcher.run_cli_action({'op': 'import_game', 'source': str(nsp), 'name': 'Demo', 'dry_run': True})
+            self.assertTrue(res['ok'])
+            cmd = run_mock.call_args[0][0]
+            self.assertIn('import-nsp', cmd)
+            self.assertIn('--dry-run', cmd)
+        g = self.game()
+        with mock.patch('nxremix.Game', return_value=g), \
+             mock.patch('subprocess.run', return_value=mock.Mock(returncode=0)) as run_mock:
+            res = launcher.run_cli_action({'op': 'build_host', 'game': g.name, 'app_pool_mb': 6144, 'dry_run': True})
+        self.assertTrue(res['ok'])
+        cmd = run_mock.call_args[0][0]
+        self.assertIn('build-host', cmd)
+        self.assertIn('--app-pool-mb', cmd)
+        self.assertIn('6144', cmd)
+
 
 if __name__ == '__main__':
     unittest.main()

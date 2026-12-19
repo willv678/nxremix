@@ -631,6 +631,34 @@ class CommandLine(Case):
         self.assertEqual((g.cli.exists(), (g.work / 'runs/nxremix').exists()), before)
         self.assertRegex(out.getvalue(), r'DM_NVN_ANISO=(8|16)')
 
+    def test_rewrite_tsv_pool_and_find_built_shaders(self):
+        txt = '# header\napp_pool\t0xcd500000\tnote\nmem_reserve\t0x100000000\n'
+        rewritten = nxremix._rewrite_tsv_pool(txt, 6144, 8192)
+        self.assertIn('app_pool\t0x180000000\tnote', rewritten)
+        self.assertIn('mem_reserve\t0x200000000', rewritten)
+        with tempfile.TemporaryDirectory() as td:
+            b = Path(td)
+            self.assertIsNone(nxremix._find_built_shaders(b))
+            vk = b / 'shader/vk'
+            vk.mkdir(parents=True)
+            (vk / 'vk_shaders.tsv').write_text('# vk\n')
+            self.assertEqual(nxremix._find_built_shaders(b), vk)
+            nvn = b / 'shader/cache/b-deadbeef1234.img'
+            nvn.parent.mkdir(parents=True)
+            nvn.write_bytes(b'IMG')
+            self.assertEqual(nxremix._find_built_shaders(b), nvn)
+
+    def test_import_nsp_dry_run(self):
+        with tempfile.TemporaryDirectory() as td:
+            nsp = Path(td) / 'My Game.nsp'
+            nsp.write_bytes(b'nsp')
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = nxremix.main(['import-nsp', str(nsp), '--name', 'My Game', '--slug', 'my-game', '--dry-run'])
+            self.assertEqual(rc, 0)
+            self.assertIn('build_ipa_from_nsp.py', out.getvalue())
+            self.assertIn('recipes/my-game/', out.getvalue())
+
 
 if __name__ == '__main__':
     unittest.main()
