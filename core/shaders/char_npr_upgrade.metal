@@ -90,12 +90,15 @@
 
 static inline float nxr_npr_luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
-// 1. The game's ramp sample → the same ramp with a warm shadow end.
+// 1. The game's ramp sample → the same ramp with a warm shadow end and subsurface terminator bleed.
 static inline float3 nxr_npr_warm_ramp(float3 ramp)
 {
-    float lit = smoothstep(NXR_NPR_SHADOW_RANGE.x, NXR_NPR_SHADOW_RANGE.y, nxr_npr_luma(ramp));
+    float l = nxr_npr_luma(ramp);
+    float lit = smoothstep(NXR_NPR_SHADOW_RANGE.x, NXR_NPR_SHADOW_RANGE.y, l);
     float3 tint = mix(NXR_NPR_SHADOW_TINT, float3(1.0), lit);
-    return mix(ramp, ramp * tint, float(NXR_NPR_RAMP_STRENGTH));
+    float term = smoothstep(0.08, 0.34, l) * (1.0 - smoothstep(0.42, 0.78, l));
+    float3 sss = ramp * tint + float3(0.075, 0.022, 0.008) * term;
+    return mix(ramp, sss, float(NXR_NPR_RAMP_STRENGTH));
 }
 
 static inline float nxr_npr_depth(texture2d<float> depth, float2 pixel)

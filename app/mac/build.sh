@@ -1,22 +1,22 @@
 #!/bin/bash
-# Build NXRemix Launcher.app (native SwiftUI macOS 14+ app).
+# Build NXRemaster.app (native SwiftUI macOS 14+ app).
 # Usage:
 #   bash app/mac/build.sh [--no-install] [--app-dir DIR]
 #
 # Output:
-#   app/mac/build/NXRemix Launcher.app
-#   ~/Applications/NXRemix Launcher.app (unless --no-install is passed)
+#   app/mac/build/NXRemaster.app
+#   /Applications/NXRemaster.app (unless --no-install is passed)
 set -euo pipefail
 
 MAC="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$MAC/../.." && pwd)"
 BUILD="$MAC/build"
-APP_NAME="NXRemix Launcher.app"
+APP_NAME="NXRemaster.app"
 APP="$BUILD/$APP_NAME"
 ICON_SRC="$ROOT/docs/img/icon.png"
 
 INSTALL=true
-APP_DIR="$HOME/Applications"
+APP_DIR="/Applications"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -76,7 +76,7 @@ rm -rf "$ICONSET"
 swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos14.0 \
   -framework AppKit -framework SwiftUI \
   "$MAC"/Sources/*.swift \
-  -o "$APP/Contents/MacOS/NXRemix"
+  -o "$APP/Contents/MacOS/NXRemaster"
 
 # Ad-hoc sign and touch bundle so Finder/Dock caches pick up AppIcon.icns immediately.
 codesign --force --sign - "$APP" >/dev/null

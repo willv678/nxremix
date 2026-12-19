@@ -399,6 +399,7 @@ def upscale_anime_char(
             and prev.get('src_sha256') == src_sha
             and prev.get('upscaler') == f'realesrgan-ncnn-vulkan:{model_name}'
             and prev.get('out_size') == [dst_w, dst_h]
+            and prev.get('pack_version') == 2
         )
 
         item_info = {
@@ -430,11 +431,12 @@ def upscale_anime_char(
         else:
             rgb_up = run_realesrgan_rgb(rgb_src, bin_path=bin_path, model_name=model_name, scale=net_scale)
 
+        from common import to_f32
         rgba_out = recombine_rgb_alpha(rgb_up, alpha_src, (dst_w, dst_h), alpha_filter=alpha_filter)
         is_srgb = d.get('srgb') != '0'
         ktx2.pack_texture(
             out_ktx2,
-            np.asarray(rgba_out),
+            to_f32(np.asarray(rgba_out)),
             role='albedo',
             profile=profile,
             astc_block=astc_block,
@@ -452,6 +454,7 @@ def upscale_anime_char(
             'upscaler': f'realesrgan-ncnn-vulkan:{model_name}',
             'alpha_filter': alpha_filter,
             'srgb': is_srgb,
+            'pack_version': 2,
             'files': [out_ktx2.name],
         }
         item_info['bytes'] = out_ktx2.stat().st_size

@@ -204,6 +204,10 @@ class TestAlphaPreservingPipeline(unittest.TestCase):
             self.assertEqual(decoded.shape, (64, 64, 4))
             self.assertLess(int(decoded[:10, :10, 3].max()), 32)
             self.assertGreater(int(decoded[32:, 32:, 3].min()), 220)
+            # Verify RGB values match source diffuse colors (not blown out to 255)
+            src_rgb = _make_alpha_cutout(32, 32)[..., :3].mean(axis=(0, 1))
+            dec_rgb = decoded[..., :3].mean(axis=(0, 1))
+            self.assertLess(float(np.abs(dec_rgb - src_rgb).max()), 15.0)
 
             # Verify Studio sees the new cache entry
             st = Studio(recipes=recipes, work=work)

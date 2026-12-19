@@ -36,19 +36,19 @@
 #define NXR_PCSS_MAX_RADIUS 9.0           // world units (FE3H: cm): largest penumbra radius, and the blocker search radius
 #endif
 #ifndef NXR_PCSS_MIN_TEXELS
-#define NXR_PCSS_MIN_TEXELS 0.75          // smallest filter radius, in shadow-map texels (the contact end)
+#define NXR_PCSS_MIN_TEXELS 0.60          // smallest filter radius, in shadow-map texels (the contact end)
 #endif
 #ifndef NXR_PCSS_FOOTPRINT_MAX
 #define NXR_PCSS_FOOTPRINT_MAX 12.0       // texels: cap on the pixel-footprint floor (a depth edge gives a wild footprint)
 #endif
 #ifndef NXR_PCSS_BLOCKER_TAPS
-#define NXR_PCSS_BLOCKER_TAPS 8           // gathers: 4 texels each
+#define NXR_PCSS_BLOCKER_TAPS 6           // gathers: 4 texels each
 #endif
 #ifndef NXR_PCSS_PCF_TAPS
-#define NXR_PCSS_PCF_TAPS 10              // gathers: a bilinear 2x2 comparison each
+#define NXR_PCSS_PCF_TAPS 8               // gathers: a bilinear 2x2 comparison each
 #endif
 #ifndef NXR_PCSS_SLOPE_TEXELS
-#define NXR_PCSS_SLOPE_TEXELS 1.25        // slope-scaled bias: this many texels of the receiver plane's depth gradient
+#define NXR_PCSS_SLOPE_TEXELS 0.95        // slope-scaled bias: this many texels of the receiver plane's depth gradient
 #endif
 #ifndef NXR_PCSS_SLOPE_MAX
 #define NXR_PCSS_SLOPE_MAX 6.0            // largest slope used (tan of the angle between the surface and the map's plane)
@@ -57,16 +57,19 @@
 #define NXR_PCSS_BIAS 0.02                // constant bias, world units along the light
 #endif
 #ifndef NXR_PCSS_CASTER_BIAS
-#define NXR_PCSS_CASTER_BIAS 0.0          // depth units of the caster's own constant bias to take back out (FE3H writes
-#endif                                    // z + 0.006: 2.8 cm, which lifts a shadow off its caster; live-track knob)
+#define NXR_PCSS_CASTER_BIAS 0.0022       // depth units of the caster's own constant bias to take back out (FE3H writes
+#endif                                    // z + 0.006: 2.8 cm, which lifts a shadow off its caster; tightened for bangs/collars)
 #ifndef NXR_PCSS_LOD_NEAR
-#define NXR_PCSS_LOD_NEAR 1600.0          // view depth (world units) where the penumbra starts to shrink
+#define NXR_PCSS_LOD_NEAR 1400.0          // view depth (world units) where the penumbra starts to shrink
 #endif
 #ifndef NXR_PCSS_LOD_FAR
-#define NXR_PCSS_LOD_FAR 2600.0           // past this: four bilinear lookups, no search
+#define NXR_PCSS_LOD_FAR 2400.0           // past this: four bilinear lookups, no search
 #endif
 #ifndef NXR_PCSS_STRENGTH
 #define NXR_PCSS_STRENGTH 1.0             // 0: lit everywhere
+#endif
+#ifndef NXR_PCSS_FADE_GAIN
+#define NXR_PCSS_FADE_GAIN 1.45           // extends the far cascade fade ramp so distant Courtyard arch shadows stay visible
 #endif
 #ifndef NXR_PCSS_TURN_FROM
 #define NXR_PCSS_TURN_FROM 0.75           // filter radius (screen pixels) up to which every pixel uses the same disk: a narrow penumbra
@@ -168,7 +171,7 @@ static inline nxr_pcss_ctx nxr_pcss_setup(texture2d<float> map, float4 s0, float
                                           float3 k0, float3 k1, float4 split, float4 fade, float4 rect0, float4 rect1, float2 pixel, float viewz)
 {
     nxr_pcss_ctx c;
-    c.fd = saturate(dot(s0, fade)) * NXR_PCSS_STRENGTH;
+    c.fd = saturate(dot(s0, fade) * NXR_PCSS_FADE_GAIN) * NXR_PCSS_STRENGTH;
     bool far = dot(s0, split) > 0.0;
     float3 dx = far ? dx1 : dx0, dy = far ? dy1 : dy0;
     c.p = far ? p1 : p0;

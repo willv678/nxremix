@@ -290,7 +290,7 @@ class LauncherTests(Case):
             self.assertEqual(res, {
                 'ok': True,
                 'url': expected_url,
-                'message': 'Opened NXRemix Studio for fire-emblem-three-houses',
+                'message': 'Opened NXRemaster Studio for fire-emblem-three-houses',
             })
             popen_mock.assert_called_once()
             cmd = popen_mock.call_args[0][0]

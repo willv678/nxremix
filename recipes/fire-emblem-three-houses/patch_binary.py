@@ -77,7 +77,33 @@ GRASS = {
     0x4e31e8: ('grass far distance: ldr w9,[x9,#8] → mov w9,#0x461c0000 (9984.0f ~100m)', '290940b9', {'far': '89c3a852'}),
     0x4e3278: ('grass max visible chunks 1024 → 4096: orr w3,wzr,#0x400 → #0x1000', 'e3031632', {'far': 'e3031432'}),
 }
-GROUPS = {'res4k': RES4K, 'pools': POOLS, 'shadow': SHADOW, 'clouds': CLOUDS, 'grass': GRASS}
+# Entity/NPC cull distance lookup tables (0xcea540, 0xcea564, 0xcea588; read by 0x454190, 0x450d40, 0x451090).
+# Tier 0 (0.0) stays untouched so disabled entities remain off; tiers 1..7 are raised 2-5x (25m-400m) so
+# Monastery NPCs/students do not pop in along walkways or across the Courtyard.
+NPC = {
+    0xcea544: ('entity/NPC cull tier 500 -> 2500', '0000fa43', {'far': '00401c45'}),
+    0xcea548: ('entity/NPC cull tier 1000 -> 4000', '00007a44', {'far': '00007a45'}),
+    0xcea54c: ('entity/NPC cull tier 2000 -> 6000', '0000fa44', {'far': '0080bb45'}),
+    0xcea550: ('entity/NPC cull tier 3000 -> 9000', '00803b45', {'far': '00a00c46'}),
+    0xcea554: ('entity/NPC cull tier 5000 -> 12000', '00409c45', {'far': '00803b46'}),
+    0xcea558: ('entity/NPC cull tier 6000 -> 15000', '0080bb45', {'far': '00606a46'}),
+    0xcea55c: ('entity/NPC cull tier 7000 -> 20000', '00c0da45', {'far': '00409c46'}),
+    0xcea568: ('entity/NPC cull tier 1000 -> 4000', '00007a44', {'far': '00007a45'}),
+    0xcea56c: ('entity/NPC cull tier 2000 -> 6000', '0000fa44', {'far': '0080bb45'}),
+    0xcea570: ('entity/NPC cull tier 3000 -> 8000', '00803b45', {'far': '0000fa45'}),
+    0xcea574: ('entity/NPC cull tier 4000 -> 10000', '00007a45', {'far': '00401c46'}),
+    0xcea578: ('entity/NPC cull tier 5000 -> 12000', '00409c45', {'far': '00803b46'}),
+    0xcea57c: ('entity/NPC cull tier 6000 -> 15000', '0080bb45', {'far': '00606a46'}),
+    0xcea580: ('entity/NPC cull tier 7000 -> 20000', '00c0da45', {'far': '00409c46'}),
+    0xcea58c: ('entity/NPC cull tier 1000 -> 4000', '00007a44', {'far': '00007a45'}),
+    0xcea590: ('entity/NPC cull tier 2000 -> 6000', '0000fa44', {'far': '0080bb45'}),
+    0xcea594: ('entity/NPC cull tier 3000 -> 9000', '00803b45', {'far': '00a00c46'}),
+    0xcea598: ('entity/NPC cull tier 5000 -> 12000', '00409c45', {'far': '00803b46'}),
+    0xcea59c: ('entity/NPC cull tier 8000 -> 16000', '0000fa45', {'far': '00007a46'}),
+    0xcea5a0: ('entity/NPC cull tier 10000 -> 20000', '00401c46', {'far': '00409c46'}),
+    0xcea5a4: ('entity/NPC cull tier 20000 -> 40000', '00409c46', {'far': '00401c47'}),
+}
+GROUPS = {'res4k': RES4K, 'pools': POOLS, 'shadow': SHADOW, 'clouds': CLOUDS, 'grass': GRASS, 'npc': NPC}
 PROTECTED = ('/Applications/', '_build/')
 
 
@@ -123,10 +149,11 @@ def main(argv=None):
     ap.add_argument('path'); ap.add_argument('--status', action='store_true'); ap.add_argument('--revert', action='store_true')
     ap.add_argument('--res4k', action='store_true'); ap.add_argument('--pools', action='store_true'); ap.add_argument('--shadow', choices=['1024', '2048', '4096'])
     ap.add_argument('--clouds', choices=['768', '2048']); ap.add_argument('--grass', choices=['stock', 'far'])
+    ap.add_argument('--npc', choices=['stock', 'far'])
     a = ap.parse_args(argv)
     p = Path(a.path).expanduser().resolve()
     data = bytearray(p.read_bytes())
-    if a.status or not (a.res4k or a.pools or a.shadow or a.clouds or a.grass):
+    if a.status or not (a.res4k or a.pools or a.shadow or a.clouds or a.grass or a.npc):
         print('\n'.join(describe(data))); return 0
     if any(s in str(p) for s in PROTECTED):
         print(f'refusing to modify {p}: patch a work-folder clone of the dm folder, not the app or the build', file=sys.stderr); return 2
@@ -136,6 +163,7 @@ def main(argv=None):
     if a.shadow: wanted['shadow'] = 'stock' if a.revert or a.shadow == '1024' else a.shadow
     if a.clouds: wanted['clouds'] = 'stock' if a.revert or a.clouds == '768' else a.clouds
     if a.grass: wanted['grass'] = 'stock' if a.revert else a.grass
+    if a.npc: wanted['npc'] = 'stock' if a.revert else a.npc
     writes, problems = plan(data, wanted)
     if problems:
         print('nothing changed:\n  ' + '\n  '.join(problems), file=sys.stderr); return 1

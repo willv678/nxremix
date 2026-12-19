@@ -76,6 +76,9 @@
 #define NXR_BLR_FAR_EDGE 0.65                   // an edge against geometry, relative to an edge against the sky (1)
 #endif
 #define NXR_BLR_NO_DEPTH (-1.0)
+#ifndef NXR_BLR_SPEC_STRENGTH
+#define NXR_BLR_SPEC_STRENGTH 0.0                // crisp directional cel specular on hair/armor/gold trim; 0 = off
+#endif
 
 static inline float nxr_blr_luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
@@ -138,11 +141,23 @@ static inline float3 nxr_blr_rim(float3 lit, float3 n, float3 to_eye, float3 lit
     float sl = nxr_blr_luma(max(sun_col, float3(0.0)));
     float level = smoothstep(NXR_BLR_SUN_LIT.x, NXR_BLR_SUN_LIT.y, sl);
     if (level <= 0.0) return lit;
-    float w = nxr_blr_weight(n / nl, to_eye / vl, -lit_dir / ll, edge);
-    if (w <= 0.0) return lit;
+    float3 nu = n / nl, vu = to_eye / vl, lu = -lit_dir / ll;
     float own = nxr_blr_luma(max(lit, float3(0.0)));
-    float shade = mix(float(NXR_BLR_SHADE), 1.0, smoothstep(NXR_BLR_SHADE_RANGE.x, NXR_BLR_SHADE_RANGE.y, own));
     float3 tint = mix(NXR_BLR_COLOR, max(sun_col, float3(0.0)) / max(sl, 1e-4), float(NXR_BLR_SUN_TINT));
     tint /= max(nxr_blr_luma(tint), 1e-4);
-    return lit + tint * (w * level * shade * float(NXR_BLR_STRENGTH) * (float(NXR_BLR_BASE) + own));
+    float3 out_c = lit;
+    float w = nxr_blr_weight(nu, vu, lu, edge);
+    if (w > 0.0)
+    {
+        float shade = mix(float(NXR_BLR_SHADE), 1.0, smoothstep(NXR_BLR_SHADE_RANGE.x, NXR_BLR_SHADE_RANGE.y, own));
+        out_c += tint * (w * level * shade * float(NXR_BLR_STRENGTH) * (float(NXR_BLR_BASE) + own));
+    }
+    if (float(NXR_BLR_SPEC_STRENGTH) > 0.0)
+    {
+        float3 h = normalize(vu + lu);
+        float ndh = saturate(dot(nu, h));
+        float spec = smoothstep(0.92, 0.985, ndh) * smoothstep(0.05, 0.35, dot(nu, lu));
+        out_c += tint * (spec * level * float(NXR_BLR_SPEC_STRENGTH) * own);
+    }
+    return out_c;
 }

@@ -117,7 +117,7 @@
 #define NXR_PL_CS_MAXZ 3000.0            // no contact shadows past this view depth (cm): the shadow map holds there
 #endif
 #ifndef NXR_PL_CS_STEPS
-#define NXR_PL_CS_STEPS 8
+#define NXR_PL_CS_STEPS 6
 #endif
 #ifndef NXR_PL_CS_REACH
 #define NXR_PL_CS_REACH 0.03             // march length, fraction of the pixel's own distance
@@ -136,6 +136,36 @@
 #endif
 #ifndef NXR_PL_DEPTH_OFFSET
 #define NXR_PL_DEPTH_OFFSET 0.0001667
+#endif
+#ifndef NXR_PL_SMAA_STRENGTH
+#define NXR_PL_SMAA_STRENGTH 1.0         // 0 = off; 1.0 = 1-pass pre-MetalFX morphological edge antialiasing
+#endif
+#ifndef NXR_PL_SMAA_THRESHOLD
+#define NXR_PL_SMAA_THRESHOLD 0.08       // perceptual luma edge threshold
+#endif
+#ifndef NXR_PL_CREASE_STRENGTH
+#define NXR_PL_CREASE_STRENGTH 0.42      // 0 = off; micro-contact depth crease AO at floor/furniture/boot joints
+#endif
+#ifndef NXR_PL_CREASE_RANGE
+#define NXR_PL_CREASE_RANGE 45.0         // max depth step (cm) counted as a contact crease
+#endif
+#ifndef NXR_PL_CREASE_MAXZ
+#define NXR_PL_CREASE_MAXZ 2200.0        // no micro-crease AO past this view depth (cm)
+#endif
+#ifndef NXR_PL_DOF_STRENGTH
+#define NXR_PL_DOF_STRENGTH 0.65         // 0 = off; subtle close-up dialogue background bokeh
+#endif
+#ifndef NXR_PL_DOF_RADIUS
+#define NXR_PL_DOF_RADIUS 0.0042         // max bokeh radius in frame-height UV units
+#endif
+#ifndef NXR_PL_DOF_NEAR_Z
+#define NXR_PL_DOF_NEAR_Z 220.0          // foreground character depth (cm) that triggers close-up dialogue framing
+#endif
+#ifndef NXR_PL_DOF_BG_Z
+#define NXR_PL_DOF_BG_Z 290.0            // background depth (cm) where bokeh starts
+#endif
+#ifndef NXR_PL_DOF_FAR_Z
+#define NXR_PL_DOF_FAR_Z 700.0           // background depth (cm) at full bokeh radius
 #endif
 
 constexpr sampler nxr_pl_lin(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::none);
@@ -428,6 +458,137 @@ static inline float nxr_pl_contact(float2 uv, float4 sun, depth2d<float> depth)
     return 1.0 - (m / wsum) * NXR_PL_CS_STRENGTH;
 }
 
+// ---- pre-MetalFX 1x morphological edge antialiasing ----------------------------------------------
+// Fast 1-pass edge-search AA on the raw HDR scene texture before MetalFX spatial upscaling.
+// Skips flat areas and low-contrast baked face shading; smooths high-contrast outlines, hair strands, and arches.
+static inline float nxr_pl_perceptual_luma(float3 c, float exposure)
+{
+    float l = max(nxr_pl_luma(c * exposure), 0.0);
+    return l / (1.0 + l);
+}
+
+static inline float3 nxr_pl_smaa(float3 hdr, float2 uv, float exposure, texture2d<float> scene, depth2d<float> depth, texture2d<float> gbuf)
+{
+    if (NXR_PL_SMAA_STRENGTH <= 0.0 || scene.get_width() <= 1u) return hdr;
+    float2 px = 1.0 / float2(scene.get_width(), scene.get_height());
+    float3 cC = scene.sample(nxr_pl_pt, uv, level(0)).xyz;
+    float lC = nxr_pl_perceptual_luma(cC, exposure);
+    float lN = nxr_pl_perceptual_luma(scene.sample(nxr_pl_pt, uv - float2(0.0, px.y), level(0)).xyz, exposure);
+    float lS = nxr_pl_perceptual_luma(scene.sample(nxr_pl_pt, uv + float2(0.0, px.y), level(0)).xyz, exposure);
+    float lW = nxr_pl_perceptual_luma(scene.sample(nxr_pl_pt, uv - float2(px.x, 0.0), level(0)).xyz, exposure);
+    float lE = nxr_pl_perceptual_luma(scene.sample(nxr_pl_pt, uv + float2(px.x, 0.0), level(0)).xyz, exposure);
+    float dN = abs(lN - lC), dS = abs(lS - lC), dW = abs(lW - lC), dE = abs(lE - lC);
+    float dmax = max(max(dN, dS), max(dW, dE));
+    float thresh = NXR_PL_SMAA_THRESHOLD;
+    if (dmax < thresh) return hdr;
+    if (gbuf.get_width() > 1u && gbuf.sample(nxr_pl_pt, uv, level(0)).NXR_PL_GLOSS_CH <= NXR_PL_TAG_MAX)
+        thresh *= 1.45;                                                          // protect baked face/clothing textures; smooth outlines & hair
+    if (dmax < thresh) return hdr;
+    bool horiz = (dN + dS) >= (dW + dE);
+    float2 tangent = horiz ? float2(px.x, 0.0) : float2(0.0, px.y);
+    float2 normal_dir = horiz ? float2(0.0, dS > dN ? px.y : -px.y) : float2(dE > dW ? px.x : -px.x, 0.0);
+    float eL = 0.0, eR = 0.0;
+    for (int s = 1; s <= 2; s++)
+    {
+        float f = float(s);
+        float l_neg = nxr_pl_perceptual_luma(scene.sample(nxr_pl_pt, uv - tangent * f, level(0)).xyz, exposure);
+        float l_pos = nxr_pl_perceptual_luma(scene.sample(nxr_pl_pt, uv + tangent * f, level(0)).xyz, exposure);
+        if (abs(l_neg - lC) < thresh * 0.5) eL += 1.0;
+        if (abs(l_pos - lC) < thresh * 0.5) eR += 1.0;
+    }
+    float span = max(eL + eR, 1.0);
+    float blend = saturate((0.5 - min(eL, eR) / span) * 0.9) * saturate((dmax - thresh) / max(thresh, 1e-4)) * 0.45 * NXR_PL_SMAA_STRENGTH;
+    if (blend <= 1e-3) return hdr;
+    float3 cAA = scene.sample(nxr_pl_lin, uv + normal_dir * blend, level(0)).xyz;
+    float3 delta = (cAA - cC) * exposure;
+    return max(hdr + delta, float3(0.0));
+}
+
+// ---- depth-based micro-contact crease AO ---------------------------------------------------------
+// Detects concave floor-furniture, pillar, and boot contact creases via 2nd-difference depth concavity,
+// quad-shared across the 2x2 pixel quad for zero noise and minimal cache footprint.
+static inline float nxr_pl_crease(float2 uv, float z, depth2d<float> depth)
+{
+    if (NXR_PL_CREASE_STRENGTH <= 0.0 || depth.get_width() <= 1u) return 1.0;
+    float2 size = float2(depth.get_width(), depth.get_height());
+    uint2 px = uint2(uv * size);
+    uint lane = (px.x & 1u) + 2u * (px.y & 1u);
+    float occ = 0.0;
+    if (z < NXR_PL_CREASE_MAXZ)
+    {
+        float2 px_step = 1.0 / size;
+        float jit = nxr_pl_ign(floor(uv * size) + float2(11.0, 29.0)) * 0.35;
+        float a = (float(lane) + jit) * 0.78539816;                             // 4 orientations across the 2x2 quad (0..pi)
+        float rad_px = clamp(2400.0 / max(z, 80.0), 1.5, 3.5);
+        float2 d = float2(cos(a), sin(a)) * (px_step * rad_px);
+        float z1 = nxr_pl_z(depth.sample(nxr_pl_pt, clamp(uv + d, 0.0, 1.0), level(0)));
+        float z2 = nxr_pl_z(depth.sample(nxr_pl_pt, clamp(uv - d, 0.0, 1.0), level(0)));
+        float jump = max(abs(z1 - z), abs(z2 - z));
+        float conc = z - 0.5 * (z1 + z2);                                        // > 0 in concave corners (floor/wall, boot/floor)
+        if (jump < NXR_PL_CREASE_RANGE && conc > 0.0)
+            occ = smoothstep(0.0, max(0.012 * z, 0.6), conc);
+        occ *= 1.0 - smoothstep(NXR_PL_CREASE_MAXZ * 0.65, NXR_PL_CREASE_MAXZ, z);
+    }
+    float m = occ, wsum = 1.0;
+    for (ushort i = 0; i < 4; i++)
+    {
+        float oi = quad_shuffle(occ, i), zi = quad_shuffle(z, i);
+        float w = exp(-abs(zi - z) / max(0.015 * z, 1.0)) * 0.55;
+        m += oi * w;
+        wsum += w;
+    }
+    return 1.0 - clamp((m / wsum) * NXR_PL_CREASE_STRENGTH, 0.0, 0.65);
+}
+
+// ---- subtle close-up dialogue depth of field -----------------------------------------------------
+// Activates only when a foreground character fills the upper-mid portrait zone (< 2.2m) in front of
+// a distant background (> 2.9m), using depth-rejected bokeh taps so hair outlines never halo.
+static inline float3 nxr_pl_dof(float3 hdr, float2 uv, float z, float exposure, texture2d<float> scene, depth2d<float> depth)
+{
+    if (NXR_PL_DOF_STRENGTH <= 0.0 || depth.get_width() <= 1u || scene.get_width() <= 1u) return hdr;
+    float zmax = max(max(quad_shuffle(z, 0), quad_shuffle(z, 1)), max(quad_shuffle(z, 2), quad_shuffle(z, 3)));
+    if (zmax <= NXR_PL_DOF_BG_Z) return hdr;
+    float2 size = float2(depth.get_width(), depth.get_height());
+    uint2 px = uint2(uv * size);
+    uint lane = (px.x & 1u) + 2u * (px.y & 1u);
+    float close_cnt = 0.0, far_cnt = 0.0;
+    for (uint k = 0u; k < 2u; k++)
+    {
+        uint idx = lane * 2u + k;
+        float2 puv = float2(0.32 + 0.36 * fract(float(idx) * 0.37 + 0.13), 0.22 + 0.30 * float(idx / 2u) / 3.0);
+        float draw = depth.sample(nxr_pl_pt, puv, level(0));
+        float dz = nxr_pl_z(draw);
+        if (draw > NXR_PL_SKY_DEPTH && dz < NXR_PL_DOF_NEAR_Z) close_cnt += 1.0;
+        if (dz > NXR_PL_DOF_BG_Z) far_cnt += 1.0;
+    }
+    close_cnt = quad_shuffle(close_cnt, 0) + quad_shuffle(close_cnt, 1) + quad_shuffle(close_cnt, 2) + quad_shuffle(close_cnt, 3);
+    far_cnt = quad_shuffle(far_cnt, 0) + quad_shuffle(far_cnt, 1) + quad_shuffle(far_cnt, 2) + quad_shuffle(far_cnt, 3);
+    float active = smoothstep(1.5, 3.5, close_cnt) * step(1.0, far_cnt);
+    if (active <= 0.0 || z <= NXR_PL_DOF_BG_Z) return hdr;
+    float coc = NXR_PL_DOF_RADIUS * NXR_PL_DOF_STRENGTH * active * smoothstep(NXR_PL_DOF_BG_Z, NXR_PL_DOF_FAR_Z, z);
+    if (coc <= 1e-4) return hdr;
+    float aspect = float(max(scene.get_width(), 1u)) / float(max(scene.get_height(), 1u));
+    float2 rad = float2(coc / aspect, coc);
+    float rot = nxr_pl_ign(floor(uv * size) + float2(5.0, 17.0)) * 6.2831853;
+    float3 acc = hdr;
+    float wsum = 1.0;
+    for (int i = 0; i < 4; i++)
+    {
+        float fi = float(i) + 0.5;
+        float r = sqrt(fi / 4.0);
+        float a = fi * 2.3999632 + rot;
+        float2 suv = clamp(uv + float2(cos(a), sin(a)) * (rad * r), 0.0, 1.0);
+        float sz = nxr_pl_z(depth.sample(nxr_pl_pt, suv, level(0)));
+        float fg_reject = smoothstep(NXR_PL_DOF_NEAR_Z, NXR_PL_DOF_BG_Z, sz);
+        if (fg_reject > 0.01)
+        {
+            acc += scene.sample(nxr_pl_lin, suv, level(0)).xyz * exposure * fg_reject;
+            wsum += fg_reject;
+        }
+    }
+    return acc / wsum;
+}
+
 // ---- all of it -----------------------------------------------------------------------------------
 // has_bloom: 1 when `bloom` is the game's bloom texture (bloom and window shafts use it), 0 otherwise.
 static inline float3 nxr_pl_post(float3 hdr, float2 uv, float exposure, texture2d<float> scene, texture2d<float> bloom, float has_bloom,
@@ -435,7 +596,9 @@ static inline float3 nxr_pl_post(float3 hdr, float2 uv, float exposure, texture2
 {
     float aspect = float(max(scene.get_width(), 1u)) / float(max(scene.get_height(), 1u));
     float z = depth.get_width() > 1u ? nxr_pl_z(depth.sample(nxr_pl_pt, uv, level(0))) : 1e6;
-    float3 o = hdr * nxr_pl_contact(uv, sun, depth);
+    float3 o = nxr_pl_smaa(hdr, uv, exposure, scene, depth, gbuf);
+    o = nxr_pl_dof(o, uv, z, exposure, scene, depth);
+    o *= nxr_pl_contact(uv, sun, depth) * nxr_pl_crease(uv, z, depth);
     o = nxr_pl_ssr(o, uv, exposure, scene, depth, gbuf);
     if (NXR_PL_DEBUG == 1 && gbuf.get_width() > 1u) return float3(gbuf.sample(nxr_pl_pt, uv, level(0)).NXR_PL_GLOSS_CH * 1.5);
     if (NXR_PL_DEBUG == 2 && gbuf.get_width() > 1u && uv.x < 0.3 && uv.y > 0.6)     // inset: the whole frame at 0.3 size

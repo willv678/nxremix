@@ -241,6 +241,10 @@ class Game:
             if 'grass' not in self.shadow_mod.GROUPS: problems.append('grass draw-distance patch not defined for this recipe')
             elif grass_dist not in ('stock', 'far'): problems.append(f'grass draw distance {grass_dist}: one of (stock, far)')
             else: wanted['grass'] = grass_dist
+        if 'npc' in self.shadow_mod.GROUPS and (res is not None or grass_dist is not None):
+            nt = self.shadow_mod.GROUPS['npc']
+            if len(data) >= max(nt) + 4 and all(any(data[o:o + len(s) // 2]) for o, (_, s, _) in nt.items()):
+                wanted['npc'] = 'stock' if grass_dist == 'stock' and res is None else 'far'
         if wanted:
             w2, p = self.shadow_mod.plan(data, wanted); sw += w2; problems += p
         return rw, sw, problems
@@ -711,8 +715,8 @@ def main(argv=None) -> int:
     u = sp.add_parser('ui', help='open the desktop launcher UI (or --install-app for a macOS .app shortcut)')
     u.set_defaults(f=cmd_ui)
     u.add_argument('--game', default='fire-emblem-three-houses')
-    u.add_argument('--install-app', action='store_true', help='create ~/Applications/NXRemix Launcher.app')
-    u.add_argument('--app-dir', type=Path, help='target folder for --install-app (default ~/Applications)')
+    u.add_argument('--install-app', action='store_true', help='create /Applications/NXRemaster.app')
+    u.add_argument('--app-dir', type=Path, help='target folder for --install-app (default /Applications)')
     import upscale_anime_char
     uc = sub('upscale-char', cmd_upscale_char)
     upscale_anime_char.add_args(uc)

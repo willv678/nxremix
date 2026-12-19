@@ -44,11 +44,14 @@ enum LauncherBridgeError: LocalizedError {
     case .pythonNotFound:
       return "Could not find Python 3 at /opt/homebrew/bin/python3, /usr/local/bin/python3, or /usr/bin/python3."
     case .launcherScriptMissing(let path):
-      return "Could not find NXRemix launcher script at \(path)."
+      return "Could not find NXRemaster launcher script at \(path)."
     case .invalidJSONPayload:
       return "Failed to encode action payload for launcher.py."
     case .processFailed(let code, let detail):
       let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+      if clean.contains("Metal Toolchain") || (clean.contains("metallib") && clean.contains("exit status 72")) {
+        return "Shader rebuild requires Xcode's Metal Toolchain.\n\nRun in Terminal:\nxcodebuild -downloadComponent MetalToolchain\n\nDetails:\n\(clean)"
+      }
       return clean.isEmpty ? "launcher.py exited with status \(code)." : clean
     }
   }
@@ -103,7 +106,7 @@ final class AppModel: ObservableObject {
       candidates.append(env)
     }
 
-    // Check ancestors if running directly from <repo>/app/mac/build/NXRemix Launcher.app
+    // Check ancestors if running directly from <repo>/app/mac/build/NXRemaster.app
     var cursor = Bundle.main.bundleURL.deletingLastPathComponent()
     for _ in 0..<5 {
       candidates.append(cursor.path)

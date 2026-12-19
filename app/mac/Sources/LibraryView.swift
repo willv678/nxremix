@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Main NXRemix library window: reflowing game grid with a floating material inspector.
+/// Main NXRemaster library window: reflowing game grid with a floating material inspector.
 struct LibraryView: View {
   @ObservedObject var model: AppModel
   @State private var search = ""
@@ -28,10 +28,10 @@ struct LibraryView: View {
       return "\(running.title) running (PID \(pid))"
     }
     if !model.hasLoadedOnce {
-      return "Loading NXRemix library…"
+      return "Loading NXRemaster library…"
     }
     let count = filteredGames.count
-    return "\(count) remixed game\(count == 1 ? "" : "s")"
+    return "\(count) remastered game\(count == 1 ? "" : "s")"
   }
 
   private var compactRepoPath: String {
@@ -79,7 +79,7 @@ struct LibraryView: View {
         } label: {
           Label("Add Game", systemImage: "plus")
         }
-        .help("Add & Remix a Game")
+        .help("Add & Remaster a Game")
 
         Button {
           Task { await model.refresh(silent: false) }
@@ -94,7 +94,7 @@ struct LibraryView: View {
       AddGameSheet(model: model)
     }
     .alert(
-      "NXRemix",
+      "NXRemaster",
       isPresented: Binding(
         get: { model.errorMessage != nil },
         set: { if !$0 { model.errorMessage = nil } }
@@ -183,7 +183,7 @@ struct LibraryView: View {
       if !model.hasLoadedOnce {
         ProgressView()
           .controlSize(.large)
-        Text("Loading remixed games…")
+        Text("Loading remastered games…")
           .font(.callout)
           .foregroundStyle(.secondary)
       } else {
@@ -198,7 +198,7 @@ struct LibraryView: View {
             .font(.system(size: 44))
             .foregroundStyle(.secondary)
         }
-        Text(search.isEmpty ? "No remixed games found" : "No matching games")
+        Text(search.isEmpty ? "No remastered games found" : "No matching games")
           .font(.title3.weight(.semibold))
         Text(
           search.isEmpty

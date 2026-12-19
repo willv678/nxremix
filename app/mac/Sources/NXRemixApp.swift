@@ -1,13 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// Native macOS launcher for NXRemix game remasters.
+/// Native macOS launcher for NXRemaster game remasters.
 @main
 struct NXRemixApp: App {
   @StateObject private var model = AppModel()
 
   var body: some Scene {
-    WindowGroup("NXRemix") {
+    WindowGroup("NXRemaster") {
       LibraryView(model: model)
         .frame(minWidth: 720, minHeight: 540)
     }

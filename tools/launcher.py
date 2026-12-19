@@ -48,7 +48,7 @@ CURATED_PROFILES: tuple[tuple[str, str], ...] = (
     ('stock', 'Original (Stock)'),
 )
 SHADOW_CHOICES = ('4096', '2048', '1024')
-APP_NAME = 'NXRemix Launcher.app'
+APP_NAME = 'NXRemaster.app'
 _BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass')
 _UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
 _TRAILING_VERSION_RE = re.compile(r'\s+\d+(?:\.\d+)+$')
@@ -375,7 +375,7 @@ def running_pid(g: nxremix.Game, run_name: str = 'nxremix') -> int | None:
 def install_app_bundle(app_dir: Path | None = None, python_exe: Path | None = None,
                        game: str = 'fire-emblem-three-houses') -> Path:
     """Create a double-clickable macOS .app bundle outside the repo that launches tools/launcher.py."""
-    base = Path(app_dir or Path.home() / 'Applications').expanduser().resolve()
+    base = Path(app_dir or '/Applications').expanduser().resolve()
     if base == REPO or REPO in base.parents:
         raise nxremix.RemixError(f'refusing to create app bundle inside repository: {base}')
     real_data = nxremix.REAL_DATA.resolve()
@@ -393,8 +393,8 @@ def install_app_bundle(app_dir: Path | None = None, python_exe: Path | None = No
         'CFBundleExecutable': 'NXRemixLauncher',
         'CFBundleIdentifier': 'com.nxremix.launcher',
         'CFBundleInfoDictionaryVersion': '6.0',
-        'CFBundleName': 'NXRemix Launcher',
-        'CFBundleDisplayName': 'NXRemix Launcher',
+        'CFBundleName': 'NXRemaster',
+        'CFBundleDisplayName': 'NXRemaster',
         'CFBundlePackageType': 'APPL',
         'CFBundleShortVersionString': '1.0',
         'CFBundleVersion': '1',
@@ -615,7 +615,7 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
         url = f'http://127.0.0.1:8765/#game={g.name}'
         if payload.get('open_browser', True):
             subprocess.Popen(['open', url])
-        return {'ok': True, 'url': url, 'message': f'Opened NXRemix Studio for {g.name}'}
+        return {'ok': True, 'url': url, 'message': f'Opened NXRemaster Studio for {g.name}'}
     raise nxremix.RemixError(f'unsupported action op: {op!r}')
 
 
@@ -639,7 +639,7 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             game_labels.append(slug)
 
     root = tk.Tk()
-    root.title('NXRemix Launcher')
+    root.title('NXRemaster')
     root.geometry('760x690')
     root.minsize(700, 650)
 
@@ -881,7 +881,7 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
         try:
             g = nxremix.Game(name)
         except nxremix.RemixError as e:
-            messagebox.showerror('NXRemix Error', str(e))
+            messagebox.showerror('NXRemaster Error', str(e))
             return
         state['game'] = g
         title = display_title(g)
@@ -989,7 +989,7 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             root.after(0, finish)
         except Exception as exc:
             err = str(exc)
-            root.after(0, lambda: (set_busy(False, f'Error: {err}'), refresh_status(), messagebox.showerror('NXRemix', err)))
+            root.after(0, lambda: (set_busy(False, f'Error: {err}'), refresh_status(), messagebox.showerror('NXRemaster', err)))
 
     def on_play():
         if state['busy'] or not state['game']:
@@ -1028,7 +1028,7 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
             [sys.executable, str(REPO / 'tools' / 'studio' / 'server.py'), '--game', g.name, '--open'],
             cwd=REPO,
         )
-        v_msg.set('Started NXRemix Studio on http://127.0.0.1:8765/')
+        v_msg.set('Started NXRemaster Studio on http://127.0.0.1:8765/')
 
     def on_open_work():
         g = state['game']
@@ -1061,8 +1061,8 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--game', default='fire-emblem-three-houses', help='initial recipe name')
-    ap.add_argument('--install-app', action='store_true', help='create ~/Applications/NXRemix Launcher.app')
-    ap.add_argument('--app-dir', type=Path, help='target folder for --install-app (default ~/Applications)')
+    ap.add_argument('--install-app', action='store_true', help='create /Applications/NXRemaster.app')
+    ap.add_argument('--app-dir', type=Path, help='target folder for --install-app (default /Applications)')
     ap.add_argument('--dump-state', action='store_true', help='print JSON launcher state and exit')
     ap.add_argument('--cli-action', help='execute JSON launcher action and print JSON response')
     a = ap.parse_args(argv)
