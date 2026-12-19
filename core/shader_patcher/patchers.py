@@ -565,6 +565,7 @@ from . import water  # noqa: E402,F401  (registers water_surface, water_light)
 from .pcss import pcss  # noqa: E402
 PATCHERS['pcss'] = pcss
 from . import epd_grade as _epd_grade  # noqa: E402,F401  (registers epd_agx, epd_bloom)
+from . import universal_post as _universal_post  # noqa: E402,F401  (registers cas_sharpen, universal_post, god_rays_fx, ssr_fx)
 
 
 def apply(text, patch_id, patcher, **params):

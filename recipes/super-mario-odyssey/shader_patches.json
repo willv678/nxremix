@@ -19400,17 +19400,21 @@
    "params": {},
    "note": "Confirmed live via passdump in Darker Side (5ad440c473fa05dd, exp->AgX HDR) and Cap Kingdom (1068aa25d67ab129, filmic LUT grade). Runs in alHdrCompose before UI.",
    "defines": {
-    "NXR_AGX_EXPOSURE": "0.62",
-    "NXR_AGX_POWER": "1.18",
-    "NXR_AGX_SATURATION": "1.22",
+    "NXR_AGX_EXPOSURE": "0.86",
+    "NXR_AGX_POWER": "1.10",
+    "NXR_AGX_SATURATION": "1.28",
     "NXR_AGX_PEAK": "1.0",
     "NXR_AGX_MIX": "1.0",
-    "NXR_EPD_AGX_EXPOSURE": "1.25",
-    "NXR_EPD_EXPOSURE": "1.06",
-    "NXR_EPD_TOE": "0.014",
-    "NXR_EPD_CONTRAST": "1.20",
-    "NXR_EPD_SAT": "1.22",
-    "NXR_EPD_WARM": "0.05"
+    "NXR_EPD_AGX_EXPOSURE": "1.48",
+    "NXR_EPD_AGX_LIFT": "1.10",
+    "NXR_EPD_EXPOSURE": "1.14",
+    "NXR_EPD_TOE": "0.009",
+    "NXR_EPD_CONTRAST": "1.18",
+    "NXR_EPD_SAT": "1.24",
+    "NXR_EPD_VIBRANCE": "0.38",
+    "NXR_EPD_WARM": "0.06",
+    "NXR_EPD_COOL": "0.06",
+    "NXR_EPD_LIFT": "0.0"
    }
   },
   {
@@ -19424,9 +19428,55 @@
    "params": {},
    "note": "Confirmed live via passdump in Darker Side pass 68685 (960x540 bloom bright pass).",
    "defines": {
-    "NXR_EPD_BLOOM_GAIN": "1.55",
-    "NXR_EPD_BLOOM_CAP": "3.0"
+    "NXR_EPD_BLOOM_GAIN": "1.75",
+    "NXR_EPD_BLOOM_CAP": "3.4"
    }
+  },
+  {
+   "id": "smo_cas",
+   "patcher": "cas_sharpen",
+   "select": {
+    "keys": [
+     "5ad440c473fa05dd",
+     "1068aa25d67ab129"
+    ]
+   },
+   "params": {
+    "scene": "fp_t_tcb_10"
+   },
+   "defines": {
+    "NXR_CAS_SHARPNESS": "0.58",
+    "NXR_CAS_MAX_BOOST": "0.20",
+    "NXR_CAS_MIN_DIM": "256u"
+   },
+   "note": "HDR-safe AMD FidelityFX CAS-style sharpening on alHdrCompose scene color texture."
+  },
+  {
+   "id": "smo_deband_vig",
+   "patcher": "universal_post",
+   "select": {
+    "keys": [
+     "5ad440c473fa05dd",
+     "1068aa25d67ab129"
+    ]
+   },
+   "params": {
+    "scene": "fp_t_tcb_10"
+   },
+   "defines": {
+    "NXR_POST_EXPOSURE": "1.0",
+    "NXR_POST_TOE": "0.0",
+    "NXR_POST_LIFT": "0.0",
+    "NXR_POST_CONTRAST": "1.0",
+    "NXR_POST_SAT": "1.0",
+    "NXR_POST_VIBRANCE": "0.0",
+    "NXR_POST_WARM": "0.0",
+    "NXR_POST_COOL": "0.0",
+    "NXR_POST_SHOULDER": "0.0",
+    "NXR_POST_VIGNETTE": "0.10",
+    "NXR_POST_DITHER": "0.004"
+   },
+   "note": "IGN gradient de-banding + subtle radial vignette in alHdrCompose before UI."
   }
  ]
 }

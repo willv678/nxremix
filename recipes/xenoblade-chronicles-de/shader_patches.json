@@ -829,13 +829,60 @@
     ]
    },
    "defines": {
-    "NXR_EPD_EXPOSURE": "1.08",
-    "NXR_EPD_TOE": "0.010",
-    "NXR_EPD_CONTRAST": "1.18",
-    "NXR_EPD_SAT": "1.20",
-    "NXR_EPD_WARM": "0.045"
+    "NXR_EPD_EXPOSURE": "1.06",
+    "NXR_EPD_TOE": "0.012",
+    "NXR_EPD_CONTRAST": "1.20",
+    "NXR_EPD_SAT": "1.22",
+    "NXR_EPD_VIBRANCE": "0.42",
+    "NXR_EPD_WARM": "0.055",
+    "NXR_EPD_COOL": "0.06",
+    "NXR_EPD_LIFT": "0.0"
    },
    "note": "Confirmed live via bringup/f27.log pass 505405 (960x540 linear composite reading 16x16x16 3D LUT ser=1296 + scene + bloom before UI)."
+  },
+  {
+   "id": "xcde_cas",
+   "patcher": "cas_sharpen",
+   "select": {
+    "keys": [
+     "df90d0a9013e75cd"
+    ]
+   },
+   "params": {
+    "scene": "fp_t_tcb_8"
+   },
+   "defines": {
+    "NXR_CAS_SHARPNESS": "0.62",
+    "NXR_CAS_MAX_BOOST": "0.20",
+    "NXR_CAS_MIN_DIM": "256u"
+   },
+   "note": "HDR-safe AMD FidelityFX CAS-style sharpening on XCDE composite scene texture (fp_t_tcb_8; fp_t_tcb_10 is scalar)."
+  },
+  {
+   "id": "xcde_deband_vig",
+   "patcher": "universal_post",
+   "select": {
+    "keys": [
+     "df90d0a9013e75cd"
+    ]
+   },
+   "params": {
+    "scene": "fp_t_tcb_8"
+   },
+   "defines": {
+    "NXR_POST_EXPOSURE": "1.0",
+    "NXR_POST_TOE": "0.0",
+    "NXR_POST_LIFT": "0.0",
+    "NXR_POST_CONTRAST": "1.0",
+    "NXR_POST_SAT": "1.0",
+    "NXR_POST_VIBRANCE": "0.0",
+    "NXR_POST_WARM": "0.0",
+    "NXR_POST_COOL": "0.0",
+    "NXR_POST_SHOULDER": "0.0",
+    "NXR_POST_VIGNETTE": "0.10",
+    "NXR_POST_DITHER": "0.004"
+   },
+   "note": "IGN gradient de-banding + subtle radial vignette in XCDE composite before UI."
   }
  ]
 }

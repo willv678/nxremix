@@ -32,7 +32,9 @@
   "sets": {
    "stock": [],
    "remastered": [
-    "xcde_grade"
+    "xcde_cas",
+    "xcde_grade",
+    "xcde_deband_vig"
    ]
   },
   "labels": {

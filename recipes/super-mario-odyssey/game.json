@@ -36,7 +36,9 @@
   "sets": {
    "stock": [],
    "remastered": [
+    "smo_cas",
     "smo_agx_grade",
+    "smo_deband_vig",
     "smo_bloom"
    ]
   },

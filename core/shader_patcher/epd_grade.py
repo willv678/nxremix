@@ -1,10 +1,11 @@
-"""Engine-agnostic Nintendo EPD (sead/agl) HDR compose & bloom patchers.
+"""Engine-agnostic Nintendo EPD (sead/agl) & Monolith Soft HDR compose & bloom patchers.
 
 Registers:
   - `epd_agx`: replaces `alHdrCompose`'s flat `1.0 - exp(-hdr)` curve with `core/shaders/agx_hdr.metal`
-    (when `-1.442695` exponential tonemapping is present) or applies a clean NaN-safe filmic look grade
-    to LUT-graded `color(0)` output right before `dm_blend0(out, dm_blend);`.
-  - `epd_bloom`: applies a subtle HDR glow boost & soft clamp to the bloom bright pass output.
+    (when `-1.442695` exponential tonemapping is present) or applies a clean NaN-safe v2 filmic look
+    grade (gentle shadow toe, S-curve contrast, vibrance-weighted saturation, warm/cool split-tone,
+    and soft highlight shoulder) to LUT-graded `color(0)` output right before `dm_blend0(out, dm_blend);`.
+  - `epd_bloom`: applies a soft HDR glow boost & luminance cap to the bloom bright pass output.
 """
 import re
 
@@ -16,37 +17,55 @@ _BLEND_CALL_RE = re.compile(r'^([ \t]*)dm_blend0\s*\(\s*out\s*,\s*dm_blend\s*\)\
 
 _EPD_GRADE_HELPER = """
 #ifndef NXR_EPD_CONTRAST
-#define NXR_EPD_CONTRAST 1.18
+#define NXR_EPD_CONTRAST 1.15
 #endif
 #ifndef NXR_EPD_SAT
-#define NXR_EPD_SAT 1.18
+#define NXR_EPD_SAT 1.24
+#endif
+#ifndef NXR_EPD_VIBRANCE
+#define NXR_EPD_VIBRANCE 0.35
 #endif
 #ifndef NXR_EPD_EXPOSURE
-#define NXR_EPD_EXPOSURE 1.04
+#define NXR_EPD_EXPOSURE 1.14
 #endif
 #ifndef NXR_EPD_TOE
-#define NXR_EPD_TOE 0.012
+#define NXR_EPD_TOE 0.006
 #endif
 #ifndef NXR_EPD_WARM
-#define NXR_EPD_WARM 0.04
+#define NXR_EPD_WARM 0.055
+#endif
+#ifndef NXR_EPD_COOL
+#define NXR_EPD_COOL 0.045
+#endif
+#ifndef NXR_EPD_LIFT
+#define NXR_EPD_LIFT 0.0
 #endif
 static inline float3 nxr_epd_grade(float3 c)
 {
     c = max(c, float3(0.0));
-    // Gentle linear-light exposure + black-floor toe cleanup (removes milky Switch haze)
-    c = max(c * NXR_EPD_EXPOSURE - float3(NXR_EPD_TOE), float3(0.0));
-    // Pivoted power contrast in display-linear space (preserves crisp highlights)
-    c = pow(max(c, float3(1e-5)), float3(NXR_EPD_CONTRAST));
-    // Subtle warm sunlit highlights / cool shadow split
+    // Gentle black-floor toe removal + bright-preserving exposure
+    c = max((c + float3(NXR_EPD_LIFT)) * NXR_EPD_EXPOSURE - float3(NXR_EPD_TOE), float3(0.0));
+    // Soft S-curve pivoted around mid-grey (preserves shadow texture detail & bright clouds/whites)
+    float3 x = clamp(c, float3(0.0), float3(1.0));
+    float3 s_curve = x * x * (3.0 - 2.0 * x);
+    float sc_amt = clamp((NXR_EPD_CONTRAST - 1.0) * 1.4, 0.0, 0.65);
+    c = mix(c, s_curve * max(c, float3(1.0)), sc_amt);
+    // Subtle warm sunlit highlights / cool shadow ambient split
     float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
-    float hi = smoothstep(0.25, 0.85, lum);
-    float lo = 1.0 - smoothstep(0.0, 0.35, lum);
-    c *= float3(1.0 + NXR_EPD_WARM * hi - 0.025 * lo, 1.0 + 0.012 * hi, 1.0 - 0.02 * hi + 0.04 * lo);
-    // Vibrance-aware saturation boost around luma
+    float hi = smoothstep(0.28, 0.88, lum);
+    float lo = 1.0 - smoothstep(0.0, 0.38, lum);
+    c *= float3(1.0 + NXR_EPD_WARM * hi - NXR_EPD_COOL * 0.45 * lo,
+                1.0 + NXR_EPD_WARM * 0.25 * hi,
+                1.0 - NXR_EPD_WARM * 0.4 * hi + NXR_EPD_COOL * lo);
+    // Vibrance-weighted saturation: boosts muted colors more than already-vivid reds/blues
     lum = dot(c, float3(0.2126, 0.7152, 0.0722));
-    c = max(mix(float3(lum), c, NXR_EPD_SAT), float3(0.0));
-    // Soft highlight shoulder
-    c = c / (1.0 + c * 0.14);
+    float mx = max(max(c.x, c.y), c.z);
+    float mn = min(min(c.x, c.y), c.z);
+    float sat_cur = (mx - mn) / max(mx, 1e-4);
+    float sat_mult = mix(NXR_EPD_SAT + NXR_EPD_VIBRANCE, NXR_EPD_SAT, clamp(sat_cur, 0.0, 1.0));
+    c = max(mix(float3(lum), c, sat_mult), float3(0.0));
+    // Soft highlight shoulder (keeps moon/clouds bright without harsh clipping)
+    c = c / (1.0 + max(c - float3(0.65), float3(0.0)) * 0.32);
     c = clamp(c, float3(0.0), float3(1.0));
     return select(c, float3(0.0), isnan(c) || isinf(c));
 }
@@ -54,30 +73,36 @@ static inline float3 nxr_epd_grade(float3 c)
 
 _EPD_EXP_TO_AGX_HELPER = """
 #ifndef NXR_EPD_AGX_EXPOSURE
-#define NXR_EPD_AGX_EXPOSURE 1.15
+#define NXR_EPD_AGX_EXPOSURE 1.48
+#endif
+#ifndef NXR_EPD_AGX_LIFT
+#define NXR_EPD_AGX_LIFT 1.08
 #endif
 static inline float3 nxr_epd_exp_to_agx(float3 c)
 {
     // Recover pre-tonemap linear HDR from Nintendo EPD's `1.0 - exp(-hdr)` output.
     float3 s = clamp(c, float3(0.0), float3(0.9999));
     float3 hdr = -log(max(float3(1.0) - s, float3(1e-4))) * NXR_EPD_AGX_EXPOSURE;
-    float3 o = nxr_agx(hdr);
+    float3 o = nxr_agx(hdr) * NXR_EPD_AGX_LIFT;
+    // Soft highlight shoulder so sunlit whites gleam cleanly without clipping
+    o = o / (1.0 + max(o - float3(0.75), float3(0.0)) * 0.25);
+    o = clamp(o, float3(0.0), float3(1.0));
     return select(o, float3(0.0), isnan(o) || isinf(o));
 }
 """
 
 _EPD_BLOOM_HELPER = """
 #ifndef NXR_EPD_BLOOM_GAIN
-#define NXR_EPD_BLOOM_GAIN 1.45
+#define NXR_EPD_BLOOM_GAIN 1.55
 #endif
 #ifndef NXR_EPD_BLOOM_CAP
-#define NXR_EPD_BLOOM_CAP 3.0
+#define NXR_EPD_BLOOM_CAP 3.2
 #endif
 static inline float3 nxr_epd_bloom(float3 c)
 {
     c = max(c, float3(0.0));
     float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
-    float boost = smoothstep(0.15, 0.9, lum);
+    float boost = smoothstep(0.12, 0.85, lum);
     float3 o = c * mix(1.0, NXR_EPD_BLOOM_GAIN, boost);
     float ol = dot(o, float3(0.2126, 0.7152, 0.0722));
     if (ol > NXR_EPD_BLOOM_CAP) o *= (NXR_EPD_BLOOM_CAP / max(ol, 1e-4));
@@ -103,7 +128,7 @@ def _format_defines(defines: dict | None) -> str:
 
 
 def epd_agx(msl, defines=None, **_):
-    """Apply AgX HDR (for exp tonemap shaders) or filmic grade (for LUT shaders) before dm_blend0."""
+    """Apply AgX HDR (for exp tonemap shaders) or v2 filmic grade (for LUT shaders) before dm_blend0."""
     text = msl.text()
     c0 = _color0_field(text)
     m_blend = _BLEND_CALL_RE.search(text)
