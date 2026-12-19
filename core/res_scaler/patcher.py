@@ -11,8 +11,10 @@ Site kinds
   pair_lo  first half of xD = w | h << 32 (orr, else movz)      arg: (rd, 'w')
   pair_hi  movk xD, #value, lsl #32                             arg: (rd, 'h')
   size32   mov wD, #bytes (movz ..., lsl #16)                   arg: (rd, size name)
-  u64      a 64-bit byte count in a data table                  arg: size name
-  fixed    one replacement word, the same at every resolution   arg: the word
+  u64         a 64-bit byte count in a data table                  arg: size name
+  f32_aspect  a 32-bit float aspect ratio (w/h or h/w)               arg: 'wh' | 'hw'
+  f64_aspect  a 64-bit float aspect ratio (w/h or h/w)               arg: 'wh' | 'hw'
+  fixed       one replacement word, the same at every resolution     arg: the word
 """
 import struct
 from dataclasses import dataclass, field
@@ -34,7 +36,7 @@ class Site:
     note: str
 
     @property
-    def width(self) -> int: return 8 if self.kind == 'u64' else 4
+    def width(self) -> int: return 8 if self.kind in ('u64', 'f64_aspect') else 4
 
 
 @dataclass(frozen=True)
@@ -57,9 +59,9 @@ class Target:
     def dim(self, key: str) -> int: return self.w if key == 'w' else self.h
 
 
-def target_for(profile: Profile, w: int, h: int) -> Target:
-    validate(w, h, profile.memory.base)
-    return Target(w, h, memory_plan(profile.memory, w, h))
+def target_for(profile: Profile, w: int, h: int, allow_aspect: bool = False) -> Target:
+    validate(w, h, profile.memory.base, allow_aspect=allow_aspect)
+    return Target(w, h, memory_plan(profile.memory, w, h, allow_aspect=allow_aspect))
 
 
 def read(data, site: Site) -> int:
@@ -76,6 +78,12 @@ def encode(site: Site, target: Target, stock_res: bool) -> int:
     if k == 'pair_hi': return arm64.pair_hi(a[0], target.dim(a[1]))
     if k == 'size32': return arm64.size_movz(a[0], target.memory.sizes[a[1]])
     if k == 'u64': return target.memory.sizes[a]
+    if k == 'f32_aspect':
+        ratio = (target.w / target.h) if a == 'wh' else (target.h / target.w)
+        return struct.unpack('<I', struct.pack('<f', ratio))[0]
+    if k == 'f64_aspect':
+        ratio = (target.w / target.h) if a == 'wh' else (target.h / target.w)
+        return struct.unpack('<Q', struct.pack('<d', ratio))[0]
     if k == 'fixed': return a
     raise ValueError(f'unknown site kind `{k}`')
 
@@ -105,6 +113,14 @@ def decode(site: Site, word: int, base) -> str | None:
         return f'{m[3] << 16:#x}' if m[3] > arm64.decode_mov_wide(site.stock)[3] else None   # pools only grow
     if k == 'u64':
         return f'{word:#x}' if site.stock < word <= 0xffff0000 and word & 0xffff == 0 else None
+    if k == 'f32_aspect':
+        v = struct.unpack('<f', struct.pack('<I', word))[0]
+        lo, hi = (1.2, 3.7) if a == 'wh' else (0.27, 0.85)
+        return f'{v:.4f}' if lo <= v <= hi else None
+    if k == 'f64_aspect':
+        v = struct.unpack('<d', struct.pack('<Q', word))[0]
+        lo, hi = (1.2, 3.7) if a == 'wh' else (0.27, 0.85)
+        return f'{v:.4f}' if lo <= v <= hi else None
     if k == 'fixed':
         return 'patched' if word == a else None
     return None

@@ -352,7 +352,7 @@ def plan_files(a):
     groups, size, binary_rel = None, 0, 'main.patched.bin'
     if binary and binary.is_file():
         data = binary.read_bytes(); size = len(data)
-        groups = binary_probe.probe(data, binary_probe.RESOLUTIONS + ((base,) if base and base not in binary_probe.RESOLUTIONS else ()))
+        groups = binary_probe.probe(data, binary_probe.RESOLUTIONS + ((base,) if base and base not in binary_probe.RESOLUTIONS else ()), include_aspect=True)
         dm = app / 'Contents/Resources/dm'
         binary_rel = str(binary.relative_to(dm)) if dm in binary.parents else binary.name
         if base is None:

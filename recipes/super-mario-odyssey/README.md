@@ -21,7 +21,7 @@ All resolutions were verified live via `passdump` on the G-buffer MRT, D32F dept
   - `GPU p50`: **`5.94–6.33 ms`** (2+ ms spare headroom inside the 8.33 ms budget)
   - `CPU`: `60%` of 1 core (`1.9 W`)
 - **Measured `210–262 fps` uncapped** (`DM_PRESENT_HZ=0`) on the `1080p` menu/title loop (`frame time p50 3.63 ms`, `GPU p50 2.38 ms`).
-- **Caveat (why `fps_unlock` is intentionally NOT claimed):** Super Mario Odyssey `1.0.0` uses **fixed-timestep 1-frame = 1/60 s simulation logic**. Running raw `120 Hz` presentation makes Mario run and animations advance at **2× real-time speed** (confirmed by holding `LRight~0.8` s and comparing travel distance). Normal gameplay stays at a rock-solid **60.0 fps** until a full actor-safe delta-time patch is authored.
+- **Caveat (why `fps_unlock` is intentionally NOT claimed):** Super Mario Odyssey `1.0.0` uses **fixed-timestep 1-frame = 1/60 s simulation logic**. Disassembly of `sead::GameFrameworkNx::procCalc_` (`0x731fdc`) confirms it passes no delta-time float, and `al::getNerveStep` (`0x959c8c`) is an integer frame counter with no global `StepRate` / `VFR` multiplier in `sead` or `al`. Running raw `120 Hz` presentation makes Mario run and animations advance at **2× real-time speed** (confirmed by holding `LRight~0.8` s and comparing travel distance). Normal gameplay stays at a rock-solid **60.0 fps** unless host-side frame generation or a full per-actor tick rewrite is added.
 
 ## Confirmed Binary Sites (`v0` / `1.0.0`, `main.patched.bin`, 39,606,640 bytes)
 
@@ -32,8 +32,8 @@ All 11 sites are encoded in [res_profile.py](res_profile.py):
 - `0x53667c`, `0x536680` (`res`): `sead::GraphicsNvn::setWindowCrop` docked width/height (`w3`, `w4`).
 - `0x8a6400` (`pools`): `AglHeap` (`0x0aa00000` stock; scaled up to `570 MiB` at 4K).
 - `0x8a6434` (`pools`): `agl::utl::DynamicTextureAllocator` pool (`0x06400000` stock; scaled up to `404 MiB` at 4K).
-- `0x5157b8` (`pools`): `sead::RootHeap` (`0xbfc00000` stock; grows by `agl_heap + dyn_tex` delta).
-- `0x536f44` (`pools`): `nn::os::SetMemoryHeapSize` (`0xc8000000` stock; grows by `agl_heap + dyn_tex` delta).
+- `0x5157b8` (`pools`): `sead::RootHeap` (`0xbfc00000` stock; grows by `agl_heap` delta, since `dyn_tex` sits inside `agl_heap`).
+- `0x536f44` (`pools`): `nn::os::SetMemoryHeapSize` (`0xc8000000` stock; grows by `agl_heap` delta; stays under the 32-bit `movz` 4 GiB ceiling even at `4K + 4096` shadows).
 
 ## Verified Live Shader Keys (`passdump`)
 
@@ -51,7 +51,9 @@ Both world shadow maps are unlocked in [shadow_patches.py](shadow_patches.py) wh
 
 Verified live via `passdump` (`tools/nxremix.py apply`):
 - **`1080p` + `shadows 2048` (Cap Kingdom, stock `3285 MiB` `app_pool`):** both `D32F` (`ser=35362`) and `R16` (`ser=38315`) bumped from `1024×1024` → **`2048×2048`**, locked `60.0 fps` (`16.66 ms`, `GPU p50 6.82–8.22 ms`).
-- **`1440p` + `shadows 4096` (Darker Side of the Moon, `6144 MiB` `dmhost-6gb`):** both `D32F` (`ser=35313`) and `R16` (`ser=38220`) bumped from `2048×2048` → **`4096×4096`** with `sc=0,0,4096,4096` / `vp=0,0,4096,4096`, actor shadows remained `256×256`, locked `60.0 fps` (`16.66 ms`, `GPU p50 8.17 ms`).
+- **`1080p` + `shadows 4096` (Cap Kingdom, `3840 MiB` `dmhost-6gb`):** both `D32F` (`ser=35390`) and `R16` (`ser=38343`) bumped from `1024×1024` → **`4096×4096`**, actor shadows stayed `256×256`, locked `60.0 fps` (`16.66 ms`, `GPU p50 8.62 ms`).
+- **`1440p` + `shadows 4096` (Darker Side of the Moon, `6144 MiB` `dmhost-6gb`):** both `D32F` (`ser=35313`) and `R16` (`ser=38220`) bumped from `2048×2048` → **`4096×4096`** with `sc=0,0,4096,4096` / `vp=0,0,4096,4096`, actor shadows stayed `256×256`, locked `60.0 fps` (`16.66 ms`, `GPU p50 8.17 ms`).
+- **`4k` + `shadows 4096` (Darker Side of the Moon, `6144 MiB` `dmhost-6gb`):** native `3840×2160` G-buffer + both `D32F` (`ser=35313`) and `R16` (`ser=38220`) at **`4096×4096`**, actor shadows stayed `256×256`, locked `60.0 fps` (`16.67 ms`, `GPU p50 11.80 ms`, `os_heap` `3920 MiB`).
 - **`POOL_HEADROOM` for `4096`:** `tools/nxremix.py` adds `+320 MiB` `agl_heap` and `+272 MiB` `dyn_tex` (and bumps `root_heap`/`os_heap`/`app_pool_mb` accordingly) when `4096` shadows are active, keeping `1080p` + `2048` safely inside stock `3285 MiB`.
 
 ## Building the 6 GiB Host for 1440p / 4K / 4096 Shadows

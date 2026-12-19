@@ -217,6 +217,18 @@ class Report(unittest.TestCase):
         self.assertFalse(P._ascii_tag_like(0x12c00000))  # 300 MB
         self.assertFalse(P._ascii_tag_like(0x40000000))  # 1024 MB
 
+    def test_find_aspect_constants_and_draft_table(self):
+        f16_9 = struct.unpack('<I', struct.pack('<f', 16.0 / 9.0))[0]
+        f9_16 = struct.unpack('<I', struct.pack('<f', 9.0 / 16.0))[0]
+        d16_9 = struct.unpack('<Q', struct.pack('<d', 16.0 / 9.0))[0]
+        img = Image().put(0x100, f16_9).put(0x104, f9_16).put64(0x200, d16_9)
+        g = P.probe(img.data(), include_aspect=True)
+        self.assertEqual(offsets(g['aspect']), {0x100, 0x104, 0x200})
+        self.assertEqual(by(g['aspect'], 0x100)['kind'], 'f32_aspect')
+        self.assertEqual(by(g['aspect'], 0x200)['kind'], 'f64_aspect')
+        tsv = P.draft_table(g, min_score=0.6)
+        self.assertIn('\taspect\t', tsv)
+
 
 if __name__ == '__main__':
     unittest.main()

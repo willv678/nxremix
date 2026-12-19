@@ -29,8 +29,9 @@ MEMORY = MemoryModel(
         'dyn_tex':  304 * MB,     # 4K verified at 384 MiB (+284 MiB); rounded up for headroom
     },
     containers={
-        'root_heap': ('agl_heap', 'dyn_tex'),
-        'os_heap':   ('agl_heap', 'dyn_tex'),
+        # dyn_tex is allocated inside agl_heap; only agl_heap draws directly from root_heap/os_heap.
+        'root_heap': ('agl_heap',),
+        'os_heap':   ('agl_heap',),
     },
     step=16 * MB,
     app_pool_stock_mb=3285,       # nxnative's profile: app_pool 0xCD500000

@@ -39,7 +39,7 @@ while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, sh
 
 | Layer | Path | What it does |
 |---|---|---|
-| **Native Launcher App** | `app/mac/` | SwiftUI macOS app (`/Applications/NXRemaster.app`) with game library, profiles, resolution/shadow/grass/upscale toggles, live shader compile progress, and Studio launcher. |
+| **Native Launcher App** | `app/mac/` | SwiftUI macOS app (`/Applications/NXRemaster.app`) with game library, profiles, strictly per-game enhancement toggles, resolution/shadow pickers, live shader compile progress, Studio launcher, and `Advanced` (`Metal FPS & GPU HUD`, `Mute audio`). |
 | **CLI & Studio** | `tools/` | `nxremix.py` (`apply`, `run`, `status`, `revert`, `stop`, `new-game`, `upscale-char`, `export-prompts`, `import-pack`, `ui`), `validate_recipes.py`, and NXRemaster Studio (`tools/studio/`). |
 | **Core Modules** | `core/` | Engine-agnostic MSL modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `env_pcss`, `env_pbr_sample`, `env_hextile`, `shell_grass`, `sun_post`, `post_light`, `char_npr_upgrade`, `char_backlit_rim`, `adaptive_grade`, `env_water_p6`, `env_sky_clouds`), structural patchers, `core/scanner/`, `core/res_scaler/`, `core/assets/`, and `core/critic/`. |
 | **Community Recipes** | `recipes/` | Zero-game-asset recipes keyed by Title ID (offsets, shader roles/patches, texture rules). |
@@ -50,7 +50,7 @@ while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, sh
 | Game | Title ID | Version | Engine | Status | Highlights |
 |---|---|---|---|---|---|
 | Fire Emblem: Three Houses | `010055D009F78000` | 1.2.0 | KTGL | `verified` | 1152p–4K internal res, MetalFX, 4096 shadows, extended NPC/grass draw distance, AgX HDR, half-res GTAO + SSGI, PCSS, PBR environment maps, alpha-preserving Real-ESRGAN `ANIME_CHAR` upscale, shell grass |
-| Super Mario Odyssey | `0100000000010000` | 1.0.0 | Nintendo EPD (`sead/agl`) | `verified` | True native `1080p` / `1440p` / `4K` G-buffer + swapchain (locked 60.0 fps; 4K GPU p50 `9.7–10.3 ms`), 16× AF, `v0` `EnableGamePlayRecording` boot fix, pool scaling (`AglHeap`, `DynamicTextureAllocator`, `RootHeap`, `SetMemoryHeapSize`), live `passdump`-verified shader map |
+| Super Mario Odyssey | `0100000000010000` | 1.0.0 | Nintendo EPD (`sead/agl`) | `verified` | True native `1080p` / `1440p` / `4K` G-buffer + swapchain, `2048` & `4096` world shadows (`D32F` + `R16`, actor shadows `256×256`; **4K + 4096** locked 60.0 fps, `GPU p50 11.80 ms`), 16× AF, `v0` `EnableGamePlayRecording` boot fix, pool scaling (`AglHeap`, `DynamicTextureAllocator`, `RootHeap`, `SetMemoryHeapSize`) |
 
 *(Want to add a game? See [CONTRIBUTING.md](CONTRIBUTING.md) and [skills/nxremaster/SKILL.md](skills/nxremaster/SKILL.md).)*
 
@@ -79,7 +79,7 @@ python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --sha
 # Launch in an isolated sandboxed run folder (never touches real saves)
 python3 tools/nxremix.py run --game fire-emblem-three-houses
 
-# Scaffold a new game recipe from an nxnative build
+# Scaffold a new game recipe from an nxnative build (NVN b-<chain> or Vulkan shader/vk/)
 python3 tools/nxremix.py new-game --title <TITLE_ID> --app "/Applications/<Game>.app" --shaders <BUILD>/shader/cache/b-<chain>
 
 # Optional: automated character diffuse upscaling (Real-ESRGAN -> ASTC KTX2)

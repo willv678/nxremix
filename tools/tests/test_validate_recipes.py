@@ -83,6 +83,21 @@ class ValidateRecipesTests(unittest.TestCase):
             res = vr.validate_recipe(d)
             self.assertTrue(any('missing_id' in e for e in res['errors']))
 
+    def test_smo_4k_4096_pools_fit_in_32bit_movz(self):
+        import importlib.util
+        sys.path.insert(0, str(REPO))
+        import nxremix
+        g = nxremix.Game('super-mario-odyssey')
+        self.assertEqual(g.profile.memory.containers['os_heap'], ('agl_heap',))
+        self.assertEqual(g.profile.memory.containers['root_heap'], ('agl_heap',))
+        src = g.backup if g.backup.is_file() else g.binary_source()
+        if src.is_file():
+            data = bytearray(src.read_bytes())
+            for res, sh in (('1080p', 2048), ('1080p', 4096), ('1440p', 4096), ('4k', 4096)):
+                rw, sw, probs = g.plan_binary(data, res=res, shadows=sh)
+                self.assertEqual(probs, [], f'{res} + {sh}: {probs}')
+                self.assertTrue(rw and sw)
+
 
 if __name__ == '__main__':
     unittest.main()

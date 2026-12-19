@@ -385,5 +385,51 @@ class RealBinary(unittest.TestCase):
             self.assertEqual(bytes(data), stock, name)
 
 
+class UltrawideAspect(unittest.TestCase):
+    def test_parse_and_validate_ultrawide(self):
+        self.assertEqual(parse_resolution('uw1440p', allow_aspect=True), (3440, 1440))
+        self.assertEqual(parse_resolution('uw1080p', allow_aspect=True), (2560, 1080))
+        self.assertEqual(parse_resolution('1920x1200', allow_aspect=True), (1920, 1200))
+        for w, h in ((2560, 1080), (3440, 1440), (5120, 2160), (5120, 1440), (1920, 1200)):
+            validate(w, h, (1920, 1080), allow_aspect=True)
+        for bad in ((1280, 720), (1000, 1000), (2562, 1080)):
+            self.assertRaises(ValueError, validate, bad[0], bad[1], (1920, 1080), True)
+        mp = memory_plan(PROFILE.memory, 3440, 1440, allow_aspect=True)
+        self.assertGreater(mp.growth_mb, 0)
+
+    def test_aspect_site_encode_decode_revert(self):
+        f16_9 = struct.unpack('<I', struct.pack('<f', 16.0 / 9.0))[0]
+        f9_16 = struct.unpack('<I', struct.pack('<f', 9.0 / 16.0))[0]
+        d16_9 = struct.unpack('<Q', struct.pack('<d', 16.0 / 9.0))[0]
+        prof = patcher.Profile(
+            name='aspect-test',
+            file_size=0x40,
+            memory=PROFILE.memory,
+            sites=(
+                patcher.Site('aspect', 0x08, 'f32_aspect', f16_9, 'wh', '16:9 wh'),
+                patcher.Site('aspect', 0x0c, 'f32_aspect', f9_16, 'hw', '9:16 hw'),
+                patcher.Site('aspect', 0x10, 'f64_aspect', d16_9, 'wh', '16:9 f64'),
+            ),
+            groups={'aspect': 'aspect ratio'},
+            default_groups=('aspect',),
+        )
+        stock = bytearray(0x40)
+        struct.pack_into('<II', stock, 0x08, f16_9, f9_16)
+        struct.pack_into('<Q', stock, 0x10, d16_9)
+        data = bytearray(stock)
+        t = patcher.target_for(prof, 3440, 1440, allow_aspect=True)
+        writes, probs = patcher.plan(prof, data, t, ('aspect',))
+        self.assertEqual(probs, [])
+        patcher.apply_to(data, writes)
+        self.assertAlmostEqual(struct.unpack_from('<f', data, 0x08)[0], 3440 / 1440, places=5)
+        self.assertAlmostEqual(struct.unpack_from('<f', data, 0x0c)[0], 1440 / 3440, places=5)
+        self.assertAlmostEqual(struct.unpack_from('<d', data, 0x10)[0], 3440 / 1440, places=9)
+        self.assertEqual(patcher.summary(prof, data)['aspect'], 'patched')
+        rw, probs = patcher.plan(prof, data, None, ('aspect',))
+        self.assertEqual(probs, [])
+        patcher.apply_to(data, rw)
+        self.assertEqual(data, stock)
+
+
 if __name__ == '__main__':
     unittest.main()

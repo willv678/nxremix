@@ -289,10 +289,42 @@ def find_pools(data, ws):
     return out
 
 
-def probe(data, resolutions=RESOLUTIONS):
-    """All candidates of one file, best first within each group → {'res': [...], 'shadow': [...], 'pools': [...]}."""
+def find_aspect(data, ws=None):
+    """Find 16:9 / 9:16 float32 and float64 constants commonly used for aspect-ratio / FOV locks."""
+    if ws is None:
+        ws = words(data)
+    out = []
+    # 16/9 = 1.7777777910232544 (f32 0x3fe38e39), 9/16 = 0.5625 (f32 0x3f100000)
+    f32_targets = {
+        struct.unpack('<I', struct.pack('<f', 16.0 / 9.0))[0]: ('wh', '16:9 (1.7778f)'),
+        struct.unpack('<I', struct.pack('<f', 9.0 / 16.0))[0]: ('hw', '9:16 (0.5625f)'),
+    }
+    f64_targets = {
+        struct.unpack('<Q', struct.pack('<d', 16.0 / 9.0))[0]: ('wh', '16:9 (1.7778d)'),
+        struct.unpack('<Q', struct.pack('<d', 9.0 / 16.0))[0]: ('hw', '9:16 (0.5625d)'),
+    }
+    for i, wd in enumerate(ws):
+        hit = f32_targets.get(wd)
+        if hit:
+            score = 0.75 if hit[0] == 'wh' else 0.65
+            out.append(Candidate('aspect', i * 4, 'f32_aspect', wd, 16.0 / 9.0 if hit[0] == 'wh' else 9.0 / 16.0,
+                                 f'data f32 ({hit[0]})', score, f'aspect constant {hit[1]}'))
+    for i in range(0, len(ws) - 1, 2):
+        v = ws[i] | (ws[i + 1] << 32)
+        hit = f64_targets.get(v)
+        if hit:
+            score = 0.7 if hit[0] == 'wh' else 0.6
+            out.append(Candidate('aspect', i * 4, 'f64_aspect', v, 16.0 / 9.0 if hit[0] == 'wh' else 9.0 / 16.0,
+                                 f'data f64 ({hit[0]})', score, f'aspect constant {hit[1]}'))
+    return out
+
+
+def probe(data, resolutions=RESOLUTIONS, include_aspect=False):
+    """All candidates of one file, best first within each group → {'res': [...], 'shadow': [...], 'pools': [...]} (+ 'aspect' when include_aspect=True)."""
     ws = words(data)
     groups = {'res': find_res(data, ws, resolutions), 'shadow': find_shadow(data, ws), 'pools': find_pools(data, ws)}
+    if include_aspect:
+        groups['aspect'] = find_aspect(data, ws)
     near_bonus(groups)
     for g, rows in groups.items():
         seen, uniq = set(), []
@@ -306,8 +338,9 @@ def probe(data, resolutions=RESOLUTIONS):
 def draft_table(groups, min_score=0.6, limit=400):
     """Candidates → rows of a draft res_patches table (offset, kind, was, group, score, note). There is no `now` column:
     a draft names where to look, core/res_scaler computes the words once a site is confirmed."""
-    rows = [c for g in ('res', 'pools', 'shadow') for c in groups[g] if c['score'] >= min_score]
-    rows.sort(key=lambda c: (('res', 'pools', 'shadow').index(c['group']), -c['score'], c['offset']))
+    order = tuple(g for g in ('res', 'pools', 'shadow', 'aspect') if g in groups)
+    rows = [c for g in order for c in groups[g] if c['score'] >= min_score]
+    rows.sort(key=lambda c: (order.index(c['group']), -c['score'], c['offset']))
     lines = ['# DRAFT candidate sites from core/scanner/binary_probe.py. Not a patch: confirm each site before use.',
              'offset\tkind\twas\tgroup\tscore\tnote']
     for c in rows[:limit]:
@@ -345,12 +378,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('binary'); ap.add_argument('--json'); ap.add_argument('--tsv')
     ap.add_argument('--base', action='append', default=[], help='an extra WxH to look for')
+    ap.add_argument('--aspect', action='store_true', help='also scan for 16:9 / 9:16 float constants (ultrawide)')
     ap.add_argument('--known', action='append', default=[]); ap.add_argument('--known-profile', action='append', default=[])
     ap.add_argument('--min-score', type=float, default=0.6); ap.add_argument('--max', type=int, default=400)
     a = ap.parse_args(argv)
     res = RESOLUTIONS + tuple(tuple(int(v) for v in b.lower().split('x')) for b in a.base)
     data = Path(a.binary).read_bytes()
-    groups = probe(data, res)
+    groups = probe(data, res, include_aspect=a.aspect)
     print(f'{a.binary}: {len(data)} bytes')
     for g, rows in groups.items():
         strong = [c for c in rows if c['score'] >= a.min_score]

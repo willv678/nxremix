@@ -34,7 +34,7 @@ cd ~/dev/nxnative
 Note: do **not** read or log the contents of `prod.keys`.
 
 ### 3. Scaffold the Recipe (`new-game`)
-Run `nxremix.py new-game` against the built shader library (`<build>/shader/cache/b-<chain>` or `.img`):
+Run `nxremix.py new-game` against the built shader library (`<build>/shader/cache/b-<chain>`, `.img`, or Vulkan `<build>/shader/vk/`):
 ```zsh
 python3 tools/nxremix.py new-game \
   --title <TITLE_ID> \
