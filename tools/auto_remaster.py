@@ -82,12 +82,16 @@ def build_universal_patches(candidates: list[dict], prefix: str = 'auto') -> lis
     for idx, (scene, skeys) in enumerate(sorted(by_scene.items())):
         suffix = '' if len(by_scene) == 1 else f'_{idx}'
         patches.append({
-            'id': f'{prefix}_cas{suffix}',
-            'patcher': 'cas_sharpen',
+            'id': f'{prefix}_aa_cas{suffix}',
+            'patcher': 'aa_cas',
             'select': {'keys': skeys},
             'params': {'scene': scene},
-            'defines': {'NXR_CAS_SHARPNESS': '0.55', 'NXR_CAS_MAX_BOOST': '0.20', 'NXR_CAS_MIN_DIM': '256u'},
-            'note': f'Auto-discovered HDR-safe CAS sharpening on scene texture {scene}.',
+            'defines': {
+                'NXR_CAS_SHARPNESS': '0.32', 'NXR_CAS_MAX_BOOST': '0.14', 'NXR_CAS_MIN_DIM': '256u',
+                'NXR_AA_EDGE_THRESH': '0.055', 'NXR_AA_EDGE_MIN': '0.022', 'NXR_AA_SUBPIX': '0.45',
+                'NXR_AA_SEARCH_STEPS': '6', 'NXR_AA_STRENGTH': '1.0',
+            },
+            'note': f'Auto-discovered CAS interior sharpening + FXAA 3.11 edge AA on scene texture {scene}.',
         })
     uses_epd = any(c['has_exp_tm'] or c['has_lut3d'] for c in candidates)
     uses_hable = any(c['has_hable'] for c in candidates)

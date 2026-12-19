@@ -61,8 +61,8 @@ class TestAutoRemaster(unittest.TestCase):
             self.assertEqual(len(found), 2)
             patches = auto_remaster.build_universal_patches(found, prefix='u')
             ids = [p['id'] for p in patches]
-            self.assertIn('u_cas_0', ids)
-            self.assertIn('u_cas_1', ids)
+            self.assertIn('u_aa_cas_0', ids)
+            self.assertIn('u_aa_cas_1', ids)
             self.assertIn('u_grade', ids)
             self.assertIn('u_deband_vig', ids)
 

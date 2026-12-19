@@ -19433,25 +19433,6 @@
    }
   },
   {
-   "id": "smo_cas",
-   "patcher": "cas_sharpen",
-   "select": {
-    "keys": [
-     "5ad440c473fa05dd",
-     "1068aa25d67ab129"
-    ]
-   },
-   "params": {
-    "scene": "fp_t_tcb_10"
-   },
-   "defines": {
-    "NXR_CAS_SHARPNESS": "0.58",
-    "NXR_CAS_MAX_BOOST": "0.20",
-    "NXR_CAS_MIN_DIM": "256u"
-   },
-   "note": "HDR-safe AMD FidelityFX CAS-style sharpening on alHdrCompose scene color texture."
-  },
-  {
    "id": "smo_deband_vig",
    "patcher": "universal_post",
    "select": {
@@ -19477,6 +19458,30 @@
     "NXR_POST_DITHER": "0.004"
    },
    "note": "IGN gradient de-banding + subtle radial vignette in alHdrCompose before UI."
+  },
+  {
+   "id": "smo_aa_cas",
+   "patcher": "aa_cas",
+   "select": {
+    "keys": [
+     "5ad440c473fa05dd",
+     "1068aa25d67ab129"
+    ]
+   },
+   "params": {
+    "scene": "fp_t_tcb_10"
+   },
+   "defines": {
+    "NXR_CAS_SHARPNESS": "0.32",
+    "NXR_CAS_MAX_BOOST": "0.14",
+    "NXR_CAS_MIN_DIM": "256u",
+    "NXR_AA_EDGE_THRESH": "0.055",
+    "NXR_AA_EDGE_MIN": "0.022",
+    "NXR_AA_SUBPIX": "0.45",
+    "NXR_AA_SEARCH_STEPS": "6",
+    "NXR_AA_STRENGTH": "1.0"
+   },
+   "note": "Gentle HDR-safe CAS interior sharpening followed by FXAA 3.11 edge AA (smooths ropes, rims, and silhouettes while protecting stars)."
   }
  ]
 }

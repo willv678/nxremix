@@ -115,6 +115,18 @@ class TestUniversalPost(unittest.TestCase):
         self.assertIn('nxr_ssr(', out_ssr)
         _metal_compile(self, out_ssr)
 
+    def test_edge_aa_and_aa_cas_compile(self):
+        out_aa, rep_aa = patchers.apply(SAMPLE_MSL, 'aa_t', 'edge_aa', defines={'NXR_AA_SUBPIX': '0.5'})
+        self.assertEqual(rep_aa['member'], 'fp_t_tcb_10')
+        self.assertIn('nxr_edge_aa(', out_aa)
+        _metal_compile(self, out_aa)
+
+        out_ac, rep_ac = patchers.apply(XCDE_ORDER_MSL, 'ac_t', 'aa_cas', defines={'NXR_CAS_SHARPNESS': '0.30'})
+        self.assertEqual(rep_ac['member'], 'fp_t_tcb_8')
+        self.assertEqual(rep_ac['order'], 'cas->edge_aa')
+        self.assertLess(out_ac.index('nxr_cas_filter('), out_ac.index('nxr_edge_aa('))
+        _metal_compile(self, out_ac)
+
     def test_cas_and_universal_post_reject_missing_hooks(self):
         no_rgb = SAMPLE_MSL.replace(
             'float3 _60 = spvDescriptorSet0.fp_t_tcb_10.sample(spvDescriptorSet0.fp_t_tcb_10Smplr, in.m_uv).xyz;',

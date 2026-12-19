@@ -841,24 +841,6 @@
    "note": "Confirmed live via bringup/f27.log pass 505405 (960x540 linear composite reading 16x16x16 3D LUT ser=1296 + scene + bloom before UI)."
   },
   {
-   "id": "xcde_cas",
-   "patcher": "cas_sharpen",
-   "select": {
-    "keys": [
-     "df90d0a9013e75cd"
-    ]
-   },
-   "params": {
-    "scene": "fp_t_tcb_8"
-   },
-   "defines": {
-    "NXR_CAS_SHARPNESS": "0.62",
-    "NXR_CAS_MAX_BOOST": "0.20",
-    "NXR_CAS_MIN_DIM": "256u"
-   },
-   "note": "HDR-safe AMD FidelityFX CAS-style sharpening on XCDE composite scene texture (fp_t_tcb_8; fp_t_tcb_10 is scalar)."
-  },
-  {
    "id": "xcde_deband_vig",
    "patcher": "universal_post",
    "select": {
@@ -883,6 +865,29 @@
     "NXR_POST_DITHER": "0.004"
    },
    "note": "IGN gradient de-banding + subtle radial vignette in XCDE composite before UI."
+  },
+  {
+   "id": "xcde_aa_cas",
+   "patcher": "aa_cas",
+   "select": {
+    "keys": [
+     "df90d0a9013e75cd"
+    ]
+   },
+   "params": {
+    "scene": "fp_t_tcb_8"
+   },
+   "defines": {
+    "NXR_CAS_SHARPNESS": "0.32",
+    "NXR_CAS_MAX_BOOST": "0.14",
+    "NXR_CAS_MIN_DIM": "256u",
+    "NXR_AA_EDGE_THRESH": "0.055",
+    "NXR_AA_EDGE_MIN": "0.022",
+    "NXR_AA_SUBPIX": "0.45",
+    "NXR_AA_SEARCH_STEPS": "6",
+    "NXR_AA_STRENGTH": "1.0"
+   },
+   "note": "Gentle HDR-safe CAS interior sharpening followed by FXAA 3.11 edge AA on XCDE composite (fp_t_tcb_8)."
   }
  ]
 }

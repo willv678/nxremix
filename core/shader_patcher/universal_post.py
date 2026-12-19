@@ -66,32 +66,65 @@ def _pick_uv_expr(msl, scene_member: str | None = None) -> str:
     return 'clamp(gl_FragCoord.xy / float2(1920.0, 1080.0), float2(0.0), float2(1.0))'
 
 
-def cas_sharpen(msl, scene=None, defines=None, max_hooks=2, **_):
-    """Hook Contrast-Adaptive Sharpening onto 2D RGB scene texture samples.
-
-    If `scene` is omitted, automatically picks the first `texture2d<float>` member sampled for RGB
-    (with runtime `get_width() > NXR_CAS_MIN_DIM` guard inside `nxr_cas_filter`).
-    """
+def _pick_rgb_hooks(msl, scene=None, max_hooks=2, purpose='filtering'):
     candidates = [scene] if scene else [m for m, info in msl.members.items() if info[0] == 'texture2d<float>']
-    hooks = []
-    chosen = None
     for m in candidates:
         if not m or m not in msl.members or msl.members[m][0] != 'texture2d<float>':
             continue
         found = [(s, patchers.comps(s.type, s.swizzle, s.var, 'xyz')) for s in msl.samples(m)]
         found = [(s, c) for s, c in found if c]
         if found:
-            chosen = m
-            hooks = found[:max_hooks]
-            break
-    if not hooks:
-        target = f' `{scene}`' if scene else ''
-        raise patchers.PatchError(f'no 2D RGB texture sample found{target} for CAS sharpening')
+            return m, found[:max_hooks]
+    target = f' `{scene}`' if scene else ''
+    raise patchers.PatchError(f'no 2D RGB texture sample found{target} for {purpose}')
+
+
+def cas_sharpen(msl, scene=None, defines=None, max_hooks=2, **_):
+    """Hook Contrast-Adaptive Sharpening onto 2D RGB scene texture samples.
+
+    If `scene` is omitted, automatically picks the first `texture2d<float>` member sampled for RGB
+    (with runtime `get_width() > NXR_CAS_MIN_DIM` guard inside `nxr_cas_filter`).
+    """
+    chosen, hooks = _pick_rgb_hooks(msl, scene=scene, max_hooks=max_hooks, purpose='CAS sharpening')
     tex, smp, _ = msl.texture(chosen)
     msl.add_module('cas', patchers.module_text('cas.metal', defines))
     for s, c in hooks:
         msl.insert_after(s.line, [f'{s.ind}{c} = nxr_cas_filter({tex}, {smp}, {s.coord}, {c});'])
     return {'member': chosen, 'hooks': len(hooks)}
+
+
+def edge_aa(msl, scene=None, defines=None, max_hooks=2, **_):
+    """Hook HDR- & SDR-safe morphological edge anti-aliasing (FXAA 3.11-inspired)."""
+    chosen, hooks = _pick_rgb_hooks(msl, scene=scene, max_hooks=max_hooks, purpose='edge AA')
+    tex, smp, _ = msl.texture(chosen)
+    msl.add_module('edge_aa', patchers.module_text('edge_aa.metal', defines))
+    for s, c in hooks:
+        msl.insert_after(s.line, [f'{s.ind}{c} = nxr_edge_aa({tex}, {smp}, {s.coord}, {c});'])
+    return {'member': chosen, 'hooks': len(hooks)}
+
+
+def aa_cas(msl, scene=None, defines=None, max_hooks=2, **_):
+    """Hook CAS interior sharpening followed by FXAA 3.11 edge AA (crisp textures + smooth silhouettes).
+
+    Because `nxr_edge_aa` returns `center_rgb` unchanged on low-contrast interior detail and isolated
+    1-pixel stars, while returning a smooth tangent-marched sample from `tex` on jagged silhouettes,
+    running `cas -> edge_aa` keeps textures sharp AND completely prevents amplified stair-steps.
+    """
+    chosen, hooks = _pick_rgb_hooks(msl, scene=scene, max_hooks=max_hooks, purpose='AA + CAS')
+    tex, smp, _ = msl.texture(chosen)
+    defs = dict(defines or {})
+    aa_defs = {k: v for k, v in defs.items() if k.startswith('NXR_AA_')}
+    cas_defs = {k: v for k, v in defs.items() if k.startswith('NXR_CAS_')}
+    cas_defs.setdefault('NXR_CAS_SHARPNESS', '0.32')
+    cas_defs.setdefault('NXR_CAS_MAX_BOOST', '0.14')
+    msl.add_module('cas', patchers.module_text('cas.metal', cas_defs))
+    msl.add_module('edge_aa', patchers.module_text('edge_aa.metal', aa_defs))
+    for s, c in hooks:
+        msl.insert_after(s.line, [
+            f'{s.ind}{c} = nxr_cas_filter({tex}, {smp}, {s.coord}, {c});',
+            f'{s.ind}{c} = nxr_edge_aa({tex}, {smp}, {s.coord}, {c});',
+        ])
+    return {'member': chosen, 'hooks': len(hooks), 'order': 'cas->edge_aa'}
 
 
 def universal_post(msl, scene=None, defines=None, **_):
@@ -176,6 +209,8 @@ def ssr_fx(msl, scene=None, depth_slot=1, roughness=0.18, proj_xy=(1.5, 2.66), z
 
 patchers.PATCHERS.update(
     cas_sharpen=cas_sharpen,
+    edge_aa=edge_aa,
+    aa_cas=aa_cas,
     universal_post=universal_post,
     god_rays_fx=god_rays_fx,
     ssr_fx=ssr_fx,
