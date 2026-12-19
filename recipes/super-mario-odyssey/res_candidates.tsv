@@ -1,0 +1,43 @@
+# DRAFT candidate sites from core/scanner/binary_probe.py. Not a patch: confirm each site before use.
+offset	kind	was	group	score	note
+0x44a398	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x44a39c	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x51537c	mov32	0x5280c816	res	0.85	1600x900: mov w22,#1600; height 1 instruction(s) away
+0x515380	mov32	0x52807097	res	0.85	1600x900: mov w23,#900
+0x515420	mov32	0x5280a006	res	0.85	1280x720: mov w6,#1280; height 1 instruction(s) away
+0x515424	mov32	0x52805a07	res	0.85	1280x720: mov w7,#720
+0x53667c	mov32	0x5280c803	res	0.85	1600x900: mov w3,#1600; height 1 instruction(s) away
+0x536680	mov32	0x52807084	res	0.85	1600x900: mov w4,#900
+0x5366b8	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 1 instruction(s) away
+0x5366bc	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0xa57f68	mov32	0x5280a008	res	0.85	1280x720: mov w8,#1280; height 1 instruction(s) away
+0xa57f6c	mov32	0x52805a09	res	0.85	1280x720: mov w9,#720
+0xba0e98	mov32	0x52805a08	res	0.85	1280x720: mov w8,#720
+0xba0ea0	mov32	0x5280a009	res	0.85	1280x720: mov w9,#1280; height 2 instruction(s) away
+0x7fd980	size32	0x52b0100d	pools	0.8	2056 MB; 3 more size literal(s) within 64 instructions
+0x7fda10	size32	0x52b01009	pools	0.8	2056 MB; 3 more size literal(s) within 64 instructions
+0x7fda30	size32	0x52b01009	pools	0.8	2056 MB; 3 more size literal(s) within 64 instructions
+0x7fda88	size32	0x52b0100d	pools	0.8	2056 MB; 2 more size literal(s) within 64 instructions
+0x5145ec	size32	0x52a3e800	pools	0.7	500 MB; 0xd90 bytes from a render-size site
+0x515564	size32	0x52a5aa00	pools	0.7	725 MB; near 'StationedResourceHeap'; 0x140 bytes from a render-size site
+0xb51a1c	size32	0x52a0c008	pools	0.7	96 MB; 2 more size literal(s) within 64 instructions
+0xb51a30	size32	0x52a0c008	pools	0.7	96 MB; 2 more size literal(s) within 64 instructions
+0xb51a60	size32	0x52a0a008	pools	0.7	80 MB; 2 more size literal(s) within 64 instructions
+0x535958	size32	0x52a08c00	pools	0.6	70 MB; near 'EffectSystemHeap'; 0xd24 bytes from a render-size site
+0x63089c	size32	0x52bc0002	pools	0.6	3584 MB; 1 more size literal(s) within 64 instructions
+0x630998	size32	0x52bc0002	pools	0.6	3584 MB; 1 more size literal(s) within 64 instructions
+0x6371f0	size32	0x52bc0002	pools	0.6	3584 MB; 1 more size literal(s) within 64 instructions
+0x637268	size32	0x52bc0002	pools	0.6	3584 MB; 1 more size literal(s) within 64 instructions
+0x637424	size32	0x52bc0002	pools	0.6	3584 MB; 1 more size literal(s) within 64 instructions
+0x637518	size32	0x52bc0002	pools	0.6	3584 MB; 1 more size literal(s) within 64 instructions
+0x66f6a8	size32	0x52bc0002	pools	0.6	3584 MB; 1 more size literal(s) within 64 instructions; near '..\..\..\..\.\OnlineCore/src/Core/LiteBuffer.h'
+0x66f6e0	size32	0x52bc0002	pools	0.6	3584 MB; 1 more size literal(s) within 64 instructions; near '..\..\..\..\.\OnlineCore/src/Core/LiteBuffer.h'
+0x71ae38	size32	0x52b5060f	pools	0.6	2691 MB; 1 more size literal(s) within 64 instructions
+0x71aec4	size32	0x52ad3010	pools	0.6	1688 MB; 1 more size literal(s) within 64 instructions
+0x7abab4	size32	0x52b01000	pools	0.6	2056 MB; 1 more size literal(s) within 64 instructions
+0x7abac4	size32	0x52b16000	pools	0.6	2224 MB; 1 more size literal(s) within 64 instructions
+0x7fd908	size32	0x52b0100c	pools	0.6	2056 MB; 1 more size literal(s) within 64 instructions
+0xac9c54	size32	0x52b02008	pools	0.6	2064 MB; 1 more size literal(s) within 64 instructions
+0xac9cd8	size32	0x52b02008	pools	0.6	2064 MB; 1 more size literal(s) within 64 instructions
+0xac9f3c	size32	0x52b02008	pools	0.6	2064 MB; 1 more size literal(s) within 64 instructions
+0xac9fc4	size32	0x52b02008	pools	0.6	2064 MB; 1 more size literal(s) within 64 instructions

@@ -247,6 +247,26 @@ class Validation(unittest.TestCase):
         with redirect_stdout(out): C.print_scores('t', C.score_against({'a': {'stage': 'ps', 'role': 'UI_2D'}}, {'a': 'UI_2D'}))
         self.assertIn('accuracy 1/1 = 1.0', out.getvalue())
 
+    def test_nintendo_epd_source_hints_and_shader_map(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / 'shader_map.tsv'
+            p.write_text(
+                'ps_shaderdata.bin\t1\tpixel\t0123456789abcdef\t/ShaderData/alHdrCompose.szs/alHdrCompose.sharcb#BAHS@0x10\n'
+                'ps_shaderdata.bin\t2\tpixel\tfedcba9876543210\t/ShaderData/alPrepassLight.szs/alPrepassLight.sharcb#BAHS@0x20\n'
+                'ps_shaderdata.bin\t3\tpixel\t1111222233334444\t/ShaderData/alRenderFog.szs/alRenderFog.sharcb#BAHS@0x30\n'
+            )
+            smap = C.load_shader_map(p)
+            self.assertEqual(len(smap), 3)
+            empty_f = C.msl_features.extract('fragment main0_out main0() { main0_out o; return o; }')
+            res = C.classify(
+                {k: empty_f for k in smap},
+                smap,
+            )
+            self.assertEqual(res['0123456789abcdef']['role'], 'COMPOSITE_TONEMAP')
+            self.assertEqual(res['fedcba9876543210']['role'], 'DEFERRED_LIGHT')
+            self.assertEqual(res['1111222233334444']['role'], 'POST_FX')
+
     @unittest.skipUnless(os.environ.get('NXREMIX_FE3H_LIBRARY'), 'set NXREMIX_FE3H_LIBRARY to a built FE3H shader library to measure the classifier on it')
     def test_fe3h_library_meets_the_thresholds(self):
         out = io.StringIO()

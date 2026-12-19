@@ -74,10 +74,10 @@ def read_dump_folder(folder: Path):
     return feats, sources
 
 
-def read_shaders(shaders: Path, jobs=1):
+def read_shaders(shaders: Path, jobs=1, shader_map: Path | None = None):
     if shaders.is_dir() and any(shaders.glob('*_b.metal')): return read_dump_folder(shaders)
     if not shaders.exists(): raise InitError(f'no shader dump at {shaders}')
-    try: return shader_classifier.extract_library(str(shaders), jobs=jobs)
+    try: return shader_classifier.extract_library(str(shaders), jobs=jobs, shader_map=shader_map)
     except (ImportError, OSError) as e:
         raise InitError(f'cannot read {shaders} as a shader library ({e}): pass a b-<chain> library of a Mac build, or a folder of <key>_b.metal files') from None
 
@@ -301,7 +301,10 @@ def plan_files(a):
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug): raise InitError(f'slug `{slug}`: lower-case letters, digits and hyphens')
     app = Path(a.app).expanduser()
     shaders = Path(a.shaders).expanduser()
-    feats, sources = read_shaders(shaders, a.jobs)
+    app_smap = Path(a.app).expanduser() / 'Contents/Resources/dm/shader_map.tsv'
+    nxn_smap = Path(a.nxnative).expanduser() / 'dm/games' / a.title / 'shader_map.tsv'
+    smap = app_smap if app_smap.is_file() else (nxn_smap if nxn_smap.is_file() else None)
+    feats, sources = read_shaders(shaders, a.jobs, shader_map=smap)
     if not feats: raise InitError(f'no shader with MSL source in {shaders}')
     passes = []
     if a.passdump:

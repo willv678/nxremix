@@ -60,15 +60,33 @@ FULL_SCORE = 8.0             # the score at which the strength half of the confi
 
 # path tokens → (role, weight). Matched on the lower-cased source string, at token boundaries.
 SOURCE_TOKENS = (
-    (r'layout|lyt|bgsh|ui2d|/ui/|font|bflyt|bfres/ui', 'UI_2D', 3.0),
+    (r'layoutdata|layout|lyt|bgsh|ui2d|/ui/|font|bflyt|bfres/ui', 'UI_2D', 3.0),
     (r'glslc_capture', 'UI_2D', 2.0),
     (r'effect|particle|ptcl|vfx|/eft', 'OTHER', 4.0),
-    (r'shadow', 'SHADOW_CAST', 2.0),
-    (r'sky|cloud', 'SKYBOX', 2.0),
+    (r'shadowmask|depthshadow|technique_shdw|shadow', 'SHADOW_CAST', 2.5),
+    (r'rendersky|cloudlayer|cloudshader|sky|cloud', 'SKYBOX', 2.5),
     (r'bloom|glare', 'BLOOM_CHAIN', 3.0),
-    (r'tonemap|tone_map|colorgrad|composite', 'COMPOSITE_TONEMAP', 2.0),
+    (r'hdrcompose|hdr_compose|tonemap|tone_map|colorgrad|composite', 'COMPOSITE_TONEMAP', 3.5),
+    (r'prepasslight|prepass_light|deferredshading|deferred_shading|deferredlight|deferred_light|lght_lpp', 'DEFERRED_LIGHT', 3.5),
+    (r'postprocess|posteffect|vignett|technique_pfx', 'POST_FX', 2.5),
+    (r'renderfog|volfog', 'POST_FX', 4.0),
     (r'chara|character|skin|hair|face|dress', 'CHAR_NPR', 1.0),
 )
+
+
+def load_shader_map(path) -> dict[str, str]:
+    """Read nxnative's shader_map.tsv -> {shader_key: romfs_source_path}."""
+    out: dict[str, str] = {}
+    p = Path(path)
+    if not p.is_file():
+        return out
+    for line in p.read_text(errors='replace').splitlines():
+        if not line or line.startswith('#'):
+            continue
+        cols = line.split('\t')
+        if len(cols) >= 5 and len(cols[3]) == 16 and cols[4]:
+            out.setdefault(cols[3], cols[4])
+    return out
 
 
 def package_of(source):
@@ -173,6 +191,8 @@ def _score_pixel(f, sc):
         if f['const_taps'] and tex >= 2: sc.add('COMPOSITE_TONEMAP', 1.5, 'msl', 'samples a texture at a fixed coordinate (exposure)')
         if f['srgb']: sc.add('COMPOSITE_TONEMAP', 1.0, 'msl', 'sRGB encode constants')
         if f['reinhard'] >= 3: sc.add('COMPOSITE_TONEMAP', 3.0, 'msl', 'x / (1 + x) on three channels')
+        if 'texture3d' in kinds and ('exp2' in m or 'log2' in m or f['srgb']) and inputs <= 5:
+            sc.add('COMPOSITE_TONEMAP', 3.0, 'msl', '3D color LUT with gamma/log/exp curve')
 
     # full-screen filters
     filt = colors == 1 and not lit and taps >= 1 and tex <= 4 and stmts <= 1500 and (stmts > 20 or taps >= 2)
@@ -412,21 +432,23 @@ def _extract_one(key):
     return key, msl_features.extract(_LIB.msl(key), refl), source_of(refl)
 
 
-def extract_library(library, progress=None, jobs=1):
+def extract_library(library, progress=None, jobs=1, shader_map=None):
     """Read every shader of a built library in place → ({key: features}, {key: source string}). jobs > 1 uses that many processes."""
     _open(library)
     keys = [k for k in _LIB.keys() if _LIB.has_msl(k)]
+    smap = load_shader_map(shader_map) if isinstance(shader_map, (str, Path)) else (shader_map or {})
     feats, sources = {}, {}
     if jobs > 1:
         import multiprocessing
         with multiprocessing.get_context('spawn').Pool(jobs, initializer=_open, initargs=(library,)) as pool:
             rows = pool.imap_unordered(_extract_one, keys, chunksize=16)
             for i, (k, f, src) in enumerate(rows):
-                feats[k], sources[k] = f, src
+                feats[k], sources[k] = f, smap.get(k) or src
                 if progress and i % 200 == 0: progress(i, len(keys))
     else:
         for i, k in enumerate(keys):
-            _, feats[k], sources[k] = _extract_one(k)
+            _, feats[k], src = _extract_one(k)
+            sources[k] = smap.get(k) or src
             if progress and i % 200 == 0: progress(i, len(keys))
     return feats, sources
 
