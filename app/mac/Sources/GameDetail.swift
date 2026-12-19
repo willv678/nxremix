@@ -317,7 +317,7 @@ struct GameDetail: View {
         if let choice = selectedChoice {
           if !choice.built {
             Label(
-              "Shader library not built yet — requires Metal Toolchain",
+              "Shader library not built yet — compiles on Apply",
               systemImage: "hammer.fill"
             )
             .font(.caption)
@@ -332,7 +332,7 @@ struct GameDetail: View {
       }
 
       // Resolution Picker
-      if !game.resChoices.isEmpty {
+      if game.resChoices.count > 1 {
         VStack(alignment: .leading, spacing: 5) {
           Text("Resolution")
             .font(.caption.weight(.medium))
@@ -348,7 +348,7 @@ struct GameDetail: View {
       }
 
       // Shadows Picker
-      if !game.shadowChoices.isEmpty {
+      if game.shadowChoices.count > 1 {
         VStack(alignment: .leading, spacing: 5) {
           Text("Shadows")
             .font(.caption.weight(.medium))

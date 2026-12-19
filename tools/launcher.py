@@ -80,13 +80,33 @@ def is_set_built(g: nxremix.Game, set_name: str) -> bool:
     return msl_dir.is_dir() and any(msl_dir.glob('*.metallib'))
 
 
+def _game_res_choices(g: nxremix.Game) -> list[str]:
+    if getattr(g.profile, 'sites', ()):
+        return list(nxremix.RES_CHOICES)
+    return ['stock']
+
+
+def _game_shadow_choices(g: nxremix.Game) -> list[str]:
+    sizes = g.cfg.get('shadows', {}).get('sizes') or [g.cfg['shadows']['stock']]
+    return sorted({str(int(s)) for s in sizes}, key=lambda v: -int(v))
+
+
 def _shader_choice_items(
     g: nxremix.Game,
     include_dev: bool = False,
     current: str | None = None,
 ) -> list[tuple[str, str]]:
     """Return [(set_id, clean_label), ...] without unbuilt status suffixes."""
-    curated = [(sid, label) for sid, label in CURATED_PROFILES if sid in g.sets]
+    custom_labels = g.cfg.get('shaders', {}).get('labels') or {}
+    if isinstance(custom_labels, dict) and custom_labels:
+        curated = [(sid, str(custom_labels[sid])) for sid in ordered_sets(g.sets) if sid in custom_labels]
+    else:
+        known = list(CURATED_PROFILES) + [('remastered', 'Remastered (Recommended)')]
+        seen = set()
+        curated = []
+        for sid, label in known:
+            if sid in g.sets and sid not in seen:
+                curated.append((sid, label)); seen.add(sid)
     if include_dev:
         curated_ids = {sid for sid, _ in curated}
         return curated + [(s, s) for s in ordered_sets(g.sets) if s not in curated_ids]
@@ -174,10 +194,10 @@ def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
     if isinstance(sh, str) and sh in g.sets:
         out['shaders'] = sh
     res = raw.get('res')
-    if isinstance(res, str) and res in nxremix.RES_CHOICES:
+    if isinstance(res, str) and res in _game_res_choices(g):
         out['res'] = res
     shadows = raw.get('shadows')
-    if isinstance(shadows, str) and shadows in SHADOW_CHOICES:
+    if isinstance(shadows, str) and shadows in _game_shadow_choices(g):
         out['shadows'] = shadows
     for k in _BOOL_PREF_KEYS:
         v = raw.get(k)
@@ -248,11 +268,17 @@ def recommended_profile(g: nxremix.Game) -> dict:
     st = g.status()
     set_name = _pick_recommended_set(g)
     groups = g.shadow_mod.GROUPS
+    res_choices = _game_res_choices(g)
+    sh_choices = _game_shadow_choices(g)
     stock_shadow = str(g.cfg['shadows']['stock'])
+    default_res = '1080p' if '1080p' in res_choices else res_choices[0]
+    default_sh = str(st.get('shadows') or stock_shadow)
+    if default_sh not in sh_choices:
+        default_sh = stock_shadow if stock_shadow in sh_choices else sh_choices[0]
     raw = {
         'shaders': set_name,
-        'res': '1080p',
-        'shadows': str(st.get('shadows') or stock_shadow),
+        'res': default_res,
+        'shadows': default_sh,
         'clouds': False,
         'grass_dist': ('grass' in groups) and (st.get('grass_dist') != 'stock'),
         'upscale': True,
@@ -260,8 +286,7 @@ def recommended_profile(g: nxremix.Game) -> dict:
         'audio': True,
         'grass': False,
     }
-    fallback = {**raw, 'shadows': stock_shadow if stock_shadow in SHADOW_CHOICES else SHADOW_CHOICES[0]}
-    return normalize_prefs(g, raw, fallback)
+    return normalize_prefs(g, raw, raw)
 
 
 def _write_profiles_doc(g: nxremix.Game, active: str, profiles: dict[str, dict]) -> dict:
@@ -332,7 +357,9 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
     """Compare desired launcher settings against Game.status() -> {'binary', 'shaders'}."""
     cur_res = _res_label(status.get('res'))
     cur_shadows = str(status.get('shadows') or '')
-    binary_dirty = (not status.get('clone_made')) or cur_res != want['res'] or cur_shadows != str(want['shadows'])
+    has_res = game is None or bool(getattr(game.profile, 'sites', ()))
+    has_sh = game is None or bool(game.shadow_mod.GROUPS.get('shadow'))
+    binary_dirty = (not status.get('clone_made')) or (has_res and cur_res != want['res']) or (has_sh and cur_shadows != str(want['shadows']))
     if game is None or 'clouds' in game.shadow_mod.GROUPS:
         want_clouds = 2048 if want.get('clouds', True) else 768
         if status.get('clouds') is not None and status.get('clouds') != want_clouds:
@@ -447,10 +474,12 @@ def _apply_and_maybe_launch(
 
     need = needs_apply(g.status(), clean_want, g)
     if need['binary']:
-        _notify_progress(progress_cb, f"Patching binary ({clean_want['res']}, {clean_want['shadows']} shadows)…")
+        res_arg = clean_want['res'] if (getattr(g.profile, 'sites', ()) and clean_want['res'] in nxremix.RES_CHOICES) else None
+        sh_arg = int(clean_want['shadows']) if g.shadow_mod.GROUPS.get('shadow') else None
+        _notify_progress(progress_cb, f"Patching binary ({res_arg or 'stock'}, {sh_arg or 'stock'} shadows)…")
         clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
         gd_arg = ('far' if clean_want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
-        g.apply_binary(clean_want['res'], int(clean_want['shadows']), clouds=clouds_arg, grass_dist=gd_arg)
+        g.apply_binary(res_arg, sh_arg, clouds=clouds_arg, grass_dist=gd_arg)
     if need['shaders']:
         sh_name = clean_want['shaders']
         if is_set_built(g, sh_name):
@@ -528,8 +557,8 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'profiles': profiles,
             'curated_choices': _choice_dicts(g, include_dev=False),
             'dev_choices': _choice_dicts(g, include_dev=True),
-            'res_choices': list(nxremix.RES_CHOICES),
-            'shadow_choices': list(SHADOW_CHOICES),
+            'res_choices': _game_res_choices(g),
+            'shadow_choices': _game_shadow_choices(g),
             'has_clouds': 'clouds' in g.shadow_mod.GROUPS,
             'has_grass_dist': 'grass' in g.shadow_mod.GROUPS,
             'status': {

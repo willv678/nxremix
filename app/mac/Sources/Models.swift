@@ -125,9 +125,9 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
   var grass: Bool
 
   static let `default` = GamePrefs(
-    shaders: "phase6_fast_1440p",
+    shaders: "stock",
     res: "1080p",
-    shadows: "4096",
+    shadows: "1024",
     clouds: false,
     grassDist: true,
     upscale: true,
