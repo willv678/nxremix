@@ -356,8 +356,10 @@ class Game:
         os.environ.setdefault('NXNATIVE', str(Path(self.cfg['nxnative']).expanduser())); os.environ.setdefault('DM_GAME', self.title)
         from core.shader_patcher import apply as shader_apply
         roles = json.loads((self.dir / self.cfg['shaders']['roles']).read_text())
+        app_smap = self.res / 'dm/shader_map.tsv'
+        smap_arg = app_smap if app_smap.is_file() else None
         report, texts = shader_apply.run(self.title, self.build / self.cfg['extract'], self.build / f'shader/cache/b-{self.chain}',
-                                         roles, self.patches_for_viewport(), only=list(ids), out=out)
+                                         roles, self.patches_for_viewport(), only=list(ids), out=out, shader_map=smap_arg)
         for pid, r in report.items():
             print(f'  {pid}: {r["patched"]} of {r["selected"]} shader(s)' + ''.join(f'; {n} with {why}' for why, n in r['notes'].most_common()))
             if r['skipped']: raise RemixError(f'patch `{pid}` skipped shaders: {dict(r["skipped"])}')
@@ -446,7 +448,12 @@ class Game:
         elif (d / 'viewport.json').exists(): (d / 'viewport.json').unlink()
         # The host reads each library from the folder first and the rest from the stock image beside it.
         img, stock_img = d / 'msl' / f'b-{self.chain}.img', self.res / 'msl' / f'b-{self.chain}.img'
-        if not img.exists() and not img.is_symlink(): img.symlink_to(stock_img.resolve())
+        if not stock_img.exists():
+            alt_img = self.build / 'shader/cache' / f'b-{self.chain}.img'
+            if alt_img.exists(): stock_img = alt_img
+        if not img.exists():
+            if img.is_symlink(): img.unlink()
+            img.symlink_to(stock_img.resolve())
         self.save_state(shaders=name, patches_file=str(self.patches_file) if self.patches_file else None)
         return {'set': name, 'patches': ids, 'shaders': len(texts), 'built': built}
 

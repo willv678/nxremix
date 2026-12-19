@@ -1,0 +1,47 @@
+{
+ "how_to_read": "Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.",
+ "draft": false,
+ "status": "playable",
+ "engine": "Monolith Soft",
+ "game_version": "2.0.0",
+ "features": [
+  "lighting"
+ ],
+ "name": "Xenoblade Chronicles DE (Switch 2)",
+ "title_id": "0400FF500E34A001",
+ "app": "/Applications/Xenoblade Chronicles.app",
+ "work": "~/Games/XenobladeChronicles/0400FF500E34A001-work/nxremix",
+ "build": "~/Games/XenobladeChronicles/0400FF500E34A001_build",
+ "extract": "extract",
+ "chain": "8d5d076c5c9c",
+ "nxnative": "~/dev/nxnative",
+ "host": "~/Games/XenobladeChronicles/0400FF500E34A001_build/tools/dmhost",
+ "binary": "main.patched.bin",
+ "res_profile": "res_profile.py",
+ "shadows": {
+  "module": "shadow_patches.py",
+  "group": "shadow",
+  "stock": 1024,
+  "sizes": [
+   1024
+  ]
+ },
+ "shaders": {
+  "roles": "shader_roles.json",
+  "patches": "shader_patches.json",
+  "sets": {
+   "stock": [],
+   "remastered": [
+    "xcde_grade"
+   ]
+  },
+  "labels": {
+   "remastered": "Remastered (Filmic Grade)",
+   "stock": "Original (Stock)"
+  }
+ },
+ "env": {
+  "DM_NVN_ANISO": "16"
+ },
+ "pbr_cache": "pbr-cache"
+}

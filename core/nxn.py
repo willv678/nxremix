@@ -19,10 +19,11 @@ def nxn_import(name):
 def profile_dir(title_id): return NXN / 'dm/games' / title_id
 
 
-def read_shader_map(title_id):
+def read_shader_map(title_id, path=None):
     """nxnative's shader_map.tsv → {key: {'package', 'index', 'stage', 'source'}} (first appearance of each key)."""
     out = {}
-    for line in (profile_dir(title_id) / 'shader_map.tsv').read_text().splitlines():
+    tsv = Path(path) if path else profile_dir(title_id) / 'shader_map.tsv'
+    for line in tsv.read_text().splitlines():
         f = line.split('\t')
         if len(f) < 5 or line.startswith('#') or f[0] == 'package': continue
         out.setdefault(f[3], {'package': f[0], 'index': int(f[1]), 'stage': f[2], 'source': f[4]})

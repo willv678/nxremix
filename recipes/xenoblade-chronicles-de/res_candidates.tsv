@@ -1,0 +1,110 @@
+# DRAFT candidate sites from core/scanner/binary_probe.py. Not a patch: confirm each site before use.
+offset	kind	was	group	score	note
+0x99cfa8	pair_lo	0xd280a008	res	0.95	1280x720 packed in x8: low half
+0x99cfac	pair_hi	0xf2c05a08	res	0.95	1280x720 packed in x8: movk #H, lsl #32
+0xa05b50	u32	0x780	res	0.9	1920x1080: width, height at +4
+0xa05b54	u32	0x438	res	0.9	1920x1080: height, width at -4
+0xa07988	u32	0xf00	res	0.9	3840x2160: width, height at +4
+0xa0798c	u32	0x870	res	0.9	3840x2160: height, width at -4
+0xa0e108	u32	0xa00	res	0.9	2560x1440: width, height at +4
+0xa0e10c	u32	0x5a0	res	0.9	2560x1440: height, width at -4
+0xa0e110	u32	0xf00	res	0.9	3840x2160: width, height at +4
+0xa0e114	u32	0x870	res	0.9	3840x2160: height, width at -4
+0xa0e120	u32	0xa00	res	0.9	2560x1440: width, height at +4
+0xa0e124	u32	0x5a0	res	0.9	2560x1440: height, width at -4
+0xa0e128	u32	0x780	res	0.9	1920x1080: width, height at +4
+0xa0e12c	u32	0x438	res	0.9	1920x1080: height, width at -4
+0xa0e138	u32	0x500	res	0.9	1280x720: width, height at +4
+0xa0e13c	u32	0x2d0	res	0.9	1280x720: height, width at -4
+0xa05e00	f32	0x44700000	res	0.6	960.0 x 540.0 as floats
+0xa05e04	f32	0x44070000	res	0.6	960.0 x 540.0 as floats
+0xa06338	f32	0x44a00000	res	0.6	1280.0 x 720.0 as floats
+0xa0633c	f32	0x44340000	res	0.6	1280.0 x 720.0 as floats
+0xe0c08	size32	0x52a20015	pools	0.8	256 MB; 3 more size literal(s) within 64 instructions
+0xe0cdc	size32	0x52a40015	pools	0.8	512 MB; 3 more size literal(s) within 64 instructions
+0x3e28b8	size32	0x52aff009	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x3e28d8	size32	0x52aff009	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x3e28f8	size32	0x52aff009	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x4df1c8	size32	0x52aff008	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x4df200	size32	0x52aff00c	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x4df21c	size32	0x52aff00a	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x50a59c	size32	0x52aff009	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x50a5f8	size32	0x52aff00a	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x50a614	size32	0x52aff009	pools	0.8	2040 MB; 2 more size literal(s) within 64 instructions
+0x51b09c	size32	0x52a59e0a	pools	0.8	719 MB; 2 more size literal(s) within 64 instructions
+0x51b0f4	size32	0x52a40009	pools	0.8	512 MB; 2 more size literal(s) within 64 instructions
+0x51b1b4	size32	0x52a59e0a	pools	0.8	719 MB; 3 more size literal(s) within 64 instructions
+0x51b21c	size32	0x52a59e0b	pools	0.8	719 MB; 3 more size literal(s) within 64 instructions
+0x51b224	size32	0x52a40009	pools	0.8	512 MB; 3 more size literal(s) within 64 instructions
+0x51b2e8	size32	0x52a20e09	pools	0.8	263 MB; 2 more size literal(s) within 64 instructions
+0x6427a8	size32	0x52a40018	pools	0.8	512 MB; 2 more size literal(s) within 64 instructions
+0x6427ac	size32	0x52a20019	pools	0.8	256 MB; 2 more size literal(s) within 64 instructions
+0x64286c	size32	0x52a20019	pools	0.8	256 MB; 2 more size literal(s) within 64 instructions
+0x808b6c	size32	0x52b0000d	pools	0.8	2048 MB; 2 more size literal(s) within 64 instructions
+0x8cf238	size32	0x52bfe008	pools	0.8	4080 MB; 2 more size literal(s) within 64 instructions
+0x8cf31c	size32	0x52bfe008	pools	0.8	4080 MB; 3 more size literal(s) within 64 instructions
+0x9c72a0	size32	0x52a2000b	pools	0.8	256 MB; 4 more size literal(s) within 64 instructions
+0x9c72b0	size32	0x52a4000b	pools	0.8	512 MB; 4 more size literal(s) within 64 instructions
+0x9c72d0	size32	0x52b0000b	pools	0.8	2048 MB; 4 more size literal(s) within 64 instructions
+0x9ca90c	size32	0x52b0000f	pools	0.8	2048 MB; 4 more size literal(s) within 64 instructions
+0x9ca93c	size32	0x52b00002	pools	0.8	2048 MB; 3 more size literal(s) within 64 instructions
+0x9ca990	size32	0x52b00011	pools	0.8	2048 MB; 3 more size literal(s) within 64 instructions
+0x9ca9d0	size32	0x52b00010	pools	0.8	2048 MB; 3 more size literal(s) within 64 instructions
+0xe0bf8	size32	0x52a10015	pools	0.7	128 MB; 3 more size literal(s) within 64 instructions
+0xe0c78	size32	0x52a08013	pools	0.7	64 MB; 3 more size literal(s) within 64 instructions
+0x5057d0	size32	0x52a08009	pools	0.7	64 MB; 2 more size literal(s) within 64 instructions
+0x505824	size32	0x52a08009	pools	0.7	64 MB; 3 more size literal(s) within 64 instructions
+0x505888	size32	0x52a08009	pools	0.7	64 MB; 4 more size literal(s) within 64 instructions
+0x5058e8	size32	0x52a08009	pools	0.7	64 MB; 4 more size literal(s) within 64 instructions
+0x505948	size32	0x52a08009	pools	0.7	64 MB; 4 more size literal(s) within 64 instructions
+0x5059a8	size32	0x52a08009	pools	0.7	64 MB; 4 more size literal(s) within 64 instructions
+0x505a08	size32	0x52a08009	pools	0.7	64 MB; 3 more size literal(s) within 64 instructions
+0x505a68	size32	0x52a08009	pools	0.7	64 MB; 2 more size literal(s) within 64 instructions
+0x80fb7c	size32	0x52a0800b	pools	0.7	64 MB; 2 more size literal(s) within 64 instructions
+0x80fc4c	size32	0x52a10002	pools	0.7	128 MB; 2 more size literal(s) within 64 instructions
+0x8cf25c	size32	0x52a08008	pools	0.7	64 MB; 3 more size literal(s) within 64 instructions
+0x8cf340	size32	0x52a08008	pools	0.7	64 MB; 2 more size literal(s) within 64 instructions
+0x96a308	size32	0x52a08001	pools	0.7	64 MB; 3 more size literal(s) within 64 instructions
+0x96a3b0	size32	0x52a08001	pools	0.7	64 MB; 2 more size literal(s) within 64 instructions
+0x96a3c8	size32	0x52a08008	pools	0.7	64 MB; 2 more size literal(s) within 64 instructions
+0x9c7280	size32	0x52a0800b	pools	0.7	64 MB; 4 more size literal(s) within 64 instructions
+0x9c7290	size32	0x52a1000b	pools	0.7	128 MB; 4 more size literal(s) within 64 instructions
+0x5918c	size32	0x52aff00a	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x591c8	size32	0x52aff009	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x458cd0	size32	0x52a50009	pools	0.6	640 MB; 1 more size literal(s) within 64 instructions
+0x458cd8	size32	0x52a40009	pools	0.6	512 MB; 1 more size literal(s) within 64 instructions
+0x473d54	size32	0x52aff009	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x473d9c	size32	0x52aff009	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x51aff0	size32	0x52a59e0b	pools	0.6	719 MB; 1 more size literal(s) within 64 instructions
+0x638b88	size32	0x52a28009	pools	0.6	320 MB; 1 more size literal(s) within 64 instructions
+0x64aeb0	size32	0x52aff009	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x64aedc	size32	0x52aff009	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x774fd4	size32	0x52a7000b	pools	0.6	896 MB; 1 more size literal(s) within 64 instructions
+0x774fd8	size32	0x52aff00a	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x808aac	size32	0x52b00010	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x808bd0	size32	0x52b0000f	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x80f2e4	size32	0x52bfe008	pools	0.6	4080 MB; 1 more size literal(s) within 64 instructions
+0x80f3e4	size32	0x52bfe008	pools	0.6	4080 MB; 1 more size literal(s) within 64 instructions
+0x836e68	size32	0x52b0000c	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x83740c	size32	0x52bf0005	pools	0.6	3968 MB; 1 more size literal(s) within 64 instructions
+0x837488	size32	0x52b00008	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x83c3c0	size32	0x52b00014	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x83c428	size32	0x52b00014	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x83cdac	size32	0x52bf0017	pools	0.6	3968 MB; 1 more size literal(s) within 64 instructions
+0x83cdd8	size32	0x52b00015	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x83d0ac	size32	0x52bf0017	pools	0.6	3968 MB; 1 more size literal(s) within 64 instructions
+0x83d0d8	size32	0x52b00014	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x86ece8	size32	0x52bfe008	pools	0.6	4080 MB; 1 more size literal(s) within 64 instructions
+0x8a26a8	size32	0x52a20002	pools	0.6	256 MB; 1 more size literal(s) within 64 instructions
+0x8a26f8	size32	0x52a2000b	pools	0.6	256 MB; 1 more size literal(s) within 64 instructions
+0x8abd48	size32	0x52b0000a	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x8abddc	size32	0x52b00019	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0x8cd330	size32	0x52a4400a	pools	0.6	544 MB; 1 more size literal(s) within 64 instructions
+0x8cd378	size32	0x52ac4009	pools	0.6	1568 MB; 1 more size literal(s) within 64 instructions
+0x8cec68	size32	0x52aff009	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x8cec88	size32	0x52aff009	pools	0.6	2040 MB; 1 more size literal(s) within 64 instructions
+0x9187f0	size32	0x52a40008	pools	0.6	512 MB; 1 more size literal(s) within 64 instructions
+0x932b24	size32	0x52a6f006	pools	0.6	888 MB; 1 more size literal(s) within 64 instructions
+0x932b70	size32	0x52a6f013	pools	0.6	888 MB; 1 more size literal(s) within 64 instructions
+0x9ca80c	size32	0x52b00000	pools	0.6	2048 MB; 1 more size literal(s) within 64 instructions
+0xa05d98	f32_aspect	0x3fe38e39	aspect	0.75	aspect constant 16:9 (1.7778f)

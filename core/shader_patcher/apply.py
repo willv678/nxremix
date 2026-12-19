@@ -67,28 +67,33 @@ def metal_check(text, min_os='26.0'):
         return '' if r.returncode == 0 else '\n'.join(l for l in r.stderr.splitlines() if 'error' in l)[:600] or r.stderr[:600]
 
 
-def run(title, extract, library, roles, patches, main_bin=None, only=None, compile_=False, out=None, progress=None):
+def run(title, extract, library, roles, patches, main_bin=None, only=None, compile_=False, out=None, progress=None, shader_map=None):
     """→ {patch id: {'selected', 'patched', 'skipped': {reason: n}, 'notes': {note: n}, 'compile_errors': {key: text}, 'keys': [...],
     'grass_keys': [shaders that got the shell-grass hook]}} and {key: patched text}."""
     lib = nxn.Library(library)
     src = ktgl_reflect.Sources(extract, main_bin)
-    smap = nxn.read_shader_map(title)
+    smap = nxn.read_shader_map(title, path=shader_map)
     texts, report = {}, {}
     for patch in patches['patches']:
         if only and patch['id'] not in only: continue
         rep = report[patch['id']] = {'selected': 0, 'patched': 0, 'skipped': Counter(), 'compile_errors': {}, 'keys': [], 'hooks': Counter(), 'notes': Counter(), 'grass_keys': []}
+        needs_reflect = bool(patch.get('members')) or any('samplers' in k for k in patch['select'])
         for key, role in roles['shaders'].items():
             sel = patch['select']
             if not selected({k: v for k, v in sel.items() if 'samplers' not in k}, key, role, {}): continue
-            desc = src.describe(smap[key]['source'])
-            samplers = desc['samplers']
+            if needs_reflect:
+                desc = src.describe(smap[key]['source'])
+                samplers = desc['samplers']
+                uniforms = desc['uniforms']
+            else:
+                samplers, uniforms = {}, {}
             if not selected(sel, key, role, samplers) or not lib.has_msl(key): continue
             stock = lib.msl(key)
             if sel.get('has_filmic_curve') and not _has_filmic(stock): continue
             rep['selected'] += 1
             try:
                 text, r = patchers.apply(texts.get(key) or stock, patch['id'], patch['patcher'],
-                                         defines=patch.get('defines'), uniforms=desc['uniforms'], **resolve(patch.get('members'), samplers), **patch.get('params', {}))
+                                         defines=patch.get('defines'), uniforms=uniforms, **resolve(patch.get('members'), samplers), **patch.get('params', {}))
             except PatchError as e:
                 rep['skipped'][str(e)] += 1; continue
             texts[key] = text; rep['patched'] += 1; rep['keys'].append(key)
