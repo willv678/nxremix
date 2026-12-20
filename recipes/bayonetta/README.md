@@ -51,3 +51,20 @@ Candidates are places to look. A size in a table can be a UI design size that mu
 
 Rules that hold for every game: never save in the game, never write to the real save folder, never
 commit anything dumped or captured from the game.
+
+## Live Gameplay & 120 Hz RE Findings (build `7AE22DDABCE854F5`)
+
+- **JKSV save load sequence (Verse 2 combat, live stopwatch HUD):** `PLUS` → `A` → `A` → `LEFT` → `A` (the checkpoint prompt defaults to `NO`, so `LEFT` selects `YES`).
+- **60 fps vs raw 120 Hz stopwatch proof (`dt = 5.00 s` wall-clock inside Verse 2):**
+  - Stock `60 fps`: `04'98'25 → 04'89'94` (`0.0831 min` = `5.00 s`, **`1.00×`**)
+  - Raw `120 Hz` (`DM_PRESENT_INTERVAL=display DM_PRESENT_HZ=120 DM_PRESENT_LINK=2`): locked `120.0 fps` (`2.0 ms` GPU, `0.37 ms` CPU submit), `04'90'55 → 04'73'94` (`0.1661 min` = `10.00 s`, **`2.00×`**).
+- **Verified `main` offsets (`7AE22DDABCE854F5`):**
+  - `0x00063ac4`: developer `"GAME_SPEED"` string/flag handler storing into `*0x104e890` (`0x00063b18`).
+  - `0x000DB76C`: `cObjSpeed::getSpeed()` (`723` callers; `brk #0` probe confirmed live execution at boot: `lr=main+0xdb8f0`).
+  - `0x000DD48C`: `cObjSpeed::registerAndGetSpeed()` (`687` callers).
+  - `0x000DDC4C`: `cSpeedManager::get()` (`237` callers; table ptr `0x104fb60`).
+  - `0x000DB898` / `0x000DB8C8`: `g_GameTime` (`0x104fc98`) tick adding `1.0f` per frame (`fmov s1, #1.0`).
+  - `0x00C99EBC`: single `1/60f` constant (`0x3c888889`), `10` code references (`0x1f6598`, `0x1f65f0`, `0x3e2db4`, `0x3e3380`, `0x5391dc`, `0x588344`, `0x5897b8`, `0x5b7d30`, `0x6c2e68`, `0x6c2e70`).
+  - `0x005DA4E8`: `1P` speed reset (`mov w9, #0x3f800000`).
+- **Status of 120 fps @ 1× speed:** Live `hle_cheats.c` patching executes and flushes icache cleanly. Patching `0x000DB76C`, `0x000DD48C`, and `0x000DDC4C` to `0.125f` plus `0x000DB8C8` to `0.5f` and `0x00C99EBC` to `1/120f` still left the Verse 2 timer and jet camera running at `2.00×` (`04'90'49 → 04'73'83`). Achieving true `1.00×` @ `120 fps` requires decoupling render from the fixed 60 Hz `cMain::update()` loop (`0x000D9A58..0x000D9EC4`), not a single scalar constant patch.
+- **Note:** Keep Bayonetta at **`60 fps`** until render/logic decoupling is implemented.
