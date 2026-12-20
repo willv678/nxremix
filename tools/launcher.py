@@ -200,7 +200,7 @@ def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
     if isinstance(shadows, str) and shadows in _game_shadow_choices(g):
         out['shadows'] = shadows
     fg = raw.get('frame_gen')
-    if isinstance(fg, str) and fg in ('off', '2x', 'native120'):
+    if isinstance(fg, str) and fg in ('off', 'native120'):
         out['frame_gen'] = fg
     for k in _BOOL_PREF_KEYS:
         v = raw.get(k)
@@ -385,9 +385,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     upscale = 'metalfx' if want.get('upscale') else 'off'
     extra_env = [f'DM_PRESENT_UPSCALE={upscale}']
     fg = str(want.get('frame_gen') or 'off').lower()
-    if fg == '2x':
-        extra_env.extend(['DM_FRAME_GEN=2', 'DM_PRESENT_LINK=2'])
-    elif fg == 'native120':
+    if fg == 'native120':
         extra_env.extend(['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
     return {
         'window': True,

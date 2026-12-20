@@ -61,12 +61,10 @@ class LauncherTests(Case):
         self.assertEqual(plan_off['env']['DM_PRESENT_UPSCALE'], 'off')
         self.assertNotIn('MTL_HUD_ENABLED', plan_off['env'])
 
-        kw_fg = launcher.build_run_kwargs(g, {'shaders': 'phase6_fast_1440p', 'frame_gen': '2x'})
-        self.assertIn('DM_FRAME_GEN=2', kw_fg['extra_env'])
-        self.assertIn('DM_PRESENT_LINK=2', kw_fg['extra_env'])
         kw_n120 = launcher.build_run_kwargs(g, {'shaders': 'phase6_fast_1440p', 'frame_gen': 'native120'})
         self.assertIn('DM_PRESENT_HZ=120', kw_n120['extra_env'])
         self.assertIn('DM_PRESENT_INTERVAL=display', kw_n120['extra_env'])
+        self.assertIn('DM_PRESENT_LINK=2', kw_n120['extra_env'])
 
     def test_prefs_round_trip_and_running_pid(self):
         g = self.game()
