@@ -142,6 +142,7 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
   var fps: Bool
   var audio: Bool
   var grass: Bool
+  var frameGen: String
 
   static let `default` = GamePrefs(
     shaders: "stock",
@@ -152,7 +153,8 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
     upscale: true,
     fps: false,
     audio: true,
-    grass: false
+    grass: false,
+    frameGen: "off"
   )
 
   /// Dictionary representation matching the `--cli-action` `want` payload.
@@ -167,6 +169,7 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
       "fps": fps,
       "audio": audio,
       "grass": grass,
+      "frame_gen": frameGen,
     ]
   }
 
@@ -177,6 +180,45 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
   enum CodingKeys: String, CodingKey {
     case shaders, res, shadows, clouds, upscale, fps, audio, grass
     case grassDist = "grass_dist"
+    case frameGen = "frame_gen"
+  }
+
+  init(
+    shaders: String,
+    res: String,
+    shadows: String,
+    clouds: Bool,
+    grassDist: Bool,
+    upscale: Bool,
+    fps: Bool,
+    audio: Bool,
+    grass: Bool,
+    frameGen: String = "off"
+  ) {
+    self.shaders = shaders
+    self.res = res
+    self.shadows = shadows
+    self.clouds = clouds
+    self.grassDist = grassDist
+    self.upscale = upscale
+    self.fps = fps
+    self.audio = audio
+    self.grass = grass
+    self.frameGen = frameGen
+  }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    shaders = try c.decodeIfPresent(String.self, forKey: .shaders) ?? "stock"
+    res = try c.decodeIfPresent(String.self, forKey: .res) ?? "1080p"
+    shadows = try c.decodeIfPresent(String.self, forKey: .shadows) ?? "1024"
+    clouds = try c.decodeIfPresent(Bool.self, forKey: .clouds) ?? false
+    grassDist = try c.decodeIfPresent(Bool.self, forKey: .grassDist) ?? true
+    upscale = try c.decodeIfPresent(Bool.self, forKey: .upscale) ?? true
+    fps = try c.decodeIfPresent(Bool.self, forKey: .fps) ?? false
+    audio = try c.decodeIfPresent(Bool.self, forKey: .audio) ?? true
+    grass = try c.decodeIfPresent(Bool.self, forKey: .grass) ?? false
+    frameGen = try c.decodeIfPresent(String.self, forKey: .frameGen) ?? "off"
   }
 }
 

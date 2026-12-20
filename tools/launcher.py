@@ -199,6 +199,9 @@ def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
     shadows = raw.get('shadows')
     if isinstance(shadows, str) and shadows in _game_shadow_choices(g):
         out['shadows'] = shadows
+    fg = raw.get('frame_gen')
+    if isinstance(fg, str) and fg in ('off', '2x', 'native120'):
+        out['frame_gen'] = fg
     for k in _BOOL_PREF_KEYS:
         v = raw.get(k)
         if isinstance(v, bool):
@@ -217,6 +220,7 @@ def default_prefs(g: nxremix.Game) -> dict:
         'shaders': set_name,
         'res': _res_label(st['res']),
         'shadows': str(st['shadows'] or g.cfg['shadows']['stock']),
+        'frame_gen': 'off',
         'clouds': (st.get('clouds') == 2048) if st.get('clouds') is not None else False,
         'grass_dist': (st.get('grass_dist') == 'far') if st.get('grass_dist') is not None else has_grass_dist,
         'upscale': set_env.get('DM_PRESENT_UPSCALE') == 'metalfx',
@@ -279,6 +283,7 @@ def recommended_profile(g: nxremix.Game) -> dict:
         'shaders': set_name,
         'res': default_res,
         'shadows': default_sh,
+        'frame_gen': 'off',
         'clouds': False,
         'grass_dist': ('grass' in groups) and (st.get('grass_dist') != 'stock'),
         'upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
@@ -378,12 +383,18 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     """Convert launcher preferences into Game.run / Game.run_plan keyword arguments."""
     shaders = want['shaders']
     upscale = 'metalfx' if want.get('upscale') else 'off'
+    extra_env = [f'DM_PRESENT_UPSCALE={upscale}']
+    fg = str(want.get('frame_gen') or 'off').lower()
+    if fg == '2x':
+        extra_env.extend(['DM_FRAME_GEN=2', 'DM_PRESENT_LINK=2'])
+    elif fg == 'native120':
+        extra_env.extend(['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
     return {
         'window': True,
         'fps': bool(want.get('fps')),
         'mute': not bool(want.get('audio', True)),
         'grass': bool(want.get('grass')) and g.set_has_grass(shaders),
-        'extra_env': [f'DM_PRESENT_UPSCALE={upscale}'],
+        'extra_env': extra_env,
     }
 
 

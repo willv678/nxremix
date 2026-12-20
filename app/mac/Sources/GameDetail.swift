@@ -365,6 +365,29 @@ struct GameDetail: View {
         }
       }
 
+      // Frame Rate / Frame Generation Picker (NVN games)
+      VStack(alignment: .leading, spacing: 5) {
+        Text("Frame Rate")
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.secondary)
+        Picker("Frame Rate", selection: $model.draftPrefs.frameGen) {
+          Text("60 fps").tag("off")
+          Text("120 Hz (FG 2×)").tag("2x")
+          Text("120 fps Native").tag("native120")
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        if model.draftPrefs.frameGen == "2x" {
+          Text("Optical-flow frame interpolation (exact 1× game speed, ProMotion 120 Hz).")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        } else if model.draftPrefs.frameGen == "native120" {
+          Text("Runs engine at 120 Hz. May speed up fixed-timestep games like Mario Odyssey.")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+
       let hasMainToggles =
         game.hasClouds ||
         game.hasGrassDist ||

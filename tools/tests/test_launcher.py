@@ -61,11 +61,18 @@ class LauncherTests(Case):
         self.assertEqual(plan_off['env']['DM_PRESENT_UPSCALE'], 'off')
         self.assertNotIn('MTL_HUD_ENABLED', plan_off['env'])
 
+        kw_fg = launcher.build_run_kwargs(g, {'shaders': 'phase6_fast_1440p', 'frame_gen': '2x'})
+        self.assertIn('DM_FRAME_GEN=2', kw_fg['extra_env'])
+        self.assertIn('DM_PRESENT_LINK=2', kw_fg['extra_env'])
+        kw_n120 = launcher.build_run_kwargs(g, {'shaders': 'phase6_fast_1440p', 'frame_gen': 'native120'})
+        self.assertIn('DM_PRESENT_HZ=120', kw_n120['extra_env'])
+        self.assertIn('DM_PRESENT_INTERVAL=display', kw_n120['extra_env'])
+
     def test_prefs_round_trip_and_running_pid(self):
         g = self.game()
         g.apply_binary('1440p', 4096)
         g.apply_shaders('phase6_fast_1440p')
-        prefs = {'shaders': 'phase6_fast', 'res': '1800p', 'shadows': '2048', 'clouds': True, 'grass_dist': False,
+        prefs = {'shaders': 'phase6_fast', 'res': '1800p', 'shadows': '2048', 'frame_gen': 'off', 'clouds': True, 'grass_dist': False,
                  'upscale': False, 'fps': True, 'audio': False, 'grass': False}
         launcher.save_prefs(g, prefs)
         self.assertEqual(launcher.default_prefs(g), prefs)
@@ -154,6 +161,7 @@ class LauncherTests(Case):
             'shaders': 'phase5',
             'res': '1152p',
             'shadows': '2048',
+            'frame_gen': 'off',
             'clouds': False,
             'grass_dist': True,
             'upscale': False,
@@ -250,6 +258,7 @@ class LauncherTests(Case):
             'shaders': 'phase6_fast_1440p',
             'res': '1440p',
             'shadows': '2048',
+            'frame_gen': 'off',
             'clouds': True,
             'grass_dist': True,
             'upscale': True,
