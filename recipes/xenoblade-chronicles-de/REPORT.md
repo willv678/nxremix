@@ -55,6 +55,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shad
 - **Black pictures in the save list were a host fault, fixed** (host). `0x5ab4e8`, `0x3b4680`, `0x3b48e4`. nxnative kept what the GPU drew into a texture with the `IMAGE` flag to itself. It is now also written to memory when the pool is CPU-cached (`host_ref`): the autosave in a test copy got its picture, at no measurable cost. Saves made before stay black until saved again. Found by: Probes showed the game taking its picture and copying it, from memory nobody had written. A pass dump showed the 320x180 draw and no copy after it: the CPU reads the target's tiled memory itself.
 - **The two composites that take the grade** (shaders). `df90d0a9013e75cd` (title) and `4c9d696feb099bf4` (Colony 9 field). 86.1% of pixels change at the title, no measurable GPU cost. Found by: pass dump
 - **Flat blue and purple frames in the intro were a host fault** (host). A window image was handed back one present too early, so the game overwrote values the GPU was still reading. Fixed by the acquire-next change, which is in `nxremaster-host`.
+- **Holds 60 fps for 20 minutes with flat memory** (fps). The packed 16:9 app, running about and fast travelling between three places in 19 laps: every 300-frame block had a median under 17 ms, memory stayed at 4.9 to 5.2 GB, no error lines. The only regular long frames are the fast travel loads, about 0.2 s each. The window was covered and the Mac locked, so pacing on a real 165 Hz panel has not been seen.
 
 ## Binary sites this recipe patches
 
