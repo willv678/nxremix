@@ -365,21 +365,18 @@ struct GameDetail: View {
         }
       }
 
-      // Frame Rate Picker (real native rendering only — no pixel frame gen)
-      VStack(alignment: .leading, spacing: 5) {
-        Text("Frame Rate")
-          .font(.caption.weight(.medium))
-          .foregroundStyle(.secondary)
-        Picker("Frame Rate", selection: $model.draftPrefs.frameGen) {
-          Text("60 fps").tag("off")
-          Text("120 fps Native").tag("native120")
-        }
-        .labelsHidden()
-        .pickerStyle(.segmented)
-        if model.draftPrefs.frameGen == "native120" {
-          Text("Runs engine at 120 Hz. May speed up fixed-timestep games like Mario Odyssey.")
-            .font(.caption2)
+      // Frame Rate Picker: only for games whose recipe keeps the right speed at 120 (raw 120 Hz doubles fixed-step games)
+      if game.hasFps120 ?? false {
+        VStack(alignment: .leading, spacing: 5) {
+          Text("Frame Rate")
+            .font(.caption.weight(.medium))
             .foregroundStyle(.secondary)
+          Picker("Frame Rate", selection: $model.draftPrefs.frameGen) {
+            Text("60 fps").tag("off")
+            Text("120 fps").tag("native120")
+          }
+          .labelsHidden()
+          .pickerStyle(.segmented)
         }
       }
 

@@ -29,6 +29,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   let hasGrassDist: Bool
   let hasGrass: Bool?
   let hasUpscale: Bool?
+  let hasFps120: Bool?
   let status: GameStatus
 
   var id: String { slug }
@@ -107,6 +108,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
     case hasGrassDist = "has_grass_dist"
     case hasGrass = "has_grass"
     case hasUpscale = "has_upscale"
+    case hasFps120 = "has_fps120"
   }
 }
 

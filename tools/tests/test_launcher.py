@@ -61,7 +61,14 @@ class LauncherTests(Case):
         self.assertEqual(plan_off['env']['DM_PRESENT_UPSCALE'], 'off')
         self.assertNotIn('MTL_HUD_ENABLED', plan_off['env'])
 
-        kw_n120 = launcher.build_run_kwargs(g, {'shaders': 'phase6_fast_1440p', 'frame_gen': 'native120'})
+        # 120 fps only where the recipe lists fps_unlock: raw 120 Hz runs a fixed-step game at 2x speed
+        want = {'shaders': 'phase6_fast_1440p', 'frame_gen': 'native120'}
+        self.assertNotIn('fps_unlock', g.cfg['features'])
+        self.assertNotIn('DM_PRESENT_HZ=120', launcher.build_run_kwargs(g, want)['extra_env'])
+        self.assertEqual(launcher.normalize_prefs(g, want, {})['shaders'], 'phase6_fast_1440p')
+        self.assertNotIn('frame_gen', launcher.normalize_prefs(g, want, {}))
+        g.cfg['features'] = [*g.cfg['features'], 'fps_unlock']
+        kw_n120 = launcher.build_run_kwargs(g, want)
         self.assertIn('DM_PRESENT_HZ=120', kw_n120['extra_env'])
         self.assertIn('DM_PRESENT_INTERVAL=display', kw_n120['extra_env'])
         self.assertIn('DM_PRESENT_LINK=2', kw_n120['extra_env'])

@@ -86,6 +86,11 @@ def _game_res_choices(g: nxremix.Game) -> list[str]:
     return ['stock']
 
 
+def has_fps120(g: nxremix.Game) -> bool:
+    """120 fps is offered only when the recipe says the game keeps its speed there: raw 120 Hz runs fixed-step games at 2x."""
+    return 'fps_unlock' in (g.cfg.get('features') or [])
+
+
 def _game_shadow_choices(g: nxremix.Game) -> list[str]:
     sizes = g.cfg.get('shadows', {}).get('sizes') or [g.cfg['shadows']['stock']]
     return sorted({str(int(s)) for s in sizes}, key=lambda v: -int(v))
@@ -200,7 +205,7 @@ def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
     if isinstance(shadows, str) and shadows in _game_shadow_choices(g):
         out['shadows'] = shadows
     fg = raw.get('frame_gen')
-    if isinstance(fg, str) and fg in ('off', 'native120'):
+    if fg == 'off' or (fg == 'native120' and has_fps120(g)):
         out['frame_gen'] = fg
     for k in _BOOL_PREF_KEYS:
         v = raw.get(k)
@@ -385,7 +390,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     upscale = 'metalfx' if want.get('upscale') else 'off'
     extra_env = [f'DM_PRESENT_UPSCALE={upscale}']
     fg = str(want.get('frame_gen') or 'off').lower()
-    if fg == 'native120':
+    if fg == 'native120' and has_fps120(g):
         extra_env.extend(['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
     return {
         'window': True,
@@ -572,6 +577,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'has_grass_dist': 'grass' in g.shadow_mod.GROUPS,
             'has_grass': any(g.set_has_grass(s) for s in g.sets),
             'has_upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
+            'has_fps120': has_fps120(g),
             'status': {
                 'res': _res_label(st.get('res')),
                 'shadows': str(st.get('shadows') or ''),
