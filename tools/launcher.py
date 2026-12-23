@@ -31,6 +31,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / 'tools'))
 
 import nxremix  # noqa: E402
+import player_app  # noqa: E402
 
 PRIORITY_SETS = (
     'phase6_fast_1440p',
@@ -192,6 +193,8 @@ def _res_label(res) -> str:
 
 def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
     """Validate raw launcher preferences against recipe options and fallback defaults."""
+    if player_app.spec(g):
+        return {'options': player_app.normalize(g, raw.get('options') if isinstance(raw, dict) else None)}
     out = dict(fallback)
     if not isinstance(raw, dict):
         return out
@@ -274,6 +277,8 @@ def _pick_recommended_set(g: nxremix.Game) -> str:
 
 def recommended_profile(g: nxremix.Game) -> dict:
     """Return normalized default settings favoring 1080p + MetalFX upscale for 60 FPS."""
+    if player_app.spec(g):
+        return normalize_prefs(g, {}, {})
     st = g.status()
     set_name = _pick_recommended_set(g)
     groups = g.shadow_mod.GROUPS
@@ -403,6 +408,8 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
 
 def running_pid(g: nxremix.Game, run_name: str = 'nxremix') -> int | None:
     """Return PID of an active nxremix run, or None if not running."""
+    if player_app.spec(g):
+        return player_app.running(g)
     pid_file = g.run_dir(run_name) / 'pid'
     if not pid_file.is_file():
         return None
@@ -480,6 +487,8 @@ def _apply_and_maybe_launch(
     progress_cb=None,
 ) -> dict:
     """Persist prefs/profile, apply dirty binary or shader changes, and optionally start the game."""
+    if player_app.spec(g):
+        return _play_app(g, want, prof_name, launch_after)
     clean_want = normalize_prefs(g, want, recommended_profile(g))
     save_prefs(g, clean_want)
     updated_profiles = None
@@ -518,7 +527,7 @@ def _apply_and_maybe_launch(
         if clean_want.get('grass') and g.set_has_grass(clean_want['shaders']):
             extras.append('shell grass')
         _notify_progress(progress_cb, f"Starting {display_title(g)} ({clean_want['res']}, {', '.join(extras)})…")
-        pid = g.run(name='nxremix', **build_run_kwargs(g, clean_want))
+        pid = g.run(name='nxremix', keep_save=True, **build_run_kwargs(g, clean_want))
         return {
             'ok': True,
             'pid': pid,
@@ -529,6 +538,44 @@ def _apply_and_maybe_launch(
         'ok': True,
         'message': f"Applied `{clean_want['shaders']}` at {clean_want['res']} (shadows {clean_want['shadows']}).",
         'profiles': updated_profiles,
+    }
+
+
+def _play_app(g: nxremix.Game, want: dict, prof_name: str | None, launch_after: bool) -> dict:
+    """The same for a game that is one finished app (tools/player_app.py): save its choices and open it."""
+    if running_pid(g):
+        raise nxremix.RemixError('The game is running: quit it first.')
+    clean = normalize_prefs(g, want, {})
+    updated = None
+    if isinstance(prof_name, str) and prof_name.strip() and prof_name.strip() != 'Recommended':
+        updated = save_profile(g, prof_name.strip(), clean, active=True)['profiles']
+    text = player_app.summary(g, player_app.write_choices(g, clean['options']))
+    if not launch_after:
+        return {'ok': True, 'message': f'Saved: {text}.', 'profiles': updated}
+    return {'ok': True, 'pid': player_app.start(g), 'message': f'Starting {display_title(g)} ({text}).', 'profiles': updated}
+
+
+def _player_state(g: nxremix.Game) -> dict:
+    """dump_state_json for such a game. `Current` is what the next start uses, also when it was set in the game's own window."""
+    cur = player_app.read_choices(g)
+    active, profiles = load_profiles(g)
+    if profiles[active]['options'] != cur:
+        same = [n for n, p in profiles.items() if p['options'] == cur]
+        if same: active = same[0]
+        else: active, profiles['Current'] = 'Current', {'options': cur}
+    probs = player_app.problems(g)
+    found = player_app.bundle(g).is_dir()
+    return {
+        'slug': g.name, 'title': display_title(g), 'raw_name': g.cfg.get('name') or g.name, 'title_id': g.cfg.get('title_id') or '',
+        'engine': g.cfg.get('engine') or '', 'recipe_status': g.cfg.get('status') or 'playable',
+        'app': str(player_app.bundle(g)), 'app_found': found, 'icon_path': app_icon_path(g), 'work': str(g.work),
+        'running_pid': running_pid(g), 'active_profile': active, 'profiles': profiles,
+        'curated_choices': [], 'dev_choices': [], 'res_choices': [], 'shadow_choices': [],
+        'has_clouds': False, 'has_grass_dist': False, 'has_grass': False, 'has_upscale': False, 'has_fps120': False,
+        'options': [{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
+                     'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)],
+        'summary': player_app.summary(g, cur),
+        'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
     }
 
 
@@ -552,6 +599,9 @@ def dump_state_json(game_filter: str | None = None) -> dict:
     entries = []
     for slug in slugs:
         g = nxremix.Game(slug)
+        if player_app.spec(g):
+            entries.append(_player_state(g))
+            continue
         st = g.status()
         active_name, profiles = load_profiles(g)
         app_path = g.app.expanduser() if getattr(g, 'app', None) else Path(str(g.cfg.get('app', ''))).expanduser()
@@ -665,7 +715,7 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
         res.pop('profiles', None)
         return res
     if op == 'stop':
-        stopped = g.stop('nxremix')
+        stopped = player_app.stop(g) if player_app.spec(g) else g.stop('nxremix')
         return {'ok': True, 'stopped': bool(stopped), 'message': 'Stopped game cleanly.' if stopped else 'Game is not running.'}
     if op == 'save_profile':
         name = _require_str(payload, 'name') if 'name' in payload else ''
@@ -680,6 +730,9 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
         return {'ok': True, 'active': doc['active'], 'profiles': doc['profiles'], 'message': f'Deleted profile "{name.strip()}".'}
     if op == 'set_profile':
         name = _require_str(payload, 'name')
+        if player_app.spec(g):
+            _, have = load_profiles(g)
+            if name in have: player_app.write_choices(g, have[name]['options'])
         doc = set_active_profile(g, name)
         return {'ok': True, 'active': doc['active'], 'profiles': doc['profiles'], 'message': f"Switched to profile \"{doc['active']}\"."}
     if op == 'open_work':
@@ -712,7 +765,7 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
     import tkinter as tk
     from tkinter import messagebox, simpledialog, ttk
 
-    games = discover_games()
+    games = [s for s in discover_games() if not player_app.spec(nxremix.Game(s))]   # those have their choices in the Mac app
     if not games:
         print('No game recipes found under recipes/', file=sys.stderr)
         return 1

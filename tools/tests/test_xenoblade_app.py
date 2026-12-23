@@ -1,16 +1,14 @@
-"""recipes/xenoblade-chronicles-de/make_app.py: the word table and the settings file. No game data is needed."""
-import importlib.util, json, struct, unittest
+"""recipes/xenoblade-chronicles-de/make_app.py: the word table, the settings file and the choices. No game data is needed."""
+import importlib.util, itertools, json, struct, unittest
 from pathlib import Path
 
 DIR = Path(__file__).resolve().parents[2] / 'recipes/xenoblade-chronicles-de'
 spec = importlib.util.spec_from_file_location('xenoblade_make_app', DIR / 'make_app.py')
 app = importlib.util.module_from_spec(spec); spec.loader.exec_module(app)
+CFG = json.loads((DIR / 'settings.json').read_text())
 
 
-def stock(table):
-    data = bytearray(max(r[0] for r in table) + 4)
-    for off, old, _, _ in table: struct.pack_into('<I', data, off, old)
-    return bytes(data)
+def choose(**over): return app.chosen(app.rows(), {**{o['env']: o['default'] for o in CFG['options']}, **over})
 
 
 def branch(word, at):
@@ -21,27 +19,38 @@ def branch(word, at):
 
 
 class Words(unittest.TestCase):
-    def test_each_shape_writes_every_word_once(self):
-        for shape in app.SHAPES:
-            t = app.rows(shape); offs = [r[0] for r in t]
-            self.assertEqual(len(offs), len(set(offs)), shape)
-            self.assertTrue(all(o % 4 == 0 for o in offs))
-            out = app.patch(stock(t), t)
-            for off, _, new, _ in t: self.assertEqual(struct.unpack_from('<I', out, off)[0], new)
+    def test_every_condition_is_an_offered_choice(self):
+        offered = {(o['env'], v[0]) for o in CFG['options'] for v in o['options']}
+        for when, *_ in app.rows():
+            if when != '-':
+                for t in when.split(','): self.assertIn(tuple(t.split('=')), offered)
 
-    def test_shapes_differ_only_in_width_and_aspect(self):
-        a, b = ({r[0]: r[2] for r in app.rows(s)} for s in ('16x9', '16x10'))
-        self.assertEqual({o for o in a.keys() | b.keys() if a.get(o) != b.get(o)}, {0xa0e110, 0xa05d98})
-        self.assertEqual((a[0xa0e110], b[0xa0e110], a[0xa0e114]), (2560, 2304, 1440))
-        self.assertAlmostEqual(struct.unpack('<f', struct.pack('<I', b[0xa05d98]))[0], 2304 / 1440, places=5)
+    def test_every_combination_writes_each_word_once(self):
+        envs = [o['env'] for o in CFG['options']]
+        for values in itertools.product(*([v[0] for v in o['options']] for o in CFG['options'])):
+            self.assertTrue(all(o % 4 == 0 for o in app.chosen(app.rows(), dict(zip(envs, values)))))   # raises on a word chosen twice
+
+    def test_sizes_and_shape(self):
+        for res, shape, w, h in (('1440', '16x9', 2560, 1440), ('1440', '16x10', 2304, 1440), ('1080', '16x9', 1920, 1080), ('1080', '16x10', 1728, 1080)):
+            c = choose(NXR_RES=res, DM_PRESENT_SHAPE=shape)
+            self.assertEqual((c[0xa0e110], c[0xa0e114]), (w, h))
+            aspect = struct.unpack('<f', struct.pack('<I', c.get(0xa05d98, 0x3fe38e39)))[0]
+            self.assertAlmostEqual(aspect, w / h, places=5)
+
+    def test_original_choices_leave_the_game_alone(self):
+        c = choose(NXR_SHADOWS='stock', NXR_GRASS='stock')
+        self.assertFalse({0x6a3c6c, 0x6a6f28, 0x70bb24, 0x6f9aec} & set(c))
 
     def test_an_unknown_or_patched_binary_is_refused(self):
-        t = app.rows('16x9'); data = stock(t)
-        with self.assertRaises(SystemExit): app.patch(app.patch(data, t), t)
-        with self.assertRaises(SystemExit): app.patch(data[:0x1000], t)
+        t = app.rows(); data = bytearray(max(r[1] for r in t) + 4)
+        for _, off, old, _, _ in t: struct.pack_into('<I', data, off, old)
+        app.check(bytes(data), t)
+        struct.pack_into('<I', data, t[-1][1], t[-1][3])
+        for bad in (bytes(data), bytes(data[:0x1000])):
+            with self.assertRaises(SystemExit): app.check(bad, t)
 
     def test_added_code_returns_after_its_call(self):
-        new = {r[0]: r[2] for r in app.rows('16x9')}
+        new = choose()
         for site in (0x6a6f28, 0x69f860, 0x6a7110, 0x6a7430):
             at = branch(new[site], site)
             while branch(new[at], at) is None: at += 4
@@ -54,16 +63,17 @@ class Settings(unittest.TestCase):
         self.assertEqual(app.change_ini(text, {'tssaoRadius': '1.6'}), 'a=1\r\ntssaoRadius = 1.6 ; note\r\nb = 2\r\n')
         with self.assertRaises(SystemExit): app.change_ini(text, {'missing': '1'})
 
-    def test_a_new_default_stays_a_choice(self):
-        have = {'settings': [{'env': 'DM_FULLSCREEN', 'default': '0', 'options': [['0', 'Window'], ['1', 'Fullscreen']]}]}
-        new = app.change_defaults(have, {'DM_FULLSCREEN': '1'})
-        self.assertEqual((new['settings'][0]['default'], have['settings'][0]['default'], len(new['settings'][0]['options'])), ('1', '0', 2))
-        for bad in ({'DM_FULLSCREEN': '2'}, {'DM_OTHER': '1'}):
-            with self.assertRaises(SystemExit): app.change_defaults(have, bad)
+    def test_choices_go_into_the_launcher(self):
+        have = {'settings': [{'env': 'DM_FULLSCREEN', 'kind': 'choice', 'default': '0', 'options': [['0', 'Window'], ['1', 'Fullscreen']]},
+                             {'env': 'DM_METAL_HUD', 'kind': 'toggle', 'default': '0'}, {'env': 'DM_AUDIO_MUTE', 'kind': 'toggle', 'default': '0'}]}
+        new = {s['env']: s for s in app.add_options(have, CFG['options'])['settings']}
+        self.assertEqual(have['settings'][0]['default'], '0')
+        self.assertEqual({e: s['default'] for e, s in new.items()}, {o['env']: o['default'] for o in CFG['options']})
+        with self.assertRaises(SystemExit): app.add_options(have, [{'env': 'DM_FULLSCREEN', 'default': '2', 'options': [['2', 'x']]}])
 
     def test_file(self):
-        cfg = json.loads((DIR / 'settings.json').read_text())
-        self.assertEqual(cfg['env']['DM_NVN_GPU_TS'], 'segment_gaps')   # without it the dynamic resolution misses frames in fights
+        self.assertEqual(CFG['env']['DM_NVN_GPU_TS'], 'segment_gaps')   # without it the dynamic resolution misses frames in fights
+        self.assertFalse({o['env'] for o in CFG['options']} & set(CFG['env']))   # a baked switch would win over the player's choice
 
 
 if __name__ == '__main__': unittest.main()

@@ -30,9 +30,13 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   let hasGrass: Bool?
   let hasUpscale: Bool?
   let hasFps120: Bool?
+  /// Choices of a game that is one finished app (`tools/player_app.py`); nil for a game run in the sandbox.
+  let options: [GameOption]?
+  let summary: String?
   let status: GameStatus
 
   var id: String { slug }
+  var isPlayerApp: Bool { options != nil }
   var isRunning: Bool { runningPid != nil }
 
   /// True for Nintendo Switch 2 titles / Switch 2 Editions (title IDs starting with `04`).
@@ -75,6 +79,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
 
   /// Concise one-line summary of the currently applied game state.
   var appliedSummary: String {
+    if let summary, !summary.isEmpty { return summary }
     var parts: [String] = []
     if !status.res.isEmpty {
       parts.append(GamePrefs.displayRes(status.res))
@@ -92,7 +97,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case slug, title, app, work, profiles, status, engine
+    case slug, title, app, work, profiles, status, engine, options, summary
     case rawName = "raw_name"
     case titleId = "title_id"
     case recipeStatus = "recipe_status"
@@ -110,6 +115,20 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
     case hasUpscale = "has_upscale"
     case hasFps120 = "has_fps120"
   }
+}
+
+/// One setting a recipe offers, with its values, as `settings.json` lists it.
+struct GameOption: Codable, Identifiable, Equatable, Hashable, Sendable {
+  struct Choice: Codable, Identifiable, Equatable, Hashable, Sendable {
+    let id: String
+    let label: String
+  }
+
+  let id: String
+  let label: String
+  let note: String
+  let advanced: Bool
+  let choices: [Choice]
 }
 
 /// Shader preset choice for either the curated list or all developer presets.
@@ -145,6 +164,8 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
   var audio: Bool
   var grass: Bool
   var frameGen: String
+  /// Values of `GameEntry.options` by option id; empty for a game run in the sandbox.
+  var options: [String: String] = [:]
 
   static let `default` = GamePrefs(
     shaders: "stock",
@@ -172,6 +193,7 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
       "audio": audio,
       "grass": grass,
       "frame_gen": frameGen,
+      "options": options,
     ]
   }
 
@@ -180,7 +202,7 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case shaders, res, shadows, clouds, upscale, fps, audio, grass
+    case shaders, res, shadows, clouds, upscale, fps, audio, grass, options
     case grassDist = "grass_dist"
     case frameGen = "frame_gen"
   }
@@ -221,6 +243,7 @@ struct GamePrefs: Codable, Equatable, Hashable, Sendable {
     audio = try c.decodeIfPresent(Bool.self, forKey: .audio) ?? true
     grass = try c.decodeIfPresent(Bool.self, forKey: .grass) ?? false
     frameGen = try c.decodeIfPresent(String.self, forKey: .frameGen) ?? "off"
+    options = try c.decodeIfPresent([String: String].self, forKey: .options) ?? [:]
   }
 }
 

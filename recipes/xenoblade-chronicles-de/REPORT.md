@@ -14,7 +14,7 @@
 
 Switch 2 Edition at 1440p, 60 fps in the field, in fights, in towns and in story scenes, with the spare GPU time spent on the picture: 3D drawn at up to 1920x1080 (stock 1280x720), sharper sun shadows, grass and plants that reach further, deeper corner shading. In 16:9, and in 16:10 for a MacBook screen. `make_app.py` makes a separate app out of your own.
 
-- Host: no published commit. `make_app.py --host` needs upstream nxnative `0c679a982` plus three commits of the local branch `xc1-next` (`17709245b`, not published yet): an equal-size upscaler pass drawn as a copy, the save picture written to memory, and `DM_PRESENT_SHAPE`. `apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`.
+- Host: no published commit. `make_app.py --host` needs upstream nxnative `0c679a982` plus four commits of the local branch `xc1-next` (`a00f849a5`, not published yet): an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, and words chosen at launch (`main.words.tsv`). `apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -40,6 +40,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shad
 
 ## Dead ends (do not repeat these)
 
+- **A 4K output with 1080p 3D and doubled shadows crashes at start** (resolution). Bus error while loading, 16:9 and 16:10 alike. Probably the game's own graphics memory; not looked into, since the fights leave no GPU time for it.
 - **Settings that were not worth it** (shaders). Full-size transparent effects (`trans_red_sclX/Y`) are hard to see and lower the 3D size. `shadowRaytraceDistance` does nothing. `lut=off` makes the world black.
 - **Doubling the detail distance of model parts** (culling). Stable, but the same draw count (about 1,555) and no visible change in the field.
 
@@ -48,6 +49,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shad
 - **The docked chain is 3D x k, MetalFX to half the output, then a fixed 2x pass** (resolution). `0xa0e110`, `0xa0e114`, `0x6f78b4`, `0x6f78b8`, `0x65c734`, `0x6e966c`, `0x6e967c`, `0x6e96dc`. With MetalFX sent straight to the output and the last pass at equal sizes, 2560x1440 with 3D at up to 1920x1080 costs a GPU time of 16 to 17.6 ms in the field. The host must draw the equal-size pass as a copy (`host_ref`). Found by: Read from the code, then a pass dump per change.
 - **The game lowers the 3D size in five steps when the GPU time it is told is over `red_AtRate` percent of a frame** (resolution). `0x65c520`, `0xa0d67c`, `0x65c56c`. nxnative leaves the GPU's waits out of the time it reports, so the game kept 3D too large in fights: 17.3 ms a frame. With `DM_NVN_GPU_TS=segment_gaps` the stock target holds 16.63 ms (95% under 17.1). A lower target works too but gives up more detail than needed. Found by: Probe on the controller object, then fights with targets of 70, 80, 84, 86 and 96.
 - **One constant is the picture's shape** (resolution). `0xa05d98`. 1.6 with a 2304x1440 output fills a MacBook screen below the notch, with more of the world above and below and right proportions. The host must be told too: a Switch layer is always 16:9, so without `DM_PRESENT_SHAPE=16x10` the picture was squashed into a 16:9 box. A shot of the game's own image does not show that; a photo of the screen does.
+- **One app holds every choice** (host). nxnative's `main.words.tsv` (`host_ref`) writes the chosen words into the loaded code before it is sealed, so shape, resolution, shadows and grass are settings, with no second app and no new signature for macOS to check.
 - **The meadow blades have a fixed 50 m range that ignores their own data** (culling). `0x6a3ba0`, `0x6a3c6c`. 75 m draws 8,878 clumps instead of 4,382 at the same frame time. 100 m draws 14,939 and drops to 46 fps: the CPU is the limit. Found by: A probe on all 1,260 visible cells: every range was 50.
 - **Bushes and flowering grass carry their far range in 0x18-byte records at +0xc** (culling). `0x6a6f28`, `0x69f860`, `0x6a7110`, `0x6a7430`. Doubled by code in the free space at 0x9d2f00: visibly more bushes on far hills.
 - **Four places must agree on the size of the sun's shadow maps** (shadows). `0x70bb24`, `0x70bb38`, `0x70bb60`, `0x6f9aec`, `0x6f9afc`, `0x6f9b1c`, `0x6f9b20`, `0x6efeec`, `0x6effdc`, `0x6f00d8`. All passes at twice the size, no measurable cost, slightly cleaner edges. Found by: The table and the memory layout alone left 1024 maps: each area's own lighting data sets the size again when it loads.

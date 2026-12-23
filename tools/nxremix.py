@@ -656,17 +656,26 @@ class Game:
             if n != e['count']: raise RemixError(f'{e["file"]}: `{e["find"]}` found {n} times, not {e["count"]}: another version of the game?')
             f = out / e['file']; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text)
 
-    def run(self, name='nxremix', new_save=False, **kw) -> int:
+    def run(self, name='nxremix', new_save=False, keep_save=False, **kw) -> int:
+        """keep_save (NXRemaster's Play): go on from the save the last such run left, not from the seed. The copy it goes on
+        from stays beside the run folder as <name>.save until the next start."""
         plan = self.run_plan(name, **kw)
         if plan['problems']: raise RemixError('not started:\n  ' + '\n  '.join(plan['problems']))
         d = self.guard(self.run_dir(name))
         if (d / 'pid').is_file() and alive(int((d / 'pid').read_text())): raise RemixError(f'run `{name}` is already running (nxremix.py stop)')
         seed = self.work / 'seed/save'
         if not new_save and not seed.is_dir(): raise RemixError(f'no seed save at {seed}: make one first (tools/nxr.py seed), or pass --new-save')
+        kept = self.guard(d.with_name(name + '.save'))
+        if (d / 'save').is_dir() and (d / 'played').is_file():          # left by Play: kept whatever kind of run comes next
+            part = self.guard(d.with_name(name + '.save.partial')); shutil.rmtree(part, ignore_errors=True)
+            shutil.copytree(d / 'save', part, symlinks=True)
+            shutil.rmtree(kept, ignore_errors=True); part.rename(kept)
+        if keep_save and kept.is_dir(): seed = kept
         shutil.rmtree(d, ignore_errors=True)
         for sub in ('temp', 'album', 'system', 'shots'): (d / sub).mkdir(parents=True)
         if new_save: (d / 'save').mkdir()
         else: shutil.copytree(seed, d / 'save', symlinks=True)
+        if keep_save: (d / 'played').touch()
         if kw.get('grass'): shutil.copyfile(self.set_dir(plan['shaders']) / 'grass.tsv', self.guard(self.cache / 'grass.tsv'))
         if plan['romfs_edits']: self.write_romfs_edits(plan['romfs_edits'], d / 'overlay')
         (d / 'ctl').touch()

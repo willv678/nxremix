@@ -12,23 +12,32 @@ found and what did not help.
 | Bushes and flowering grass | as authored | twice as far |
 | Corner shading | radius 1.0, strength 0.35 | 1.6 and 0.6 |
 
-## Make the app
+## Play
+
+Open NXRemaster, click the game, choose, Play. It opens one finished app with your own save, not a sandbox copy.
+
+| Choice | Values |
+|---|---|
+| Screen Shape | Automatic (16:10 on a MacBook's screen, 16:9 on a monitor), 16:9, 16:10 |
+| Resolution | 1440p; 1080p for a cooler and quieter Mac |
+| Shadows, Grass & Plants | as in the table above, or original |
+| Display | fullscreen or window. Fullscreen matters on a 144 or 165 Hz monitor: nxnative switches it to 120 Hz only there |
+
+## Build it once
 
 Pack the game with nxnative (`build_ipa_from_nsp.py --platform mac-app`), build the host in `game.json`'s `host_ref`, then:
 
 ```
-python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <dmhost> --out <new app> --shape 16x9
+python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <dmhost>
 ```
 
-`--shape 16x10` is for a MacBook screen. The packed app is not changed, and on an APFS disk the new one takes almost no
-extra space. Both open the same save, so run only one at a time. macOS checks a new app this large before its first
-start; that takes minutes, once.
+It writes the app to `game.json`'s `player.bundle` (`--replace` builds it again). The packed app is not changed, and on an
+APFS disk the new one takes almost no extra space. Both open the same save, so run only one at a time. macOS checks a
+new app this large before its first start; that takes minutes, once.
 
-Both start in fullscreen (Display mode in the launcher). It matters on a 144 or 165 Hz monitor: nxnative switches it to
-120 Hz only there, and 60 fps needs a multiple of 60 to look even. The 16:10 app opens on the built-in screen.
-
-- `patches.tsv`: the words, their stock values and what each does.
-- `settings.json`: the engine settings and host switches.
+- `patches.tsv`: the words, their stock values, what each does and the choice it belongs to. The app keeps the stock game
+  code; nxnative writes the chosen words as the game starts, so one app holds every shape.
+- `settings.json`: the engine settings, host switches and choices.
 
 ## Not in the app
 

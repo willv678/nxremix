@@ -412,6 +412,18 @@ class Phase6(Case):
     P6 = ['agx_hdr', 'gtao_p5', 'char_npr_p6', 'env_pbr_hex', 'bloom_warm', 'env_light_p5', 'pcss', 'sun_post_ag', 'sun_relay', 'bloom_bright',
           'adaptive_grade', 'grade_key', 'env_sky_clouds_quad']
 
+    def test_play_goes_on_from_the_last_played_save(self):
+        g = self.game(); seed = self.work / 'seed/save'; seed.mkdir(parents=True); (seed / 'slot').write_text('seed')
+        slot = self.work / 'runs/nxremix/save/slot'
+        popen = lambda cmd, **kw: argparse.Namespace(pid=4194001)
+        with mock.patch.object(nxremix.subprocess, 'Popen', popen):
+            g.run(keep_save=True); self.assertEqual(slot.read_text(), 'seed')
+            slot.write_text('ten hours')
+            g.run(); self.assertEqual(slot.read_text(), 'seed')                 # a test run starts from the seed ...
+            slot.write_text('test')
+            g.run(keep_save=True); self.assertEqual(slot.read_text(), 'ten hours')   # ... and does not cost the player anything
+        self.assertEqual((seed / 'slot').read_text(), 'seed')
+
     def test_the_sets(self):
         s = CFG['shaders']['sets']
         self.assertEqual(s['phase6'], self.P6); self.assertEqual(s['phase6_1800p'], self.P6)

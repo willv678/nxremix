@@ -1,5 +1,5 @@
 {
- "how_to_read": "Changes to the engine's settings file, monolib/shader/lib_nx.ini (make_app.py), the host switches the app starts with (`env_<shape>`: for that shape only), and new defaults for choices the player can still change (`launcher`). Names and values only.",
+ "how_to_read": "What make_app.py puts into the app and what NXRemaster offers. `ini`: changes to the engine's settings file, monolib/shader/lib_nx.ini. `env`: host switches the app always starts with. `options`: the player's choices, shown by NXRemaster and by the app's own settings window; both keep them in the app's preferences. Names and values only.",
  "ini": {
   "tssaoRadius": "1.6",
   "tssaoOutputAO": "0.6"
@@ -11,11 +11,119 @@
   "DM_NVN_CUT_BUSY": "0",
   "DM_UPSCALER": "metalfx"
  },
- "env_16x10": {
-  "DM_SCREEN": "Built-in",
-  "DM_PRESENT_SHAPE": "16x10"
- },
- "launcher": {
-  "DM_FULLSCREEN": "1"
- }
+ "options": [
+  {
+   "env": "DM_PRESENT_SHAPE",
+   "label": "Screen Shape",
+   "default": "auto",
+   "options": [
+    [
+     "auto",
+     "Automatic"
+    ],
+    [
+     "16x9",
+     "16:9"
+    ],
+    [
+     "16x10",
+     "16:10"
+    ]
+   ],
+   "note": "Automatic follows the main display: 16:10 on a MacBook's own screen, 16:9 on a monitor."
+  },
+  {
+   "env": "NXR_RES",
+   "label": "Resolution",
+   "default": "1440",
+   "options": [
+    [
+     "1080",
+     "1080p"
+    ],
+    [
+     "1440",
+     "1440p"
+    ]
+   ],
+   "note": "1080p draws less, for a cooler and quieter Mac."
+  },
+  {
+   "env": "NXR_SHADOWS",
+   "label": "Shadows",
+   "default": "high",
+   "options": [
+    [
+     "stock",
+     "Original"
+    ],
+    [
+     "high",
+     "High"
+    ]
+   ]
+  },
+  {
+   "env": "NXR_GRASS",
+   "label": "Grass & Plants",
+   "default": "far",
+   "options": [
+    [
+     "stock",
+     "Original"
+    ],
+    [
+     "far",
+     "Far"
+    ]
+   ]
+  },
+  {
+   "env": "DM_FULLSCREEN",
+   "label": "Display",
+   "default": "1",
+   "options": [
+    [
+     "1",
+     "Fullscreen"
+    ],
+    [
+     "0",
+     "Window"
+    ]
+   ]
+  },
+  {
+   "env": "DM_METAL_HUD",
+   "label": "Performance HUD",
+   "default": "0",
+   "options": [
+    [
+     "0",
+     "Off"
+    ],
+    [
+     "1",
+     "On"
+    ]
+   ],
+   "advanced": true
+  },
+  {
+   "env": "DM_AUDIO_MUTE",
+   "label": "Sound",
+   "default": "0",
+   "options": [
+    [
+     "0",
+     "On"
+    ],
+    [
+     "1",
+     "Muted"
+    ]
+   ],
+   "advanced": true
+  }
+ ]
 }

@@ -51,8 +51,13 @@ struct GameDetail: View {
         actionSection
         Divider()
         profileSection
-        graphicsCard
-        advancedSection
+        if let options = game.options {
+          optionsCard(options.filter { !$0.advanced })
+          playerAdvancedSection(options.filter(\.advanced))
+        } else {
+          graphicsCard
+          advancedSection
+        }
       }
       .frame(width: Self.contentWidth, alignment: .leading)
       .padding(Self.padding)
@@ -168,10 +173,12 @@ struct GameDetail: View {
       }
 
       HStack(spacing: 6) {
-        Button("Apply") {
-          model.apply(game: game)
+        if !game.isPlayerApp {
+          Button("Apply") {
+            model.apply(game: game)
+          }
+          .disabled(!game.appFound || model.isBusy || !model.needsApply(for: game))
         }
-        .disabled(!game.appFound || model.isBusy || !model.needsApply(for: game))
 
         Button("Save As…") {
           newProfileName = model.selectedProfileName == "Recommended"
@@ -183,12 +190,14 @@ struct GameDetail: View {
 
         Spacer(minLength: 0)
 
-        Button {
-          model.openStudio(for: game)
-        } label: {
-          Label("Studio", systemImage: "paintbrush.pointed")
+        if !game.isPlayerApp {
+          Button {
+            model.openStudio(for: game)
+          } label: {
+            Label("Studio", systemImage: "paintbrush.pointed")
+          }
+          .disabled(model.isBusy)
         }
-        .disabled(model.isBusy)
 
         Button {
           model.openWorkFolder(for: game)
@@ -280,6 +289,69 @@ struct GameDetail: View {
         )
         .disabled(!canDeleteSelectedProfile || model.isBusy)
       }
+    }
+  }
+
+  // MARK: - Options of a finished app
+
+  private func optionsCard(_ options: [GameOption]) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Graphics & Display")
+        .font(.headline)
+      ForEach(options) { optionPicker($0) }
+    }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(.background.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.45)))
+  }
+
+  private func optionPicker(_ option: GameOption) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      Text(option.label)
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
+      Picker(
+        option.label,
+        selection: Binding(
+          get: { model.draftPrefs.options[option.id] ?? option.choices.first?.id ?? "" },
+          set: { model.draftPrefs.options[option.id] = $0 }
+        )
+      ) {
+        ForEach(option.choices) { Text($0.label).tag($0.id) }
+      }
+      .labelsHidden()
+      .pickerStyle(.segmented)
+      .disabled(model.isBusy || game.isRunning)
+      if !option.note.isEmpty {
+        Text(option.note)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  private func playerAdvancedSection(_ options: [GameOption]) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if !options.isEmpty {
+        DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
+          VStack(alignment: .leading, spacing: 10) {
+            ForEach(options) { optionPicker($0) }
+          }
+          .padding(.top, 4)
+        }
+        .font(.subheadline.weight(.medium))
+      }
+      ForEach(game.status.problems, id: \.self) { problem in
+        Label(problem, systemImage: "exclamationmark.triangle.fill")
+          .font(.caption)
+          .foregroundStyle(.orange)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Label("Plays with your own save.", systemImage: "checkmark.shield")
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
   }
 

@@ -88,6 +88,20 @@
    "evidence": "1.6 with a 2304x1440 output fills a MacBook screen below the notch, with more of the world above and below and right proportions. The host must be told too: a Switch layer is always 16:9, so without `DM_PRESENT_SHAPE=16x10` the picture was squashed into a 16:9 box. A shot of the game's own image does not show that; a photo of the screen does."
   },
   {
+   "id": "one-app",
+   "area": "host",
+   "status": "confirmed",
+   "title": "One app holds every choice",
+   "evidence": "nxnative's `main.words.tsv` (`host_ref`) writes the chosen words into the loaded code before it is sealed, so shape, resolution, shadows and grass are settings, with no second app and no new signature for macOS to check."
+  },
+  {
+   "id": "output-4k",
+   "area": "resolution",
+   "status": "dead_end",
+   "title": "A 4K output with 1080p 3D and doubled shadows crashes at start",
+   "evidence": "Bus error while loading, 16:9 and 16:10 alike. Probably the game's own graphics memory; not looked into, since the fights leave no GPU time for it."
+  },
+  {
    "id": "grass-range",
    "area": "culling",
    "status": "confirmed",

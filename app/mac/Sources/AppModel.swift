@@ -191,6 +191,7 @@ final class AppModel: ObservableObject {
   }
 
   func needsApply(for game: GameEntry) -> Bool {
+    if game.isPlayerApp { return false }  // its choices take effect at the next start, with nothing to build
     if hasUnsavedChanges(for: game) { return true }
     if !game.status.cloneMade { return true }
     if game.status.shaders != draftPrefs.shaders { return true }
@@ -212,6 +213,7 @@ final class AppModel: ObservableObject {
         arguments: ["tools/launcher.py", "--dump-state"]
       )
       let state = try JSONDecoder().decode(DumpState.self, from: data)
+      let previous = selectedGame
       games = state.games
 
       if !hasLoadedOnce {
@@ -223,7 +225,9 @@ final class AppModel: ObservableObject {
                 let updated = games.first(where: { $0.slug == current }) {
         // Keep user's in-progress form edits intact during silent 2s polls;
         // only clamp profile name if that profile no longer exists.
-        if updated.profiles[selectedProfileName] == nil {
+        // The game's own settings window can change its choices too: follow it unless there are unsaved edits here.
+        if updated.profiles[selectedProfileName] == nil
+            || (updated.isPlayerApp && previous.map { draftPrefs == $0.profiles[selectedProfileName] && $0 != updated } == true) {
           syncDraft(from: updated)
         }
       } else if selectedSlug != nil {
