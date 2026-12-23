@@ -48,7 +48,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | `super-mario-odyssey` | 4K, 4096 shadows, colour grade, 60 fps | Ambient occlusion runs but is hard to notice and too slow at 4K; edge smoothing hooks the wrong texture; textures, pop-in |
 | `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
 | `bayonetta` | Stock 720p at 60 fps | Very early. 1440p fills only a quarter of the frame |
-| `xenoblade-chronicles-de` | Switch 2 Edition at 1440p60, 16:9 and 16:10, with bigger shadow maps and longer grass and plant range. One finished app that NXRemaster opens with the player's own save (`player` in `game.json`, `tools/player_app.py`); shape and resolution are settings | Textures, pop-in of props, HDR. The host commits are local (`xc1-next`). The colour grade only fits the older app |
+| `xenoblade-chronicles-de` | Switch 2 Edition at 1440p60, 16:9 and 16:10, with bigger shadow maps and longer grass and plant range. One finished app that NXRemaster opens with the player's own save (`player` in `game.json`, `tools/player_app.py`); shape and resolution are settings | Textures, pop-in of props, HDR. The colour grade only fits the older app |
 
 Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `docs/phase6.md`.
 
@@ -61,7 +61,7 @@ Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `do
 | `~/dev/nxnative` | `nxremaster-host` | Mario, Pikmin (`DM_APP_POOL_MB`, `DM_VK_RES`) |
 | `~/dev/nxnative/.claude/worktrees/nxremix-gbuf` | `nxremix-gbuf` | FE3H up to phase 5 |
 | `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | FE3H phase 6 `fast` sets |
-| `~/dev/nxnative/.claude/worktrees/xc1-next` | `xc1-next` (local, not published) | Xenoblade (`make_app.py --host`) |
+| `~/dev/nxnative/.claude/worktrees/xc1-next` | `xc1-next` | Xenoblade (`make_app.py --host`) |
 
 `~/dev/nxnative` must stay on `nxremaster-host` when those hosts are rebuilt. Its `main` is clean upstream and lacks the
 switches. Shader libraries belong to one chain version (`chain` in `game.json`); a host with another chain ignores them.
