@@ -18,8 +18,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/showcase/hero.webp" width="100%" alt="Fire Emblem: Three Houses: stock Switch frame vs remastered look">
+  <img src="docs/showcase/hero.webp" width="100%" alt="Fire Emblem: Three Houses: a stock Switch frame beside an AI concept image of the look we are aiming for">
 </p>
+<p align="center"><sub>Left: a stock Switch frame. Right: an <b>AI concept image</b> of the target look, not a render from this project. <a href="docs/targets.md">What works today, and what is still missing</a>.</sub></p>
 
 ---
 
@@ -40,7 +41,7 @@ while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, sh
 | Layer | Path | What it does |
 |---|---|---|
 | **Native Launcher App** | `app/mac/` | SwiftUI macOS app (`/Applications/NXRemaster.app`) with game library, drag-and-drop `.nsp`/`.xci`/`.nup`/dump import, profiles, strictly per-game enhancement toggles, resolution/shadow pickers, live shader compile progress, Studio launcher, and `Advanced` (`Metal FPS & GPU HUD`, `Mute audio`, `Rebuild 6 GiB Host`). |
-| **CLI & Studio** | `tools/` | `nxremix.py` (`import-nsp`, `build-host`, `apply`, `run`, `status`, `revert`, `stop`, `new-game`, `upscale-char`, `export-prompts`, `import-pack`, `ui`), `validate_recipes.py`, and NXRemaster Studio (`tools/studio/`). |
+| **CLI & Studio** | `tools/` | `nxremix.py` (`lookup`, `import-nsp`, `auto`, `build-host`, `apply`, `run`, `status`, `revert`, `stop`, `new-game`, `upscale-char`, `export-prompts`, `import-pack`, `ui`), `validate_recipes.py`, and NXRemaster Studio (`tools/studio/`). |
 | **Core Modules** | `core/` | Engine-agnostic MSL modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `god_rays`, `ssr`, `env_pcss`, `env_pbr_sample`, `env_hextile`, `shell_grass`, `sun_post`, `post_light`, `char_npr_upgrade`, `char_backlit_rim`, `adaptive_grade`, `env_water_p6`, `env_sky_clouds`), structural patchers, `core/scanner/` (NVN shader classifier + res/shadow/pool/ultrawide-aspect binary probe), `core/res_scaler/` (16:9 + ultrawide `f32_aspect`/`f64_aspect` site support), `core/assets/`, and `core/critic/`. |
 | **Community Recipes** | `recipes/` | Zero-game-asset recipes keyed by Title ID (offsets, shader roles/patches, texture rules). |
 | **Agent Skill** | `skills/nxremaster/` | End-to-end `SKILL.md` workflow: point an agent at any `.nsp`/`.xci`/`.nup` or existing `nxnative` `.app`. |
@@ -51,7 +52,11 @@ while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, sh
 |---|---|---|---|---|---|
 | Fire Emblem: Three Houses | `010055D009F78000` | 1.2.0 | KTGL | `verified` | 1152p–4K internal res, MetalFX, 4096 shadows, extended NPC/grass draw distance, AgX HDR, half-res GTAO + SSGI, PCSS, PBR environment maps, alpha-preserving Real-ESRGAN `ANIME_CHAR` upscale, shell grass |
 | Super Mario Odyssey | `0100000000010000` | 1.0.0 | Nintendo EPD (`sead/agl`) | `verified` | `remastered` preset (**AgX HDR + filmic grade + bloom**, locked 60.0 fps), native `1080p` / `1440p` / `4K`, `2048` & `4096` world shadows (`D32F` + `R16`, actor shadows `256×256`; **4K + 4096** `GPU p50 11.80 ms`), 16× AF, `v0` boot fix, pool scaling |
-| Xenoblade Chronicles DE (Switch 2 Edition) | `0400FF500E34A001` | 2.0.0 | Monolith Soft | `playable` | `16,971` shaders classified, `remastered` preset (`epd_agx` filmic grade on live composite `df90d0a9013e75cd`, `86.1%` pixels updated, `0.00 ms` GPU overhead), `20` res / `87` pool / `1` exact `16:9` aspect candidate (`0xa05d98`) |
+| Xenoblade Chronicles DE (Switch 2 Edition) | `0400FF500E34A001` | 2.0.0 | Monolith Soft | `verified` (grade only) | `16,971` shaders classified, `remastered` preset (`epd_agx` filmic grade on live composite `df90d0a9013e75cd`, `86.1%` pixels updated, `0.00 ms` GPU overhead), `20` res / `87` pool / `1` exact `16:9` aspect candidate (`0xa05d98`) |
+| Pikmin 1 | `0100AA80194B0000` | 1.0.0 | Hagi (Vulkan) | `verified` | Native `1440p` / `4K`. No shader work yet: the patchers read NVN shaders only |
+| Bayonetta | `010076F0049A2000` | | PlatinumGames' engine | `draft` | Very early: stock 720p at 60 fps. 1440p and 120 fps are mapped, not solved |
+
+Each recipe has a one-page `REPORT.md`: what works, what is blocked, and the dead ends nobody needs to try again.
 
 *(Want to add a game? See [CONTRIBUTING.md](CONTRIBUTING.md) and [skills/nxremaster/SKILL.md](skills/nxremaster/SKILL.md).)*
 
@@ -71,6 +76,9 @@ bash app/mac/build.sh
 
 ### CLI Examples
 ```zsh
+# What is already known about a game (title ID, build ID, name or engine)
+python3 tools/nxremix.py lookup 0100000000010000
+
 # Check status of an installed recipe
 python3 tools/nxremix.py status --game fire-emblem-three-houses
 
@@ -80,7 +88,7 @@ python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --sha
 # Launch in an isolated sandboxed run folder (never touches real saves)
 python3 tools/nxremix.py run --game fire-emblem-three-houses
 
-# Import an NSP/XCI/NUP directly (builds via nxnative + scaffolds draft recipe)
+# Import an NSP/XCI/NUP directly (builds via nxnative, then uses the game's recipe or scaffolds a draft)
 python3 tools/nxremix.py import-nsp ~/Downloads/Game.nsp --name "My Game"
 
 # Rebuild a higher-memory dmhost (e.g. 6 GiB app_pool for 4K / 4096 shadows)
@@ -101,10 +109,10 @@ python3 tools/validate_recipes.py --strict
 ```
 
 ## Remastering Any Game: What's Automatic vs Recipe-Driven
-1. **Shared across games:** resolution & ultrawide-aspect scaling framework (`core/res_scaler/`), MetalFX upscaling, anisotropic filtering, AgX tonemapping, GTAO/SSGI, screen-space volumetric god rays (`god_rays.metal`), SSR (`ssr.metal`), PCSS shadows, automated Real-ESRGAN diffuse upscaling, Sobel/Depth-Anything PBR synthesis, and QA gating.
+1. **Shared across games** (what to try, in order: [playbooks/remaster_ladder.md](playbooks/remaster_ladder.md)): resolution & ultrawide-aspect scaling framework (`core/res_scaler/`), MetalFX upscaling, anisotropic filtering, AgX tonemapping, GTAO/SSGI, screen-space volumetric god rays (`god_rays.metal`), SSR (`ssr.metal`), PCSS shadows, automated Real-ESRGAN diffuse upscaling, Sobel/Depth-Anything PBR synthesis, and QA gating.
 2. **Per-game recipe (community PRs):** confirmed ExeFS binary offsets (internal/dynamic res, ultrawide aspect ratios, shadow maps, draw/cull distance, memory pools), camera uniform tables, and low-confidence shader role overrides.
 3. **Optional art packs:** curated/generative retexturing via `export-prompts` / `import-pack` (checked by `pbr_qa.py` for data maps, seams, palette drift, and cutout alpha integrity).
-4. **Framerate note (fixed-step games):** `nxnative` handles display presentation rates, while fixed-step Switch engines (like Super Mario Odyssey `1.0.0`, where `sead::GameFrameworkNx::procCalc_` takes no delta-time float) run at 2× speed under raw 120 Hz. True 120 fps for those titles requires either a per-game tick patch or host-side optical-flow / MetalFX frame generation inside `nxnative`.
+4. **Framerate note (fixed-step games):** `nxnative` handles display presentation rates, while fixed-step Switch engines (like Super Mario Odyssey `1.0.0`, where `sead::GameFrameworkNx::procCalc_` takes no delta-time float) run at 2× speed under raw 120 Hz. True 120 fps for those titles requires a per-game timing patch. Frame generation is not planned: it adds input delay. The app offers 120 fps only for recipes that list `fps_unlock` (none yet).
 
 ## Repo Hygiene & Tests
 Zero copyrighted payloads, keys, or game dumps live in this repo. Note that the repository directory and internal Python CLI module names (`tools/nxremix.py`, `NXREMIX_*` env vars) retain `nxremix` identifiers for backwards compatibility while the user-facing app and documentation are branded **NXRemaster**.
@@ -116,6 +124,7 @@ python3 -m unittest discover -s core/scanner/tests -t .
 python3 -m unittest discover -s tools/tests -p "test_nxremix.py"
 python3 -m unittest discover -s tools/tests -p "test_launcher.py"
 python3 -m unittest discover -s tools/tests -p "test_validate_recipes.py"
+python3 -m unittest discover -s tools/tests -p "test_report.py"
 python3 -m unittest discover -s tools/tests -p "test_texture_pack.py"
 python3 -m unittest discover -s tools/tests -p "test_upscale_anime_char.py"
 ```

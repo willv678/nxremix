@@ -62,7 +62,7 @@ After that, the vision doc's Phase 1 (AgX/HDR, AO, rim light) builds on the same
   - Never write to `~/Library/Application Support/nxnative/` (the app's saves; WarpPoint syncs them with Will's Switch).
   - Quit the app when done.
 - **Check before heavy work:** ask Will before long all-core builds or GPU-heavy runs. Other sessions sometimes run timed benchmarks on this Mac.
-- **Don't touch:** the Switch (192.168.86.26), the WarpPoint app, or `~/dev/nxnative-pr` (another session's worktree).
+- **Don't touch:** the Switch, the WarpPoint app, or `~/dev/nxnative-pr` (another session's worktree).
 - **nxnative:** work in a branch or worktree, follow its commit rules, and don't push.
 - **NXRemix repo:** commit messages are plain, with no co-author or "Generated with" trailer. Don't push without Will.
 - **Legal design from day one:** recipes (rules, patches, shader diffs, prompts) are shareable; game-derived output (dumped textures, shaders, upscaled assets) is not. Keep them in separate folders, and gitignore the second.

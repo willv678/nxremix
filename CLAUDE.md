@@ -1,109 +1,107 @@
-# NXRemix: notes for agents
+# NXRemaster: notes for agents
 
-NXRemix is an agent-driven remastering pipeline for Switch games running under nxnative
-on Apple Silicon. It does not run games itself: it drives nxnative (`~/dev/nxnative`),
-reads what nxnative outputs (screenshots, pass dumps, uniform dumps), and feeds it
-replacements (rewritten MSL shader libraries, RomFS overlay files). First target: Fire
-Emblem: Three Houses 1.2.0 (`010055D009F78000`).
+The folder, the CLI and the environment variables still say `nxremix`. The project and the app are called NXRemaster.
 
-Background: `docs/vision.md` (the long-term what and why) and `docs/kickoff.md` (the first
-milestone and the original rules). This file wins where they disagree.
+## The goal
 
-## Status
-Phase 0 done (`docs/phase0.md`). Phase 1 done (`docs/phase1.md`): 4K with full-scale 2D and movies
-(`core/res_scaler`), enlarged pools, 16x AF, `agx_hdr` + `gtao` + `char_npr`, and a 2048 shadow
-map all run live on Track 3's host (`~/dev/nxnative/.claude/worktrees/nxremix-hooks`, chain pinned
-to `ac039319bdb1`). Phase 2 done (`docs/phase2.md`): the sunlit scene is the Stable
-(`scenes/stable.py`), its textures are dumped by hash (`texdump_scene`), classified
-(`texture_rules.yaml`), rebuilt as KTX2 PBR maps (`<work>/pbr-cache`) and drawn live through
-`env_pbr` with parallax. Open: frame-counted `DM_CTL` holds (the strict UI gate caught the minimap's
-pulsing markers 13 frames apart), a data-map class in the classifier, dirt relief strength, GTAO
-field of view.
-Phase 4 done (`docs/phase4.md`): `env_light` (world deferred light: warm sun, cooler deeper shade, GGX sun
-specular), `sun_post` + `sun_relay` (pre-UI sun bloom, depth haze, shafts from the game's sun), parallax distance
-LOD, 2K `hybrid2k` hero sets in `<work>/pbr-cache-p4`; sets `phase4` (4K, 23-30 fps) and `phase4_1440p` (54-60 fps).
-Phase 5 done (`docs/phase5.md`): bloom through the game's own quarter-size chain (`bloom_bright`), `post_light` (haze gated
-by a sky fraction, window shafts, SSR on glossy floors from the G-buffer, contact shadows), quad-shared GTAO, character
-key rim; recipe host is nxnative `nxremix-gbuf` (`DM_EXPOSE_SCENE_GBUF`, proposed PR); cache `<work>/pbr-cache-p5`
-(v5 Nano sets, two Marketplace sets from p4); sets `phase5` (4K, 28-38 fps), `phase5_1800p` (41-48 fps, MetalFX to 4K) and `phase5_1440p` (60 fps). Battlefield:
-`scenes/battle_lake.sh` (File 3 -> calendar -> Battle at Lake Teutates; menus need one-frame presses, `scenes/steps.py`). Per-pass GPU time: `DM_NVN_GPUPROF=every:300`.
-Phase 6 live (`docs/phase6.md`): `phase6_fast` at 1800p on nxnative `nxremix-p6-host` (`c1c00f42`, the camera-table key fix) is the applied preset; five monastery scenes and Lake Teutates captured with 0 changed HUD pixels, 22-30 ms (2-4 ms over Phase 5); `phase6_fast_water` adds the water patches (seen on the lake only). Not run live: `phase6h`, `phase6_live`, `phase6g_fast`, 4K. Staging notes: `docs/phase6_staging_ready.md`: sets `phase6`, `phase6_1800p`, `phase6_1440p` (sky clouds,
-backlit character rim, hex-tiling, scene-adaptive grade), `phase6g` (Foliage V2), `phase6_fast` / `phase6g_fast` (half-size AO, camera block, history and
-half-size bounce on nxnative `nxremix-p6-host`; `phase6h` is AO only), `phase6_nopcss` (the same without the PCSS shadows), optional `phase6_gi`, `phase6_ng`, `phase6_water`. Phase 5's sets are unchanged. Check a whole set offline with
-`python3 -m core.shader_patcher.verify_sets`.
+Drop in any Switch game (`.nsp`, `.xci`, `.nup`) and an agent applies every trick we have taught it: native high
+resolution, higher frame rates where the game allows them, better shadows and light, less pop-in, remade textures.
+Each finished game becomes a **recipe** with a short report and no game files, so the next agent skips the hours of
+digging. The look to aim for in Fire Emblem: `docs/targets.md`.
 
-## Tools
-- `tools/nxr.py`: runs the installed app's host in a sandbox (never the launcher) and drives it:
-  `seed`, `start` (`--host` for a worktree's dmhost), `ctl`, `step`, `shot`, `waitfor`, `stop`,
-  `diff`. Press only on a confirmed still screen: an A during the attract movie crashed the game.
-- `tools/nxremix.py`: front end for a recipe (`recipes/<game>/game.json`): `apply` (`--res`, `--shadows`,
-  `--shaders`) on a work-folder copy of the app's `dm` (`<work>/cli/`), `run` (`--dry-run` prints the
-  command and environment), `status`, `revert`, `stop`. It never writes to the app or the build folder.
-  `run --experimental-grass` (shell grass, set `phase3g`) copies the set's `grass.tsv` into the cache folder;
-  it needs the nxnative `nxremix-grass2` host (`docs/phase3.md`, Shell grass).
-  `apply --shaders <set> --patches <file>` builds a set from another patches file (a Studio preset) without touching the
-  recipe. `new-game` writes a starter recipe (`tools/nxremix_init.py`). A set may bring its own host, switches and grass
-  values (`game.json`: `shaders.set_host`, `shaders.set_env`, `grass.set_params`).
-- `core/shaders/preview/grass_preview.m`: shell grass drawn offline on a textured plane, as the host draws it
-  (build line in its header; output and any game texture stay outside the repository).
-- `tools/psrebuild.py`: one pixel shader's `_b`/`_bx`/`_bf` libraries from MSL, through
-  nxnative's own build modules; `--stock` checks byte identity.
-- `tools/patch_msl.py`: applies a recipe's grade snippet to a shader's MSL.
-- `core/critic/`: offline admission gate for a stock vs candidate frame pair. `compare.py`
-  (deterministic metrics, strict UI gate, comparison sheet), `rubric_mlx.py` (optional local
-  VLM score, never downloads weights). See `core/critic/README.md`.
-- Image work uses the work folder's venv (`<work>/venv`, Pillow + numpy); run it with `-I`.
+## Start here
 
-## Layout
-- `recipes/<game>/`: shareable output. Rules, shader diffs, patches, prompts, scene scripts.
-  Never anything copied or derived from game files.
-- `tools/`: NXRemix's own code (Python 3.12+).
-- `docs/`: vision, kickoff, findings.
-- Game-derived output (built shader libraries, dumped MSL, screenshots of the game, textures)
-  lives outside this repo, in the game's work folder (below). `.gitignore` also blocks the
-  usual names in case something lands here by mistake.
+1. `python3 tools/nxremix.py lookup <title ID | build ID | name | engine>`. Do this before any work on any game. It
+   prints what works, what failed, and which other games share the engine.
+2. Read that recipe's `REPORT.md`. The dead ends in it have already been tried.
+3. Pick the next row from `playbooks/remaster_ladder.md`.
+4. Write down what you learn in `findings.json`, failures included, then run `python3 tools/report.py`.
 
-## Where things live
-- nxnative: `~/dev/nxnative`. Read its `AGENTS.md` before touching it. Key reading for this
-  project: `docs/agents/04-graphics.md`, `docs/reference/shaders.md`,
-  `docs/reference/rendering.md`, `docs/env_switches.tsv` (search it before assuming a hook is
-  missing), `dm/games/010055D009F78000/` (FE3H profile and note), `dm/gfx/tools/dmsh_build.py`.
-- FE3H app: `/Applications/Fire Emblem Three Houses.app`.
-- Game files: `~/games/FE3H-nxnative/` (Will's NSP folder; links to the XCI/NSPs in
-  `~/games/Switch1Roms/`). nxnative's build is `010055D009F78000_build/` beside them:
-  `extract/` (game files), `shader/cache/b-<chain>.img` (built shader libraries),
-  `tools/dmhost`. Don't modify the build folder; it backs the installed app.
-- NXRemix scratch: `~/games/FE3H-nxnative/010055D009F78000-work/nxremix/`. Never in this repo.
-- The Switch is not used. Its sys-botbase / sys-ftpd may help later (reference shots from
-  real hardware), but only after Will says so.
+The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 
-## nxnative hooks we use (don't rebuild these)
-- `DM_CTL=<file>`: control file polled every 100 ms. Buttons, `shot <png>`, `texdump`,
-  `passdump <n>`, `memdump`, `peek`, `env KEY=VALUE`.
-- `DM_MSL_DIR`: parent of `b-<chain version>/` shader libraries. Layer 2 works by building
-  FE3H's libraries into a scratch folder, editing MSL for chosen keys, rebuilding, and
-  pointing `DM_MSL_DIR` there. Mind `DMSH_CHAIN` (`dm/gfx/nvn/dmsh_chain.h`) and the inputs
-  stamp `b-<V>/inputs.tsv`.
-- `DM_DETCLOCK=<step ns>` (+ `DM_DETCLOCK_PACE=1`): fixed clock per present and fixed random
-  seed, for repeatable frames.
-- `DM_NVN_PASSDUMP`, `DM_NVN_CBDUMP(_KEY)`, `DM_NVN_TEXDUMP`, `DM_NVN_HILITE`, `DM_GPU_CAPTURE`.
-- `DM_ROMFS_OVERLAY`: file-level replacement of RomFS files.
-- `DM_PRESENT_UPSCALE=metalfx`: spatial MetalFX at present.
+## How the parts fit
+
+- **nxnative** (`~/dev/nxnative`) runs the games: the game's own ARM code on a host (`dmhost`) that turns its graphics
+  calls into Metal, with every shader translated to readable Metal source. Read its `AGENTS.md` before touching it.
+- **This repo** changes what nxnative runs. It patches a copy of the game's binary, rewrites shaders, swaps textures,
+  and starts the host in a sandbox. It never changes the installed app.
+
+| Path | What |
+|---|---|
+| `recipes/<game>/` | One game: `game.json`, binary sites, shader roles and patches, texture rules, `findings.json`, `REPORT.md` |
+| `core/res_scaler/` | Resolution and memory patching |
+| `core/scanner/` | Finds shader roles and candidate binary sites in a new game |
+| `core/shader_patcher/`, `core/shaders/` | The patchers and the Metal code they insert |
+| `core/assets/`, `core/critic/` | Texture pipeline; before/after frame checks |
+| `playbooks/` | How to do one kind of job on any game |
+| `tools/nxremix.py` | The CLI: `lookup`, `import-nsp`, `new-game`, `auto`, `apply`, `run`, `status`, `revert`, `stop` |
+| `tools/nxr.py` | Drives a run: buttons, screenshots, waits |
+| `app/mac/` | The SwiftUI app. Build and install: `bash app/mac/build.sh` |
+
+## Where the games stand (2026-12-22)
+
+| Recipe | Works | Open |
+|---|---|---|
+| `fire-emblem-three-houses` | The full stack. Applied: 1152p + MetalFX, 2048 shadows, `phase6_fast_1440p` | 33 to 45 fps at 1800p; battle-map grass; five generated materials nobody has judged |
+| `super-mario-odyssey` | 4K, 4096 shadows, colour grade, 60 fps | FE3H's light passes, textures, pop-in |
+| `pikmin-1` | Native 4K (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
+| `bayonetta` | Stock 720p at 60 fps | Very early. 1440p fills only a quarter of the frame |
+| `xenoblade-chronicles-de` | Colour grade on the stock resolution | Everything else. Bring-up notes: `~/Games/XenobladeChronicles/HANDOFF.md` |
+
+Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `docs/phase6.md`.
+
+## Which host a recipe needs
+
+`host_ref` in each `game.json` names the branch and commit. They are branches of `willv678/nxnative`; none is upstream.
+
+| Host | Branch | For |
+|---|---|---|
+| `~/dev/nxnative` | `nxremaster-host` | Mario, Pikmin (`DM_APP_POOL_MB`, `DM_VK_RES`) |
+| `~/dev/nxnative/.claude/worktrees/nxremix-gbuf` | `nxremix-gbuf` | FE3H up to phase 5 |
+| `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | FE3H phase 6 `fast` sets |
+
+`~/dev/nxnative` must stay on `nxremaster-host` when those hosts are rebuilt. Its `main` is clean upstream and lacks the
+switches. Shader libraries belong to one chain version (`chain` in `game.json`); a host with another chain ignores them.
 
 ## Rules
-- The FE3H app: never save in the game. Never write to
-  `~/Library/Application Support/nxnative/` (real saves, synced to Will's Switch by
-  WarpPoint). Quit the app when done.
-- Ask Will before long all-core builds or GPU-heavy runs; other sessions run timed
-  benchmarks on this Mac.
-- Don't touch the Switch (192.168.86.26), the WarpPoint app, or `~/dev/nxnative-pr`.
-- nxnative changes: only when Phase 0 shows a hook is missing; a branch or worktree, its
-  commit rules, never push. Describe them as proposed PRs first.
-- Don't build anything in WarpPoint yet.
-- This repo: MIT. Plain commit messages with no co-author or "Generated with" trailer. Don't
-  push without Will. Commit only when asked.
-- Legal split from day one: recipes are shareable; anything game-derived is not and stays
-  out of git.
-- Never put keys, passwords, API keys or game files in the repo or in requests to outside
-  services. Don't print key values.
-- Plain, direct writing in docs. No emoji.
+
+- **Saves.** Never save in a game. Never write to `~/Library/Application Support/nxnative/`: those are real saves, synced
+  to Will's Switch by WarpPoint. `nxremix.py run` uses a copy; keep it that way.
+- **No game files in git.** No binaries, textures, dumped shaders, screenshots or keys. They stay in the game's work
+  folder under `~/games/`. Offsets, hashes and short stock words are fine.
+- **No secrets** in the repo or in a request to an outside service. Never print key values.
+- **Ask Will first** before a long all-core build or a GPU-heavy run. Another job on the GPU also ruins timings: check first.
+- Leave Will's Switch and the WarpPoint app alone. Stop only the runs you started.
+- Commit and push only when Will asks. Plain commit messages, no co-author or "Generated with" lines. Never push to
+  `seedds/nxnative`.
+- Plain, direct writing. No emoji. Say what was seen live and what was not.
+
+## Things that cost time before
+
+- **Frame generation is parked** (local nxnative branch `parked/frame-gen`). It hurts responsiveness, which comes first.
+  Maybe later for slow, turn-based games.
+- **120 fps:** raw 120 Hz runs fixed-step games at 2x speed. The app offers 120 only when a recipe lists `fps_unlock`;
+  prove it with an in-game timer against a real one.
+- **The composite cannot be found from shader text alone.** Mario has 5,027 shaders that look like one. Take a pass dump
+  in a 3D scene and use `nxremix.py auto --passdump`.
+- **A resolution patch is rarely only the size.** Expect clamps, compares, viewports, crops and memory pools too.
+- **Press buttons only on a confirmed still screen.** An A during FE3H's attract movie crashed it.
+- **Offsets hold for one build ID.** Check the stock bytes; the patchers refuse a binary they do not know.
+
+## Checks before a commit
+
+`python3 tools/validate_recipes.py --strict` and the test list in `.github/workflows/ci.yml`. The texture tests need
+numpy: use a venv (`<work>/venv` has it). Game-dependent shader checks: `python3 -m core.shader_patcher.verify_sets`.
+
+`core/tests` needs FE3H's build and takes three minutes. Six of its 405 tests fail as of 2026-12-22, not from recent
+work: five because the sky cloud patch no longer applies (see FE3H's `REPORT.md`), one because a patcher list in the test is old.
+
+## Useful host switches
+
+Search `docs/env_switches.tsv` in nxnative before assuming one is missing.
+
+- `DM_CTL=<file>`: a control file read every 100 ms: buttons, `shot <png>`, `passdump <n>`, `texdump`, `peek`, `env K=V`.
+- `DM_DETCLOCK=<ns>`: a fixed clock, for repeatable frames.
+- `DM_NVN_GPUPROF=every:300`: GPU time per pass. `DM_NVN_CBDUMP`, `DM_NVN_TEXDUMP`, `DM_NVN_HILITE`: uniforms, textures,
+  and which draws use a shader.
+- `DM_TEX_OVERRIDE_DIR`, `DM_MSL_DIR`, `DM_ROMFS_OVERLAY`: replacement textures, shader libraries, game files.
