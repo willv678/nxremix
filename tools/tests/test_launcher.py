@@ -290,6 +290,15 @@ class LauncherTests(Case):
             with self.assertRaises(nxremix.RemixError):
                 launcher.run_cli_action({'op': 'save_profile', 'game': g.name, 'name': '   ', 'want': want})
 
+    def test_a_game_that_is_not_installed_is_listed_with_the_reason(self):
+        # the app loads every recipe at once: one missing game must not take the list down
+        g = self.game(app=self.tmp / 'Missing.app')
+        with mock.patch('launcher.discover_games', return_value=[g.name]), mock.patch('nxremix.Game', return_value=g):
+            entry = launcher.dump_state_json()['games'][0]
+        self.assertFalse(entry['app_found'])
+        self.assertIn('is the app installed', ' '.join(entry['status']['problems']))
+        with self.assertRaises(nxremix.RemixError): g.run()
+
     def test_open_studio_cli_action(self):
         g = self.game()
         expected_url = 'http://127.0.0.1:8765/#game=fire-emblem-three-houses'

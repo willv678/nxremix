@@ -185,11 +185,14 @@ class Game:
     def binary_state(self, data=None) -> dict:
         """What the bytes hold: {'groups': {group: stock | WxH | patched | mixed | unknown}, 'res': (w, h) | None,
         'shadows': size | None, 'app_pool_mb': int | None, 'problems': [...]}."""
-        if data is None: data = self.binary_source().read_bytes()
+        unread = {'groups': {}, 'res': None, 'shadows': None, 'clouds': None, 'grass_dist': None, 'app_pool_mb': None}
+        if data is None:
+            src = self.binary_source()
+            if not src.is_file(): return {**unread, 'problems': [f'no game code at {src}: is the app installed?']}
+            data = src.read_bytes()
         prof, problems = self.profile, []
         if len(data) != prof.file_size:
-            return {'groups': {}, 'res': None, 'shadows': None, 'app_pool_mb': None,
-                    'problems': [f'the binary is {len(data)} bytes, the recipe was written for {prof.file_size}']}
+            return {**unread, 'problems': [f'the binary is {len(data)} bytes, the recipe was written for {prof.file_size}']}
         groups = res_patcher.summary(prof, data)
         g = groups.get('res', 'unknown')
         res = prof.memory.base if g == 'stock' else tuple(int(v) for v in g.split('x')) if 'x' in g else None
