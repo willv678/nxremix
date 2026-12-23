@@ -28,4 +28,5 @@ jobs:
           python -m unittest discover -s tools/tests -p "test_auto_remaster.py"
           python -m unittest discover -s tools/tests -p "test_nxremix_init.py"
           python -m unittest discover -s tools/tests -p "test_texture_pack.py"
+          python -m unittest discover -s tools/tests -p "test_pikmin_textures.py"
           python -m unittest discover -s tools/tests -p "test_upscale_anime_char.py"

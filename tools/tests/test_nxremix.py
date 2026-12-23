@@ -734,6 +734,36 @@ class CommandLine(Case):
         g.apply_binary('1080p')
         self.assertNotIn('DM_VK_RES', g.run_plan()['env'])
 
+    def test_pikmin_draws_the_world_at_the_output_width(self):
+        cfg = json.loads((REPO / 'recipes/pikmin-1/game.json').read_text())
+        g = nxremix.Game('pikmin-1', work=self.work, app=self.tmp / 'P.app', host=self.host)
+        data = bytearray(g.profile.file_size)
+        for s in g.profile.sites: struct.pack_into('<I', data, s.offset, s.stock)
+        (g.res / 'dm').mkdir(parents=True); (g.res / 'dm' / cfg['binary']).write_bytes(data)
+        for tier, scale in (('1080p', 3), ('1440p', 4), ('1800p', 5), ('4k', 6)):
+            g.apply_binary(tier)
+            p = g.run_plan()
+            self.assertEqual({e['to'] for e in p['romfs_edits']}, {f'"Upscale" : {scale}'}, tier)
+            self.assertEqual(g.binary_state()['problems'], [])
+        with open(g.binary, 'r+b') as f:                                # a copy patched before the world buffer was known
+            s = next(s for s in g.profile.sites if s.note == 'world buffer W'); f.seek(s.offset); f.write(struct.pack('<I', s.stock))
+        self.assertTrue(g.binary_state()['problems'])
+        g.apply_binary('4k'); self.assertEqual(g.binary_state()['problems'], [])
+        self.assertEqual(p['env']['DM_ROMFS_OVERLAY'], str(g.run_dir('nxremix') / 'overlay'))
+        (g.work / 'texture-overlay').mkdir()
+        self.assertTrue(g.run_plan()['env']['DM_ROMFS_OVERLAY'].endswith('/overlay:' + str(g.work / 'texture-overlay')))
+        self.assertTrue(g.run_plan(extra_env=['DM_ROMFS_OVERLAY=/x'])['env']['DM_ROMFS_OVERLAY'].endswith('/overlay:/x'))
+
+    def test_a_game_text_file_is_served_with_the_change(self):
+        g = nxremix.Game('pikmin-1', work=self.work, app=self.tmp / 'P.app', host=self.host)
+        nx = self.tmp / 'nx/dm/tools'; nx.mkdir(parents=True); g.cfg['nxnative'] = str(self.tmp / 'nx')
+        (nx / 'romfs_image.py').write_text("def read_index(p): return {'hagi.config': (False, 4, 28)}\n")
+        g.res.mkdir(parents=True, exist_ok=True); (g.res / 'romfs.img').write_bytes(b'head' + b'"Upscale" : 3 "Upscale" : 2 ')
+        edit = {**g.cfg['romfs_edits'][0], 'to': '"Upscale" : 6'}
+        g.write_romfs_edits([edit], self.tmp / 'o')
+        self.assertEqual((self.tmp / 'o/hagi.config').read_text(), '"Upscale" : 6 "Upscale" : 6 ')
+        with self.assertRaises(nxremix.RemixError): g.write_romfs_edits([{**edit, 'count': 1}], self.tmp / 'o')
+
     def test_local_json_points_a_recipe_at_this_machine(self):
         d = self.recipes_copy()
         out = io.StringIO()

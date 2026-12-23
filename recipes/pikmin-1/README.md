@@ -2,6 +2,15 @@
 
 - **Title ID:** `0100AA80194B0000` (`1.0.0`)
 - **Backend:** Vulkan / Hagi (`shader/vk/`)
-- **Verified live:** native `2560x1440` and `3840x2160` in Day 5 gameplay, from hand-patched copies. The normal path (`apply --res 4k`, then `run`) writes the same 18 sites and was run at `3840x2160` to the title screen on 2026-12-22: full frame, seed save unchanged.
-- **Window size:** `run` sets `DM_VK_RES` from the patched render size, so the two always match. It needs the nxnative branch in `game.json` `host_ref`.
-- **Sites:** `0x1cd160`, `0x1dec78`, `0x2d6f14` (packed 64-bit render target), `0x155d60/68/7c/80` (output clamp), `0x1cd170/7c`, `0x1dec88/94`, `0x1cd690/98`, `0x2d73ac/b4`.
+- **What it is:** Nintendo's own GameCube emulator, "Hagi". It draws the 3D world into a 640x528 buffer times a scale, then
+  enlarges that to the output. Output size and world size are separate.
+- **Real 4K:** `apply --res 4k`, then `run`. The output is 3840x2160 (18 words) and the world buffer 3840x3168 (8 words). `run`
+  serves the game a copy of its `hagi.config` with `Upscale` set to 6 (`romfs_edits` in `game.json`) and starts it docked.
+  1440p uses 4. Without the last two parts the world stays 1280 wide, which this recipe wrongly called native 4K before.
+- **Seen live:** the Day 5 landing at the Impact Site, 30 fps (the game's own rate), no crash. Not tried: other levels, a full
+  day, caves, movies.
+- **World textures:** `tools/pikmin_textures.py export practice <folder>` writes a level's textures with their IDs in the names.
+  Keep only the ones you remake, then `pack` them into `<work>/texture-overlay`, which `run` picks up. Keep each PNG under
+  3.5 MB (pack does): a bigger one hangs the game silently.
+- **Window size:** `run` sets `DM_VK_RES` from the patched output size, so the two always match. It needs the nxnative branch in
+  `game.json` `host_ref`.

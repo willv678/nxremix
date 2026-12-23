@@ -83,6 +83,13 @@ The biggest jump in looks. All of these are Metal shader patches, so they need c
 | `portraits_ui` | Sharp dialogue scenes and menus | UI and portrait textures | `export-prompts` / `import-pack` | none | Text is still the game's own; no changed letters |
 | `movies` | Cutscenes match the game | Movie files in RomFS | Not built (`DM_ROMFS_OVERLAY` can replace the files) | none | Length and sound unchanged |
 
+## Check that native 4K is native
+
+A 3840x2160 swap chain and a full frame prove nothing about the 3D scene. Pikmin passed both for weeks while its world was
+drawn 1280 wide and enlarged. Zoom in on a slanted edge of a model (not the HUD): at real 4K each step is 1 pixel wide. Steps
+of 2 or 3 give the true width: 3840 / 3 = 1280. Then list the depth buffers (`DM_VK_LOG=1` for Vulkan games). Look for a scale
+in the game's config files before patching code, and check whether nxnative's guessed profile runs the game in handheld mode.
+
 ## Taste: better than the original, or it does not ship
 
 A patch that compiles, runs and changes the picture is not done. It is done when the picture beats the original.
@@ -101,6 +108,7 @@ What the textures need depends on the game:
 | the source | what works |
 |---|---|
 | Decent but soft (FE3H, Mario) | Upscale locked to the source colours, then normal and gloss maps |
+| Small but good photos (Pikmin 1's levels, 256 to 1024 pixels) | 4x upscale with the source colours locked, plus very light grain borrowed from the texture itself. Strong grain turned bark to grit. Fix the draw resolution first: at 1280 wide the gain was invisible |
 | Tiny (GameCube era, 32 to 128 pixels) | Upscaling only gives smooth blur. Remake each surface from the original as a reference, same colours, same tiling. Do the few dozen that fill the screen, not all of them |
 | Text, HUD, faces | Do not generate. Clean upscale only |
 

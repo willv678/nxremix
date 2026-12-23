@@ -12,7 +12,7 @@
 | Status | `verified` |
 | Shader sets | `stock` |
 
-A Vulkan game: native 4K works, and the shader rows wait for a Vulkan path in our patchers.
+Real 4K: the game is Nintendo's GameCube emulator, and one number in its config sets how finely the 3D world is drawn. World textures can be replaced with PNGs. The shader rows wait for a Vulkan path in our patchers.
 
 Recommended: `python3 tools/nxremix.py apply --game pikmin-1 --res 4k`
 
@@ -26,26 +26,28 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 
 | row | state | note |
 |---|---|---|
-| `native_res` | **done** | Crisp edges everywhere (1440p, 4K) |
+| `native_res` | **done** | The world too since 2026-12-22. Before, only the output and the HUD grew. |
 | `shaders_ahead` | **partial** | Two shaders are missing from the library; see below. |
 | `present_upscale` | **blocked** | Not offered for Vulkan games. |
 | `tonemap` | **blocked** | The shader patchers read NVN shaders only. |
 | `shadow_res` | **untried** | No shadow size site is known. |
 | `ao` | **blocked** | The same: no Vulkan path in the patchers. |
-| `textures` | **possible** | The game has its own texture replacement: PNGs in RomFS, looked up by hash. No world texture has been replaced yet. |
+| `textures` | **partial** | Works in the game. Five surfaces of the Impact Site are remade; the taste check is Will's. |
 
 Not tried: `aniso`, `edge_aa`, `mip_bias`, `fps60`, `fps120`, `input_lag`, `ultrawide`, `temporal`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Confirmed
 
-- **The size sits in three places, and all 18 words must change together** (resolution). `0x1cd160`, `0x1cd170`, `0x1dec78`, `0x1dec88`, `0x2d6f14`, `0x155d60`. Targets, the compares in front of them, and the output clamp. The copies that ran at 1440p and 4K change all 18. The first version of this profile missed the six compares.
+- **The 3D world is drawn at 640x528 times `Upscale` in `hagi.config`, whatever the output size** (resolution). `0x1b6de4`, `0x1bed44`, `0x1bed4c`, `0x1c5e0c`, `0x1c5e14`, `0x1c5e38`, `0x1c5e3c`, `0x2e4290`, `0x2e4294`. `Upscale` is 3 docked and 2 handheld, and nxnative's guessed profile runs handheld. With 6, and the buffers at the eight words made 3840x3168, the whole scene draws at 4K width: no crash, 30.0 fps against 29.9 before (the game's own rate). Found by: Stair steps on edges were 3 pixels wide in a "4K" shot and 1.5 in a 1080p one: both 1280 wide. `DM_VK_LOG=1` then showed one 1920x1584 depth buffer at every setting.
+- **Correction: the first 18 words change the output and the HUD, not the world** (resolution). `0x1cd160`, `0x1cd170`, `0x1dec78`, `0x1dec88`, `0x2d6f14`, `0x155d60`. Earlier versions of this recipe said "native 4K, verified live" from a 3840x2160 swap chain and a full frame. The world was 1280 wide and enlarged. Measure an edge, not the swap chain.
+- **A texture's ID is an AES hash of its GameCube bytes, mip after mip** (textures). `0x393e48`, `0x16c564`, `0x16c744`. All 111 loose `.bti` images give an ID that the game ships a replacement for. `core/assets/hagi_hash.py` is the same hash in Python. Replacing 156 textures of the five levels with numbered ones showed which is which: at the Impact Site landing, `practice` 2 and 4 are the ground, 7 the stump, 12 the bark, 15 the leaves. Found by: The hash was read from the code, and the game's own function was run in an emulator to compare.
+- **A replacement PNG over 3.5 MB hangs the game, with nothing in the log** (textures). `0x2deb10`, `0x1ab3ac`. The reader has 8 blocks of 512 KB and waits for a ninth that never frees. Pixel size is not the limit: 2048x2048 works. The index file may be 32 KB (1,927 textures). `tools/pikmin_textures.py pack` keeps to both. Found by: Eight packs, one image each: 2048x2048 at 0.1 MB ran, at 4.4 MB and more it stopped near frame 600.
+- **The pale veil early in a day is the game's own morning fade** (shaders). Shots of the unchanged game show it too and it is gone about 60 s after the start. Compare frames from the same moment of the day.
 - **The window surface must report the same size as the targets** (host). The game asks Vulkan for the surface size. `DM_VK_RES` answers with the patched size; if the two differ, the picture fills part of the window.
 
 ## Candidates (not proven)
 
 - **Two shaders are not in the library and one shader stage is not implemented** (shaders). `66f2e58dacff7894`, `d2500b797dd4cd08` and stage 0x8 (geometry) are logged as [RED]. No visible fault has been tied to them.
-- **Nintendo's emulator already replaces textures by hash, from PNG files** (textures). `<name>.hix`: `HIDX`, a count, then 17 bytes per entry (u64 hash, u8 mip, u32 offset, u32 size). `<name>.har`: `HARC`, 8 more header bytes, then the PNGs back to back. 693 decode; the sample viewed is HUD, text and icons, no ground or plants. `DM_ROMFS_OVERLAY` can serve our own pair. Still open: how the hash is computed, and the entry limit. Not tried live. Found by: Strings in the binary (`rom:/data/texture_replace/`), then the files decoded.
-- **A pale veil lies over the picture early in a day** (shaders). The 4K shot 40 s after the start has its darkest tones 27 levels higher than one from the same place at 60 s. This recipe has never had a shader patch, so it may be the game's own fade. Judge looks on a settled frame.
 
 ## Binary sites this recipe patches
 
@@ -71,3 +73,11 @@ Not tried: `aniso`, `edge_aa`, `mip_bias`, `fps60`, `fps120`, `input_lag`, `ultr
 | `0x1cd690` | RT create H |
 | `0x2d73b4` | viewport W |
 | `0x2d73ac` | viewport H |
+| `0x1bed4c` | world buffer W |
+| `0x1bed44` | world buffer H |
+| `0x2e4294` | world colour and depth W |
+| `0x2e4290` | world colour and depth H |
+| `0x1c5e38` | world scissor W |
+| `0x1c5e3c` | world scissor H |
+| `0x1c5e0c` | world viewport W |
+| `0x1c5e14` | world viewport H |

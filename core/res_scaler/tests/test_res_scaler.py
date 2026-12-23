@@ -126,6 +126,25 @@ class Encodings(unittest.TestCase):
         self.assertEqual(dis(arm64.size_movz(8, 0x18600000)), 'mov w8, #0x18600000')
 
 
+class GameCubeBuffer(unittest.TestCase):
+    """Sites sized by the emulator's own buffer: a whole multiple of 640x528."""
+    SITES = (patcher.Site('res', 0, 'mov32', 0x5280f002, (2, 'gc_w'), ''), patcher.Site('res', 4, 'mov32', 0x5280c603, (3, 'gc_h'), ''),
+             patcher.Site('res', 8, 'mov_f32', 0x52a89e08, (8, 'gc_w'), ''), patcher.Site('res', 12, 'mov_f32', 0x52a898c8, (8, 'gc_h'), ''))
+
+    def words(self, w, h): return [patcher.encode(s, patcher.Target(w, h, None), False) for s in self.SITES]
+
+    def test_stock_size_gives_the_stock_words(self):
+        self.assertEqual(self.words(1920, 1080), [s.stock for s in self.SITES])
+
+    def test_4k_words(self):                     # the words that ran live
+        self.assertEqual(self.words(3840, 2160), [0x5281e002, 0x52818c03, 0x52a8ae08, 0x52a8a8c8])
+
+    def test_every_size_is_read_back(self):
+        for w, h in ((2560, 1440), (3200, 1800), (3840, 2160), (2880, 1620)):
+            for s, v in zip(self.SITES, self.words(w, h)): self.assertIsNotNone(patcher.decode(s, v, (1920, 1080)), (w, s.arg))
+        self.assertIsNone(patcher.decode(self.SITES[2], 0x52a80008, (1920, 1080)))
+
+
 class Tiers(unittest.TestCase):
     def test_parse(self):
         self.assertEqual(parse_resolution('1440p'), (2560, 1440))

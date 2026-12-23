@@ -53,7 +53,7 @@ while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, sh
 | Fire Emblem: Three Houses | `010055D009F78000` | 1.2.0 | KTGL | `verified` | 1152p–4K internal res, MetalFX, 4096 shadows, extended NPC/grass draw distance, AgX HDR, half-res GTAO + SSGI, PCSS, PBR environment maps, alpha-preserving Real-ESRGAN `ANIME_CHAR` upscale, shell grass |
 | Super Mario Odyssey | `0100000000010000` | 1.0.0 | Nintendo EPD (`sead/agl`) | `verified` | `remastered` preset (**AgX HDR + filmic grade + bloom**, locked 60.0 fps), native `1080p` / `1440p` / `4K`, `2048` & `4096` world shadows (`D32F` + `R16`, actor shadows `256×256`; **4K + 4096** `GPU p50 11.80 ms`), 16× AF, `v0` boot fix, pool scaling |
 | Xenoblade Chronicles DE (Switch 2 Edition) | `0400FF500E34A001` | 2.0.0 | Monolith Soft | `verified` (grade only) | `16,971` shaders classified, `remastered` preset (`epd_agx` filmic grade on live composite `df90d0a9013e75cd`, `86.1%` pixels updated, `0.00 ms` GPU overhead), `20` res / `87` pool / `1` exact `16:9` aspect candidate (`0xa05d98`) |
-| Pikmin 1 | `0100AA80194B0000` | 1.0.0 | Hagi (Vulkan) | `verified` | Native `1440p` / `4K`. No shader work yet: the patchers read NVN shaders only |
+| Pikmin 1 | `0100AA80194B0000` | 1.0.0 | Hagi (Vulkan) | `verified` | Real `1440p` / `4K`, and world textures can be replaced with PNGs. No shader work yet: the patchers read NVN shaders only |
 | Bayonetta | `010076F0049A2000` | | PlatinumGames' engine | `draft` | Very early: stock 720p at 60 fps. 1440p and 120 fps are mapped, not solved |
 
 Each recipe has a one-page `REPORT.md`: what works, what is blocked, and the dead ends nobody needs to try again.

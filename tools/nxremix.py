@@ -195,7 +195,7 @@ class Game:
             return {**unread, 'problems': [f'the binary is {len(data)} bytes, the recipe was written for {prof.file_size}']}
         groups = res_patcher.summary(prof, data)
         g = groups.get('res', 'unknown')
-        res = prof.memory.base if g == 'stock' else tuple(int(v) for v in g.split('x')) if 'x' in g else None
+        res = prof.memory.base if g == 'stock' else tuple(int(v) for v in g.split('x')) if re.fullmatch(r'\d+x\d+', g) else None
         if res is None: problems.append(f'render size sites are {g}: not one resolution')
         for name in prof.default_groups:
             if name != 'res' and res and groups[name] in ('mixed', 'unknown'): problems.append(f'group `{name}` is {groups[name]}')
@@ -523,6 +523,13 @@ class Game:
         env.update(self.cfg.get('env', {}))
         if self.cfg.get('backend') == 'vulkan' and b['res'] and tuple(b['res']) != tuple(self.profile.memory.base):
             env['DM_VK_RES'] = f'{b["res"][0]}x{b["res"][1]}'           # the window surface must match the patched targets
+        overlays, edits = [], []
+        if b['res'] and self.cfg.get('romfs_edits'):                            # a text file of the game's, served with another number in it
+            overlays.append(d / 'overlay'); scale = res_patcher.gc_scale(b['res'][0])
+            edits = [{**e, 'to': e['to'].replace('{gc_scale}', str(scale))} for e in self.cfg['romfs_edits']]
+            notes.append('game files served changed: ' + ', '.join(f'{e["file"]} ({e["to"]})' for e in edits))
+        tex = self.work / self.cfg['texture_overlay'] if self.cfg.get('texture_overlay') else None
+        if tex and tex.is_dir(): overlays.append(tex); notes.append(f'remade textures: {tex} (move the folder away to see the original ones)')
         if self.set_env(shaders):
             env.update(self.set_env(shaders))
             notes.append(f'shader set `{shaders}` adds ' + ' '.join(f'{k}={v}' for k, v in self.set_env(shaders).items()) + ' (game.json shaders.set_env)')
@@ -557,12 +564,14 @@ class Game:
         for kv in extra_env:
             k, sep, v = kv.partition('=')
             if not sep or not k: problems.append(f'--env {kv}: use KEY=VALUE'); continue
+            if k == 'DM_ROMFS_OVERLAY': overlays = [d / 'overlay'] * bool(edits) + [v]; continue     # in place of the recipe's textures
             env[k] = v
         env = {k: str(v) for k, v in env.items()}
         for k in ('DM_ROOT', 'DM_SAVE', 'DM_TEMP', 'DM_SYSTEM_DIR', 'DM_ALBUM_DIR'):
             try: self.guard(Path(env[k]))
             except RemixError as e: problems.append(str(e))
-        return {'cmd': [str(host), str(dm)], 'cwd': str(d), 'env': dict(sorted(env.items())), 'notes': notes, 'problems': problems,
+        if overlays: env['DM_ROMFS_OVERLAY'] = ':'.join(map(str, overlays))
+        return {'cmd': [str(host), str(dm)], 'cwd': str(d), 'env': dict(sorted(env.items())), 'romfs_edits': edits, 'notes': notes, 'problems': problems,
                 'res': b['res'], 'shadows': b['shadows'], 'shaders': shaders}
 
     def _runtime_bundle_cmd(self, d: Path, cmd: list[str]) -> list[str]:
@@ -634,6 +643,19 @@ class Game:
             shutil.copy2(host, exe)
         return [str(exe), *cmd[1:]]
 
+    def write_romfs_edits(self, edits, out: Path) -> None:
+        """Copies of the game's own text files with the recipe's change in them, for DM_ROMFS_OVERLAY."""
+        spec = importlib.util.spec_from_file_location('romfs_image', Path(self.cfg['nxnative']).expanduser() / 'dm/tools/romfs_image.py')
+        tool = importlib.util.module_from_spec(spec); spec.loader.exec_module(tool)
+        img = (self.res / 'romfs.img').resolve(); index = tool.read_index(img)
+        for e in edits:
+            if e['file'] not in index: raise RemixError(f'{e["file"]} is not in the game\'s files')
+            _, at, size = index[e['file']]
+            with open(img, 'rb') as f: f.seek(at); text = f.read(size).decode()
+            text, n = re.subn(e['find'], lambda _: e['to'], text)
+            if n != e['count']: raise RemixError(f'{e["file"]}: `{e["find"]}` found {n} times, not {e["count"]}: another version of the game?')
+            f = out / e['file']; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text)
+
     def run(self, name='nxremix', new_save=False, **kw) -> int:
         plan = self.run_plan(name, **kw)
         if plan['problems']: raise RemixError('not started:\n  ' + '\n  '.join(plan['problems']))
@@ -646,6 +668,7 @@ class Game:
         if new_save: (d / 'save').mkdir()
         else: shutil.copytree(seed, d / 'save', symlinks=True)
         if kw.get('grass'): shutil.copyfile(self.set_dir(plan['shaders']) / 'grass.tsv', self.guard(self.cache / 'grass.tsv'))
+        if plan['romfs_edits']: self.write_romfs_edits(plan['romfs_edits'], d / 'overlay')
         (d / 'ctl').touch()
         cmd = self._runtime_bundle_cmd(d, list(plan['cmd'])) if kw.get('window', True) else list(plan['cmd'])
         (d / 'env.txt').write_text(''.join(f'{k}={v}\n' for k, v in plan['env'].items()))

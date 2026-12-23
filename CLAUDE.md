@@ -44,7 +44,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 |---|---|---|
 | `fire-emblem-three-houses` | The full stack. Applied: 1152p + MetalFX, 2048 shadows, `phase6_fast_1440p` | 33 to 45 fps at 1800p; battle-map grass; five generated materials nobody has judged |
 | `super-mario-odyssey` | 4K, 4096 shadows, colour grade, 60 fps | FE3H's light passes, textures, pop-in |
-| `pikmin-1` | Native 4K (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
+| `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
 | `bayonetta` | Stock 720p at 60 fps | Very early. 1440p fills only a quarter of the frame |
 | `xenoblade-chronicles-de` | Colour grade on the stock resolution | Everything else. Bring-up notes: `~/Games/XenobladeChronicles/HANDOFF.md` |
 

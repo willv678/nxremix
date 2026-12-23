@@ -1,5 +1,5 @@
 {
- "how_to_read": "Pikmin 1 (Switch 1, Vulkan/Hagi) recipe. Full-frame native 2560x1440 and 3840x2160 (4K) verified live using DM_VK_RES.",
+ "how_to_read": "Pikmin 1 (Switch 1, Vulkan/Hagi) recipe. The world is drawn at 3840x3168 for 4K (`romfs_edits` sets the emulator's scale, `DM_OPMODE=1` is docked mode). See README.md.",
  "draft": false,
  "status": "verified",
  "engine": "Hagi (Vulkan)",
@@ -47,6 +47,17 @@
    "stock": "Original (Vulkan)"
   }
  },
- "env": {},
- "pbr_cache": "pbr-cache"
+ "env": {
+  "DM_OPMODE": "1"
+ },
+ "pbr_cache": "pbr-cache",
+ "romfs_edits": [
+  {
+   "file": "hagi.config",
+   "find": "\"Upscale\" : [0-9]+",
+   "to": "\"Upscale\" : {gc_scale}",
+   "count": 2
+  }
+ ],
+ "texture_overlay": "texture-overlay"
 }

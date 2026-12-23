@@ -15,6 +15,7 @@ Site kinds
   u64         a 64-bit byte count in a data table                  arg: size name
   f32_aspect  a 32-bit float aspect ratio (w/h or h/w)               arg: 'wh' | 'hw'
   f64_aspect  a 64-bit float aspect ratio (w/h or h/w)               arg: 'wh' | 'hw'
+  mov_f32  mov wD, #float bits (movz ..., lsl #16)               arg: (rd, 'gc_w' | 'gc_h')
   fixed       one replacement word, the same at every resolution     arg: the word
 """
 import struct
@@ -23,6 +24,14 @@ from pathlib import Path
 
 from . import arm64
 from .tiers import MemoryModel, MemoryPlan, memory_plan, validate
+
+# Nintendo's GameCube emulator draws the world at a whole multiple of the console's 640x528, whatever the output size.
+# `mov32` and `mov_f32` take 'gc_w' and 'gc_h': that buffer at the smallest multiple that fills the target's width.
+GC = {'gc_w': 640, 'gc_h': 528}
+
+
+def gc_scale(w: int) -> int: return -(-w // GC['gc_w'])
+
 
 PROTECTED = ('/Applications/', '_build/')     # the installed app and nxnative's build folder: patch a clone
 
@@ -57,7 +66,9 @@ class Target:
     h: int
     memory: MemoryPlan
 
-    def dim(self, key: str) -> int: return self.w if key == 'w' else self.h
+    def dim(self, key: str) -> int:
+        if key in GC: return GC[key] * gc_scale(self.w)
+        return self.w if key == 'w' else self.h
 
 
 def target_for(profile: Profile, w: int, h: int, allow_aspect: bool = False) -> Target:
@@ -86,11 +97,19 @@ def encode(site: Site, target: Target, stock_res: bool) -> int:
     if k == 'f64_aspect':
         ratio = (target.w / target.h) if a == 'wh' else (target.h / target.w)
         return struct.unpack('<Q', struct.pack('<d', ratio))[0]
+    if k == 'mov_f32': return arm64.movz(a[0], _f32_top(target.dim(a[1])), 1)
     if k == 'fixed': return a
     raise ValueError(f'unknown site kind `{k}`')
 
 
+def _f32_top(v: int) -> int:
+    bits = struct.unpack('<I', struct.pack('<f', v))[0]
+    if bits & 0xffff: raise ValueError(f'{v} as a float needs two instructions')
+    return bits >> 16
+
+
 def _plausible_dim(v: int, key: str, base) -> bool:
+    if key in GC: return v % GC[key] == 0 and v // GC[key] >= gc_scale(base[0])
     return (v % 64 == 0 and v >= base[0]) if key == 'w' else (v % 36 == 0 and v >= base[1])
 
 
@@ -103,6 +122,11 @@ def decode(site: Site, word: int, base) -> str | None:
     if k == 'mov32':
         m = arm64.decode_mov_wide(word)
         return str(m[3]) if m and m[:3] == ('movz', 0, a[0]) and m[4] == 0 and _plausible_dim(m[3], a[1], base) else None
+    if k == 'mov_f32':
+        m = arm64.decode_mov_wide(word)
+        if not (m and m[:3] == ('movz', 0, a[0]) and m[4] == 1): return None
+        v = struct.unpack('<f', struct.pack('<I', m[3] << 16))[0]
+        return str(int(v)) if v == v and 0 < v < 65536 and v == int(v) and _plausible_dim(int(v), a[1], base) else None
     if k == 'pair_lo':
         d = arm64.decode_pair_lo(word)
         return str(d[1]) if d and d[0] == a[0] and _plausible_dim(d[1], a[1], base) and arm64.pair_lo(a[0], d[1]) == word else None

@@ -1,7 +1,9 @@
 """Pikmin 1 (0100AA80194B0000): Vulkan/Hagi resolution profile, run live at 1440p and 4K.
 
-Three kinds of site: the size of the render targets, the size compares next to
-them, and the output clamp. The binaries that ran at 1440p and 4K change all 18 words together.
+Output: the size of the final targets, the compares next to them, and the output clamp (18 words).
+World: Nintendo's GameCube emulator draws the 3D scene into its own buffer, 640x528 times `Upscale` in
+RomFS `hagi.config` (3 docked, 2 handheld), and enlarges it to the output. The buffer is allocated for 3.
+The last 8 words allocate it for the output's width; `nxremix.py run` serves a hagi.config with the same number.
 """
 from core.res_scaler.patcher import Profile, Site
 from core.res_scaler.tiers import MB, MemoryModel
@@ -44,6 +46,14 @@ SITES = (
     Site('res', 0x1cd690, 'mov32', 0x52808705, (5, 'h'), 'RT create H'),
     Site('res', 0x2d73b4, 'mov32', 0x5280f001, (1, 'w'), 'viewport W'),
     Site('res', 0x2d73ac, 'mov32', 0x52808702, (2, 'h'), 'viewport H'),
+    Site('res', 0x1bed4c, 'mov32', 0x5280f002, (2, 'gc_w'), 'world buffer W'),
+    Site('res', 0x1bed44, 'mov32', 0x5280c603, (3, 'gc_h'), 'world buffer H'),
+    Site('res', 0x2e4294, 'mov32', 0x5280f001, (1, 'gc_w'), 'world colour and depth W'),
+    Site('res', 0x2e4290, 'mov32', 0x5280c602, (2, 'gc_h'), 'world colour and depth H'),
+    Site('res', 0x1c5e38, 'mov32', 0x5280f004, (4, 'gc_w'), 'world scissor W'),
+    Site('res', 0x1c5e3c, 'mov32', 0x5280c605, (5, 'gc_h'), 'world scissor H'),
+    Site('res', 0x1c5e0c, 'mov_f32', 0x52a89e08, (8, 'gc_w'), 'world viewport W'),
+    Site('res', 0x1c5e14, 'mov_f32', 0x52a898c8, (8, 'gc_h'), 'world viewport H'),
 )
 
 PROFILE = Profile(
