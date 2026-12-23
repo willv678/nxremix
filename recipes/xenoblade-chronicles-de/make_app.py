@@ -7,7 +7,7 @@ The packed app is what nxnative's build_ipa_from_nsp.py --platform mac-app makes
 APFS disk the copy shares its data with the original and takes almost no space. The copy gets
   - the words of patches.tsv in its main.patched.bin (stock bytes are checked first, all or nothing)
   - a mod folder with the engine's settings file, changed as settings.json says
-  - the host switches of settings.json in Resources/dm/env.txt
+  - the host switches of settings.json in Resources/dm/env.txt, and fullscreen as the default display mode
   - the host given with --host (game.json's host_ref: the equal-size upscaler pass needs it)
   - its own bundle ID, so its launcher settings are separate
 It keeps the title ID, so it opens the same save as the original app. Run only one of them at a time.
@@ -54,6 +54,16 @@ def change_ini(text: str, changes: dict) -> str:
     return '\n'.join(lines)
 
 
+def change_defaults(launcher: dict, changes: dict) -> dict:
+    """launcher.json with new defaults. The player's own saved choice still wins over them."""
+    out = json.loads(json.dumps(launcher))
+    for env, value in changes.items():
+        hit = [s for s in out['settings'] if s.get('env') == env]
+        if len(hit) != 1 or value not in [o[0] for o in hit[0].get('options', [])]: raise SystemExit(f'launcher.json has no choice {env}={value}')
+        hit[0]['default'] = value
+    return out
+
+
 def stock_ini(app: Path) -> str:
     """The settings file the game reads: the one in the upgrade add-on's image (the base game's copy is older)."""
     sys.path.insert(0, str(REPO))
@@ -82,13 +92,16 @@ def main() -> int:
     cfg = json.loads((HERE / 'settings.json').read_text())
     binary = patch((app / 'Contents/Resources/dm/main.patched.bin').read_bytes(), rows(a.shape))   # every check before the copy
     ini = change_ini(stock_ini(app), cfg['ini'])
+    launcher = change_defaults(json.loads((app / 'Contents/Resources/dm/launcher.json').read_text()), cfg['launcher'])
+    env = {**cfg['env'], **cfg.get('env_' + a.shape, {})}
 
     tmp = out.with_name(out.name + '.partial')
     if tmp.exists(): shutil.rmtree(tmp)
     subprocess.run(['cp', '-Rc', str(app), str(tmp)], check=True)
     c, name = tmp / 'Contents', SHAPES[a.shape]
     (c / 'Resources/dm/main.patched.bin').write_bytes(binary)
-    (c / 'Resources/dm/env.txt').write_text('# NXRemaster, recipes/xenoblade-chronicles-de/settings.json\n' + ''.join(f'{k}={v}\n' for k, v in cfg['env'].items()))
+    (c / 'Resources/dm/env.txt').write_text('# NXRemaster, recipes/xenoblade-chronicles-de/settings.json\n' + ''.join(f'{k}={v}\n' for k, v in env.items()))
+    (c / 'Resources/dm/launcher.json').write_text(json.dumps(launcher, indent=1, ensure_ascii=False) + '\n')
     shutil.copy2(host, c / 'MacOS/dmhost')
     mods = c / 'PlugIns/Mods.bundle'
     shader = mods / 'Contents/Resources/mods/000/monolib/shader'; shader.mkdir(parents=True)

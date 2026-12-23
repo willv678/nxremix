@@ -1,5 +1,5 @@
 {
- "how_to_read": "Changes to the engine's settings file, monolib/shader/lib_nx.ini (make_app.py), and the host switches the app starts with. Names and values only.",
+ "how_to_read": "Changes to the engine's settings file, monolib/shader/lib_nx.ini (make_app.py), the host switches the app starts with (`env_<shape>`: for that shape only), and new defaults for choices the player can still change (`launcher`). Names and values only.",
  "ini": {
   "tssaoRadius": "1.6",
   "tssaoOutputAO": "0.6"
@@ -10,5 +10,11 @@
   "DM_NVN_CUT": "16",
   "DM_NVN_CUT_BUSY": "0",
   "DM_UPSCALER": "metalfx"
+ },
+ "env_16x10": {
+  "DM_SCREEN": "Built-in"
+ },
+ "launcher": {
+  "DM_FULLSCREEN": "1"
  }
 }

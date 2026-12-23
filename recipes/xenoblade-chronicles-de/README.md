@@ -24,6 +24,9 @@ python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <d
 extra space. Both open the same save, so run only one at a time. macOS checks a new app this large before its first
 start; that takes minutes, once.
 
+Both start in fullscreen (Display mode in the launcher). It matters on a 144 or 165 Hz monitor: nxnative switches it to
+120 Hz only there, and 60 fps needs a multiple of 60 to look even. The 16:10 app opens on the built-in screen.
+
 - `patches.tsv`: the words, their stock values and what each does.
 - `settings.json`: the engine settings and host switches.
 

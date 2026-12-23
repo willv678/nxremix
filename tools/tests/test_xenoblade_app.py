@@ -54,6 +54,13 @@ class Settings(unittest.TestCase):
         self.assertEqual(app.change_ini(text, {'tssaoRadius': '1.6'}), 'a=1\r\ntssaoRadius = 1.6 ; note\r\nb = 2\r\n')
         with self.assertRaises(SystemExit): app.change_ini(text, {'missing': '1'})
 
+    def test_a_new_default_stays_a_choice(self):
+        have = {'settings': [{'env': 'DM_FULLSCREEN', 'default': '0', 'options': [['0', 'Window'], ['1', 'Fullscreen']]}]}
+        new = app.change_defaults(have, {'DM_FULLSCREEN': '1'})
+        self.assertEqual((new['settings'][0]['default'], have['settings'][0]['default'], len(new['settings'][0]['options'])), ('1', '0', 2))
+        for bad in ({'DM_FULLSCREEN': '2'}, {'DM_OTHER': '1'}):
+            with self.assertRaises(SystemExit): app.change_defaults(have, bad)
+
     def test_file(self):
         cfg = json.loads((DIR / 'settings.json').read_text())
         self.assertEqual(cfg['env']['DM_NVN_GPU_TS'], 'segment_gaps')   # without it the dynamic resolution misses frames in fights
