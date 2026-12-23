@@ -68,3 +68,9 @@ commit anything dumped or captured from the game.
   - `0x005DA4E8`: `1P` speed reset (`mov w9, #0x3f800000`).
 - **Status of 120 fps @ 1× speed:** Live `hle_cheats.c` patching executes and flushes icache cleanly. Patching `0x000DB76C`, `0x000DD48C`, and `0x000DDC4C` to `0.125f` plus `0x000DB8C8` to `0.5f` and `0x00C99EBC` to `1/120f` still left the Verse 2 timer and jet camera running at `2.00×` (`04'90'49 → 04'73'83`). Achieving true `1.00×` @ `120 fps` requires decoupling render from the fixed 60 Hz `cMain::update()` loop (`0x000D9A58..0x000D9EC4`), not a single scalar constant patch.
 - **Note:** Keep Bayonetta at **`60 fps`** until render/logic decoupling is implemented.
+
+## Native 1440p Resolution Findings (`7AE22DDABCE854F5`)
+
+- `0x00F008B8/BC` (`1280, 720`) + `0x01039E78..0x01039E8C` (four consecutive `1280, 720` `u32` pairs) lift the **swapchain** cleanly to `2560×1440` (`screenshot 2560x1440 format 80 ok`).
+- Scaling the `210` `1280×720` `mov32` pairs from `res_candidates.tsv` lifts internal attachment bandwidth **exact `4.00×`** (`153 MB → 623 MB/frame`, zero crashes).
+- `0x00C99998/9C` is a single shared `.rodata` `(1280.0f, 720.0f)` pair read by both the 3D viewport (`0x000368BC`) and 2D HUD/refraction effects (`0x10e0f4`, `0x863a64`, etc.). Patching `0x00C99998` directly fills the full `2560×1440` frame but introduces a half-size refraction/HUD overlay; leaving it at stock `1280×720` keeps the image artifact-free in the top-left `1280×720` quadrant. Next step: redirect only the 3D viewport/present references (`0x000368C8/CC`) to `2560.0f × 1440.0f` instead of modifying `.rodata` `0x00C99998`.
