@@ -23,6 +23,10 @@
   "shadow_res": {
    "state": "untried",
    "note": "No shadow size site is known."
+  },
+  "textures": {
+   "state": "possible",
+   "note": "The game has its own texture replacement: PNGs in RomFS, looked up by hash. No world texture has been replaced yet."
   }
  },
  "findings": [
@@ -54,6 +58,21 @@
    "status": "candidate",
    "title": "Two shaders are not in the library and one shader stage is not implemented",
    "evidence": "`66f2e58dacff7894`, `d2500b797dd4cd08` and stage 0x8 (geometry) are logged as [RED]. No visible fault has been tied to them."
+  },
+  {
+   "id": "texture-replace",
+   "area": "textures",
+   "status": "candidate",
+   "title": "Nintendo's emulator already replaces textures by hash, from PNG files",
+   "how": "Strings in the binary (`rom:/data/texture_replace/`), then the files decoded.",
+   "evidence": "`<name>.hix`: `HIDX`, a count, then 17 bytes per entry (u64 hash, u8 mip, u32 offset, u32 size). `<name>.har`: `HARC`, 8 more header bytes, then the PNGs back to back. 693 decode; the sample viewed is HUD, text and icons, no ground or plants. `DM_ROMFS_OVERLAY` can serve our own pair. Still open: how the hash is computed, and the entry limit. Not tried live."
+  },
+  {
+   "id": "pale-frame",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "A pale veil lies over the picture early in a day",
+   "evidence": "The 4K shot 40 s after the start has its darkest tones 27 levels higher than one from the same place at 60 s. This recipe has never had a shader patch, so it may be the game's own fade. Judge looks on a settled frame."
   }
  ]
 }

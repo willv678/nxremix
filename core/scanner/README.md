@@ -8,6 +8,7 @@ place; writes only the files named on its command lines. Nothing here is specifi
 | `msl_features.py` | One shader's MSL → a feature dict: stage, colour targets, texture taps with the class of their coordinates (varying / dependent / const / screen), literal output channels, light loops, tone-curve literals, vertex position class. Never raises on text it does not understand. |
 | `shader_classifier.py` | Features (+ source paths, + pass dumps) → a role, a confidence and the reasons per shader. Writes draft `shader_roles.json` / `shader_patches.json`. `--truth` prints precision and recall against a truth map. |
 | `binary_probe.py` | An AArch64 `main` → candidate render-size, shadow-map and pool sites, scored, with a draft table and recall against confirmed sites. |
+| `cull_probe.py` | The `cull` group of the above: what limits how far away things are drawn. Distance tables that code indexes, functions named after a distance (games that kept symbols), and code that loads such a name. |
 | `truth/<title id>.json` | Hand-checked roles of a finished game, in this vocabulary. Keys and labels only. |
 | `tests/` | `python3 -m unittest discover -s core/scanner/tests -t .` |
 
@@ -30,6 +31,9 @@ python3 -m core.scanner.binary_probe <main.patched.bin> \
 How to read a result: a role with confidence under 0.6 is a candidate, and its `runner_up` is the
 other reading. The three evidence layers are named in every reason line (`msl:`, `source:`,
 `pass:`). Measured accuracy and its limits: `docs/v1_platform_handoff.md`.
+
+Draw distance: FE3H's three known tables are the top three of its six hits. Bayonetta's hits are game logic, so read the
+code around a table before patching it, then prove it with an absurdly short value.
 
 Adding a rule: features go in `msl_features.extract` (keep them counts and flags, not names),
 scores in `_score_pixel` / `_score_vertex`, each with a reason a person can check against the

@@ -36,7 +36,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `shadow_res` | **done** | Sharper sun shadows |
 | `ao` | **possible** | A drafted `gtao` patch selects the composites; not compiled, not seen live. |
 | `god_rays` | **partial** | A stronger highlight glow through the game's own bloom chain. No shafts. |
-| `draw_dist` | **untried** | Next game for the distance-table search that worked in FE3H. |
+| `draw_dist` | **partial** | `--draw-dist far` doubles the far limit and the detail distance. 44 more draws in Cap Kingdom, 3 on the Dark Side; hard to see from where the saves start. Not walked, not run at 4K. |
 | `textures` | **possible** | A drafted `env_pbr` patch exists; no textures were dumped yet. |
 | `char_light` | **blocked** | The scanner finds no ramp-lit character shader: nothing to hook yet. |
 
@@ -46,6 +46,7 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_so
 
 - **Presenting at 120 Hz without changing the game** (fps). Locked 120.0 fps, and Mario moves at twice the speed. Found by: Holding the stick for a fixed real time and comparing the distance.
 - **Looking for one time-step value to halve** (fps). `0x731fdc`, `0x959c8c`. `procCalc_` passes no time step and `getNerveStep` is a whole-number frame counter. There is no global rate in `sead` or `al`, so 120 fps means drawing between updates or changing every actor.
+- **Raising LodDistanceScale in the GraphicsQualityInfo constructor** (culling). `0xa57fec`, `0xa581bc`. Not worth trying: the stage settings overwrite it (read in the code, not run).
 
 ## Confirmed
 
@@ -53,6 +54,9 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_so
 - **A 1600x900 clamp sits behind the render size** (resolution). `0xa583b4`, `0xa583c8`. Raising the size alone does nothing until both `csel` clamps in `calcRenderResolution` are gone.
 - **The dynamic texture pool is inside AglHeap** (memory). `0x8a6400`, `0x8a6434`, `0x5157b8`, `0x536f44`. So the outer heaps grow by AglHeap's growth only. Counting both wastes room under the 4 GiB limit of the instruction that sets the OS heap.
 - **Scale only shadow maps of 512 and up** (shadows). `0xa18088`, `0xbf1840`, `0xa1df64`. The same function makes the world maps and the 256x256 actor maps. Scaling all of them runs the texture pool out of memory, so a small stub checks the size first.
+- **One register holds the far limit for every distance-limited actor** (culling). `0x843878`, `0xa4cdc8`, `0xa4ce34`, `0x842bc8`. 7000 by default; a stage area can set its own `FarClipDistance`. Control run with 31 units: 28 fewer draws and the green sub on the Dark Side disappears. Only actors flagged for it are limited, and they also stop moving when clipped, so a longer limit lets far enemies act. Found by: cull_probe.py: function names (`ClippingFarAreaObserver`, `ClippingJudge`), then the value followed to `FrustumRadar::calcFrustumArea`.
+- **One constant scales the detail distance of every model** (culling). `0x1880908`, `0x94ca48`. tan(40 deg) in `ModelLodCtrl::update`, read nowhere else. Control run with a 20 times smaller value: the Odyssey turns blocky and loses its railings, Mario gets his low model.
+- **1080p needs a 3840 MiB pool, and 2048 shadows need texture room** (memory). `0x536f44`, `0x792e90`. With 3285 the 3248 MiB heap is refused at boot (sdk+0x7d464). With 2048 shadows and no extra room the Dark Side load crashes on a null texture. Both fixed in the recipe; two scenes ran without a crash.
 
 ## Binary sites this recipe patches
 
@@ -94,3 +98,10 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_so
 | `0xa18088` | DepthShadowMapDirector::createDepthTexture call -> bl 0xbf1840 (guarded stub) | 2048, 4096 |
 | `0xa1df64` | al::ShadowDirector::update ShadowMapSize clamp -> mov w8, #size; nop; nop | 2048, 4096 |
 | `0xbf1840` | guarded >= 512.0f stub for DepthShadowMapDirector::createDepthTexture | 2048, 4096 |
+
+**draw** (`shadow_patches.py`)
+
+| offset | what | choices |
+|---|---|---|
+| `0x843878` | al::FrustumRadar::calcFrustumArea far clip -> twice the distance | far |
+| `0x1880908` | al::ModelLodCtrl::update tan(40 deg) divisor -> twice the detail distance | far |

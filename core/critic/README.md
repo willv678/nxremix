@@ -71,7 +71,11 @@ Inputs are recorded by file name and SHA-256, never by full path.
   rise by more than PP percentage points.
 - `--min-hf-ratio R`: FAIL if the candidate loses fine detail below R times stock.
 
-The tone and detail gates are off by default. A grade is supposed to change contrast, so
+- `--max-black-lift N` (always on, default 12): FAIL as washed out if the darkest tones (1st luma percentile of the 3D
+  region) rise by more than N levels. Raise it only for a scene that is meant to be foggier. A pass says the frame has no
+  veil, not that it looks good.
+
+The crush, clip and detail gates are off by default. A grade is supposed to change contrast, so
 pick limits per recipe.
 
 ### Different resolutions

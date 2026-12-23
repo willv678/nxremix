@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find candidate patch sites in a game's AArch64 code: render sizes, shadow-map sizes, memory pools.
+"""Find candidate patch sites in a game's AArch64 code: render sizes, shadow-map sizes, memory pools, draw distances.
 
   python3 -m core.scanner.binary_probe <main or main.patched.bin> [--json out.json] [--tsv out.tsv]
       [--base WxH]... [--known <table.tsv>]... [--known-profile <recipe profile.py>] [--max 400]
@@ -22,6 +22,8 @@ What it looks for
   pools    a memory size literal: mov wD,#imm16,lsl #16 of 64 MB or more on a 1 MB boundary, scored
            by neighbours of the same kind (pools are created together), and 64-bit data sizes of
            256 MB to 16 GB on a 2 MB boundary
+  cull     what limits how far away things are drawn (core/scanner/cull_probe.py): distance tables that code
+           indexes, functions named after a draw or detail distance, and code that loads such a name
 
 Each candidate has an offset, a kind (as core/res_scaler/patcher.py names site kinds: u32, mov32,
 pair_lo, pair_hi, size32, u64), the stock word, what it decodes to, and a score in 0..1. A
@@ -38,6 +40,7 @@ from pathlib import Path
 
 if __package__ in (None, ''): sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from core.res_scaler import arm64                                   # noqa: E402
+from core.scanner import cull_probe                                # noqa: E402
 
 RESOLUTIONS = ((1920, 1080), (1280, 720), (1600, 900), (1440, 810), (2560, 1440), (3840, 2160), (1024, 576), (2048, 1152), (960, 540))
 SQUARES = (512, 768, 1024, 2048, 4096, 8192)
@@ -325,6 +328,8 @@ def probe(data, resolutions=RESOLUTIONS, include_aspect=False):
     groups = {'res': find_res(data, ws, resolutions), 'shadow': find_shadow(data, ws), 'pools': find_pools(data, ws)}
     if include_aspect:
         groups['aspect'] = find_aspect(data, ws)
+    groups['cull'] = [Candidate('cull', c['offset'], kind, ws[c['offset'] // 4], c.get('values', 0), kind, c['score'], c['note'])
+                      for kind, c in cull_probe.find_cull(data, ws)]
     near_bonus(groups)
     for g, rows in groups.items():
         seen, uniq = set(), []
@@ -338,7 +343,7 @@ def probe(data, resolutions=RESOLUTIONS, include_aspect=False):
 def draft_table(groups, min_score=0.6, limit=400):
     """Candidates → rows of a draft res_patches table (offset, kind, was, group, score, note). There is no `now` column:
     a draft names where to look, core/res_scaler computes the words once a site is confirmed."""
-    order = tuple(g for g in ('res', 'pools', 'shadow', 'aspect') if g in groups)
+    order = tuple(g for g in ('res', 'pools', 'shadow', 'cull', 'aspect') if g in groups)
     rows = [c for g in order for c in groups[g] if c['score'] >= min_score]
     rows.sort(key=lambda c: (order.index(c['group']), -c['score'], c['offset']))
     lines = ['# DRAFT candidate sites from core/scanner/binary_probe.py. Not a patch: confirm each site before use.',

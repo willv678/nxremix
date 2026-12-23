@@ -144,7 +144,7 @@
     "0x450d40",
     "0x451090"
    ],
-   "how": "by hand: short runs of round, rising floats (500, 1000, 2000, ...) in read-only data, then the functions that load them. The same search is worth trying on any game.",
+   "how": "by hand at first. `core/scanner/cull_probe.py` now finds all three as its top three hits: rising round floats that code indexes with a bounds check.",
    "evidence": "Tier 0 is 0.0 and means off, so it stays. Tiers 1 to 7 are raised 2 to 5 times. In use in the applied binary; no before/after capture on record."
   },
   {
@@ -230,6 +230,18 @@
    "title": "The sky cloud patch no longer applies",
    "evidence": "It skips all four sky shaders with \"no uniform `litDir`\", so these sets do not build: `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water`. The applied set does not use it. Cause not looked into.",
    "how": "five failing tests in `core/tests/test_phase6.py` and `test_phase6_sets.py` (they need the game's build, so CI does not run them)."
+  },
+  {
+   "id": "range-table",
+   "area": "culling",
+   "status": "candidate",
+   "title": "A fourth distance table: 1000, 2500, 3500, 5000, 6000",
+   "offsets": [
+    "0xce2cb8",
+    "0x1f2620"
+   ],
+   "how": "cull_probe.py ranks it below the three NPC tables.",
+   "evidence": "Compared with a real position distance, but what it switches on is not known. Not patched."
   }
  ]
 }

@@ -56,13 +56,31 @@ SHADOW = {
         },
     ),
 }
-GROUPS = {'shadow': SHADOW}
+
+# Draw distance, found with core/scanner/cull_probe.py (names in the symbol table). `far` doubles both limits.
+#   1. `al::FrustumRadar::calcFrustumArea` receives the scene's far clip distance in s1 (7000 by default, or a
+#      stage area's `FarClipDistance`) and keeps it for every sphere and box test. `mov v8, v1` becomes
+#      `fadd s8, s1, s1`. A negative distance still means "no limit".
+#   2. `al::ModelLodCtrl::update` divides the camera distance by tan(40 deg) = 0.8391 before it picks a detail
+#      level. Doubling that constant halves the distance every model sees. `GraphicsQualityInfo`'s own
+#      LodDistanceScale (set to 1.0 at 0xa57fec) is no use: the stage settings overwrite it at 0xa581bc.
+DRAW = {
+    0x843878: ('al::FrustumRadar::calcFrustumArea far clip -> twice the distance', '281ca14e', {'far': '2828211e'}),
+    0x1880908: ('al::ModelLodCtrl::update tan(40 deg) divisor -> twice the detail distance', '3bcf563f', {'far': '3bcfd63f'}),
+}
+GROUPS = {'shadow': SHADOW, 'draw': DRAW}
 
 # Extra AglHeap / DynamicTextureAllocator headroom (bytes) needed for 4096x4096 world shadows
 # (`DepthShadowMapDepthTex` R16 x3 ≈ 96 MiB + `shadow_map_depth` D32F ≈ 64 MiB + staging margin).
 # Tools that scale binary pools (tools/nxremix.py) add these to the resolution tier's pool sizes
-# (and to their containers `root_heap` / `os_heap`) so 1080p + 2048 stays on stock 3285 MiB app_pool.
+# (and to their containers `root_heap` / `os_heap`) so each size gets only what it needs.
 POOL_HEADROOM = {
+    # 2048: the same maps at a quarter of the size. Without this, 1080p + 2048 runs out of textures on the Dark Side
+    # (`agl::utl::TextureDataEx::reset` on a null texture, main+0x792e90) although the smaller Cap Kingdom fits.
+    '2048': {
+        'agl_heap': 96 * (1 << 20),
+        'dyn_tex':  80 * (1 << 20),
+    },
     '4096': {
         'agl_heap': 320 * (1 << 20),
         'dyn_tex':  272 * (1 << 20),

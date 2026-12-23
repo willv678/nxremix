@@ -66,7 +66,7 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `volumetric`, `shadow_lights`, `
 
 - **4K needs four linked memory sizes, not only the render size** (memory). `0x4c880c`, `0x4c882c`, `0x50d844`, `0x1a38fb8`. With the size patch alone the game crashed after the title: a model came back null because GPU pools A and B were full, and the game does not check. The pools sit in the main heap, the heap in region 1, so all four grow together. Found by: `DM_PROBE` on the allocator that returned null (docs/res4k.md).
 - **1800p needs DM_APP_POOL_MB=6144, not the computed 4352** (crash). `0xa9ccf0`. 4352 crashes at the start; 6144 runs. The profile carries the tested value.
-- **NPC and entity cull distances are three tables of rising floats** (culling). `0xcea540`, `0xcea564`, `0xcea588`, `0x454190`, `0x450d40`, `0x451090`. Tier 0 is 0.0 and means off, so it stays. Tiers 1 to 7 are raised 2 to 5 times. In use in the applied binary; no before/after capture on record. Found by: by hand: short runs of round, rising floats (500, 1000, 2000, ...) in read-only data, then the functions that load them. The same search is worth trying on any game.
+- **NPC and entity cull distances are three tables of rising floats** (culling). `0xcea540`, `0xcea564`, `0xcea588`, `0x454190`, `0x450d40`, `0x451090`. Tier 0 is 0.0 and means off, so it stays. Tiers 1 to 7 are raised 2 to 5 times. In use in the applied binary; no before/after capture on record. Found by: by hand at first. `core/scanner/cull_probe.py` now finds all three as its top three hits: rising round floats that code indexes with a bounds check.
 - **Grass far distance and the visible chunk limit** (culling). `0x4e31e8`, `0x4e3278`, `0x9ede6c`, `0x9eb25c`, `0x9ec248`. The stage's far distance is loaded once in GrassManager and then used for the cull, the fade and the detail level. The chunk limit of 1024 has to rise with it; the visible buffer takes up to 4095.
 - **60 fps at the right speed comes from the present interval table** (fps). `0xd13de0`, `0xd13e40`, `0x50fb7c`. Every entry becomes 1, so each of the 60 updates a second is shown. nxnative does this for the build above; nothing to do here. Found by: nxnative, `dm/games/010055D009F78000/README.md`, Frame rate.
 - **A larger shadow map needs no shader change** (shaders). All 241 shaders that read the shadow map take its size from the uniform `scSM`, which the engine fills from the real size.
@@ -78,6 +78,7 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `volumetric`, `shadow_lights`, `
 
 - **Five generated materials the checks flagged and nobody has judged by eye** (textures). Mossy brick `d71b22b0d0a56a32` and marbles `424d55dea3be0022`, `63df566c654c3c5e`, `c596ac0d667eead2`, `3d98a6aa85297422`.
 - **Sets that were built but never run live** (shaders). `phase6h`, `phase6_live`, and any phase 6 set at 4K.
+- **A fourth distance table: 1000, 2500, 3500, 5000, 6000** (culling). `0xce2cb8`, `0x1f2620`. Compared with a real position distance, but what it switches on is not known. Not patched. Found by: cull_probe.py ranks it below the three NPC tables.
 
 ## Binary sites this recipe patches
 

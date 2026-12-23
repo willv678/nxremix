@@ -37,6 +37,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 - **Raising the shared 1280x720 float pair** (resolution). `0xc99998`, `0x10e0f4`, `0x863a64`. It is read by the 3D viewport and by HUD and refraction effects. Changing it fills the frame and adds a half-size HUD on top.
 - **Presenting at 120 Hz without changing the game** (fps). Locked 120 fps at 2.0 ms GPU, and the stage timer runs at exactly 2.00x. Found by: The on-screen timer against 5 s of real time.
 - **Halving the speed getters, the game clock step and the 1/60 constant together** (fps). `0xdb76c`, `0xdd48c`, `0xddc4c`, `0xdb8c8`, `0xc99ebc`. The patches were applied live and the timer still ran at 2.00x. The update loop itself has to be separated from drawing.
+- **The distance tables the finder lists are not draw distances** (culling). `0xd5c920`, `0xc9b8f0`, `0xc9b910`, `0xc9b830`. Read in the code: per-object game logic (ranges and timers), nothing about drawing.
 
 ## Confirmed
 

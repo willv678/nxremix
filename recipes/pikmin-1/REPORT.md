@@ -32,8 +32,9 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `tonemap` | **blocked** | The shader patchers read NVN shaders only. |
 | `shadow_res` | **untried** | No shadow size site is known. |
 | `ao` | **blocked** | The same: no Vulkan path in the patchers. |
+| `textures` | **possible** | The game has its own texture replacement: PNGs in RomFS, looked up by hash. No world texture has been replaced yet. |
 
-Not tried: `aniso`, `edge_aa`, `mip_bias`, `fps60`, `fps120`, `input_lag`, `ultrawide`, `temporal`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `aniso`, `edge_aa`, `mip_bias`, `fps60`, `fps120`, `input_lag`, `ultrawide`, `temporal`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Confirmed
 
@@ -43,6 +44,8 @@ Not tried: `aniso`, `edge_aa`, `mip_bias`, `fps60`, `fps120`, `input_lag`, `ultr
 ## Candidates (not proven)
 
 - **Two shaders are not in the library and one shader stage is not implemented** (shaders). `66f2e58dacff7894`, `d2500b797dd4cd08` and stage 0x8 (geometry) are logged as [RED]. No visible fault has been tied to them.
+- **Nintendo's emulator already replaces textures by hash, from PNG files** (textures). `<name>.hix`: `HIDX`, a count, then 17 bytes per entry (u64 hash, u8 mip, u32 offset, u32 size). `<name>.har`: `HARC`, 8 more header bytes, then the PNGs back to back. 693 decode; the sample viewed is HUD, text and icons, no ground or plants. `DM_ROMFS_OVERLAY` can serve our own pair. Still open: how the hash is computed, and the entry limit. Not tried live. Found by: Strings in the binary (`rom:/data/texture_replace/`), then the files decoded.
+- **A pale veil lies over the picture early in a day** (shaders). The 4K shot 40 s after the start has its darkest tones 27 levels higher than one from the same place at 60 s. This recipe has never had a shader patch, so it may be the game's own fade. Judge looks on a settled frame.
 
 ## Binary sites this recipe patches
 

@@ -207,8 +207,8 @@ class Report(unittest.TestCase):
         self.assertEqual(sum(1 for n in known.values() if n.startswith(('ui2d', 'text'))), 9)
 
     def test_odd_sizes(self):
-        self.assertEqual(P.probe(b''), {'res': [], 'shadow': [], 'pools': []})
-        self.assertEqual(P.probe(b'\x00' * 7), {'res': [], 'shadow': [], 'pools': []})
+        self.assertEqual(P.probe(b''), {'res': [], 'shadow': [], 'pools': [], 'cull': []})
+        self.assertEqual(P.probe(b'\x00' * 7), {'res': [], 'shadow': [], 'pools': [], 'cull': []})
 
     def test_ascii_tag_literals_are_not_pools(self):
         # 0x33300000 ("03") and 0x4e500000 ("PN") are packed 2-byte ASCII tags, not heap sizes.

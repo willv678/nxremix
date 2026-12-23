@@ -74,6 +74,23 @@ def grade_3d(a: np.ndarray, fn) -> np.ndarray:
     return out
 
 
+class WashedOut(unittest.TestCase):
+    def verdict(self, cand, *flags):
+        with tempfile.TemporaryDirectory() as t:
+            a, b = Path(t) / 'a.png', Path(t) / 'b.png'
+            stock = scene(); stock[20:60, 20:120] = 4                         # enough shadow to fill the 1st percentile
+            Image.fromarray(np.uint8(np.clip(stock, 0, 255))).save(a); Image.fromarray(np.uint8(np.clip(cand(stock.astype(float)), 0, 255))).save(b)
+            return compare.run(compare.parser().parse_args([str(a), str(b), *flags]))[0]['gate']
+
+    def test_a_pale_veil_fails_without_any_flag(self):
+        g = self.verdict(lambda s: s * 0.8 + 45)
+        self.assertEqual(g['verdict'], 'FAIL'); self.assertIn('washed out', g['reasons'][0])
+        self.assertEqual(self.verdict(lambda s: s * 0.8 + 45, '--max-black-lift', '60')['verdict'], 'PASS')
+
+    def test_a_brighter_picture_that_keeps_its_blacks_passes(self):
+        self.assertEqual(self.verdict(lambda s: s * 1.15)['verdict'], 'PASS')
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()

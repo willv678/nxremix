@@ -45,8 +45,8 @@
    "note": "A drafted `env_pbr` patch exists; no textures were dumped yet."
   },
   "draw_dist": {
-   "state": "untried",
-   "note": "Next game for the distance-table search that worked in FE3H."
+   "state": "partial",
+   "note": "`--draw-dist far` doubles the far limit and the detail distance. 44 more draws in Cap Kingdom, 3 on the Dark Side; hard to see from where the saves start. Not walked, not run at 4K."
   }
  },
  "findings": [
@@ -114,6 +114,53 @@
     "0x959c8c"
    ],
    "evidence": "`procCalc_` passes no time step and `getNerveStep` is a whole-number frame counter. There is no global rate in `sead` or `al`, so 120 fps means drawing between updates or changing every actor."
+  },
+  {
+   "id": "far-clip",
+   "area": "culling",
+   "status": "confirmed",
+   "title": "One register holds the far limit for every distance-limited actor",
+   "offsets": [
+    "0x843878",
+    "0xa4cdc8",
+    "0xa4ce34",
+    "0x842bc8"
+   ],
+   "how": "cull_probe.py: function names (`ClippingFarAreaObserver`, `ClippingJudge`), then the value followed to `FrustumRadar::calcFrustumArea`.",
+   "evidence": "7000 by default; a stage area can set its own `FarClipDistance`. Control run with 31 units: 28 fewer draws and the green sub on the Dark Side disappears. Only actors flagged for it are limited, and they also stop moving when clipped, so a longer limit lets far enemies act."
+  },
+  {
+   "id": "lod-distance",
+   "area": "culling",
+   "status": "confirmed",
+   "title": "One constant scales the detail distance of every model",
+   "offsets": [
+    "0x1880908",
+    "0x94ca48"
+   ],
+   "evidence": "tan(40 deg) in `ModelLodCtrl::update`, read nowhere else. Control run with a 20 times smaller value: the Odyssey turns blocky and loses its railings, Mario gets his low model."
+  },
+  {
+   "id": "lod-scale-ctor",
+   "area": "culling",
+   "status": "dead_end",
+   "title": "Raising LodDistanceScale in the GraphicsQualityInfo constructor",
+   "offsets": [
+    "0xa57fec",
+    "0xa581bc"
+   ],
+   "evidence": "Not worth trying: the stage settings overwrite it (read in the code, not run)."
+  },
+  {
+   "id": "pool-1080p",
+   "area": "memory",
+   "status": "confirmed",
+   "title": "1080p needs a 3840 MiB pool, and 2048 shadows need texture room",
+   "offsets": [
+    "0x536f44",
+    "0x792e90"
+   ],
+   "evidence": "With 3285 the 3248 MiB heap is refused at boot (sdk+0x7d464). With 2048 shadows and no extra room the Dark Side load crashes on a null texture. Both fixed in the recipe; two scenes ran without a crash."
   }
  ]
 }

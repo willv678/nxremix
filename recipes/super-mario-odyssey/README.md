@@ -66,6 +66,15 @@ Verified live via `passdump` (`tools/nxremix.py apply`):
 - **`4k` + `shadows 4096` (Darker Side of the Moon, `6144 MiB` `dmhost-6gb`):** native `3840×2160` G-buffer + both `D32F` (`ser=35313`) and `R16` (`ser=38220`) at **`4096×4096`**, actor shadows stayed `256×256`, locked `60.0 fps` (`16.67 ms`, `GPU p50 11.80 ms`, `os_heap` `3920 MiB`).
 - **`POOL_HEADROOM` for `4096`:** `tools/nxremix.py` adds `+320 MiB` `agl_heap` and `+272 MiB` `dyn_tex` (and bumps `root_heap`/`os_heap`/`app_pool_mb` accordingly) when `4096` shadows are active, keeping `1080p` + `2048` safely inside stock `3285 MiB`.
 
+## Draw Distance
+
+`apply --draw-dist far` doubles the far limit (`0x843878`) and the detail distance (`0x1880908`). Stock against `far` at 1080p:
+Cap Kingdom 1208 → 1252 draws a frame, Dark Side 1021 → 1024 (60 fps, same GPU time). Control runs with tiny values prove both
+sites. Not walked through a large kingdom yet, and not run at 4K.
+
+**Correction (2026-12-22):** the stock 3285 MiB pool is too small for 1080p. The recipe now sets 3840, and gives 2048 shadows
+their own texture room.
+
 ## Building the 6 GiB Host for 1440p / 4K / 4096 Shadows
 
 Stock `nxnative` compiles SMO with `app_pool 0xCD500000` (3285 MiB) and `mem_reserve 0x100000000` (4 GiB). To run `1440p` or `4k`:

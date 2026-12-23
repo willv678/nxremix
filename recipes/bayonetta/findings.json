@@ -95,6 +95,19 @@
    "status": "confirmed",
    "title": "Button order to load the save into combat",
    "evidence": "PLUS, A, A, LEFT, A. The checkpoint prompt starts on NO."
+  },
+  {
+   "id": "cull-tables",
+   "area": "culling",
+   "status": "dead_end",
+   "title": "The distance tables the finder lists are not draw distances",
+   "offsets": [
+    "0xd5c920",
+    "0xc9b8f0",
+    "0xc9b910",
+    "0xc9b830"
+   ],
+   "evidence": "Read in the code: per-object game logic (ranges and timers), nothing about drawing."
   }
  ]
 }

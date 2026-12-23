@@ -63,8 +63,8 @@ The biggest jump in looks. All of these are Metal shader patches, so they need c
 
 | id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
 |---|---|---|---|---|---|
-| `draw_dist` | People, props and grass stop popping in | Distance tables or a far-distance load in the binary | A group in the shadow module (`npc`, `grass` in FE3H). Found by hand so far | not measured | Walk one route and look at the point where things used to appear |
-| `shadow_dist` | Shadows stop fading in near you | The cascade split or shadow far distance | Not built; look near the shadow sites | not measured | Walk towards a long row of posts |
+| `draw_dist` | People, props and grass stop popping in | Distance tables, or the function that holds the far limit | `core/scanner/cull_probe.py` finds candidates; a `draw` group in the shadow module, applied with `--draw-dist far` | not measured | First set the value absurdly short: if nothing vanishes it is the wrong site. Then walk one route and look at the point where things used to appear |
+| `shadow_dist` | Shadows stop fading in near you | The cascade split or shadow far distance | Not built; `cull_probe.py` lists shadow distance names, then look near the shadow sites | not measured | Walk towards a long row of posts |
 | `textures` | Stone looks like stone up close | Texture dumps by hash, a rules file | `core/assets`, `import-pack`, `upscale-char`; then `env_pbr` for depth and gloss | not measured | Seams, wrong colour, things that now look wet |
 | `relief` | Cobbles have height; no visible tile grid | Replaced materials with height | `env_pbr` parallax, `env_hextile` | about 5 to 10 ms at 4K | Low angles; edges of the parallax range |
 | `grass` | Real blades instead of a painted lawn | Grass textures tagged in the rules | `shell_grass.metal`, `foliage_v2.metal`, host shell drawing | about 4 ms at 4K, 13 ms in the later version | From above as well as from the ground |
@@ -82,6 +82,29 @@ The biggest jump in looks. All of these are Metal shader patches, so they need c
 | `dof` | Film look in story scenes | Depth, a cutscene flag | Not built | not measured | Never during play |
 | `portraits_ui` | Sharp dialogue scenes and menus | UI and portrait textures | `export-prompts` / `import-pack` | none | Text is still the game's own; no changed letters |
 | `movies` | Cutscenes match the game | Movie files in RomFS | Not built (`DM_ROMFS_OVERLAY` can replace the files) | none | Length and sound unchanged |
+
+## Taste: better than the original, or it does not ship
+
+A patch that compiles, runs and changes the picture is not done. It is done when the picture beats the original.
+
+1. **Stock is the opponent.** Same save, same place, settled (not during a fade). `core/critic/compare.py` must pass; it
+   fails a washed-out frame by itself. Passing only means "not broken". It cannot tell you the result looks good.
+2. **Look at both pictures** and write down what is better. If you cannot name it, revert it.
+3. **Fix the weakest thing first.** Grading and haze over blurry textures only make blurry textures paler. When the
+   textures are the problem, textures come before any row in section B.
+4. **One change at a time**, so a bad one can be removed. Never add a full-screen effect to hide a lack of detail.
+5. **At least three scenes**: bright, dark and indoors. A grade tuned on one picture is wrong in the others.
+6. **Will decides.** Show him the pair blind (A or B). Until he has picked it, the state is `partial`, not `done`.
+
+What the textures need depends on the game:
+
+| the source | what works |
+|---|---|
+| Decent but soft (FE3H, Mario) | Upscale locked to the source colours, then normal and gloss maps |
+| Tiny (GameCube era, 32 to 128 pixels) | Upscaling only gives smooth blur. Remake each surface from the original as a reference, same colours, same tiling. Do the few dozen that fill the screen, not all of them |
+| Text, HUD, faces | Do not generate. Clean upscale only |
+
+Judge the first five surfaces in the game before making fifty.
 
 ## Before calling a game done
 

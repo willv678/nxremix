@@ -15,7 +15,9 @@ box is "UI"; everything else is the "3D region". Tone and detail metrics use the
 so black text outlines and white menu panels do not count as crushed shadows or clipped highlights.
 
 Gate. --strict-ui fails the run if any UI pixel differs by more than --ui-tol (default 0) in any
-channel. The optional --max-*/--min-* flags add tone and detail limits. Exit status: 0 pass,
+channel. The optional --max-*/--min-* flags add tone and detail limits. One tone limit is
+always on: a candidate whose darkest tones (1st percentile of the 3D region) rise by more than
+--max-black-lift levels has a pale veil over it and fails as washed out. Exit status: 0 pass,
 1 fail, 2 bad input.
 
 Sizes. If the frames differ in size (1080p stock vs 4K candidate), metrics are computed at the
@@ -261,12 +263,14 @@ def gate(m: dict, a: argparse.Namespace, have_mask: bool) -> dict:
         reasons.append(f"shadow crush +{d['crush_pct']} pp > {a.max_crush_increase}")
     if a.max_clip_increase is not None and d['clip_pct'] > a.max_clip_increase:
         reasons.append(f"highlight clip +{d['clip_pct']} pp > {a.max_clip_increase}")
+    if d['p01'] > a.max_black_lift:
+        reasons.append(f"washed out: the darkest tones rose by {d['p01']} levels > {a.max_black_lift} (a pale veil over the picture)")
     r = m['detail']['hf_ratio']
     if a.min_hf_ratio is not None and r is not None and r < a.min_hf_ratio:
         reasons.append(f'detail ratio {r} < {a.min_hf_ratio}')
     return {'strict_ui': bool(a.strict_ui), 'ui_tolerance': a.ui_tol,
             'max_crush_increase': a.max_crush_increase, 'max_clip_increase': a.max_clip_increase,
-            'min_hf_ratio': a.min_hf_ratio,
+            'min_hf_ratio': a.min_hf_ratio, 'max_black_lift': a.max_black_lift,
             'verdict': 'FAIL' if reasons else 'PASS', 'reasons': reasons}
 
 
@@ -557,6 +561,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument('--ui-tol', type=int, default=0, help='largest allowed UI channel difference (default 0)')
     ap.add_argument('--max-crush-increase', type=float, help='FAIL if pure-black %% of the 3D region rises by more (pp)')
     ap.add_argument('--max-clip-increase', type=float, help='FAIL if pure-white %% of the 3D region rises by more (pp)')
+    ap.add_argument('--max-black-lift', type=float, default=12, help='FAIL as washed out if the 1st luma percentile of the 3D region rises by more levels (default 12)')
     ap.add_argument('--min-hf-ratio', type=float, help='FAIL if candidate/stock high-frequency energy falls below')
     ap.add_argument('--json', help='write metrics here instead of stdout')
     ap.add_argument('--sheet', help='write the comparison PNG here (keep it out of the repo)')

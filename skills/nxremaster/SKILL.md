@@ -72,12 +72,13 @@ Do not pick the composite from shader text alone: thousands of material shaders 
 Follow the playbooks under `playbooks/`:
 1. **Shader classification** (`playbooks/shader_classification.md`): confirm the tonemap/composite pass (last pass before UI), world G-buffer, character shaders, shadow casters, and bloom/post passes. Capture a live `passdump` (`DM_CTL`) to verify low-confidence roles.
 2. **Resolution, pools & ultrawide** (`playbooks/viewport_2d_scaling.md`): verify candidate sites from `res_candidates.tsv` one at a time on the cloned binary (`<work>/cli/dm`), measure pool growth, and fill `res_profile.py` (`MEMORY` + `SITES`).
-3. **Shadows & draw/cull distance** (`playbooks/shadow_unlock.md`): locate shadow-map target, viewport/scissor, and LOD/cull distance tables; add confirmed tables to `shadow_patches.py` and `game.json`.
+3. **Shadows & draw/cull distance** (`playbooks/shadow_unlock.md`): locate shadow-map target, viewport/scissor, and the draw distances (the `cull` rows of `res_candidates.tsv`); add confirmed tables to `shadow_patches.py` and `game.json`.
 4. **Hooked lighting passes**: wire applicable `core/shaders/*.metal` modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `env_pcss`, `env_pbr_sample`, `char_npr_upgrade`, `sun_post`, `post_light`, `shell_grass`) into `shader_patches.json` and `game.json` `shaders.sets`.
 5. Note: if Xcode updated and `metallib` is missing (`exit status 72`), run `xcodebuild -downloadComponent MetalToolchain`.
 
 ### 5. Deterministic Verification
 - Run headless captures (`python3 tools/nxremix.py run --game <slug> --headless --mute --name verify_<tag>`).
+- Read "Taste" in `playbooks/remaster_ladder.md`. Compare every look change with a settled stock frame and say what got better; revert what did not.
 - Verify 0% UI breakage (`core/critic/compare.py`), clean character/world colors (no white blowout or black cutouts), stable FPS/memory, and zero fatal logs.
 - Test opening the game in `/Applications/NXRemaster.app`.
 

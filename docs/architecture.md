@@ -273,7 +273,7 @@ any game nxnative has built:
 - `shader_classifier.py`: roles with a confidence and the reasons, from three evidence layers
   (the MSL, the shader's source path, an optional pass dump), and draft `shader_roles.json` /
   `shader_patches.json`.
-- `binary_probe.py`: candidate render-size, shadow-map and pool sites in the game's AArch64 code.
+- `binary_probe.py`: candidate render-size, shadow-map, pool and draw-distance sites (`cull_probe.py`) in the game's AArch64 code.
 - `tools/nxremix_init.py new-game`: a starter recipe folder that loads in `tools/nxremix.py`.
 
 Validation against FE3H, the only game with ground truth, is in `docs/v1_platform_handoff.md`.

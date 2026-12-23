@@ -38,7 +38,7 @@ MEMORY = MemoryModel(
     app_pool_headroom_mb=256,
     app_pool_step_mb=256,
     app_pool_verified_mb={
-        (1920, 1080): 3285,       # verified live on stock 3285 MiB app_pool (and 6144 MiB host)
+        (1920, 1080): 3840,       # the stock 3285 is too small: the 3248 MiB heap plus 64 MiB already in use is refused at boot
         (2560, 1440): 6144,       # verified live on dmhost-6gb (mem_reserve 8 GiB, app_pool 6 GiB)
         (3840, 2160): 6144,       # verified live on dmhost-6gb (mem_reserve 8 GiB, app_pool 6 GiB)
     },
