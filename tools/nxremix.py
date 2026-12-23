@@ -229,7 +229,7 @@ class Game:
             from core.res_scaler.tiers import MB
             t_mp = res_patcher.target_for(prof, *res).memory
             if 'os_heap' in t_mp.sizes:
-                need_mb = (t_mp.sizes['os_heap'] + max(extra_sh.values())) // MB + prof.memory.app_pool_headroom_mb
+                need_mb = (t_mp.sizes['os_heap'] + extra_sh.get('os_heap', 0) + max(extra_sh.values())) // MB + prof.memory.app_pool_headroom_mb
                 stp_mb = prof.memory.app_pool_step_mb
                 pool = max(pool or 0, ((need_mb + stp_mb - 1) // stp_mb) * stp_mb)
         return {'groups': groups, 'res': res, 'shadows': shadows, 'clouds': clouds, 'grass_dist': grass_dist, 'draw_dist': draw_dist,

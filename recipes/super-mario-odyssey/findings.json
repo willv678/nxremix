@@ -1,5 +1,5 @@
 {
- "summary": "4K with 4096 shadows holds 60 fps. The lighting is still only a colour grade. Ambient occlusion now runs in a test copy, but is too grainy to ship.",
+ "summary": "4K with 4096 shadows holds 60 fps in Cap Kingdom and on the Dark Side. The lighting is still only a colour grade: ambient occlusion runs in a test copy, but is too slow at 4K and draws stripes and specks.",
  "ladder": {
   "native_res": {
    "state": "done"
@@ -31,7 +31,7 @@
   },
   "ao": {
    "state": "partial",
-   "note": "Seen on the Dark Side at 4K in a test copy, not in a shader set. The strong setting reads well but leaves a dot pattern in shade: it needs the half-size pass or a blur. No timing yet."
+   "note": "Test copy only. Half-size pass: the dots go, but Cap Kingdom gets stripes on the white hill and black specks in the grass, and falls from 60 to about 46 fps at 4K."
   },
   "god_rays": {
    "state": "partial",
@@ -175,7 +175,7 @@
    "area": "shaders",
    "status": "candidate",
    "title": "FE3H's ambient occlusion works here with the depth reversed",
-   "evidence": "`scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. Cap Kingdom not seen."
+   "evidence": "`scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. With the half-size kernel, Cap Kingdom at 4K and 2048 shadows shows stripes and specks; GPU p50 went from about 13 to 20 ms (that run also had the `smo_aa_cas` fix)."
   },
   {
    "id": "depth-host",
@@ -183,6 +183,17 @@
    "status": "confirmed",
    "title": "FE3H's host cannot run this game's shaders",
    "evidence": "`nxremix-gbuf` allows 4 fetch outputs; these libraries need up to 8, so 19 shader loads failed and lights went missing. `DM_EXPOSE_SCENE_DEPTH` ported onto `nxremaster-host` (local branch `nxremaster-light`) runs with no shader errors. Do not use `DM_TEX_OVERRIDE_DIR` on that branch yet."
+  },
+  {
+   "id": "scene-heap-4096",
+   "area": "crash",
+   "status": "confirmed",
+   "title": "4096 shadows aborted the Cap Kingdom load at 4K: SceneHeap was full",
+   "offsets": [
+    "0x5157b8",
+    "0x536f44"
+   ],
+   "evidence": "One R16 map there is 512x512 and lives in SceneHeap, so the shadow stub grows it from 0.5 to 32 MiB. An 88 KiB request then failed with 59 KiB left (probe at main+0x743428). SceneHeap gets what root_heap has left: 64 MiB more on root_heap and os_heap (16 for 2048) fixed it. Seen loading in Cap Kingdom (4K and 1080p) and on the Dark Side (4K). Other kingdoms not tried."
   }
  ]
 }

@@ -12,7 +12,7 @@
 | Status | `verified` |
 | Shader sets | `stock`, `remastered` |
 
-4K with 4096 shadows holds 60 fps. The lighting is still only a colour grade. Ambient occlusion now runs in a test copy, but is too grainy to ship.
+4K with 4096 shadows holds 60 fps in Cap Kingdom and on the Dark Side. The lighting is still only a colour grade: ambient occlusion runs in a test copy, but is too slow at 4K and draws stripes and specks.
 
 Recommended: `python3 tools/nxremix.py apply --game super-mario-odyssey --res 4k --shadows 4096 --shaders remastered`
 
@@ -34,7 +34,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `fps120` | **blocked** | The game counts frames, not time: raw 120 Hz runs it at 2x speed. |
 | `tonemap` | **done** | Two composites only: Cap Kingdom and Darker Side. Other kingdoms use other composite keys. |
 | `shadow_res` | **done** | Sharper sun shadows |
-| `ao` | **partial** | Seen on the Dark Side at 4K in a test copy, not in a shader set. The strong setting reads well but leaves a dot pattern in shade: it needs the half-size pass or a blur. No timing yet. |
+| `ao` | **partial** | Test copy only. Half-size pass: the dots go, but Cap Kingdom gets stripes on the white hill and black specks in the grass, and falls from 60 to about 46 fps at 4K. |
 | `god_rays` | **partial** | A stronger highlight glow through the game's own bloom chain. No shafts. |
 | `draw_dist` | **partial** | `--draw-dist far` doubles the far limit and the detail distance. 44 more draws in Cap Kingdom, 3 on the Dark Side; hard to see from where the saves start. Not walked, not run at 4K. |
 | `textures` | **possible** | A drafted `env_pbr` patch exists; no textures were dumped yet. |
@@ -59,10 +59,11 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_so
 - **1080p needs a 3840 MiB pool, and 2048 shadows need texture room** (memory). `0x536f44`, `0x792e90`. With 3285 the 3248 MiB heap is refused at boot (sdk+0x7d464). With 2048 shadows and no extra room the Dark Side load crashes on a null texture. Both fixed in the recipe; two scenes ran without a crash.
 - **In alHdrCompose the scene is `fp_t_tcb_8`; `fp_t_tcb_10` is the bloom** (shaders). Pass dump: register 0 (tcb_8) holds the 3840x2160 scene, register 4 (tcb_10) the 960x540 bloom. The register is (hex offset - 8) / 2. Patches on tcb_10 changed only the glow.
 - **FE3H's host cannot run this game's shaders** (host). `nxremix-gbuf` allows 4 fetch outputs; these libraries need up to 8, so 19 shader loads failed and lights went missing. `DM_EXPOSE_SCENE_DEPTH` ported onto `nxremaster-host` (local branch `nxremaster-light`) runs with no shader errors. Do not use `DM_TEX_OVERRIDE_DIR` on that branch yet.
+- **4096 shadows aborted the Cap Kingdom load at 4K: SceneHeap was full** (crash). `0x5157b8`, `0x536f44`. One R16 map there is 512x512 and lives in SceneHeap, so the shadow stub grows it from 0.5 to 32 MiB. An 88 KiB request then failed with 59 KiB left (probe at main+0x743428). SceneHeap gets what root_heap has left: 64 MiB more on root_heap and os_heap (16 for 2048) fixed it. Seen loading in Cap Kingdom (4K and 1080p) and on the Dark Side (4K). Other kingdoms not tried.
 
 ## Candidates (not proven)
 
-- **FE3H's ambient occlusion works here with the depth reversed** (shaders). `scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. Cap Kingdom not seen.
+- **FE3H's ambient occlusion works here with the depth reversed** (shaders). `scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. With the half-size kernel, Cap Kingdom at 4K and 2048 shadows shows stripes and specks; GPU p50 went from about 13 to 20 ms (that run also had the `smo_aa_cas` fix).
 
 ## Binary sites this recipe patches
 

@@ -66,6 +66,10 @@ Verified live via `passdump` (`tools/nxremix.py apply`):
 - **`4k` + `shadows 4096` (Darker Side of the Moon, `6144 MiB` `dmhost-6gb`):** native `3840×2160` G-buffer + both `D32F` (`ser=35313`) and `R16` (`ser=38220`) at **`4096×4096`**, actor shadows stayed `256×256`, locked `60.0 fps` (`16.67 ms`, `GPU p50 11.80 ms`, `os_heap` `3920 MiB`).
 - **`POOL_HEADROOM` for `4096`:** `tools/nxremix.py` adds `+320 MiB` `agl_heap` and `+272 MiB` `dyn_tex` (and bumps `root_heap`/`os_heap`/`app_pool_mb` accordingly) when `4096` shadows are active, keeping `1080p` + `2048` safely inside stock `3285 MiB`.
 
+**Correction (2026-12-23):** `4k` + `4096` crashed while loading Cap Kingdom; it had only been run on the Dark Side. One shadow map
+there lives in the scene heap, not the texture pool. `POOL_HEADROOM` now also gives `root_heap` and `os_heap` 64 MiB (16 for `2048`),
+so `os_heap` is `3984 MiB`. 60 fps in Cap Kingdom, GPU p50 about 13 ms. A copy patched before this needs `apply --shadows 4096` again.
+
 ## Draw Distance
 
 `apply --draw-dist far` doubles the far limit (`0x843878`) and the detail distance (`0x1880908`). Stock against `far` at 1080p:

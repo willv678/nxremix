@@ -80,10 +80,16 @@ POOL_HEADROOM = {
     '2048': {
         'agl_heap': 96 * (1 << 20),
         'dyn_tex':  80 * (1 << 20),
+        'root_heap': 16 * (1 << 20),
+        'os_heap':   16 * (1 << 20),
     },
     '4096': {
+        # Cap Kingdom keeps one of its R16 maps (stock 512x512, so the stub enlarges it) in `SceneHeap`, not in the
+        # texture pool: 0.5 MiB becomes 32. SceneHeap gets what root_heap has left; without this the level load aborts.
         'agl_heap': 320 * (1 << 20),
         'dyn_tex':  272 * (1 << 20),
+        'root_heap': 64 * (1 << 20),
+        'os_heap':   64 * (1 << 20),
     },
 }
 
