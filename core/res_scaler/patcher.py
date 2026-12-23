@@ -10,6 +10,7 @@ Site kinds
   mov32    mov wD, #value (movz)                                arg: (rd, 'w' | 'h')
   pair_lo  first half of xD = w | h << 32 (orr, else movz)      arg: (rd, 'w')
   pair_hi  movk xD, #value, lsl #32                             arg: (rd, 'h')
+  cmp32    cmp wN, #value (a clamp against the stock size)      arg: (rn, 'w' | 'h')
   size32   mov wD, #bytes (movz ..., lsl #16)                   arg: (rd, size name)
   u64         a 64-bit byte count in a data table                  arg: size name
   f32_aspect  a 32-bit float aspect ratio (w/h or h/w)               arg: 'wh' | 'hw'
@@ -76,6 +77,7 @@ def encode(site: Site, target: Target, stock_res: bool) -> int:
     if k == 'mov32': return arm64.movz(a[0], target.dim(a[1]))
     if k == 'pair_lo': return arm64.pair_lo(a[0], target.dim(a[1]))
     if k == 'pair_hi': return arm64.pair_hi(a[0], target.dim(a[1]))
+    if k == 'cmp32': return arm64.cmp_imm(a[0], target.dim(a[1]))
     if k == 'size32': return arm64.size_movz(a[0], target.memory.sizes[a[1]])
     if k == 'u64': return target.memory.sizes[a]
     if k == 'f32_aspect':
@@ -107,6 +109,9 @@ def decode(site: Site, word: int, base) -> str | None:
     if k == 'pair_hi':
         m = arm64.decode_mov_wide(word)
         return str(m[3]) if m and m[:3] == ('movk', 1, a[0]) and m[4] == 2 and _plausible_dim(m[3], a[1], base) else None
+    if k == 'cmp32':
+        d = arm64.decode_cmp_imm(word)
+        return str(d[1]) if d and d[0] == a[0] and _plausible_dim(d[1], a[1], base) else None
     if k == 'size32':
         m = arm64.decode_mov_wide(word)
         if not (m and m[:3] == ('movz', 0, a[0]) and m[4] == 1): return None
@@ -171,7 +176,7 @@ def summary(profile: Profile, data) -> dict:
         if any(st == 'stock' for _, st in sts): out[g] = 'mixed'; continue
         dims = {}
         for s, st in sts:
-            key = s.arg if s.kind == 'u32' else s.arg[1] if s.kind in ('mov32', 'pair_lo', 'pair_hi') else None
+            key = s.arg if s.kind == 'u32' else s.arg[1] if s.kind in ('mov32', 'pair_lo', 'pair_hi', 'cmp32') else None
             if key in ('w', 'h'): dims.setdefault(key, set()).add(st)
         if dims and all(len(v) == 1 for v in dims.values()) and set(dims) == {'w', 'h'}:
             out[g] = f'{next(iter(dims["w"]))}x{next(iter(dims["h"]))}'

@@ -94,6 +94,13 @@ class Encodings(unittest.TestCase):
             x8 = (x8 & ~(0xffff << (16 * hw))) | (imm << (16 * hw))
             self.assertEqual(x8, w | (h << 32), f'{w}x{h}')
 
+    def test_compare(self):
+        self.assertEqual(arm64.cmp_imm(8, 1920), 0x711e011f)            # cmp w8, #0x780
+        self.assertEqual(arm64.cmp_imm(9, 1080), 0x7110e13f)
+        for v in (1920, 2560, 3840, 2160): self.assertEqual(arm64.decode_cmp_imm(arm64.cmp_imm(8, v)), (8, v))
+        self.assertIsNone(arm64.decode_cmp_imm(0x5280f00a))             # a mov is not a compare
+        with self.assertRaises(ValueError): arm64.cmp_imm(8, 5120)
+
     def test_rejects_out_of_range(self):
         self.assertRaises(ValueError, arm64.movz, 0, 0x10000)
         self.assertRaises(ValueError, arm64.size_movz, 8, 0x13608000)

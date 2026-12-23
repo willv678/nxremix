@@ -8,6 +8,7 @@ returns None for a word that is not that instruction, so a patcher can tell "a v
   movk   movk wD/xD, #imm16, lsl #16*hw          replaces one 16-bit field, keeps the rest
   orr    mov  wD/xD, #bitmask (orr D, zr, #imm)  only "rotated run of ones" patterns: 0x780 and 0xf00
                                                  encode, 0xa00 (2560) and 0xc80 (3200) do not
+  cmp    cmp  wN, #imm12                         a compare against a size, below 4096
 """
 
 MASK64 = (1 << 64) - 1
@@ -128,3 +129,14 @@ def size_movz(rd: int, size: int) -> int:
     """mov wD, #size for a byte count that is a multiple of 64 KB and below 4 GB (movz ..., lsl #16)."""
     if size & 0xffff or not 0 < size <= 0xffff0000: raise ValueError(f'size {size:#x} is not a multiple of 0x10000 below 4 GB')
     return movz(rd, size >> 16, 1)
+
+
+def cmp_imm(rn: int, value: int) -> int:
+    """cmp wN, #value (subs wzr, wN, #value) for a value below 4096."""
+    if not (0 <= value <= 0xfff and 0 <= rn <= 30): raise ValueError(f'cmp: rn={rn} value={value:#x} does not fit 12 bits')
+    return 0x7100001f | (value << 10) | (rn << 5)
+
+
+def decode_cmp_imm(word: int):
+    """→ (rn, value) for `cmp wN, #imm12`, or None."""
+    return ((word >> 5) & 31, (word >> 10) & 0xfff) if word & 0xffc0001f == 0x7100001f else None
