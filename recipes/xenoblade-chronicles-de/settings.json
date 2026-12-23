@@ -12,7 +12,8 @@
   "DM_UPSCALER": "metalfx"
  },
  "env_16x10": {
-  "DM_SCREEN": "Built-in"
+  "DM_SCREEN": "Built-in",
+  "DM_PRESENT_SHAPE": "16x10"
  },
  "launcher": {
   "DM_FULLSCREEN": "1"

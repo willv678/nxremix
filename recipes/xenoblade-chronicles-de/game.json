@@ -23,7 +23,7 @@
  "nxnative": "~/dev/nxnative",
  "host": "~/Games/XenobladeChronicles/0400FF500E34A001_build/tools/dmhost",
  "host_ref": {
-  "note": "`make_app.py --host` needs upstream nxnative `0c679a982` plus two commits of the local branch `xc1-next` (`38664ffec`, not published yet): an equal-size upscaler pass drawn as a copy, and the save picture written to memory. `apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`."
+  "note": "`make_app.py --host` needs upstream nxnative `0c679a982` plus three commits of the local branch `xc1-next` (`17709245b`, not published yet): an equal-size upscaler pass drawn as a copy, the save picture written to memory, and `DM_PRESENT_SHAPE`. `apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`."
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",

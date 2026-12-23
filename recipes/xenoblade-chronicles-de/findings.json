@@ -85,7 +85,7 @@
    "offsets": [
     "0xa05d98"
    ],
-   "evidence": "1.6 with a 2304x1440 output fills a MacBook screen below the notch, with more of the world above and below and right proportions. 60 fps in the field and in fights."
+   "evidence": "1.6 with a 2304x1440 output fills a MacBook screen below the notch, with more of the world above and below and right proportions. The host must be told too: a Switch layer is always 16:9, so without `DM_PRESENT_SHAPE=16x10` the picture was squashed into a 16:9 box. A shot of the game's own image does not show that; a photo of the screen does."
   },
   {
    "id": "grass-range",
@@ -191,7 +191,7 @@
    "area": "fps",
    "status": "confirmed",
    "title": "Holds 60 fps for 20 minutes with flat memory",
-   "evidence": "The packed 16:9 app, running about and fast travelling between three places in 19 laps: every 300-frame block had a median under 17 ms, memory stayed at 4.9 to 5.2 GB, no error lines. The only regular long frames are the fast travel loads, about 0.2 s each. The window was covered and the Mac locked, so pacing on a real 165 Hz panel has not been seen."
+   "evidence": "The packed 16:9 app, running about and fast travelling between three places in 19 laps: every 300-frame block had a median under 17 ms, memory stayed at 4.9 to 5.2 GB, no error lines. The only regular long frames are the fast travel loads, about 0.2 s each. Seen on the MacBook's screen in fullscreen with the 16:10 app: 899 of 900 frames on time in the field, 895 of 900 in a fight. A 165 Hz monitor has not been measured."
   }
  ]
 }
