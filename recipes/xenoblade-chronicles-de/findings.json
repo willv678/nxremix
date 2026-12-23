@@ -1,0 +1,58 @@
+{
+ "summary": "A colour grade on the stock game (Switch 2 Edition). Resolution and shadows are not mapped.",
+ "ladder": {
+  "aniso": {
+   "state": "done"
+  },
+  "shaders_ahead": {
+   "state": "done"
+  },
+  "tonemap": {
+   "state": "done",
+   "note": "Title screen and the Colony 9 field."
+  },
+  "edge_aa": {
+   "state": "partial",
+   "note": "Sharpening only: edge smoothing is off to keep the fine grass crisp."
+  },
+  "native_res": {
+   "state": "possible",
+   "note": "20 render size candidates in `res_candidates.tsv`, none tested."
+  },
+  "ultrawide": {
+   "state": "possible",
+   "note": "One exact 16:9 value found, not tested."
+  },
+  "ao": {
+   "state": "possible",
+   "note": "A drafted patch selects the composites; not compiled, not seen live."
+  }
+ },
+ "findings": [
+  {
+   "id": "composites",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The two composites that take the grade",
+   "how": "pass dump",
+   "evidence": "`df90d0a9013e75cd` (title) and `4c9d696feb099bf4` (Colony 9 field). 86.1% of pixels change at the title, no measurable GPU cost."
+  },
+  {
+   "id": "aspect",
+   "area": "resolution",
+   "status": "candidate",
+   "title": "A single exact 16:9 constant",
+   "offsets": [
+    "0xa05d98"
+   ],
+   "evidence": "Where to start for ultrawide."
+  },
+  {
+   "id": "window-reuse",
+   "area": "host",
+   "status": "confirmed",
+   "title": "Flat blue and purple frames in the intro were a host fault",
+   "evidence": "A window image was handed back one present too early, so the game overwrote values the GPU was still reading. Fixed by the acquire-next change, which is in `nxremaster-host`."
+  }
+ ]
+}

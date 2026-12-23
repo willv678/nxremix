@@ -11,6 +11,8 @@ Checks every recipe folder (each folder containing game.json):
   - texture_rules.yaml (when present) has valid 16-hex hashes and known classes
   - res_profile imports cleanly and exposes PROFILE
   - shadows.module imports cleanly and exposes GROUPS, state, plan
+  - findings.json exists (required unless the recipe is a draft), is well formed and agrees with `features`
+  - REPORT.md matches what tools/report.py generates
   - Safety gate: refuses game binaries, extracted assets, images, keys, or compiled shaders
   - Portability gate: rejects machine-specific /Users/<name> or /home/<name> paths in game.json
 """
@@ -26,6 +28,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / 'tools'))
+import report  # noqa: E402
 
 HASH16 = re.compile(r'^[0-9a-f]{16}$')
 VALID_STATUSES = ('draft', 'experimental', 'playable', 'verified')
@@ -220,6 +224,34 @@ def validate_recipe(recipe_dir: Path, strict: bool = False) -> dict:
                     cm = re.search(r'\bclass:\s*([A-Z_]+)', body)
                     if cm and cm[1] not in VALID_TEXTURE_CLASSES:
                         errors.append(f'{tr_path.name}:{lineno}: unknown texture class `{cm[1]}`')
+
+    build_id = cfg.get('build_id')
+    if build_id and not re.fullmatch(r'[0-9a-f]{16,64}', str(build_id)):
+        errors.append(f'build_id `{build_id}` must be 16 to 64 lowercase hex digits')
+
+    rec = cfg.get('recommended') or {}
+    if rec.get('shaders') and rec['shaders'] not in ((shaders or {}).get('sets') or {}):
+        errors.append(f'recommended.shaders `{rec["shaders"]}` is not in shaders.sets')
+
+    # What was learned (tools/report.py)
+    ff = recipe_dir / 'findings.json'
+    if not ff.is_file():
+        if status in ('playable', 'verified'):
+            errors.append('missing findings.json: write down what works and what failed (CONTRIBUTING.md)')
+        else:
+            warnings.append('no findings.json yet')
+    else:
+        try:
+            fdoc = json.loads(ff.read_text())
+            problems = report.check_findings(fdoc, cfg)
+            errors += problems
+            _check_strings_portable(fdoc, 'findings.json', errors)
+            if not problems and not errors:
+                rep = recipe_dir / 'REPORT.md'
+                if not rep.is_file() or rep.read_text() != report.render(recipe_dir):
+                    (warnings if status in (None, 'draft') and not rep.is_file() else errors).append('REPORT.md is missing or out of date: run python3 tools/report.py')
+        except ValueError as e:
+            errors.append(f'invalid JSON in findings.json: {e}')
 
     # Safety gate: zero game binaries, extracted assets, keys, images, or compiled shaders
     for f in sorted(recipe_dir.rglob('*')):

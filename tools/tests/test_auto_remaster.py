@@ -66,6 +66,18 @@ class TestAutoRemaster(unittest.TestCase):
             self.assertIn('u_grade', ids)
             self.assertIn('u_deband_vig', ids)
 
+    def test_only_drawn_composites_are_taken(self):
+        from core.shader_classify import passdump
+        with tempfile.TemporaryDirectory() as td:
+            log = Path(td) / 'log.txt'
+            log.write_text('[pass] F1 j 7 draw-entry vs=1111111111111111_b fs=aaaa1111bbbb2222_b n\n'
+                           '[pass] F1 j 7 draw-entry vs=1111111111111111_b fs=9999999999999999_b n\n')
+            src = {'aaaa1111bbbb2222': LUT_SHADER, 'cccc3333dddd4444': EXP_SHADER, '9999999999999999': LUT_SHADER}
+            roles = {k: {'role': 'COMPOSITE_TONEMAP'} for k in src}
+            roles['9999999999999999'] = {'role': 'GBUF_WORLD'}          # a material with a colour LUT is not the composite
+            found = auto_remaster.live_composites(src.get, roles, [passdump.parse(log)])
+            self.assertEqual([c['key'] for c in found], ['aaaa1111bbbb2222'])
+
 
 if __name__ == '__main__':
     unittest.main()

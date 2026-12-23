@@ -1,0 +1,93 @@
+# The remaster ladder
+
+Every improvement we know how to make to a Switch game, in the order to try them. Work down a section, one
+row at a time, and judge each row in the game before the next. This list is not closed: add a row when you
+find a new trick.
+
+Each recipe's `findings.json` records where that game stands on each row, by the `id` in the first column, and
+`tools/report.py` prints it in the recipe's `REPORT.md`. The states:
+
+| state | meaning |
+|---|---|
+| `done` | seen working in the game |
+| `partial` | works in some scenes or some assets only |
+| `possible` | nothing known stands in the way; the note says what is ready |
+| `blocked` | tried or studied, and something specific stops it; the note says what |
+| `untried` | nobody has looked (a row left out of `findings.json` counts as this) |
+
+GPU costs were measured on an M2 Pro in FE3H unless the row says otherwise. "not measured" means exactly that.
+Games on Vulkan (`"backend": "vulkan"`) cannot use the shader rows yet: the patchers read NVN shaders only.
+
+## A. Clean image and smooth play
+
+Try these first. They need the least per-game work and every later row looks better on top of them.
+
+| id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
+|---|---|---|---|---|---|
+| `native_res` | Crisp edges everywhere (1440p, 4K) | Render size, clamp, crop and memory pool sites | `res_profile.py` with `core/res_scaler`; `playbooks/viewport_2d_scaling.md` | Follows pixel count | Pass dump: the G-buffer has the new size. The picture fills the frame, HUD included |
+| `aniso` | Sharp floors and walls at a low angle | Nothing | Host switch `DM_NVN_ANISO=16` | not measured | Compare a floor seen at a low angle |
+| `shaders_ahead` | No hitches in new areas | Nothing | nxnative builds every shader before the first start | none | No missing keys in `shader_missing.txt` |
+| `edge_aa` | Less shimmer on ropes, hair and railings | The composite shader before the UI | `aa_cas` patcher (`cas.metal`, `edge_aa.metal`) | not measured | Thin lines in motion, not only in stills |
+| `mip_bias` | Distant surfaces keep their detail | Texture samples in the material shaders | `mip_bias` in `core/shader_patcher/char_nextgen.py` (characters only) | not measured | Distant character faces; look for shimmer in motion |
+| `present_upscale` | Closer to 4K on a 4K screen at a lower render size | Nothing (NVN games) | Host switch `DM_PRESENT_UPSCALE=metalfx` | not measured | Fullscreen on a 4K display; HUD text stays clean |
+| `fps60` | A 30 fps game at 60 | Game logic that is separate from drawing, or takes a time step | nxnative's per-game cuts; read the game's note there first | Twice the frames | Time a stopwatch in the game against a real one: it must read 1.00x |
+| `fps120` | Smoother and more responsive than 60 | The same | A per-game patch; no general one exists | Twice the frames | The same stopwatch test. Raw 120 Hz on a fixed-step game runs it at 2x speed |
+| `input_lag` | Snappier controls | Nothing | Host switches `DM_PRESENT_LATENCY`, `DM_PRESENT_DEPTH`. Measure before changing | none | Press to picture, filmed at 240 fps |
+| `ultrawide` | Fills wide monitors | Aspect ratio sites | `f32_aspect` / `f64_aspect` sites in `core/res_scaler` | Follows pixel count | Culling at the new screen edges, HUD anchors |
+| `temporal` | No crawling edges; near-4K looks at 1440p cost | Motion vectors, camera jitter, a pass that can keep history | Not built. `temporal_reproject.metal` and `docs/temporal_pipeline_spec.md` are the groundwork | not measured | Ghosting behind moving characters |
+
+Frame generation is not on this list on purpose. It adds delay between the button and the picture, and that costs
+more than the extra frames give. Slow, turn-based games may be worth another look later.
+
+## B. Light
+
+The biggest jump in looks. All of these are Metal shader patches, so they need confirmed shader roles first
+(`playbooks/shader_classification.md`).
+
+| id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
+|---|---|---|---|---|---|
+| `tonemap` | No grey haze, deeper colour, highlights that do not clip | The composite (the tone curve), before the UI | `filmic_to_agx` or `epd_agx`; `adaptive_grade` for a grade that follows the scene | under 0.5 ms | HUD pixels unchanged (`core/critic/compare.py --strict-ui`); skin tones still right |
+| `shadow_res` | Sharper sun shadows | Shadow target, viewport and scissor sites | `shadow_patches.py`; `playbooks/shadow_unlock.md` | about 0.5 ms for 4096 over 2048 | Pass dump shows the size; no missing casters |
+| `shadow_soft` | Shadows soften with distance from what casts them | The shader that reads the shadow map | `pcss` (`env_pcss.metal`) | not measured | A pole: hard at its foot, soft at its tip |
+| `contact_shadows` | Small things sit on the ground | Scene depth in the composite, sun direction | `sun_post` with `post_light.metal` | not measured | Table legs, kerbs; no dark halos |
+| `ao` | Depth in corners and creases | Scene depth in the composite (`DM_EXPOSE_SCENE_DEPTH`) | `scene_ao` (`gtao.metal`), half size on the phase 6 host | about 5 to 7 ms full size at 4K | No halos around characters; none on the sky |
+| `bounce` | A red carpet tints the wall beside it | G-buffer and last frame's light, a camera block | `ssgi_bounce`, half size | not measured alone; all of phase 6 adds 2 to 4 ms at 1800p | Colour near bright surfaces; no speckle on dark pillars |
+| `god_rays` | Shafts of light through windows and trees; bloom only where it should be | The bloom chain, sun direction | `sun_post`, `bloom_bright`, `post_light.metal`; `god_rays_fx` is the generic one | not measured | Shafts stay behind objects; interiors do not glow |
+| `reflections` | Marble and lakes mirror the scene | Normal and gloss in the G-buffer (`DM_EXPOSE_SCENE_GBUF`) | `post_light.metal`; `ssr_fx` is the generic one | not measured | Only glossy floors; nothing on skin or cloth |
+| `hdr_out` | Sun, fire and magic really glow on an HDR screen | A composite that still holds bright values | Not built: needs a host display path | not measured | On an HDR display, with a UI that stays at normal white |
+| `volumetric` | Light and mist with real depth | Depth, sun, shadow map in one pass | Not built | not measured | Walk through a shaft of light |
+| `shadow_lights` | Torches and spells cast shadows | The engine's light list | Not built, hard | not measured | Night scenes |
+| `raytrace` | Reflections of things off the screen | Scene geometry, a Mac with ray tracing hardware (M3 or later) | Research only | not measured | - |
+
+## C. World and materials
+
+| id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
+|---|---|---|---|---|---|
+| `draw_dist` | People, props and grass stop popping in | Distance tables or a far-distance load in the binary | A group in the shadow module (`npc`, `grass` in FE3H). Found by hand so far | not measured | Walk one route and look at the point where things used to appear |
+| `shadow_dist` | Shadows stop fading in near you | The cascade split or shadow far distance | Not built; look near the shadow sites | not measured | Walk towards a long row of posts |
+| `textures` | Stone looks like stone up close | Texture dumps by hash, a rules file | `core/assets`, `import-pack`, `upscale-char`; then `env_pbr` for depth and gloss | not measured | Seams, wrong colour, things that now look wet |
+| `relief` | Cobbles have height; no visible tile grid | Replaced materials with height | `env_pbr` parallax, `env_hextile` | about 5 to 10 ms at 4K | Low angles; edges of the parallax range |
+| `grass` | Real blades instead of a painted lawn | Grass textures tagged in the rules | `shell_grass.metal`, `foliage_v2.metal`, host shell drawing | about 4 ms at 4K, 13 ms in the later version | From above as well as from the ground |
+| `water_sky` | Ripples, foam, moving clouds | Water and sky shader roles | `water_surface`, `water_light`, `sky_clouds` | about 3 ms for water at 1800p | Shorelines; the horizon line |
+| `weather` | Wet stone in rain, snow that builds up | A rain or snow flag, world normals | Not built | not measured | Rain starting and stopping |
+| `models` | Round barrels, no flat props | Model files and a way to replace them | Not built, hard | not measured | - |
+
+## D. Characters and effects
+
+| id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
+|---|---|---|---|---|---|
+| `char_light` | Characters stand out from the background | Character lighting shaders | `char_npr`, `backlit_wrap` | not measured alone | Faces in dialogue: no grey, no blown whites |
+| `char_materials` | Hair shine, soft skin, metal that looks like metal | A way to tell materials apart | `char_tag`, `char_nextgen` | not measured | Skin next to hair next to armour |
+| `effects` | Clean ink lines, smoke without hard cuts | Outline and particle shaders, scene depth | Not built | not measured | Smoke against a wall |
+| `dof` | Film look in story scenes | Depth, a cutscene flag | Not built | not measured | Never during play |
+| `portraits_ui` | Sharp dialogue scenes and menus | UI and portrait textures | `export-prompts` / `import-pack` | none | Text is still the game's own; no changed letters |
+| `movies` | Cutscenes match the game | Movie files in RomFS | Not built (`DM_ROMFS_OVERLAY` can replace the files) | none | Length and sound unchanged |
+
+## Before calling a game done
+
+- **Presets.** Faithful, Remastered and Showcase, so a game keeps its own art direction. Mario should not look
+  like Three Houses.
+- **A switch for every feature**, and a before/after pair from the same frame.
+- **Speed.** Hold the game's frame rate in its heaviest scene, not only in a quiet one.
+- **Motion.** Judge a moving clip too: stills hide shimmer.
+- **Report.** Fill in `findings.json`, dead ends included, and run `python3 tools/report.py`.

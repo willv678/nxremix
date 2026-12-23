@@ -1,7 +1,8 @@
-# Xenoblade Chronicles DE (Switch 2) (0400FF500E34A001): starter recipe
+# Xenoblade Chronicles DE (Switch 2 Edition, 0400FF500E34A001)
 
-Written by `tools/nxremix_init.py new-game`. Everything here is a draft. Nothing in this folder was
-run against the game, and nothing is game data: shader keys (hashes), offsets, 4- or 8-byte words and
+**Live:** the `remastered` set (colour grade, sharpening, less banding) on the title screen and the Colony 9 field, at the
+game's own resolution. [REPORT.md](REPORT.md) has what is known. **Still a draft:** everything below, which
+`tools/nxremix_init.py new-game` wrote and nobody has run against the game. Nothing here is game data: shader keys (hashes), offsets, 4- or 8-byte words and
 labels only.
 
 ## What was read

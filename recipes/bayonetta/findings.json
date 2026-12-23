@@ -1,0 +1,100 @@
+{
+ "summary": "Very early. The stock game runs at 720p and 60 fps; higher resolution and 120 fps are both unsolved.",
+ "ladder": {
+  "native_res": {
+   "state": "blocked",
+   "note": "1440p targets work, but the picture lands in the top-left quarter: the 3D viewport and the HUD read one shared size."
+  },
+  "aniso": {
+   "state": "done"
+  },
+  "shaders_ahead": {
+   "state": "done"
+  },
+  "fps120": {
+   "state": "blocked",
+   "note": "Fixed 60 Hz update loop: raw 120 Hz runs at 2x speed."
+  },
+  "tonemap": {
+   "state": "untried",
+   "note": "458 shaders are classified, but the scanner found no tone-curve composite. It needs a pass dump."
+  }
+ },
+ "findings": [
+  {
+   "id": "swapchain-1440",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "The swap chain and the internal targets do scale to 1440p",
+   "offsets": [
+    "0xf008b8",
+    "0x1039e78"
+   ],
+   "evidence": "2560x1440 screenshots, attachment traffic exactly 4x (153 to 623 MB a frame), no crash."
+  },
+  {
+   "id": "shared-viewport",
+   "area": "resolution",
+   "status": "dead_end",
+   "title": "Raising the shared 1280x720 float pair",
+   "offsets": [
+    "0xc99998",
+    "0x10e0f4",
+    "0x863a64"
+   ],
+   "evidence": "It is read by the 3D viewport and by HUD and refraction effects. Changing it fills the frame and adds a half-size HUD on top."
+  },
+  {
+   "id": "viewport-reads",
+   "area": "resolution",
+   "status": "candidate",
+   "title": "Point only the 3D viewport reads at a new size",
+   "offsets": [
+    "0x368bc",
+    "0x368c8",
+    "0x368cc"
+   ],
+   "evidence": "The next step for 1440p: leave the shared pair alone and change the two reads."
+  },
+  {
+   "id": "fps120-raw",
+   "area": "fps",
+   "status": "dead_end",
+   "title": "Presenting at 120 Hz without changing the game",
+   "how": "The on-screen timer against 5 s of real time.",
+   "evidence": "Locked 120 fps at 2.0 ms GPU, and the stage timer runs at exactly 2.00x."
+  },
+  {
+   "id": "fps120-constants",
+   "area": "fps",
+   "status": "dead_end",
+   "title": "Halving the speed getters, the game clock step and the 1/60 constant together",
+   "offsets": [
+    "0xdb76c",
+    "0xdd48c",
+    "0xddc4c",
+    "0xdb8c8",
+    "0xc99ebc"
+   ],
+   "evidence": "The patches were applied live and the timer still ran at 2.00x. The update loop itself has to be separated from drawing."
+  },
+  {
+   "id": "update-loop",
+   "area": "fps",
+   "status": "candidate",
+   "title": "The fixed update loop to separate from drawing",
+   "offsets": [
+    "0xd9a58",
+    "0xd9ec4"
+   ],
+   "evidence": "`cMain::update()`. Found while ruling out the constants above; not changed yet."
+  },
+  {
+   "id": "load-save",
+   "area": "input",
+   "status": "confirmed",
+   "title": "Button order to load the save into combat",
+   "evidence": "PLUS, A, A, LEFT, A. The checkpoint prompt starts on NO."
+  }
+ ]
+}

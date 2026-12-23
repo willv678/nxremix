@@ -8,8 +8,12 @@
  "features": [
   "res_unlock"
  ],
+ "recommended": {
+  "res": "4k"
+ },
  "name": "Pikmin 1",
  "title_id": "0100AA80194B0000",
+ "build_id": "342a165cc42e997edf15023143252e9f",
  "app": "/Applications/Pikmin 1.app",
  "work": "~/games/Pikmin1-nxnative/0100AA80194B0000-work/nxremix",
  "build": "~/games/Pikmin1-nxnative/0100AA80194B0000_build",
@@ -17,6 +21,12 @@
  "chain": "vulkan",
  "nxnative": "~/dev/nxnative",
  "host": "~/dev/nxnative/dm/host/gen/0100AA80194B0000/dmhost",
+ "host_ref": {
+  "repo": "https://github.com/willv678/nxnative",
+  "branch": "nxremaster-host",
+  "commit": "9626aa85",
+  "note": "Needed for `DM_VK_RES`, which `nxremix.py run` sets from the patched render size."
+ },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {
@@ -37,8 +47,6 @@
    "stock": "Original (Vulkan)"
   }
  },
- "env": {
-  "DM_VK_RES": "3840x2160"
- },
+ "env": {},
  "pbr_cache": "pbr-cache"
 }

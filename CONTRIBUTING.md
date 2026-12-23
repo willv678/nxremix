@@ -8,15 +8,24 @@ Every recipe in `recipes/<slug>/` must contain **only** metadata, shader keys, b
 - **Never commit** machine-specific `/Users/<name>/` or `/home/<name>/` paths in `game.json` — use `~/` paths instead.
 
 ## Adding or Improving a Game Recipe
+0. Look first: `python3 tools/nxremix.py lookup <title ID or engine>`.
 1. Use the agent skill in [skills/nxremaster/SKILL.md](skills/nxremaster/SKILL.md) (or run `python3 tools/nxremix.py new-game ...`).
 2. Confirm binary offsets (resolution, memory pools, shadow maps, draw/cull distances) and shader roles against live captures on your own copy of the game.
 3. Add or update metadata in `recipes/<slug>/game.json`:
    - `title_id` (16 hex digits)
    - `game_version` (e.g. `"1.2.0"`)
+   - `build_id`: the build ID of the game's `main` module (`new-game` fills it in). Offsets hold for that build only
+   - `host_ref`: the nxnative repository, branch and commit the recipe needs
+   - `recommended`: the `res`, `shadows` and `shaders` to apply
    - `engine` (e.g. `"KTGL"`, `"Nintendo EPD (sead/agl)"`, `"Monolith"`, `"UE4"`, `"Unity"`)
    - `status`: `"draft"`, `"experimental"`, `"playable"`, or `"verified"`
    - `features`: list of working features (`res_unlock`, `ultrawide`, `fps_unlock`, `shadows`, `draw_dist`, `lighting`, `ao`, `ssgi`, `pbr_textures`, `shell_grass`, `clouds`)
-4. Validate before opening a PR:
+4. Write the report. This is what makes a recipe useful to the next person:
+   - `findings.json` `ladder`: where the game stands on each row of [playbooks/remaster_ladder.md](playbooks/remaster_ladder.md) (`done`, `partial`, `possible`, `blocked`, `untried`). Every feature you claim needs its row.
+   - `findings.json` `findings`: what the code does not say. One entry per fact, with offsets, how you found it, and one line of evidence. **Include dead ends** (`"status": "dead_end"`).
+   - `python3 tools/report.py --game <slug>` turns it into `REPORT.md`. Do not edit that file by hand.
+   - Say only what you saw. "Not checked live" is a good sentence.
+5. Validate before opening a PR:
    ```zsh
    python3 tools/validate_recipes.py --strict
    python3 -m unittest discover -s core/res_scaler/tests -t .

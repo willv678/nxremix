@@ -8,6 +8,10 @@ composite shaders without hardcoded game knowledge:
   - Scores higher when it also samples a `texture3d<float>` color-grading LUT or contains the
     exponential tonemap constant `-1.442695` (Nintendo EPD / Monolith Soft HDR compose).
 
+Structure alone does not identify the composite in a big game: Super Mario Odyssey has 5,027 shaders that pass
+these tests (material shaders use color LUTs too) and its real composites rank below 1,000. `live_composites` keeps
+the ones a pass dump shows being drawn, which leaves exactly the right one. `nxremix.py auto` uses that.
+
 Emits ready-to-build universal shader patch entries (`cas_sharpen` + `epd_agx` + `universal_post`)
 so any new Switch 1 or Switch 2 title can get an instant, zero-host-extension remaster preset.
 """
@@ -138,6 +142,21 @@ def build_universal_patches(candidates: list[dict], prefix: str = 'auto') -> lis
         'note': 'Auto-discovered IGN gradient de-banding + subtle radial vignette.',
     })
     return patches
+
+
+def live_composites(msl_of, roles: dict, passes: list) -> list[dict]:
+    """Composites that were really drawn. `msl_of(key)` → source or None, `roles` = shader_roles.json `shaders`,
+    `passes` = core.shader_classify.passdump.parse results, one per dump."""
+    drawn = {ps for dump in passes for p in dump.values() for _, ps in p.draws}
+    found = []
+    for key in sorted(drawn):
+        if roles.get(key, {}).get('role') not in ('COMPOSITE_TONEMAP', 'POST_FX', 'POST_PRE_UI'):
+            continue
+        info = inspect_composite(msl_of(key) or '', key=key)
+        if info:
+            found.append(info)
+    found.sort(key=lambda x: (-x['score'], x['key']))
+    return found
 
 
 def scan_dir(shader_dir: Path, limit: int = 16) -> list[dict]:

@@ -2,6 +2,7 @@
  "how_to_read": "What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Paths may start with ~. Nothing here is game data.",
  "name": "Fire Emblem: Three Houses 1.2.0",
  "title_id": "010055D009F78000",
+ "build_id": "89048449ba238c8cf565518b83bf02d3",
  "game_version": "1.2.0",
  "engine": "KTGL",
  "status": "verified",
@@ -16,6 +17,11 @@
   "shell_grass",
   "clouds"
  ],
+ "recommended": {
+  "res": "1152p",
+  "shadows": 2048,
+  "shaders": "phase6_fast_1440p"
+ },
  "app": "/Applications/Fire Emblem Three Houses.app",
  "work": "~/games/FE3H-nxnative/010055D009F78000-work/nxremix",
  "build": "~/games/FE3H-nxnative/010055D009F78000_build",
@@ -23,6 +29,11 @@
  "chain": "ac039319bdb1",
  "nxnative": "~/dev/nxnative/.claude/worktrees/nxremix-gbuf",
  "host": "~/dev/nxnative/.claude/worktrees/nxremix-gbuf/dm/host/gen/010055D009F78000/dmhost",
+ "host_ref": {
+  "repo": "https://github.com/willv678/nxnative",
+  "branch": "nxremix-gbuf",
+  "commit": "a675ffeb"
+ },
  "binary": "main.patched.bin",
  "res_profile": "fe3h_120.py",
  "shadows": {
@@ -476,7 +487,22 @@
     "DM_HALF_RES_SSGI": "1",
     "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667"
    }
-  }
+  },
+  "host_refs": [
+   {
+    "repo": "https://github.com/willv678/nxnative",
+    "branch": "worktree-nxremix-p6-host",
+    "commit": "8647a56c",
+    "sets": [
+     "phase6h",
+     "phase6_fast",
+     "phase6_fast_1440p",
+     "phase6g_fast",
+     "phase6_live",
+     "phase6_fast_water"
+    ]
+   }
+  ]
  },
  "env": {
   "DM_NVN_ANISO": "16",

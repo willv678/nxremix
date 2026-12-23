@@ -9,8 +9,14 @@
   "shadows",
   "lighting"
  ],
+ "recommended": {
+  "res": "4k",
+  "shadows": 4096,
+  "shaders": "remastered"
+ },
  "name": "Super Mario Odyssey 1.0.0",
  "title_id": "0100000000010000",
+ "build_id": "3ca12dfaaf9c82da064d1698df79cda1",
  "app": "/Applications/Super Mario Odyssey.app",
  "work": "~/games/SMO-nxnative/0100000000010000-work/nxremix",
  "build": "~/games/SMO-nxnative/0100000000010000_build",
@@ -18,6 +24,12 @@
  "chain": "ac039319bdb1",
  "nxnative": "~/dev/nxnative",
  "host": "~/dev/nxnative/dm/host/gen/0100000000010000/dmhost",
+ "host_ref": {
+  "repo": "https://github.com/willv678/nxnative",
+  "branch": "nxremaster-host",
+  "commit": "9626aa85",
+  "note": "`DM_APP_POOL_MB` from this branch replaces the hand-built 6 GiB host."
+ },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {

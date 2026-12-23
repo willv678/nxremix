@@ -7,7 +7,10 @@
   nxremix.py status --game <recipe> [--json]
   nxremix.py revert --game <recipe> [--binary] [--shaders] [--purge]
   nxremix.py stop   --game <recipe> [--name RUN]
+  nxremix.py lookup <title ID | build ID | name | engine>                 (tools/report.py: what is already known)
+  nxremix.py import-nsp <.nsp | .xci | .nup | folder> [--name NAME]       (build with nxnative, then use or start a recipe)
   nxremix.py new-game --title <id> --app <.app> --shaders <library> ...   (tools/nxremix_init.py: a starter recipe)
+  nxremix.py auto --game <recipe> --passdump <run log> ...                (a first grade on the composite the dump shows)
   nxremix.py upscale-char --game <recipe> [--max-size 2048] [--dry-run]   (tools/upscale_anime_char.py)
   nxremix.py export-prompts --game <recipe> --out <pack dir>              (tools/texture_pack.py)
   nxremix.py import-pack  --game <recipe> --pack <pack dir>               (tools/texture_pack.py)
@@ -53,7 +56,9 @@ sys.path.insert(0, str(REPO))
 from core.res_scaler import patcher as res_patcher                     # noqa: E402
 from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
+import report                                                          # noqa: E402
 
+LOCAL_KEYS = ('app', 'build', 'work', 'host', 'nxnative')
 RES_CHOICES = ('1080p', '1152p', '1440p', '1800p', '4k')
 REAL_DATA = Path.home() / 'Library/Application Support/nxnative'       # real saves: never a write target
 
@@ -95,6 +100,13 @@ class Game:
             have = sorted(p.parent.name for p in (Path(recipes or REPO / 'recipes')).glob('*/game.json'))
             raise RemixError(f'no recipe `{name}` (no {self.dir}/game.json); have: {", ".join(have) or "none"}')
         c = self.cfg = json.loads((self.dir / 'game.json').read_text())
+        # local.json (git ignores it): this machine's app, build, work, host and nxnative paths, written by import-nsp when
+        # the recipe's own paths are not there
+        local = self.dir / 'local.json'
+        if local.is_file():
+            over = json.loads(local.read_text())
+            c.update({k: over[k] for k in LOCAL_KEYS if k in over})
+            if 'host' in over: c['shaders'].pop('set_host', None)       # those paths are the author's too
         self.title, self.chain = c['title_id'], c['chain']
         self.app = Path(app or c['app']).expanduser()
         self.res = self.app / 'Contents/Resources'
@@ -497,6 +509,8 @@ class Game:
                'DM_NVN_SHMAP': res / 'dm/shader_map.tsv', 'DM_AOC_DIR': res / 'aoc', 'DM_PSO_BUNDLE': res / 'pso', 'DM_LANG': 'en-US',
                'DM_CTL': d / 'ctl', 'DM_SAVE_SYNC': '0', 'DM_NVN_TSV': d / 'frames.tsv', 'DM_NVN_TSV_CALLS': '0'}
         env.update(self.cfg.get('env', {}))
+        if self.cfg.get('backend') == 'vulkan' and b['res'] and tuple(b['res']) != tuple(self.profile.memory.base):
+            env['DM_VK_RES'] = f'{b["res"][0]}x{b["res"][1]}'           # the window surface must match the patched targets
         if self.set_env(shaders):
             env.update(self.set_env(shaders))
             notes.append(f'shader set `{shaders}` adds ' + ' '.join(f'{k}={v}' for k, v in self.set_env(shaders).items()) + ' (game.json shaders.set_env)')
@@ -871,6 +885,70 @@ def _find_built_shaders(build_dir: Path) -> Path | None:
     return None
 
 
+def cmd_lookup(a) -> int:
+    r = report.print_lookup(' '.join(a.query), nxnative=a.nxnative)
+    return 0 if r['exact'] or r['engine'] or r['known_as'] else 1
+
+
+def cmd_auto(g: Game, a) -> int:
+    """Write the generic grade (`auto` set) for the composites a pass dump shows being drawn."""
+    if g.cfg.get('backend') == 'vulkan': raise RemixError('the shader patchers read NVN shaders only; this is a Vulkan game')
+    os.environ.setdefault('NXNATIVE', str(Path(g.cfg['nxnative']).expanduser())); os.environ.setdefault('DM_GAME', g.title)
+    import auto_remaster
+    from core import nxn
+    from core.shader_classify import passdump
+    dumps = [passdump.parse(Path(p).expanduser()) for p in a.passdump]
+    if not any(p.draws for d in dumps for p in d.values()):
+        raise RemixError('no draws in the pass dump: write `passdump 1` to the run\'s ctl file in a 3D scene, then pass that run\'s log.txt')
+    lib = nxn.Library(g.build / f'shader/cache/b-{g.chain}')
+    roles = json.loads((g.dir / g.cfg['shaders']['roles']).read_text())['shaders']
+    found = auto_remaster.live_composites(lambda k: lib.msl(k) if lib.has_msl(k) else None, roles, dumps)
+    if not found: raise RemixError('the dump draws no shader that looks like a composite: find it by hand (playbooks/shader_classification.md)')
+    patches = auto_remaster.build_universal_patches(found, prefix='auto')
+    print(f'composite: {", ".join(c["key"] for c in found)}\npatches:   {", ".join(p["id"] for p in patches)}')
+    if a.dry_run: print('dry run: nothing written'); return 0
+    pf, gf = g.dir / g.cfg['shaders']['patches'], g.dir / 'game.json'
+    doc = json.loads(pf.read_text())
+    doc['patches'] = [p for p in doc['patches'] if not p['id'].startswith('auto_')] + patches
+    cfg = json.loads(gf.read_text())                                    # the file, not g.cfg: that one may carry local.json
+    cfg['shaders']['sets']['auto'] = [p['id'] for p in patches]
+    for f, d in ((pf, doc), (gf, cfg)): write_atomic(f, (json.dumps(d, indent=1, ensure_ascii=f.read_text().isascii()) + '\n').encode())
+    print(f'wrote set `auto`. Build it:  python3 tools/nxremix.py apply --game {g.name} --shaders auto\n'
+          'It is a starting point: compare it with stock and tune the values before calling it done.')
+    return 0
+
+
+def _checklist(slug: str) -> str:
+    return (f'\nNext, for recipes/{slug}/:\n'
+            f'  1. python3 tools/nxremix.py status --game {slug}      no PROBLEM line\n'
+            f'  2. put a copied save in <work>/seed/save, then run --headless --mute to a 3D scene\n'
+            f'  3. write `passdump 1` to that run\'s ctl file, then:\n'
+            f'     python3 tools/nxremix.py auto --game {slug} --passdump <work>/runs/nxremix/log.txt\n'
+            f'  4. work down playbooks/remaster_ladder.md, one row at a time\n'
+            f'  5. write findings.json as you go, dead ends too, then: python3 tools/report.py --game {slug}')
+
+
+def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build_id: str | None, recipes: Path | None = None) -> int:
+    """A recipe for the imported title exists: point it at this machine's files if needed, and say how to use it."""
+    folder = Path(recipes or REPO / 'recipes') / slug
+    cfg, _ = report.load(folder)
+    print(f'\nA recipe for this game exists: no new one is made.\n' + '\n'.join(report.brief(folder)))
+    if not (Path(cfg['app']).expanduser() / 'Contents/Resources/dm').is_dir():
+        std = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
+        host = std if std.is_file() else build / 'tools/dmhost'
+        (folder / 'local.json').write_text(json.dumps({'app': str(app), 'build': str(build), 'work': str(work), 'host': str(host), 'nxnative': str(nxn)}, indent=1) + '\n')
+        print(f'  paths     this machine\'s, in {folder / "local.json"} (git ignores it)')
+        if (cfg.get('host_ref') or {}).get('commit'): print('  host      build dmhost from the branch above: the recipe needs its switches')
+    elif Path(cfg['app']).expanduser() != app:
+        print(f'  paths     the recipe still uses {cfg["app"]}, not the app just built ({app})')
+    if cfg.get('build_id') and build_id and cfg['build_id'] != build_id:
+        print(f'\nWARNING: this game is build {build_id}, the recipe was made on {cfg["build_id"]}.\n'
+              'Its offsets do not apply. `apply` refuses a binary it does not know; use the report as a guide and find the sites again.')
+        return 0
+    if report.apply_command(slug, cfg): print(f'\nUse it:  {report.apply_command(slug, cfg)}')
+    return 0
+
+
 def cmd_import_nsp(a) -> int:
     src = Path(a.source).expanduser().resolve()
     if not src.exists():
@@ -902,7 +980,10 @@ def cmd_import_nsp(a) -> int:
         print(f'dry run: would build {src} -> {app_out}')
         print(f'         work-dir: {work_dir}')
         print(f'         run: {" ".join(shlex.quote(c) for c in cmd)}')
-        print(f'         then scaffold recipes/{slug}/ via nxremix_init.py new-game')
+        named = a.title_id or next(iter(re.findall(r'\b(0[0-9A-Fa-f]{15})\b', src.name)), None)     # dumps are often named by title ID
+        known = report.lookup(named, nxnative=nxn)['exact'] if named else []
+        if known: print(f'         then use the recipe that exists for {named}: recipes/{known[0]}/')
+        else: print(f'         then look the title ID up, and scaffold recipes/{slug}/ via nxremix_init.py new-game if no recipe has it')
         return 0
     rc = subprocess.run(cmd).returncode
     if rc != 0:
@@ -912,15 +993,24 @@ def cmd_import_nsp(a) -> int:
         print(f'nxremix import-nsp: build finished but no *_build directory found in {work_dir}', file=sys.stderr); return 1
     build_dir = builds[0]
     title = a.title_id or build_dir.name.split('_')[0]
+    work = work_dir / f'{title}-work/nxremix'
+    build_id = nxremix_init.main_build_id(app_out)
+    known = report.lookup(title, nxnative=nxn)
+    if known['exact']: return use_existing(known['exact'][0], app_out, build_dir, work, nxn, build_id)
     shaders = _find_built_shaders(build_dir)
     if shaders is None:
         print(f'nxremix import-nsp: no shader cache found under {build_dir / "shader"}', file=sys.stderr); return 1
     init_cmd = [sys.executable, str(REPO / 'tools/nxremix_init.py'), 'new-game',
                 '--title', title, '--app', str(app_out), '--shaders', str(shaders),
-                '--build', str(build_dir), '--work', str(work_dir / f'{title}-work/nxremix'),
+                '--build', str(build_dir), '--work', str(work),
                 '--nxnative', str(nxn), '--slug', slug]
     if a.name: init_cmd += ['--name', a.name]
-    return subprocess.run(init_cmd).returncode
+    if known['known_as']: init_cmd += ['--engine', known['known_as']['engine']]
+    rc = subprocess.run(init_cmd).returncode
+    if rc: return rc
+    print(); report.print_lookup(title, nxnative=nxn)
+    print(_checklist(slug))
+    return 0
 
 
 def main(argv=None) -> int:
@@ -975,7 +1065,13 @@ def main(argv=None) -> int:
     bh.add_argument('--app-pool-mb', type=int, default=6144, help='guest application pool size in MiB (default 6144)')
     bh.add_argument('--mem-reserve-mb', type=int, help='guest memory reserve in MiB (default max(app_pool + 2048, 8192))')
     bh.add_argument('--dry-run', action='store_true')
-    imp = sp.add_parser('import-nsp', help='build an .nsp/.xci/.nup/dump via nxnative and scaffold a draft recipe')
+    au = sub('auto', cmd_auto)
+    au.add_argument('--passdump', action='append', required=True, help='log.txt of a run that took a pass dump in a 3D scene (repeat for more scenes)')
+    au.add_argument('--dry-run', action='store_true')
+    lk = sp.add_parser('lookup', help='what the recipes already know about a title ID, build ID, name or engine')
+    lk.set_defaults(f=cmd_lookup)
+    lk.add_argument('query', nargs='+'); lk.add_argument('--nxnative', default='~/dev/nxnative')
+    imp = sp.add_parser('import-nsp', help='build an .nsp/.xci/.nup/dump via nxnative, then use the game\'s recipe or scaffold a draft one')
     imp.set_defaults(f=cmd_import_nsp)
     imp.add_argument('source', help='path to .nsp, .xci, .nup file, or dump/NSP directory')
     imp.add_argument('--name', help='display name for the app and recipe')
@@ -989,7 +1085,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == 'new-game': return a.f(a)
     if a.cmd == 'ui': return a.f(a)
-    if a.cmd == 'import-nsp': return a.f(a)
+    if a.cmd in ('import-nsp', 'lookup'): return a.f(a)
     try:
         g = Game(a.game, work=a.work, app=a.app, host=a.host, cache=a.cache, patches=getattr(a, 'patches', None))
         return a.f(g, a)

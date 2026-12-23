@@ -37,6 +37,9 @@ title.keys
 !docs/showcase/*.jpg
 !docs/showcase/*.webp
 
+# This machine's paths for a recipe (tools/nxremix.py import-nsp)
+recipes/*/local.json
+
 # Python
 __pycache__/
 *.pyc

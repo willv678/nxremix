@@ -2,11 +2,12 @@
  "how_to_read": "Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.",
  "draft": true,
  "status": "draft",
- "engine": "unknown",
+ "engine": "PlatinumGames' engine",
  "game_version": "",
  "features": [],
  "name": "Bayonetta",
  "title_id": "010076F0049A2000",
+ "build_id": "7ae22ddabce854f51e76ed76a773cdd3",
  "app": "/Applications/Bayonetta.app",
  "work": "~/games/010076F0049A2000-work/nxremix",
  "build": "~/games/bayonetta-nxnative",
@@ -14,6 +15,9 @@
  "chain": "ac039319bdb1",
  "nxnative": "~/dev/nxnative",
  "host": "~/games/bayonetta-nxnative/tools/dmhost",
+ "host_ref": {
+  "note": "Stock setup: the host nxnative builds with the app is enough."
+ },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {

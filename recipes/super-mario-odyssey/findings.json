@@ -1,0 +1,119 @@
+{
+ "summary": "4K with 4096 shadows holds 60 fps. The lighting is still only a colour grade: the FE3H light passes have not been tried here.",
+ "ladder": {
+  "native_res": {
+   "state": "done"
+  },
+  "aniso": {
+   "state": "done"
+  },
+  "shaders_ahead": {
+   "state": "done"
+  },
+  "edge_aa": {
+   "state": "done"
+  },
+  "present_upscale": {
+   "state": "possible",
+   "note": "The host switch is general; at native 4K there is little to gain."
+  },
+  "fps120": {
+   "state": "blocked",
+   "note": "The game counts frames, not time: raw 120 Hz runs it at 2x speed."
+  },
+  "tonemap": {
+   "state": "done",
+   "note": "Two composites only: Cap Kingdom and Darker Side. Other kingdoms use other composite keys."
+  },
+  "shadow_res": {
+   "state": "done"
+  },
+  "ao": {
+   "state": "possible",
+   "note": "A drafted `gtao` patch selects the composites; not compiled, not seen live."
+  },
+  "god_rays": {
+   "state": "partial",
+   "note": "A stronger highlight glow through the game's own bloom chain. No shafts."
+  },
+  "char_light": {
+   "state": "blocked",
+   "note": "The scanner finds no ramp-lit character shader: nothing to hook yet."
+  },
+  "textures": {
+   "state": "possible",
+   "note": "A drafted `env_pbr` patch exists; no textures were dumped yet."
+  },
+  "draw_dist": {
+   "state": "untried",
+   "note": "Next game for the distance-table search that worked in FE3H."
+  }
+ },
+ "findings": [
+  {
+   "id": "boot-v0",
+   "area": "crash",
+   "status": "confirmed",
+   "title": "1.0.0 crashes at boot until EnableGamePlayRecording is skipped",
+   "offsets": [
+    "0x536f7c"
+   ],
+   "evidence": "A null proxy inside the 3.5.1 SDK. One nop."
+  },
+  {
+   "id": "clamp",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "A 1600x900 clamp sits behind the render size",
+   "offsets": [
+    "0xa583b4",
+    "0xa583c8"
+   ],
+   "evidence": "Raising the size alone does nothing until both `csel` clamps in `calcRenderResolution` are gone."
+  },
+  {
+   "id": "nested-heaps",
+   "area": "memory",
+   "status": "confirmed",
+   "title": "The dynamic texture pool is inside AglHeap",
+   "offsets": [
+    "0x8a6400",
+    "0x8a6434",
+    "0x5157b8",
+    "0x536f44"
+   ],
+   "evidence": "So the outer heaps grow by AglHeap's growth only. Counting both wastes room under the 4 GiB limit of the instruction that sets the OS heap."
+  },
+  {
+   "id": "shadow-actor",
+   "area": "shadows",
+   "status": "confirmed",
+   "title": "Scale only shadow maps of 512 and up",
+   "offsets": [
+    "0xa18088",
+    "0xbf1840",
+    "0xa1df64"
+   ],
+   "evidence": "The same function makes the world maps and the 256x256 actor maps. Scaling all of them runs the texture pool out of memory, so a small stub checks the size first."
+  },
+  {
+   "id": "fps120-raw",
+   "area": "fps",
+   "status": "dead_end",
+   "title": "Presenting at 120 Hz without changing the game",
+   "how": "Holding the stick for a fixed real time and comparing the distance.",
+   "evidence": "Locked 120.0 fps, and Mario moves at twice the speed."
+  },
+  {
+   "id": "fps120-scale",
+   "area": "fps",
+   "status": "dead_end",
+   "title": "Looking for one time-step value to halve",
+   "offsets": [
+    "0x731fdc",
+    "0x959c8c"
+   ],
+   "evidence": "`procCalc_` passes no time step and `getNerveStep` is a whole-number frame counter. There is no global rate in `sead` or `al`, so 120 fps means drawing between updates or changing every actor."
+  }
+ ]
+}

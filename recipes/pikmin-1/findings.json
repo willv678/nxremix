@@ -1,0 +1,59 @@
+{
+ "summary": "A Vulkan game: native 4K works, and the shader rows wait for a Vulkan path in our patchers.",
+ "ladder": {
+  "native_res": {
+   "state": "done"
+  },
+  "shaders_ahead": {
+   "state": "partial",
+   "note": "Two shaders are missing from the library; see below."
+  },
+  "present_upscale": {
+   "state": "blocked",
+   "note": "Not offered for Vulkan games."
+  },
+  "tonemap": {
+   "state": "blocked",
+   "note": "The shader patchers read NVN shaders only."
+  },
+  "ao": {
+   "state": "blocked",
+   "note": "The same: no Vulkan path in the patchers."
+  },
+  "shadow_res": {
+   "state": "untried",
+   "note": "No shadow size site is known."
+  }
+ },
+ "findings": [
+  {
+   "id": "three-kinds",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "The size sits in three places, and all 18 words must change together",
+   "offsets": [
+    "0x1cd160",
+    "0x1cd170",
+    "0x1dec78",
+    "0x1dec88",
+    "0x2d6f14",
+    "0x155d60"
+   ],
+   "evidence": "Targets, the compares in front of them, and the output clamp. The copies that ran at 1440p and 4K change all 18. The first version of this profile missed the six compares."
+  },
+  {
+   "id": "surface-size",
+   "area": "host",
+   "status": "confirmed",
+   "title": "The window surface must report the same size as the targets",
+   "evidence": "The game asks Vulkan for the surface size. `DM_VK_RES` answers with the patched size; if the two differ, the picture fills part of the window."
+  },
+  {
+   "id": "missing-shaders",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "Two shaders are not in the library and one shader stage is not implemented",
+   "evidence": "`66f2e58dacff7894`, `d2500b797dd4cd08` and stage 0x8 (geometry) are logged as [RED]. No visible fault has been tied to them."
+  }
+ ]
+}

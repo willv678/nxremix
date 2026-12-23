@@ -9,7 +9,7 @@ profile and its shadow table are what is exercised. Shader patching and building
 recording stand-ins (they need the game's build and the Metal compiler; core/tests covers them).
 Process start is replaced too: a test that reaches subprocess.Popen without asking for it fails.
 """
-import argparse, contextlib, io, json, os, struct, sys, tempfile, unittest
+import argparse, contextlib, io, json, os, shutil, struct, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -25,6 +25,7 @@ RECIPE = REPO / 'recipes' / GAME
 CFG = json.loads((RECIPE / 'game.json').read_text())
 PROFILE = nxremix.load_module(RECIPE / CFG['res_profile']).PROFILE
 SHADOW = nxremix.load_module(RECIPE / CFG['shadows']['module'])
+REAL_USE = nxremix.use_existing
 POOL_MB = {'1080p': None, '1152p': 3840, '1440p': 4096, '1800p': 6144, '4k': 6144}     # python3 -m core.res_scaler --tiers
 
 
@@ -658,6 +659,90 @@ class CommandLine(Case):
             self.assertEqual(rc, 0)
             self.assertIn('build_ipa_from_nsp.py', out.getvalue())
             self.assertIn('recipes/my-game/', out.getvalue())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = nxremix.main(['import-nsp', str(nsp), '--title-id', CFG['title_id'], '--dry-run'])
+            self.assertEqual(rc, 0)
+            self.assertIn(f'recipes/{GAME}/', out.getvalue())
+            self.assertNotIn('scaffold', out.getvalue())
+
+    def _import(self, title, build_id):
+        """import-nsp with the build faked → (exit code, output, the commands that were started)."""
+        src, work, app = self.tmp / 'Game.nup', self.tmp / 'nxn', self.tmp / 'Game.app'
+        src.write_bytes(b'nup')
+        ran = []
+
+        def run(cmd, **_):
+            ran.append([str(c) for c in cmd])
+            (work / f'{title}_build/shader/cache/b-deadbeef1234').mkdir(parents=True, exist_ok=True)
+            (app / 'Contents/Resources/dm').mkdir(parents=True, exist_ok=True)
+            (app / 'Contents/Resources/dm/main.fixups.tsv').write_text(f'# BUILD_ID\t{build_id}\n')
+            return mock.Mock(returncode=0)
+        out = io.StringIO()
+        with mock.patch.object(nxremix.subprocess, 'run', side_effect=run), contextlib.redirect_stdout(out):
+            rc = nxremix.main(['import-nsp', str(src), '--slug', 'some-game', '--work-dir', str(work), '--app-out', str(app), '--nxnative', str(self.nxn)])
+        return rc, out.getvalue(), ran
+
+    def _fake_nxnative(self):
+        self.nxn = self.tmp / 'nxnative'
+        (self.nxn / 'scripts').mkdir(parents=True); (self.nxn / 'scripts/build_ipa_from_nsp.py').write_text('')
+        (self.nxn / 'dm/games').mkdir(parents=True)
+        (self.nxn / 'dm/games/README.md').write_text('| [Other](x/README.md) | `0100ABCDEF012000` | 1.0 | 7 | Koei Tecmo\'s KTGL | NVN | - |\n')
+
+    def test_import_uses_the_recipe_that_exists(self):
+        self._fake_nxnative()
+        with mock.patch.object(nxremix, 'use_existing', side_effect=lambda *a: REAL_USE(*a, recipes=self.recipes_copy())):
+            rc, out, ran = self._import(CFG['title_id'], CFG['build_id'])
+        self.assertEqual((rc, len(ran)), (0, 1))                       # the build only: nothing is scaffolded
+        self.assertIn('no new one is made', out); self.assertIn('--shaders phase6_fast_1440p', out); self.assertNotIn('WARNING', out)
+
+    def test_import_warns_about_another_build(self):
+        self._fake_nxnative()
+        with mock.patch.object(nxremix, 'use_existing', side_effect=lambda *a: REAL_USE(*a, recipes=self.recipes_copy())):
+            rc, out, _ = self._import(CFG['title_id'], 'ab' * 16)
+        self.assertEqual(rc, 0); self.assertIn('WARNING', out); self.assertNotIn('Use it:', out)
+
+    def test_import_of_a_new_game_scaffolds_and_names_the_same_engine(self):
+        self._fake_nxnative()
+        rc, out, ran = self._import('0100ABCDEF012000', 'cd' * 16)
+        self.assertEqual((rc, len(ran)), (0, 2))
+        self.assertIn('new-game', ran[1]); self.assertIn("Koei Tecmo's KTGL", ran[1])
+        self.assertIn(CFG['name'], out); self.assertIn('--passdump', out)
+
+    def recipes_copy(self):
+        """A recipes folder whose recipe names an app this machine does not have."""
+        d = self.tmp / 'recipes'
+        if not d.is_dir():
+            shutil.copytree(REPO / 'recipes' / GAME, d / GAME, ignore=shutil.ignore_patterns('__pycache__'))
+            c = json.loads((d / GAME / 'game.json').read_text()); c['app'] = '/nowhere/Game.app'
+            (d / GAME / 'game.json').write_text(json.dumps(c))
+        return d
+
+    def test_a_vulkan_game_gets_the_window_size_of_its_patched_targets(self):
+        cfg = json.loads((REPO / 'recipes/pikmin-1/game.json').read_text())
+        self.assertNotIn('DM_VK_RES', cfg['env'])                      # a fixed value would not follow the binary
+        g = nxremix.Game('pikmin-1', work=self.work, app=self.tmp / 'P.app', host=self.host)
+        data = bytearray(g.profile.file_size)
+        for s in g.profile.sites: struct.pack_into('<I', data, s.offset, s.stock)
+        (g.res / 'dm').mkdir(parents=True); (g.res / 'dm' / cfg['binary']).write_bytes(data)
+        self.assertNotIn('DM_VK_RES', g.run_plan()['env'])
+        for tier, want in (('4k', '3840x2160'), ('1440p', '2560x1440')):
+            g.apply_binary(tier, 512)                                   # the app always passes a shadow size too
+            self.assertEqual(g.run_plan()['env']['DM_VK_RES'], want)
+            self.assertEqual(g.binary_state()['problems'], [])
+        g.apply_binary('1080p')
+        self.assertNotIn('DM_VK_RES', g.run_plan()['env'])
+
+    def test_local_json_points_a_recipe_at_this_machine(self):
+        d = self.recipes_copy()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            nxremix.use_existing(GAME, self.app, self.tmp / 'build', self.tmp / 'w', self.tmp / 'nxnative', CFG['build_id'], recipes=d)
+        self.assertTrue((d / GAME / 'local.json').is_file())
+        g = nxremix.Game(GAME, recipes=d)
+        self.assertEqual((g.app, g.work, g.build), (self.app, self.tmp / 'w', self.tmp / 'build'))
+        self.assertEqual(g.set_host('phase6_fast'), g.host)            # the author's per-set hosts are not this machine's
+        self.assertEqual(json.loads((d / GAME / 'game.json').read_text())['app'], '/nowhere/Game.app')
 
 
 if __name__ == '__main__':

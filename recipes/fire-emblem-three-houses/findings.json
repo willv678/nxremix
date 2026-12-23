@@ -1,0 +1,235 @@
+{
+ "summary": "The most complete recipe, and the one to copy methods from. The applied setup is 1152p with MetalFX, 2048 shadows and the `phase6_fast_1440p` set.",
+ "ladder": {
+  "native_res": {
+   "state": "done",
+   "note": "Up to 4K. At 1800p phase 6 runs at 33 to 45 fps in the monastery; phase 5 held 60 at 1440p."
+  },
+  "aniso": {
+   "state": "done"
+  },
+  "shaders_ahead": {
+   "state": "done"
+  },
+  "mip_bias": {
+   "state": "partial",
+   "note": "Character textures only."
+  },
+  "present_upscale": {
+   "state": "done"
+  },
+  "fps60": {
+   "state": "done",
+   "note": "From nxnative: the game already updates 60 times a second and only drew every other update."
+  },
+  "fps120": {
+   "state": "untried",
+   "note": "The game steps by 1/60 s in its own limiter (see nxnative's note), so it needs a timing patch."
+  },
+  "temporal": {
+   "state": "possible",
+   "note": "Camera matrices are found and a reprojection module is tested offline; there is no jitter and no pass that keeps history (docs/temporal_pipeline_spec.md)."
+  },
+  "tonemap": {
+   "state": "done"
+  },
+  "shadow_res": {
+   "state": "done",
+   "note": "2048 is applied; 4096 ran live and cost about 0.5 ms more."
+  },
+  "shadow_soft": {
+   "state": "done"
+  },
+  "contact_shadows": {
+   "state": "done"
+  },
+  "ao": {
+   "state": "done"
+  },
+  "bounce": {
+   "state": "done"
+  },
+  "god_rays": {
+   "state": "done"
+  },
+  "reflections": {
+   "state": "done",
+   "note": "Polished floors, from the G-buffer gloss."
+  },
+  "hdr_out": {
+   "state": "blocked",
+   "note": "nxnative has no HDR display path yet."
+  },
+  "raytrace": {
+   "state": "blocked",
+   "note": "The Mac used here (M2 Pro) has no ray tracing hardware."
+  },
+  "draw_dist": {
+   "state": "partial",
+   "note": "NPC and grass distances are raised in the applied binary. No before/after walk is on record, and props and buildings are not covered."
+  },
+  "textures": {
+   "state": "partial",
+   "note": "191 world materials rebuilt, 33 of them from generated images, plus 64 upscaled character textures. The rest of the game keeps its own."
+  },
+  "relief": {
+   "state": "done"
+  },
+  "grass": {
+   "state": "partial",
+   "note": "Blades show in the monastery. They do not read on battle maps: the camera is too steep."
+  },
+  "water_sky": {
+   "state": "partial",
+   "note": "Water was seen on Lake Teutates only. The sky cloud patch does not apply at the moment (see Confirmed)."
+  },
+  "char_light": {
+   "state": "done"
+  },
+  "char_materials": {
+   "state": "possible",
+   "note": "`char_tag` and `char_nextgen` are written; not judged live."
+  },
+  "portraits_ui": {
+   "state": "untried",
+   "note": "The texture tools export UI and portraits by class."
+  }
+ },
+ "findings": [
+  {
+   "id": "res-pools",
+   "area": "memory",
+   "status": "confirmed",
+   "title": "4K needs four linked memory sizes, not only the render size",
+   "offsets": [
+    "0x4c880c",
+    "0x4c882c",
+    "0x50d844",
+    "0x1a38fb8"
+   ],
+   "how": "`DM_PROBE` on the allocator that returned null (docs/res4k.md).",
+   "evidence": "With the size patch alone the game crashed after the title: a model came back null because GPU pools A and B were full, and the game does not check. The pools sit in the main heap, the heap in region 1, so all four grow together."
+  },
+  {
+   "id": "pool-a-only",
+   "area": "memory",
+   "status": "dead_end",
+   "title": "Growing GPU pool A alone, or taking the memory from pool B",
+   "offsets": [
+    "0x4c880c",
+    "0x4c882c"
+   ],
+   "evidence": "A +256 or +512 MB fills the main heap; A +256 with B -256 fills B at boot. The stock host also has no room for a larger heap: it needs `DM_APP_POOL_MB`."
+  },
+  {
+   "id": "pool-1800p",
+   "area": "crash",
+   "status": "confirmed",
+   "title": "1800p needs DM_APP_POOL_MB=6144, not the computed 4352",
+   "offsets": [
+    "0xa9ccf0"
+   ],
+   "evidence": "4352 crashes at the start; 6144 runs. The profile carries the tested value."
+  },
+  {
+   "id": "npc-cull",
+   "area": "culling",
+   "status": "confirmed",
+   "title": "NPC and entity cull distances are three tables of rising floats",
+   "offsets": [
+    "0xcea540",
+    "0xcea564",
+    "0xcea588",
+    "0x454190",
+    "0x450d40",
+    "0x451090"
+   ],
+   "how": "by hand: short runs of round, rising floats (500, 1000, 2000, ...) in read-only data, then the functions that load them. The same search is worth trying on any game.",
+   "evidence": "Tier 0 is 0.0 and means off, so it stays. Tiers 1 to 7 are raised 2 to 5 times. In use in the applied binary; no before/after capture on record."
+  },
+  {
+   "id": "grass-dist",
+   "area": "culling",
+   "status": "confirmed",
+   "title": "Grass far distance and the visible chunk limit",
+   "offsets": [
+    "0x4e31e8",
+    "0x4e3278",
+    "0x9ede6c",
+    "0x9eb25c",
+    "0x9ec248"
+   ],
+   "evidence": "The stage's far distance is loaded once in GrassManager and then used for the cull, the fade and the detail level. The chunk limit of 1024 has to rise with it; the visible buffer takes up to 4095."
+  },
+  {
+   "id": "fps60",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "60 fps at the right speed comes from the present interval table",
+   "offsets": [
+    "0xd13de0",
+    "0xd13e40",
+    "0x50fb7c"
+   ],
+   "how": "nxnative, `dm/games/010055D009F78000/README.md`, Frame rate.",
+   "evidence": "Every entry becomes 1, so each of the 60 updates a second is shown. nxnative does this for the build above; nothing to do here."
+  },
+  {
+   "id": "shadow-uniform",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "A larger shadow map needs no shader change",
+   "evidence": "All 241 shaders that read the shadow map take its size from the uniform `scSM`, which the engine fills from the real size."
+  },
+  {
+   "id": "gbuffer-gloss",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "G-buffer target 1 z is gloss for the world and 0 for characters",
+   "evidence": "Reflections can be limited to polished floors by gloss, and nothing lands on skin or cloth. It also means characters carry no metal mask there."
+  },
+  {
+   "id": "bloom-fullsize",
+   "area": "shaders",
+   "status": "dead_end",
+   "title": "Bloom made with full-size taps in the composite",
+   "evidence": "18 taps cost about 8 ms at 4K. Changing the bright pass of the game's own quarter-size bloom chain gives the look for almost nothing."
+  },
+  {
+   "id": "camera-key",
+   "area": "host",
+   "status": "confirmed",
+   "title": "Camera table keys are 16 digits; the library adds a suffix",
+   "evidence": "The lookup compared whole strings, so no camera was ever found and the bounce speckled dark pillars. Fixed in the phase 6 host at `c1c00f42`."
+  },
+  {
+   "id": "battle-grass",
+   "area": "textures",
+   "status": "dead_end",
+   "title": "Shell grass on battle maps",
+   "evidence": "Four battlefield ground textures were tagged as grass and the shells drew, but from the steep battle camera the ground only turns softer. It needs blades that lean along the ground or real geometry."
+  },
+  {
+   "id": "nano-unjudged",
+   "area": "textures",
+   "status": "candidate",
+   "title": "Five generated materials the checks flagged and nobody has judged by eye",
+   "evidence": "Mossy brick `d71b22b0d0a56a32` and marbles `424d55dea3be0022`, `63df566c654c3c5e`, `c596ac0d667eead2`, `3d98a6aa85297422`."
+  },
+  {
+   "id": "never-live",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "Sets that were built but never run live",
+   "evidence": "`phase6h`, `phase6_live`, and any phase 6 set at 4K."
+  },
+  {
+   "id": "sky-patch-broken",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The sky cloud patch no longer applies",
+   "evidence": "It skips all four sky shaders with \"no uniform `litDir`\", so these sets do not build: `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water`. The applied set does not use it. Cause not looked into.",
+   "how": "five failing tests in `core/tests/test_phase6.py` and `test_phase6_sets.py` (they need the game's build, so CI does not run them)."
+  }
+ ]
+}

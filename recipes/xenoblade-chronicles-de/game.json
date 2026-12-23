@@ -7,8 +7,12 @@
  "features": [
   "lighting"
  ],
+ "recommended": {
+  "shaders": "remastered"
+ },
  "name": "Xenoblade Chronicles DE (Switch 2)",
  "title_id": "0400FF500E34A001",
+ "build_id": "bb7b2f62784f5faa1282aa5f5c61ef16",
  "app": "/Applications/Xenoblade Chronicles.app",
  "work": "~/Games/XenobladeChronicles/0400FF500E34A001-work/nxremix",
  "build": "~/Games/XenobladeChronicles/0400FF500E34A001_build",
@@ -16,6 +20,9 @@
  "chain": "8d5d076c5c9c",
  "nxnative": "~/dev/nxnative",
  "host": "~/Games/XenobladeChronicles/0400FF500E34A001_build/tools/dmhost",
+ "host_ref": {
+  "note": "The installed app was built from local nxnative changes with shader chain `8d5d076c5c9c`, which was never published."
+ },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {

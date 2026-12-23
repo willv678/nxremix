@@ -40,7 +40,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path: sys.path.insert(0, str(REPO))
 from core.scanner import binary_probe, msl_features, shader_classifier        # noqa: E402
 
-FILES = ('game.json', 'shader_roles.json', 'shader_patches.json', 'res_candidates.tsv', 'res_profile.py', 'shadow_patches.py',
+FILES = ('game.json', 'findings.json', 'shader_roles.json', 'shader_patches.json', 'res_candidates.tsv', 'res_profile.py', 'shadow_patches.py',
          'texture_rules.yaml', 'ui_masks.json', 'critic_rubric.txt', 'README.md')
 TEXTURE_CLASSES = ('UI_FONT', 'ANIME_CHAR', 'ENV_PBR', 'SKYBOX')
 
@@ -94,6 +94,13 @@ def nxnative_profile(nxnative: Path, title: str) -> dict:
     return out
 
 
+def main_build_id(app: Path) -> str:
+    """The build ID of the game's main module ('' when the app has no table that says)."""
+    f = app / 'Contents/Resources/dm/main.fixups.tsv'
+    m = re.search(r'^#\s*BUILD_ID\t([0-9a-f]+)', f.read_text(errors='replace'), re.M) if f.is_file() else None
+    return m[1] if m else ''
+
+
 def find_binary(app: Path, given=None):
     if given: return Path(given).expanduser()
     for name in ('main.patched.bin', 'patched/main.patched.bin'):
@@ -136,7 +143,7 @@ def game_json(a, slug, chain, binary_rel, backend='nvn'):
         'engine': getattr(a, 'engine', None) or 'unknown',
         'game_version': getattr(a, 'version', None) or '',
         'features': [],
-        'name': a.name or a.title, 'title_id': a.title,
+        'name': a.name or a.title, 'title_id': a.title, 'build_id': main_build_id(Path(a.app).expanduser()),
         'app': tilde(Path(a.app).expanduser()), 'work': tilde(work), 'build': tilde(build),
         'extract': 'extract', 'chain': chain or ('vulkan' if backend == 'vulkan' else 'UNKNOWN'),
         'nxnative': tilde(nxn), 'host': tilde(host),
@@ -381,6 +388,7 @@ def plan_files(a):
     )
     files = {
         'game.json': json.dumps(game_json(a, slug, chain, binary_rel, backend=backend), indent=1) + '\n',
+        'findings.json': json.dumps({'summary': '', 'ladder': {}, 'findings': []}, indent=1) + '\n',
         'shader_roles.json': json.dumps(roles_doc, indent=1) + '\n',
         'shader_patches.json': json.dumps(patches_doc, indent=1) + '\n',
         'res_candidates.tsv': binary_probe.draft_table(groups) if groups else '# No binary was found. Run: python3 -m core.scanner.binary_probe <main.patched.bin> --tsv res_candidates.tsv\noffset\tkind\twas\tgroup\tscore\tnote\n',

@@ -16,9 +16,15 @@ Use this workflow whenever a user asks to remaster a Switch game from an `.nsp`,
 ## Workflow
 
 ### 1. Check for an Existing Community Recipe
-Search `recipes/*/game.json` for a matching `title_id` (16 hex digits).
+```zsh
+python3 tools/nxremix.py lookup <title ID | build ID | name | engine>
+```
+It prints the recipe for this game if there is one, or the recipes that share its engine. Read the `REPORT.md` it names before any other work: it lists the dead ends too.
 - If a recipe already exists: confirm the installed `.app` path and version, check shader cache status (`python3 tools/nxremix.py status --game <slug>`), apply, verify with a capture, and offer optional texture upgrades.
+- If the build ID differs from the recipe's, its offsets do not apply. Use the report as a guide and find the sites again.
 - If no recipe exists yet: continue to Step 2.
+
+`python3 tools/nxremix.py import-nsp <file>` does Steps 1 to 3 in one go.
 
 ### 2. Ensure the Base Mac App Exists (via `nxnative`)
 If the user gave an `.nsp`, `.xci`, `.nup`, or dump folder rather than an existing `.app`:
@@ -50,7 +56,19 @@ This runs `core/scanner/shader_classifier.py` and `core/scanner/binary_probe.py`
 - `res_candidates.tsv`, draft `res_profile.py`, draft `shadow_patches.py`
 - empty `texture_rules.yaml`, `ui_masks.json`, `critic_rubric.txt`
 
-### 4. Inspect & Confirm Engine Boundaries (Offline First, Then Live)
+This also writes an empty `findings.json`. Fill it in as you work, not at the end.
+
+### 4. Work Down the Ladder
+`playbooks/remaster_ladder.md` lists every improvement we know, in the order to try them, with what each needs from the game and how to check it. One row at a time; judge it in the game before the next.
+
+For a first look change, take a pass dump in a 3D scene (`passdump 1` in the run's ctl file), then:
+```zsh
+python3 tools/nxremix.py auto --game <slug> --passdump <work>/runs/<run>/log.txt
+python3 tools/nxremix.py apply --game <slug> --shaders auto
+```
+Do not pick the composite from shader text alone: thousands of material shaders look like it.
+
+#### Inspect & Confirm Engine Boundaries (Offline First, Then Live)
 Follow the playbooks under `playbooks/`:
 1. **Shader classification** (`playbooks/shader_classification.md`): confirm the tonemap/composite pass (last pass before UI), world G-buffer, character shaders, shadow casters, and bloom/post passes. Capture a live `passdump` (`DM_CTL`) to verify low-confidence roles.
 2. **Resolution, pools & ultrawide** (`playbooks/viewport_2d_scaling.md`): verify candidate sites from `res_candidates.tsv` one at a time on the cloned binary (`<work>/cli/dm`), measure pool growth, and fill `res_profile.py` (`MEMORY` + `SITES`).
@@ -79,8 +97,10 @@ Follow the playbooks under `playbooks/`:
   python3 tools/nxremix.py import-pack --game <slug> --pack ~/games/<slug>/texture_pack
   ```
 
-### 7. Validate & Prepare for Community PR
+### 7. Write the Report, Validate & Prepare for Community PR
+Finish `findings.json` (ladder states, findings, dead ends with evidence), then:
 ```zsh
+python3 tools/report.py --game <slug>
 python3 tools/validate_recipes.py --strict --recipe <slug>
 python3 -m unittest discover -s tools/tests -p "test_nxremix.py"
 python3 -m unittest discover -s tools/tests -p "test_validate_recipes.py"
