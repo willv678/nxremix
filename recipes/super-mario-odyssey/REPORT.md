@@ -12,7 +12,7 @@
 | Status | `verified` |
 | Shader sets | `stock`, `remastered` |
 
-4K with 4096 shadows holds 60 fps in Cap Kingdom and on the Dark Side. The lighting is still only a colour grade: ambient occlusion runs in a test copy, but is too slow at 4K and draws stripes and specks.
+4K with 4096 shadows holds 60 fps in Cap Kingdom and on the Dark Side. The lighting is still only a colour grade: ambient occlusion now draws cleanly in a test copy, but is hard to notice and costs the 60 fps at 4K.
 
 Recommended: `python3 tools/nxremix.py apply --game super-mario-odyssey --res 4k --shadows 4096 --shaders remastered`
 
@@ -29,12 +29,12 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **done** | Crisp edges everywhere (1440p, 4K) |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `edge_aa` | **partial** | The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) ran on the Dark Side only; the gain is small. |
+| `edge_aa` | **partial** | The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) holds 60 fps (median) in Cap Kingdom at 4K, for about 1.3 ms in the final pass; the gain is small. |
 | `present_upscale` | **possible** | The host switch is general; at native 4K there is little to gain. |
 | `fps120` | **blocked** | The game counts frames, not time: raw 120 Hz runs it at 2x speed. |
 | `tonemap` | **done** | Two composites only: Cap Kingdom and Darker Side. Other kingdoms use other composite keys. |
 | `shadow_res` | **done** | Sharper sun shadows |
-| `ao` | **partial** | Test copy only. Half-size pass: the dots go, but Cap Kingdom gets stripes on the white hill and black specks in the grass, and falls from 60 to about 46 fps at 4K. |
+| `ao` | **partial** | Test copy only, not worth turning on: hard to see in either kingdom, and Cap Kingdom at 4K drops from 60 to about 48 fps. The shader fix is on the local branch `gtao-half-fix`. |
 | `god_rays` | **partial** | A stronger highlight glow through the game's own bloom chain. No shafts. |
 | `draw_dist` | **partial** | `--draw-dist far` doubles the far limit and the detail distance. 44 more draws in Cap Kingdom, 3 on the Dark Side; hard to see from where the saves start. Not walked, not run at 4K. |
 | `textures` | **possible** | A drafted `env_pbr` patch exists; no textures were dumped yet. |
@@ -63,7 +63,8 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_so
 
 ## Candidates (not proven)
 
-- **FE3H's ambient occlusion works here with the depth reversed** (shaders). `scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. With the half-size kernel, Cap Kingdom at 4K and 2048 shadows shows stripes and specks; GPU p50 went from about 13 to 20 ms (that run also had the `smo_aa_cas` fix).
+- **FE3H's ambient occlusion works here with the depth reversed** (shaders). `scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. The half-size pass drew stripes because each sample sat on the corner of four pixels; sampling a pixel centre removed them. Final pass, GPU ms: 1.8 now, 3.0 with the edge fix, 5.6 with occlusion too, plus 1.7 for the kernel. Removing the in-shader fallback saved nothing; why the read is that dear is not known.
+- **Rare crash inside Metal while the host saves its shader cache** (crash). Once in 37 test runs, with the usual host: SIGSEGV in MultiLevelFunctionCache::newFunctionWithKey under arch_capture_try, just as a cache write ended. Same family as the two archive crashes in nxnative's docs/reference/rendering.md, but a different function. Not reproduced, not reported upstream.
 
 ## Binary sites this recipe patches
 

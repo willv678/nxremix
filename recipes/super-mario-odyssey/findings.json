@@ -1,5 +1,5 @@
 {
- "summary": "4K with 4096 shadows holds 60 fps in Cap Kingdom and on the Dark Side. The lighting is still only a colour grade: ambient occlusion runs in a test copy, but is too slow at 4K and draws stripes and specks.",
+ "summary": "4K with 4096 shadows holds 60 fps in Cap Kingdom and on the Dark Side. The lighting is still only a colour grade: ambient occlusion now draws cleanly in a test copy, but is hard to notice and costs the 60 fps at 4K.",
  "ladder": {
   "native_res": {
    "state": "done"
@@ -12,7 +12,7 @@
   },
   "edge_aa": {
    "state": "partial",
-   "note": "The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) ran on the Dark Side only; the gain is small."
+   "note": "The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) holds 60 fps (median) in Cap Kingdom at 4K, for about 1.3 ms in the final pass; the gain is small."
   },
   "present_upscale": {
    "state": "possible",
@@ -31,7 +31,7 @@
   },
   "ao": {
    "state": "partial",
-   "note": "Test copy only. Half-size pass: the dots go, but Cap Kingdom gets stripes on the white hill and black specks in the grass, and falls from 60 to about 46 fps at 4K."
+   "note": "Test copy only, not worth turning on: hard to see in either kingdom, and Cap Kingdom at 4K drops from 60 to about 48 fps. The shader fix is on the local branch `gtao-half-fix`."
   },
   "god_rays": {
    "state": "partial",
@@ -175,7 +175,7 @@
    "area": "shaders",
    "status": "candidate",
    "title": "FE3H's ambient occlusion works here with the depth reversed",
-   "evidence": "`scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. With the half-size kernel, Cap Kingdom at 4K and 2048 shadows shows stripes and specks; GPU p50 went from about 13 to 20 ms (that run also had the `smo_aa_cas` fix)."
+   "evidence": "`scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. The half-size pass drew stripes because each sample sat on the corner of four pixels; sampling a pixel centre removed them. Final pass, GPU ms: 1.8 now, 3.0 with the edge fix, 5.6 with occlusion too, plus 1.7 for the kernel. Removing the in-shader fallback saved nothing; why the read is that dear is not known."
   },
   {
    "id": "depth-host",
@@ -194,6 +194,13 @@
     "0x536f44"
    ],
    "evidence": "One R16 map there is 512x512 and lives in SceneHeap, so the shadow stub grows it from 0.5 to 32 MiB. An 88 KiB request then failed with 59 KiB left (probe at main+0x743428). SceneHeap gets what root_heap has left: 64 MiB more on root_heap and os_heap (16 for 2048) fixed it. Seen loading in Cap Kingdom (4K and 1080p) and on the Dark Side (4K). Other kingdoms not tried."
+  },
+  {
+   "id": "metal-archive-crash",
+   "area": "crash",
+   "status": "candidate",
+   "title": "Rare crash inside Metal while the host saves its shader cache",
+   "evidence": "Once in 37 test runs, with the usual host: SIGSEGV in MultiLevelFunctionCache::newFunctionWithKey under arch_capture_try, just as a cache write ended. Same family as the two archive crashes in nxnative's docs/reference/rendering.md, but a different function. Not reproduced, not reported upstream."
   }
  ]
 }
