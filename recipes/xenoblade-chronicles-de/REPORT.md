@@ -12,11 +12,9 @@
 | Status | `verified` |
 | Shader sets | `stock`, `remastered` |
 
-A colour grade on the stock game (Switch 2 Edition). Resolution and shadows are not mapped.
+Switch 2 Edition at 1440p, 60 fps in the field, in fights, in towns and in story scenes, with the spare GPU time spent on the picture: 3D drawn at up to 1920x1080 (stock 1280x720), sharper sun shadows, grass and plants that reach further, deeper corner shading. In 16:9, and in 16:10 for a MacBook screen. `make_app.py` makes a separate app out of your own.
 
-Recommended: `python3 tools/nxremix.py apply --game xenoblade-chronicles-de --shaders remastered`
-
-- Host: no published commit. The installed app was built from local nxnative changes with shader chain `8d5d076c5c9c`, which was never published.
+- Host: no published commit. `make_app.py --host` needs upstream nxnative `0c679a982` plus two commits of the local branch `xc1-next` (`38664ffec`, not published yet): an equal-size upscaler pass drawn as a copy, and the save picture written to memory. `apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -26,24 +24,37 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 
 | row | state | note |
 |---|---|---|
-| `native_res` | **possible** | 20 render size candidates in `res_candidates.tsv`, none tested. |
-| `aniso` | **done** | Sharp floors and walls at a low angle |
+| `native_res` | **done** | 1440p output, 3D at 0.75 of it with the game's own dynamic resolution. More 3D detail was chosen over a 4K output. |
+| `aniso` | **done** | On, and free, but no difference was visible on field ground. |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `edge_aa` | **partial** | Sharpening only: edge smoothing is off to keep the fine grass crisp. |
-| `ultrawide` | **possible** | One exact 16:9 value found, not tested. |
-| `tonemap` | **done** | Title screen and the Colony 9 field. |
-| `ao` | **possible** | A drafted patch selects the composites; not compiled, not seen live. |
+| `fps120` | **blocked** | No room: a fight fills a 60 fps frame on an M2 Pro. |
+| `ultrawide` | **done** | 16:10 only. Round HUD parts are about 11% taller than wide. Wider than 16:9 is not tried. |
+| `temporal` | **done** | The game's own DLSS pass, drawn by MetalFX temporal. Now straight to the output size, without the fixed 2x pass after it. |
+| `tonemap` | **partial** | The grade ran on the old build and its shader chain. Not in `make_app.py`: the look here is the game's own. |
+| `shadow_res` | **done** | Every cascade doubled. |
+| `ao` | **done** | The game's own, wider and stronger, by its settings file. |
+| `hdr_out` | **possible** | The game has no HDR mode. nxnative's BT.2446 mode (Window menu) brightens the finished picture; off by default. |
+| `draw_dist` | **partial** | Grass and plants. Doubling the distance of model detail changed nothing visible. |
 
-Not tried: `mip_bias`, `present_upscale`, `fps60`, `fps120`, `input_lag`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `volumetric`, `shadow_lights`, `raytrace`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+
+## Dead ends (do not repeat these)
+
+- **Settings that were not worth it** (shaders). Full-size transparent effects (`trans_red_sclX/Y`) are hard to see and lower the 3D size. `shadowRaytraceDistance` does nothing. `lut=off` makes the world black.
+- **Doubling the detail distance of model parts** (culling). Stable, but the same draw count (about 1,555) and no visible change in the field.
 
 ## Confirmed
 
+- **The docked chain is 3D x k, MetalFX to half the output, then a fixed 2x pass** (resolution). `0xa0e110`, `0xa0e114`, `0x6f78b4`, `0x6f78b8`, `0x65c734`, `0x6e966c`, `0x6e967c`, `0x6e96dc`. With MetalFX sent straight to the output and the last pass at equal sizes, 2560x1440 with 3D at up to 1920x1080 costs a GPU time of 16 to 17.6 ms in the field. The host must draw the equal-size pass as a copy (`host_ref`). Found by: Read from the code, then a pass dump per change.
+- **The game lowers the 3D size in five steps when the GPU time it is told is over `red_AtRate` percent of a frame** (resolution). `0x65c520`, `0xa0d67c`, `0x65c56c`. nxnative leaves the GPU's waits out of the time it reports, so the game kept 3D too large in fights: 17.3 ms a frame. With `DM_NVN_GPU_TS=segment_gaps` the stock target holds 16.63 ms (95% under 17.1). A lower target works too but gives up more detail than needed. Found by: Probe on the controller object, then fights with targets of 70, 80, 84, 86 and 96.
+- **One constant is the picture's shape** (resolution). `0xa05d98`. 1.6 with a 2304x1440 output fills a MacBook screen below the notch, with more of the world above and below and right proportions. 60 fps in the field and in fights.
+- **The meadow blades have a fixed 50 m range that ignores their own data** (culling). `0x6a3ba0`, `0x6a3c6c`. 75 m draws 8,878 clumps instead of 4,382 at the same frame time. 100 m draws 14,939 and drops to 46 fps: the CPU is the limit. Found by: A probe on all 1,260 visible cells: every range was 50.
+- **Bushes and flowering grass carry their far range in 0x18-byte records at +0xc** (culling). `0x6a6f28`, `0x69f860`, `0x6a7110`, `0x6a7430`. Doubled by code in the free space at 0x9d2f00: visibly more bushes on far hills.
+- **Four places must agree on the size of the sun's shadow maps** (shadows). `0x70bb24`, `0x70bb38`, `0x70bb60`, `0x6f9aec`, `0x6f9afc`, `0x6f9b1c`, `0x6f9b20`, `0x6efeec`, `0x6effdc`, `0x6f00d8`. All passes at twice the size, no measurable cost, slightly cleaner edges. Found by: The table and the memory layout alone left 1024 maps: each area's own lighting data sets the size again when it loads.
+- **217 engine settings are read from `monolib/shader/lib_nx.ini` in the add-on's image** (shaders). `0x672648`, `0x9f6b60`. `tssaoRadius` 1.6 and `tssaoOutputAO` 0.6 give corners and grass roots more depth. Found by: nxnative overlays only the base game's files, so one word makes the game ask for `lib_nx.inx`, which is then found in the overlay.
+- **Black pictures in the save list were a host fault, fixed** (host). `0x5ab4e8`, `0x3b4680`, `0x3b48e4`. nxnative kept what the GPU drew into a texture with the `IMAGE` flag to itself. It is now also written to memory when the pool is CPU-cached (`host_ref`): the autosave in a test copy got its picture, at no measurable cost. Saves made before stay black until saved again. Found by: Probes showed the game taking its picture and copying it, from memory nobody had written. A pass dump showed the 320x180 draw and no copy after it: the CPU reads the target's tiled memory itself.
 - **The two composites that take the grade** (shaders). `df90d0a9013e75cd` (title) and `4c9d696feb099bf4` (Colony 9 field). 86.1% of pixels change at the title, no measurable GPU cost. Found by: pass dump
 - **Flat blue and purple frames in the intro were a host fault** (host). A window image was handed back one present too early, so the game overwrote values the GPU was still reading. Fixed by the acquire-next change, which is in `nxremaster-host`.
-
-## Candidates (not proven)
-
-- **A single exact 16:9 constant** (resolution). `0xa05d98`. Where to start for ultrawide.
 
 ## Binary sites this recipe patches
 

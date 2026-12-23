@@ -46,7 +46,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | `super-mario-odyssey` | 4K, 4096 shadows, colour grade, 60 fps | Ambient occlusion runs but is hard to notice and too slow at 4K; edge smoothing hooks the wrong texture; textures, pop-in |
 | `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
 | `bayonetta` | Stock 720p at 60 fps | Very early. 1440p fills only a quarter of the frame |
-| `xenoblade-chronicles-de` | Colour grade on the stock resolution | Everything else. Bring-up notes: `~/Games/XenobladeChronicles/HANDOFF.md` |
+| `xenoblade-chronicles-de` | Switch 2 Edition at 1440p60, 16:9 and 16:10, with bigger shadow maps and longer grass and plant range. `make_app.py` makes a separate app | Textures, pop-in of props, HDR. The host commits are local (`xc1-next`). The colour grade only fits the older app |
 
 Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `docs/phase6.md`.
 
@@ -59,6 +59,7 @@ Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `do
 | `~/dev/nxnative` | `nxremaster-host` | Mario, Pikmin (`DM_APP_POOL_MB`, `DM_VK_RES`) |
 | `~/dev/nxnative/.claude/worktrees/nxremix-gbuf` | `nxremix-gbuf` | FE3H up to phase 5 |
 | `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | FE3H phase 6 `fast` sets |
+| `~/dev/nxnative/.claude/worktrees/xc1-next` | `xc1-next` (local, not published) | Xenoblade (`make_app.py --host`) |
 
 `~/dev/nxnative` must stay on `nxremaster-host` when those hosts are rebuilt. Its `main` is clean upstream and lacks the
 switches. Shader libraries belong to one chain version (`chain` in `game.json`); a host with another chain ignores them.
@@ -87,6 +88,9 @@ switches. Shader libraries belong to one chain version (`chain` in `game.json`);
 - **A resolution patch is rarely only the size.** Expect clamps, compares, viewports, crops and memory pools too.
 - **Check which texture a patch really hooks.** A pass dump shows the size bound to each register. Mario's edge smoothing sat
   on the quarter-size bloom and looked "done".
+- **A game with dynamic resolution that still misses frames** may be told a GPU time that is too short. Xenoblade needed
+  `DM_NVN_GPU_TS=segment_gaps`; with it the game's own scaler held 60 fps in fights.
+- **A new app of tens of GB sits still at its first start** while macOS checks it (36 GB: about three minutes). It is not hung.
 - **Press buttons only on a confirmed still screen.** An A during FE3H's attract movie crashed it.
 - **Offsets hold for one build ID.** Check the stock bytes; the patchers refuse a binary they do not know.
 

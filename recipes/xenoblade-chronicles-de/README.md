@@ -1,9 +1,37 @@
 # Xenoblade Chronicles DE (Switch 2 Edition, 0400FF500E34A001)
 
-**Live:** the `remastered` set (colour grade, sharpening, less banding) on the title screen and the Colony 9 field, at the
-game's own resolution. [REPORT.md](REPORT.md) has what is known. **Still a draft:** everything below, which
-`tools/nxremix_init.py new-game` wrote and nobody has run against the game. Nothing here is game data: shader keys (hashes), offsets, 4- or 8-byte words and
-labels only.
+1440p at a steady 60 fps on an M2 Pro, with the spare GPU time spent on the picture. [REPORT.md](REPORT.md) has what was
+found and what did not help.
+
+| | Stock | Here |
+|---|---|---|
+| 3D size | up to 1280x720 | up to 1920x1080 (16:10: 1728x1080) |
+| Output | 3840x2160, the last step a plain 2x enlargement | 2560x1440 or 2304x1440, drawn straight by MetalFX |
+| Sun shadow maps | 1024 and 2048 | 2048 and 4096 |
+| Meadow grass | 50 m | 75 m |
+| Bushes and flowering grass | as authored | twice as far |
+| Corner shading | radius 1.0, strength 0.35 | 1.6 and 0.6 |
+
+## Make the app
+
+Pack the game with nxnative (`build_ipa_from_nsp.py --platform mac-app`), build the host in `game.json`'s `host_ref`, then:
+
+```
+python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <dmhost> --out <new app> --shape 16x9
+```
+
+`--shape 16x10` is for a MacBook screen. The packed app is not changed, and on an APFS disk the new one takes almost no
+extra space. Both open the same save, so run only one at a time. macOS checks a new app this large before its first
+start; that takes minutes, once.
+
+- `patches.tsv`: the words, their stock values and what each does.
+- `settings.json`: the engine settings and host switches.
+
+## Not in the app
+
+The `remastered` colour grade (`game.json` `shaders`) was seen live on an older build and its shader chain only.
+Everything below is the scaffold `tools/nxremix_init.py new-game` wrote: `nxremix.py apply` knows no size or shadow site
+for this game.
 
 ## What was read
 

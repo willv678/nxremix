@@ -1,0 +1,45 @@
+# Xenoblade Chronicles DE Switch 2 Edition 2.0.0, main bb7b2f62784f5faa1282aa5f5c61ef16, main.patched.bin: 4-byte words, all run live (findings.json).
+# make_app.py writes them into a copy of the app; it refuses a file whose stock words differ.
+group	offset	stock	new	note
+16x9	0xa0e110	00000f00	00000a00	docked output width
+res	0xa0e114	00000870	000005a0	docked output height
+res	0x6f78b4	52955828	52800008	3D size = output x 0.75 (stock 1/3), low half
+res	0x6f78b8	72a7d548	72a7e808	the same, high half
+res	0x65c734	9404522f	29001023	MetalFX draws the whole output (stock: half of it)
+res	0x6e966c	540003a2	d503201f	the last fixed 2x pass takes equal sizes
+res	0x6e967c	54000342	d503201f	the same
+res	0x6e96dc	54fffca3	17ffffe5	the same
+16x10	0xa0e110	00000f00	00000900	docked output width
+16x10	0xa05d98	3fe38e39	3fcccccd	picture shape: 16:9 to 16:10
+settings	0x9f6b60	6100696e	6100786e	ask for lib_nx.inx, so the settings overlay is read
+grass	0x6a3c6c	52a8490d	52a852cd	range of the meadow blades: 50 m to 75 m
+plants	0x6a6f28	bd400d00	140caff6	far range of placed plants x2: cell test
+plants	0x9d2f00	00000000	bd400d00	code in free space at the end of the text
+plants	0x9d2f04	00000000	1e201001	code in free space at the end of the text
+plants	0x9d2f08	00000000	1e210800	code in free space at the end of the text
+plants	0x9d2f0c	00000000	17f35008	code in free space at the end of the text
+plants	0x69f860	bd400d00	140ccdac	the same, second cell test
+plants	0x9d2f10	00000000	bd400d00	code in free space at the end of the text
+plants	0x9d2f14	00000000	1e201001	code in free space at the end of the text
+plants	0x9d2f18	00000000	1e210800	code in free space at the end of the text
+plants	0x9d2f1c	00000000	17f33252	code in free space at the end of the text
+plants	0x6a7110	2d410722	140caf84	the same, clump test
+plants	0x9d2f20	00000000	2d410722	code in free space at the end of the text
+plants	0x9d2f24	00000000	1e201000	code in free space at the end of the text
+plants	0x9d2f28	00000000	1e200821	code in free space at the end of the text
+plants	0x9d2f2c	00000000	17f3507a	code in free space at the end of the text
+plants	0x6a7430	2d410722	140caec0	the same, second clump test
+plants	0x9d2f30	00000000	2d410722	code in free space at the end of the text
+plants	0x9d2f34	00000000	1e201000	code in free space at the end of the text
+plants	0x9d2f38	00000000	1e200821	code in free space at the end of the text
+plants	0x9d2f3c	00000000	17f3513e	code in free space at the end of the text
+shadows	0x70bb24	f2c08008	f2c10008	cascade table: near 1024 to 2048
+shadows	0x70bb38	f2c08009	f2c10009	cascade table: middle 2048 to 4096
+shadows	0x70bb60	f2c10009	f2c20009	cascade table: far 1024 to 2048
+shadows	0x6f9aec	52808002	52810002	memory layout: 1024 to 2048
+shadows	0x6f9afc	52808003	52810003	memory layout: 1024 to 2048
+shadows	0x6f9b1c	52810002	52820002	memory layout: 2048 to 4096
+shadows	0x6f9b20	52810003	52820003	memory layout: 2048 to 4096
+shadows	0x6efeec	1e280800	1e282900	the map's own shadow size x2
+shadows	0x6effdc	1e280800	1e282900	the same
+shadows	0x6f00d8	1e280800	1e282900	the same
