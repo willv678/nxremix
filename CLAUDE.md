@@ -43,7 +43,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | Recipe | Works | Open |
 |---|---|---|
 | `fire-emblem-three-houses` | The full stack. Applied: 1152p + MetalFX, 2048 shadows, `phase6_fast_1440p` | 33 to 45 fps at 1800p; battle-map grass; five generated materials nobody has judged |
-| `super-mario-odyssey` | 4K, 4096 shadows, colour grade, 60 fps | FE3H's light passes, textures, pop-in |
+| `super-mario-odyssey` | 4K, 4096 shadows, colour grade, 60 fps | Ambient occlusion runs but is grainy; edge smoothing hooks the wrong texture; textures, pop-in |
 | `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
 | `bayonetta` | Stock 720p at 60 fps | Very early. 1440p fills only a quarter of the frame |
 | `xenoblade-chronicles-de` | Colour grade on the stock resolution | Everything else. Bring-up notes: `~/Games/XenobladeChronicles/HANDOFF.md` |
@@ -85,6 +85,8 @@ switches. Shader libraries belong to one chain version (`chain` in `game.json`);
 - **The composite cannot be found from shader text alone.** Mario has 5,027 shaders that look like one. Take a pass dump
   in a 3D scene and use `nxremix.py auto --passdump`.
 - **A resolution patch is rarely only the size.** Expect clamps, compares, viewports, crops and memory pools too.
+- **Check which texture a patch really hooks.** A pass dump shows the size bound to each register. Mario's edge smoothing sat
+  on the quarter-size bloom and looked "done".
 - **Press buttons only on a confirmed still screen.** An A during FE3H's attract movie crashed it.
 - **Offsets hold for one build ID.** Check the stock bytes; the patchers refuse a binary they do not know.
 

@@ -1,5 +1,5 @@
 {
- "summary": "4K with 4096 shadows holds 60 fps. The lighting is still only a colour grade: the FE3H light passes have not been tried here.",
+ "summary": "4K with 4096 shadows holds 60 fps. The lighting is still only a colour grade. Ambient occlusion now runs in a test copy, but is too grainy to ship.",
  "ladder": {
   "native_res": {
    "state": "done"
@@ -11,7 +11,8 @@
    "state": "done"
   },
   "edge_aa": {
-   "state": "done"
+   "state": "partial",
+   "note": "The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) ran on the Dark Side only; the gain is small."
   },
   "present_upscale": {
    "state": "possible",
@@ -29,8 +30,8 @@
    "state": "done"
   },
   "ao": {
-   "state": "possible",
-   "note": "A drafted `gtao` patch selects the composites; not compiled, not seen live."
+   "state": "partial",
+   "note": "Seen on the Dark Side at 4K in a test copy, not in a shader set. The strong setting reads well but leaves a dot pattern in shade: it needs the half-size pass or a blur. No timing yet."
   },
   "god_rays": {
    "state": "partial",
@@ -161,6 +162,27 @@
     "0x792e90"
    ],
    "evidence": "With 3285 the 3248 MiB heap is refused at boot (sdk+0x7d464). With 2048 shadows and no extra room the Dark Side load crashes on a null texture. Both fixed in the recipe; two scenes ran without a crash."
+  },
+  {
+   "id": "composite-scene-texture",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "In alHdrCompose the scene is `fp_t_tcb_8`; `fp_t_tcb_10` is the bloom",
+   "evidence": "Pass dump: register 0 (tcb_8) holds the 3840x2160 scene, register 4 (tcb_10) the 960x540 bloom. The register is (hex offset - 8) / 2. Patches on tcb_10 changed only the glow."
+  },
+  {
+   "id": "scene-ao",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "FE3H's ambient occlusion works here with the depth reversed",
+   "evidence": "`scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. Cap Kingdom not seen."
+  },
+  {
+   "id": "depth-host",
+   "area": "host",
+   "status": "confirmed",
+   "title": "FE3H's host cannot run this game's shaders",
+   "evidence": "`nxremix-gbuf` allows 4 fetch outputs; these libraries need up to 8, so 19 shader loads failed and lights went missing. `DM_EXPOSE_SCENE_DEPTH` ported onto `nxremaster-host` (local branch `nxremaster-light`) runs with no shader errors. Do not use `DM_TEX_OVERRIDE_DIR` on that branch yet."
   }
  ]
 }

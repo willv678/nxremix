@@ -12,7 +12,7 @@
 | Status | `verified` |
 | Shader sets | `stock`, `remastered` |
 
-4K with 4096 shadows holds 60 fps. The lighting is still only a colour grade: the FE3H light passes have not been tried here.
+4K with 4096 shadows holds 60 fps. The lighting is still only a colour grade. Ambient occlusion now runs in a test copy, but is too grainy to ship.
 
 Recommended: `python3 tools/nxremix.py apply --game super-mario-odyssey --res 4k --shadows 4096 --shaders remastered`
 
@@ -29,12 +29,12 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **done** | Crisp edges everywhere (1440p, 4K) |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `edge_aa` | **done** | Less shimmer on ropes, hair and railings |
+| `edge_aa` | **partial** | The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) ran on the Dark Side only; the gain is small. |
 | `present_upscale` | **possible** | The host switch is general; at native 4K there is little to gain. |
 | `fps120` | **blocked** | The game counts frames, not time: raw 120 Hz runs it at 2x speed. |
 | `tonemap` | **done** | Two composites only: Cap Kingdom and Darker Side. Other kingdoms use other composite keys. |
 | `shadow_res` | **done** | Sharper sun shadows |
-| `ao` | **possible** | A drafted `gtao` patch selects the composites; not compiled, not seen live. |
+| `ao` | **partial** | Seen on the Dark Side at 4K in a test copy, not in a shader set. The strong setting reads well but leaves a dot pattern in shade: it needs the half-size pass or a blur. No timing yet. |
 | `god_rays` | **partial** | A stronger highlight glow through the game's own bloom chain. No shafts. |
 | `draw_dist` | **partial** | `--draw-dist far` doubles the far limit and the detail distance. 44 more draws in Cap Kingdom, 3 on the Dark Side; hard to see from where the saves start. Not walked, not run at 4K. |
 | `textures` | **possible** | A drafted `env_pbr` patch exists; no textures were dumped yet. |
@@ -57,6 +57,12 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_so
 - **One register holds the far limit for every distance-limited actor** (culling). `0x843878`, `0xa4cdc8`, `0xa4ce34`, `0x842bc8`. 7000 by default; a stage area can set its own `FarClipDistance`. Control run with 31 units: 28 fewer draws and the green sub on the Dark Side disappears. Only actors flagged for it are limited, and they also stop moving when clipped, so a longer limit lets far enemies act. Found by: cull_probe.py: function names (`ClippingFarAreaObserver`, `ClippingJudge`), then the value followed to `FrustumRadar::calcFrustumArea`.
 - **One constant scales the detail distance of every model** (culling). `0x1880908`, `0x94ca48`. tan(40 deg) in `ModelLodCtrl::update`, read nowhere else. Control run with a 20 times smaller value: the Odyssey turns blocky and loses its railings, Mario gets his low model.
 - **1080p needs a 3840 MiB pool, and 2048 shadows need texture room** (memory). `0x536f44`, `0x792e90`. With 3285 the 3248 MiB heap is refused at boot (sdk+0x7d464). With 2048 shadows and no extra room the Dark Side load crashes on a null texture. Both fixed in the recipe; two scenes ran without a crash.
+- **In alHdrCompose the scene is `fp_t_tcb_8`; `fp_t_tcb_10` is the bloom** (shaders). Pass dump: register 0 (tcb_8) holds the 3840x2160 scene, register 4 (tcb_10) the 960x540 bloom. The register is (hex offset - 8) / 2. Patches on tcb_10 changed only the glow.
+- **FE3H's host cannot run this game's shaders** (host). `nxremix-gbuf` allows 4 fetch outputs; these libraries need up to 8, so 19 shader loads failed and lights went missing. `DM_EXPOSE_SCENE_DEPTH` ported onto `nxremaster-host` (local branch `nxremaster-light`) runs with no shader errors. Do not use `DM_TEX_OVERRIDE_DIR` on that branch yet.
+
+## Candidates (not proven)
+
+- **FE3H's ambient occlusion works here with the depth reversed** (shaders). `scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. Cap Kingdom not seen.
 
 ## Binary sites this recipe patches
 
