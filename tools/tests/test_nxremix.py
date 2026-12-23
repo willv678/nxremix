@@ -598,6 +598,7 @@ class CommandLine(Case):
         self.cli('revert', '--purge')
         self.assertFalse((self.work / 'cli/shaders').exists()); self.assertTrue(g.backup.is_file())
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'the .app wrapper is made on macOS only')
     def test_runtime_bundle_game_mode_plist(self):
         import plistlib
         g = self.game()
