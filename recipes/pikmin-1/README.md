@@ -12,5 +12,7 @@
 - **World textures:** `tools/pikmin_textures.py export practice <folder>` writes a level's textures with their IDs in the names.
   Keep only the ones you remake, then `pack` them into `<work>/texture-overlay`, which `run` picks up. Keep each PNG under
   3.5 MB (pack does): a bigger one hangs the game silently.
+- **Remaking them:** [playbooks/remake_textures.md](../../playbooks/remake_textures.md). The Impact Site's main ground (texture 2) is
+  remade with Nano Banana and seen in one still scene at 4K: visible blades, no crash, not yet judged in motion. The rest is open.
 - **Window size:** `run` sets `DM_VK_RES` from the patched output size, so the two always match. It needs the nxnative branch in
   `game.json` `host_ref`.

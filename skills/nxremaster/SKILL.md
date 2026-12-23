@@ -73,6 +73,7 @@ Follow the playbooks under `playbooks/`:
 1. **Shader classification** (`playbooks/shader_classification.md`): confirm the tonemap/composite pass (last pass before UI), world G-buffer, character shaders, shadow casters, and bloom/post passes. Capture a live `passdump` (`DM_CTL`) to verify low-confidence roles.
 2. **Resolution, pools & ultrawide** (`playbooks/viewport_2d_scaling.md`): verify candidate sites from `res_candidates.tsv` one at a time on the cloned binary (`<work>/cli/dm`), measure pool growth, and fill `res_profile.py` (`MEMORY` + `SITES`).
 3. **Shadows & draw/cull distance** (`playbooks/shadow_unlock.md`): locate shadow-map target, viewport/scissor, and the draw distances (the `cull` rows of `res_candidates.tsv`); add confirmed tables to `shadow_patches.py` and `game.json`.
+   - **Textures** (`playbooks/remake_textures.md`): remake the surfaces that cover most of the screen with an image model, through `agy` or a drop folder the user fills.
 4. **Hooked lighting passes**: wire applicable `core/shaders/*.metal` modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `env_pcss`, `env_pbr_sample`, `char_npr_upgrade`, `sun_post`, `post_light`, `shell_grass`) into `shader_patches.json` and `game.json` `shaders.sets`.
 5. Note: if Xcode updated and `metallib` is missing (`exit status 72`), run `xcodebuild -downloadComponent MetalToolchain`.
 
