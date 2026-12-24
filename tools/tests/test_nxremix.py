@@ -746,6 +746,16 @@ class CommandLine(Case):
         g.apply_binary('1080p')
         self.assertNotIn('DM_VK_RES', g.run_plan()['env'])
 
+    def test_apply_undoes_edits_it_does_not_know(self):
+        cfg = json.loads((REPO / 'recipes/pikmin-1/game.json').read_text())
+        g = nxremix.Game('pikmin-1', work=self.work, app=self.tmp / 'P.app', host=self.host)
+        data = bytearray(g.profile.file_size)
+        for s in g.profile.sites: struct.pack_into('<I', data, s.offset, s.stock)
+        (g.res / 'dm').mkdir(parents=True); (g.res / 'dm' / cfg['binary']).write_bytes(data)
+        g.apply_binary('1440p'); want = g.binary.read_bytes()
+        with open(g.binary, 'r+b') as f: f.seek(0x100); f.write(b'\x01\x02\x03\x04')
+        self.assertEqual(g.apply_binary('1440p'), 1); self.assertEqual(g.binary.read_bytes(), want)
+
     def test_pikmin_draws_the_world_at_the_output_width(self):
         cfg = json.loads((REPO / 'recipes/pikmin-1/game.json').read_text())
         g = nxremix.Game('pikmin-1', work=self.work, app=self.tmp / 'P.app', host=self.host)

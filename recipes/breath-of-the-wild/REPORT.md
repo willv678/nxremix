@@ -31,10 +31,11 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `fps60` | **done** | The Switch runs at 30; nxnative's frame step. |
 | `fps120` | **possible** | The game steps by real time already. |
 | `shadow_res` | **done** | 896 to 4096. |
+| `draw_dist` | **done** | People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass distance not found yet. |
 | `shadow_dist` | **possible** | Set by mode in the shadow manager. |
 | `textures` | **possible** | Bump maps first: they make square blotches in the sun. |
 
-Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Confirmed
 
@@ -43,6 +44,7 @@ Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap
 - **Sun shadow map size is a four-entry table** (shadows). `0x124ef04`, `0x124ef08`, `0x124f264`. A pass dump shows 2048 and 4096. GPU 11.0, 11.1 and 11.8 ms a frame. Found by: Three 896x896 maps in a pass dump. A probe on agl's setSize (main+0xfbd604) led to main+0x124f264, which reads the size from the shadow manager's table {480, 720, 720, 896}.
 - **16:10 comes from the host** (resolution). `0x1f1dbb4`, `0x1f1db6c`. 2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames. Found by: nxnative has screen-shape stubs for this build (DM_SCREEN_ASPECT). DM_SCREEN_WIDTH makes them follow a wider output.
 - **Measure speed in a window, not headless** (fps). Same build and scene: GPU 21 ms and 38 fps headless, 11 ms and 60 fps in a window. Found by: Without a window macOS lowers the GPU clock over about 5 seconds until frames are late, and the game then stays at 30 fps. Every pass gets slower by the same factor (2.6).
+- **Actors appear at a stored distance or one by size; the load lists hold only 512** (culling). `0x10b0f70`, `0x10b1060`, `0x1724c74`, `0x1518550`, `0x151a2a4`, `0x151a358`. x1.5 draws 17 to 23 percent more at two saves (3,320 to 4,076 and 5,190 to 6,075 draws), GPU 0.3 to 0.9 ms more on the tower and none in the grass, CPU about 2 ms. With 1,024 entries, eight runs over four saves at x1.5 and x2 were clean, one of them with 533 entries. All on the Great Plateau; no town tried. Found by: Rising tables found by core/scanner led to main+0x10b0f70, which reads `traverseDist`. Twice the distance crashed at main+0x151a358 with a garbage pointer: main+0x151a2a4 adds to a 512-entry list and never checks its size.
 
 ## Candidates (not proven)
 
@@ -85,3 +87,15 @@ Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap
 | offset | what | choices |
 |---|---|---|
 | `0x124ef04` | docked sun shadow map size (movk x8, #size, lsl #48) | 2048, 4096 |
+
+**draw** (`shadow_patches.py`)
+
+| offset | what | choices |
+|---|---|---|
+| `0x10b1060` | calcTraverseDist's factor: movi d0, #0 -> fmov s0, #1.5 | far |
+| `0x10b1064` | the stored traverseDist x 1.5: fadd s0, s8, s0 -> fmul s0, s8, s0 | far |
+| `0x1518550` | the object that ends with the two actor lists: 0x21a0 -> 0x7000 bytes | far |
+| `0x1518624` | first list: storage at +0x3000 (add x21, x19, #3, lsl #12) | far |
+| `0x1518644` | first list: 512 -> 1024 entries | far |
+| `0x1518654` | second list: 512 -> 1024 entries | far |
+| `0x1518660` | second list: storage at +0x5000 | far |

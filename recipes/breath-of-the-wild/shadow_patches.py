@@ -1,4 +1,4 @@
-"""The Legend of Zelda: Breath of the Wild 1.9.0 (01007EF00011E000): sun shadow size.
+"""The Legend of Zelda: Breath of the Wild 1.9.0 (01007EF00011E000): sun shadow size and draw distance.
 
 The game's shadow manager is set up at `main+0x124ee94` with a table of map sizes, {480, 720, 720, 896}; docked it takes
 the last one, for three maps (near, middle, far) of 16-bit depth. The word below is that last entry. `main+0x124f264` hands
@@ -13,13 +13,29 @@ SHADOW = {
     0x124ef04: ('docked sun shadow map size (movk x8, #size, lsl #48)', '0870e0f2', {'2048': '0800e1f2', '4096': '0800e2f2'}),
 }
 
+# How far away people, animals, enemies and items appear. `ksys::act` works it out at main+0x10b0f70: the actor's own
+# `traverseDist` when it has one, else a size table (0x1724c74, 0x1724cec). The far trees, hills and buildings are other
+# models and are always there. Loading a save puts every actor in one of two lists of 512 with no check for a full list:
+# stock fills 326 to 332 and `far` 366 to 411 (four saves on the Great Plateau). Twice the distance reached 533, and
+# crashed at main+0x151a358 before the lists were made larger. They are the last members of their object, so the object
+# grows and they move behind it.
+DRAW = {
+    0x10b1060: ("calcTraverseDist's factor: movi d0, #0 -> fmov s0, #1.5", '00e4002f', {'far': '00102f1e'}),
+    0x10b1064: ('the stored traverseDist x 1.5: fadd s0, s8, s0 -> fmul s0, s8, s0', '0029201e', {'far': '0009201e'}),
+    0x1518550: ('the object that ends with the two actor lists: 0x21a0 -> 0x7000 bytes', '00348452', {'far': '00008e52'}),
+    0x1518624: ('first list: storage at +0x3000 (add x21, x19, #3, lsl #12)', '75420691', {'far': '750e4091'}),
+    0x1518644: ('first list: 512 -> 1024 entries', '01408052', {'far': '01808052'}),
+    0x1518654: ('second list: 512 -> 1024 entries', '01408052', {'far': '01808052'}),
+    0x1518660: ('second list: storage at +0x5000', '08348252', {'far': '08008a52'}),
+}
+
 # Extra room in the pools, as in recipes/super-mario-odyssey/shadow_patches.py: three maps of 2 bytes a pixel
 _MB = 1 << 20
 POOL_HEADROOM = {
     '2048': {'dyn_tex': 32 * _MB, 'root_heap': 0, 'os_heap': 0},
     '4096': {'dyn_tex': 112 * _MB, 'root_heap': 0, 'os_heap': 0},
 }
-GROUPS = {'shadow': SHADOW}
+GROUPS = {'shadow': SHADOW, 'draw': DRAW}
 
 
 def word(data, off, stock): return data[off:off + len(stock) // 2].hex()

@@ -323,13 +323,30 @@ class Game:
         if dry_run and not self.binary.is_file(): data = bytearray(self.binary_source().read_bytes())
         else:
             self.ensure_clone(); data = bytearray(self.binary.read_bytes())
+        stray = self.undo_strays(data)
         rw, sw, problems = self.plan_binary(data, res, shadows, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist)
         if problems: raise RemixError('binary not changed:\n  ' + '\n  '.join(problems))
-        if (rw or sw) and not dry_run:
+        if (rw or sw or stray) and not dry_run:
             res_patcher.apply_to(data, rw)
             for off, new in sw: data[off:off + len(new)] = new
             write_atomic(self.guard(self.binary), bytes(data))
-        return len(rw) + len(sw)
+        return len(rw) + len(sw) + stray
+
+    def undo_strays(self, data) -> int:
+        """Put back every word that is neither stock nor one of the recipe's sites (a hand-made experiment left in the copy).
+        → how many. Without this they stay under every later `apply`, and the copy is not what `status` says it is."""
+        if not self.backup.is_file(): return 0
+        stock = self.backup.read_bytes()
+        if len(stock) != len(data): return 0
+        ours = {o for s in self.profile.sites for o in range(s.offset & ~3, s.offset + s.width, 4)}
+        for table in self.shadow_mod.GROUPS.values():
+            for off, (_, was, _c) in table.items(): ours.update(range(off & ~3, off + len(was) // 2, 4))
+        n, step = 0, 1 << 16
+        for a in range(0, len(data), step):
+            if data[a:a + step] == stock[a:a + step]: continue
+            for o in range(a, min(a + step, len(data)), 4):
+                if data[o:o + 4] != stock[o:o + 4] and o not in ours: data[o:o + 4] = stock[o:o + 4]; n += 1
+        return n
 
     def revert_binary(self) -> bool:
         """Put the kept stock binary back. → True when the file changed."""

@@ -6,12 +6,13 @@ Version 1.9.0 with its DLC (`01007EF00011E000`). On the Switch the world is draw
 |---|---|---|
 | Frame rate | 30 | 60 (nxnative's frame step) |
 | World size | 1600x900, lower when busy | 2560x1440, or 2560x1600 on a 16:10 screen |
+| People, animals, enemies, items | the game's own distance | 1.5 times as far |
 | Sun shadows | 3 maps of 896 | 3 maps of 4096 |
 
 GPU time is 11 to 14 ms of the 16.7 ms a frame has, so there is a little room left for better light.
 
 ```zsh
-python3 tools/nxremix.py apply --game breath-of-the-wild --res 1440p --shadows 4096
+python3 tools/nxremix.py apply --game breath-of-the-wild --res 1440p --shadows 4096 --draw-dist far
 python3 tools/nxremix.py run --game breath-of-the-wild
 ```
 

@@ -58,7 +58,9 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [x] Boot to the title and Will's saves in a sandbox; 60 fps on this Mac. *Done when: measured outdoors, not in a menu.*
 - [x] Recipe started, with the ladder filled in
 - [x] 1440p, and 16:10 (2560x1600), at 60 fps
-- [ ] Longer grass, tree and object distance: the biggest visible gain in this game
+- [x] People, animals, enemies and items from 1.5 times as far (four saves on the Great Plateau; no town tried yet)
+- [ ] Longer grass distance: the biggest visible gain in this game
+- [ ] Walk around for ten minutes, a town, a shrine, the map and menus, with the recommended settings
 - [x] Sharper sun shadows (896 to 4096)
 - [ ] Longer shadow distance
 - [ ] Corner shading, light shafts, distant haze that does not wash out
@@ -126,3 +128,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-24 | Breath of the Wild built (18.4 GB). New home screen for the app: shelf, one Play button, plain settings, controller |
 | 2026-12-24 | Breath of the Wild: 1440p and 16:10 at 60 fps with 4096 shadows, from Will's own saves in a sandbox |
 | 2026-12-24 | New app installed. Four games started and closed from it by keyboard. Found and fixed: Three Houses refused to start after a resolution change; the shelf lost the game being played |
+| 2026-12-24 | Breath of the Wild: draw distance x1.5, with the game's 512-entry lists enlarged. `apply` now undoes hand-made edits left in the sandbox copy: they had stacked up and spoiled an hour of tests |

@@ -5,7 +5,8 @@
  "game_version": "1.9.0",
  "features": [
   "res_unlock",
-  "shadows"
+  "shadows",
+  "draw_dist"
  ],
  "name": "The Legend of Zelda: Breath of the Wild",
  "title_id": "01007EF00011E000",
@@ -51,7 +52,9 @@
   "recommended": {
    "res": "1440p",
    "shadows": "4096",
-   "upscale": false
-  }
+   "upscale": false,
+   "far": true
+  },
+  "far": true
  }
 }

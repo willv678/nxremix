@@ -51,7 +51,7 @@ CURATED_PROFILES: tuple[tuple[str, str], ...] = (
 )
 SHADOW_CHOICES = ('4096', '2048', '1024')
 APP_NAME = 'NXRemaster.app'
-_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting', 'tall')
+_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting', 'tall', 'far')
 _UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
 _TRAILING_VERSION_RE = re.compile(r'\s+\d+(?:\.\d+)+$')
 
@@ -213,7 +213,7 @@ def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
         out['frame_gen'] = fg
     for k in _BOOL_PREF_KEYS:
         v = raw.get(k)
-        if isinstance(v, bool) and (k != 'lighting' or game_settings.light_env(g)) and (k != 'tall' or game_settings.has_tall(g)):
+        if isinstance(v, bool) and (k != 'lighting' or game_settings.light_env(g)) and (k != 'tall' or game_settings.has_tall(g)) and (k != 'far' or game_settings.has_far(g)):
             out[k] = v
     return out
 
@@ -303,6 +303,7 @@ def recommended_profile(g: nxremix.Game) -> dict:
         'grass': False,
         **({'lighting': True} if game_settings.light_env(g) else {}),
         **({'tall': False} if game_settings.has_tall(g) else {}),
+        **({'far': False} if game_settings.has_far(g) else {}),
     }
     raw.update((g.cfg.get('launcher') or {}).get('recommended') or {})
     return normalize_prefs(g, raw, raw)
@@ -400,6 +401,8 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
         want_gd = 'far' if want.get('grass_dist', True) else 'stock'
         if status.get('grass_dist') is not None and status.get('grass_dist') != want_gd:
             binary_dirty = True
+    if game is not None and game_settings.has_far(game) and status.get('draw_dist') != ('far' if want.get('far') else 'stock'):
+        binary_dirty = True
     shaders_dirty = status.get('shaders') != want['shaders']
     if not shaders_dirty and status.get('shader_patches') and not status.get('shaders_built'):
         shaders_dirty = True
@@ -529,7 +532,8 @@ def _apply_and_maybe_launch(
         _notify_progress(progress_cb, 'Setting up the picture…')
         clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
         gd_arg = ('far' if clean_want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
-        g.apply_binary(res_arg, sh_arg, clouds=clouds_arg, grass_dist=gd_arg)
+        far_arg = {'draw_dist': 'far' if clean_want.get('far') else 'stock'} if game_settings.has_far(g) else {}
+        g.apply_binary(res_arg, sh_arg, clouds=clouds_arg, grass_dist=gd_arg, **far_arg)
     if need['shaders']:
         sh_name = clean_want['shaders']
         if is_set_built(g, sh_name):

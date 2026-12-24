@@ -35,7 +35,8 @@
    "note": "Bump maps first: they make square blotches in the sun."
   },
   "draw_dist": {
-   "state": "untried"
+   "state": "done",
+   "note": "People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass distance not found yet."
   },
   "ao": {
    "state": "untried"
@@ -106,6 +107,22 @@
    "offsets": [],
    "how": "Without a window macOS lowers the GPU clock over about 5 seconds until frames are late, and the game then stays at 30 fps. Every pass gets slower by the same factor (2.6).",
    "evidence": "Same build and scene: GPU 21 ms and 38 fps headless, 11 ms and 60 fps in a window."
+  },
+  {
+   "id": "actor-distance",
+   "area": "culling",
+   "status": "confirmed",
+   "title": "Actors appear at a stored distance or one by size; the load lists hold only 512",
+   "offsets": [
+    "0x10b0f70",
+    "0x10b1060",
+    "0x1724c74",
+    "0x1518550",
+    "0x151a2a4",
+    "0x151a358"
+   ],
+   "how": "Rising tables found by core/scanner led to main+0x10b0f70, which reads `traverseDist`. Twice the distance crashed at main+0x151a358 with a garbage pointer: main+0x151a2a4 adds to a 512-entry list and never checks its size.",
+   "evidence": "x1.5 draws 17 to 23 percent more at two saves (3,320 to 4,076 and 5,190 to 6,075 draws), GPU 0.3 to 0.9 ms more on the tower and none in the grass, CPU about 2 ms. With 1,024 entries, eight runs over four saves at x1.5 and x2 were clean, one of them with 533 entries. All on the Great Plateau; no town tried."
   },
   {
    "id": "blocky-tower-light",
