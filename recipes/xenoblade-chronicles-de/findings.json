@@ -220,7 +220,7 @@
     "0x14e0f0"
    ],
    "how": "Decoded the BDAT tables and searched the column names for distances. Five systems read the byte and widen it with `and w8, w0, #0xff`; `ubfiz w8, w0, #1, #8` there doubles it, and the release distance follows because it is added to it.",
-   "evidence": "54 to 96 more draws in each of four directions of the same field, still 60 fps. A herd that walked into view is there from the start. The later epilogue areas ship with 200."
+   "evidence": "54 to 96 more draws in each of four directions of the same field, still 60 fps. A herd that walked into view is there from the start. The later epilogue areas ship with 200. In Colony 9's market the same walk costs the same with it on and off (GPU p95 19 ms both, frames on time)."
   },
   {
    "id": "texture-pack",

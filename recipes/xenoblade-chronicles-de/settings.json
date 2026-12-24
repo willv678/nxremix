@@ -123,7 +123,7 @@
      "On"
     ]
    ],
-   "note": "Brighter sun, sky and effects on an HDR screen, such as a MacBook Pro's own. No effect on other screens."
+   "note": "Makes the whole picture brighter on an HDR screen, such as a MacBook Pro's own. No effect on other screens."
   },
   {
    "env": "DM_METAL_HUD",
