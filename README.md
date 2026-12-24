@@ -54,6 +54,7 @@ while **community recipes** (`recipes/<slug>/`) store only Title-ID metadata, sh
 | Super Mario Odyssey | `0100000000010000` | 1.0.0 | Nintendo EPD (`sead/agl`) | `verified` | `remastered` preset (**AgX HDR + filmic grade + bloom**, locked 60.0 fps), native `1080p` / `1440p` / `4K`, `2048` & `4096` world shadows (`D32F` + `R16`, actor shadows `256×256`; **4K + 4096** `GPU p50 11.80 ms`), 16× AF, `v0` boot fix, pool scaling |
 | Xenoblade Chronicles DE (Switch 2 Edition) | `0400FF500E34A001` | 2.0.0 | Monolith Soft | `verified` | 1440p at 60 fps in 16:9 and 16:10 on an M2 Pro: 3D at up to 1920x1080 (stock 1280x720), sun shadow maps doubled, meadow grass to 75 m, plants twice as far, deeper corner shading. One app, built once from your own by `make_app.py`; shape, resolution, shadows and grass are settings in NXRemaster |
 | Pikmin 1 | `0100AA80194B0000` | 1.0.0 | Hagi (Vulkan) | `verified` | Real `1440p` / `4K`, and world textures can be replaced with PNGs. No shader work yet: the patchers read NVN shaders only |
+| Breath of the Wild | `01007EF00011E000` | 1.9.0 + DLC | Nintendo EPD | `playable` | 1440p or 2560x1600 at 60 fps on an M2 Pro (Switch: 900p at 30), sun shadow maps 896 to 4096. No look of its own yet |
 | Bayonetta | `010076F0049A2000` | | PlatinumGames' engine | `draft` | Very early: stock 720p at 60 fps. 1440p and 120 fps are mapped, not solved |
 
 Each recipe has a one-page `REPORT.md`: what works, what is blocked, and the dead ends nobody needs to try again.

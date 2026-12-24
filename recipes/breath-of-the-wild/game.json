@@ -4,15 +4,13 @@
  "engine": "Nintendo EPD (sead / agl / ksys)",
  "game_version": "1.9.0",
  "features": [
-  "60fps",
-  "native_1440p",
-  "sharper_shadows",
-  "aspect_16_10"
+  "res_unlock",
+  "shadows"
  ],
  "name": "The Legend of Zelda: Breath of the Wild",
  "title_id": "01007EF00011E000",
  "build_id": "cd57b23fa4bbad65803d9788c01821ee",
- "app": "~/games/BOTW-nxnative/Breath of the Wild.app",
+ "app": "/Applications/Breath of the Wild.app",
  "work": "~/games/BOTW-nxnative/work",
  "build": "~/games/BOTW-nxnative/01007EF00011E000_build",
  "extract": "extract",

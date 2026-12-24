@@ -1,5 +1,5 @@
 {
- "summary": "Very early. The stock game runs at 720p and 60 fps; higher resolution and 120 fps are both unsolved.",
+ "summary": "Early. 60 fps at 720p. A test build runs the plane fight at 120 fps at the right speed; higher resolution is not solved.",
  "ladder": {
   "native_res": {
    "state": "blocked",
@@ -13,7 +13,7 @@
   },
   "fps120": {
    "state": "possible",
-   "note": "In progress. At 120 fps the characters follow the master speed and the countdown is right (59 a second). The falling plane and its scenery still run at 2x."
+   "note": "In progress. 120 fps with the game at the right speed: countdown, plane, camera, run, dodge and punch. The jump is 4% high, and about 1,000 fixed per-frame steps are not sorted yet."
   },
   "tonemap": {
    "state": "untried",

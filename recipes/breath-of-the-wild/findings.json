@@ -1,6 +1,49 @@
 {
- "summary": "",
- "ladder": {},
+ "summary": "60 fps at 1440p or 2560x1600 with 4096 sun shadows, on nxnative's own 60 fps frame step. The look itself (light, bump maps, draw distance) is still the game's.",
+ "ladder": {
+  "native_res": {
+   "state": "done",
+   "note": "2560x1440, and 2560x1600 for a 16:10 screen."
+  },
+  "aniso": {
+   "state": "done"
+  },
+  "shaders_ahead": {
+   "state": "done"
+  },
+  "fps60": {
+   "state": "done",
+   "note": "The Switch runs at 30; nxnative's frame step."
+  },
+  "present_upscale": {
+   "state": "done"
+  },
+  "shadow_res": {
+   "state": "done",
+   "note": "896 to 4096."
+  },
+  "fps120": {
+   "state": "possible",
+   "note": "The game steps by real time already."
+  },
+  "shadow_dist": {
+   "state": "possible",
+   "note": "Set by mode in the shadow manager."
+  },
+  "textures": {
+   "state": "possible",
+   "note": "Bump maps first: they make square blotches in the sun."
+  },
+  "draw_dist": {
+   "state": "untried"
+  },
+  "ao": {
+   "state": "untried"
+  },
+  "god_rays": {
+   "state": "untried"
+  }
+ },
  "findings": [
   {
    "id": "render-size",
@@ -45,7 +88,7 @@
   },
   {
    "id": "screen-16-10",
-   "area": "aspect",
+   "area": "resolution",
    "status": "confirmed",
    "title": "16:10 comes from the host",
    "offsets": [

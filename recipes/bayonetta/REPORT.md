@@ -12,7 +12,7 @@
 | Status | `draft` |
 | Shader sets | `stock` |
 
-Very early. The stock game runs at 720p and 60 fps; higher resolution and 120 fps are both unsolved.
+Early. 60 fps at 720p. A test build runs the plane fight at 120 fps at the right speed; higher resolution is not solved.
 
 - Host: no published commit. Stock setup: the host nxnative builds with the app is enough.
 
@@ -27,7 +27,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **blocked** | 1440p targets work, but the picture lands in the top-left quarter: the 3D viewport and the HUD read one shared size. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `fps120` | **possible** | In progress. At 120 fps the characters follow the master speed and the countdown is right (59 a second). The falling plane and its scenery still run at 2x. |
+| `fps120` | **possible** | In progress. 120 fps with the game at the right speed: countdown, plane, camera, run, dodge and punch. The jump is 4% high, and about 1,000 fixed per-frame steps are not sorted yet. |
 | `tonemap` | **untried** | 458 shaders are classified, but the scanner found no tone-curve composite. It needs a pass dump. |
 
 Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
