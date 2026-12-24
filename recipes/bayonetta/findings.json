@@ -13,7 +13,7 @@
   },
   "fps120": {
    "state": "possible",
-   "note": "Open, not ruled out. The Mac has the room (2 ms of GPU a frame). Only two shortcuts failed; the next step is the update loop itself, `cMain::update()`."
+   "note": "In progress. The game's master speed slows Bayonetta and the enemies correctly; the camera, the stage and the countdown count frames and still run at 2x."
   },
   "tonemap": {
    "state": "untried",
@@ -108,6 +108,30 @@
     "0xc9b830"
    ],
    "evidence": "Read in the code: per-object game logic (ranges and timers), nothing about drawing."
+  },
+  {
+   "id": "master-speed",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "One number scales the speed of Bayonetta and the enemies",
+   "offsets": [
+    "0xf00360",
+    "0x63b18"
+   ],
+   "how": "Every speed getter multiplies by the float at 0xf00360 (table entry 0x104e890). The start-up code at 0x63b18 writes 1.0 over it, so a value patched into the file is lost: set it after start-up or change that store.",
+   "evidence": "Set live to 0.02 at 120 fps, Bayonetta and two enemies stood still for over a second while the camera, the plane and the countdown went on. At 0.5 the fight plays slower; the exact ratio is not measured."
+  },
+  {
+   "id": "frame-counters",
+   "area": "fps",
+   "status": "candidate",
+   "title": "What still counts frames: the countdown, the camera and the stage",
+   "offsets": [
+    "0x1fbf28",
+    "0xdbc24"
+   ],
+   "how": "The countdown is an int in frames at 0x31ac1d8, lowered at 0x1fbf28. 0xdbc24 is the per-frame function that calls each subsystem in turn.",
+   "evidence": "Found with a write watchpoint. About 7,500 places in the code step a counter by 1, many of them not clocks, so running whole subsystems on every second frame is the next thing to try."
   }
  ]
 }
