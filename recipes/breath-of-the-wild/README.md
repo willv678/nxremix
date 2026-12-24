@@ -4,7 +4,7 @@ Version 1.9.0 with its DLC (`01007EF00011E000`). On the Switch the world is draw
 
 | | Switch | Here (M2 Pro) |
 |---|---|---|
-| Frame rate | 30 | 60 (nxnative's frame step) |
+| Frame rate | 30 | 60 (nxnative's frame step), with a dip of a few seconds when a new area loads |
 | World size | 1600x900, lower when busy | 2560x1440, or 2560x1600 on a 16:10 screen |
 | People, animals, enemies, items | the game's own distance | 1.5 times as far |
 | Sun shadows | 3 maps of 896 | 3 maps of 4096 |

@@ -1,5 +1,5 @@
 {
- "summary": "60 fps at 1440p or 2560x1600 with 4096 sun shadows, on nxnative's own 60 fps frame step. The look itself (light, bump maps, draw distance) is still the game's.",
+ "summary": "60 fps at 1440p with 4096 sun shadows, on nxnative's own 60 fps frame step. It dips for a few seconds when a new area loads. The look itself (light, bump maps, grass) is still the game's.",
  "ladder": {
   "native_res": {
    "state": "done",
@@ -123,6 +123,15 @@
    ],
    "how": "Rising tables found by core/scanner led to main+0x10b0f70, which reads `traverseDist`. Twice the distance crashed at main+0x151a358 with a garbage pointer: main+0x151a2a4 adds to a 512-entry list and never checks its size.",
    "evidence": "x1.5 draws 17 to 23 percent more at two saves (3,320 to 4,076 and 5,190 to 6,075 draws), GPU 0.3 to 0.9 ms more on the tower and none in the grass, CPU about 2 ms. With 1,024 entries, eight runs over four saves at x1.5 and x2 were clean, one of them with 533 entries. All on the Great Plateau; no town tried."
+  },
+  {
+   "id": "area-load-dip",
+   "area": "fps",
+   "status": "candidate",
+   "title": "Walking into a new area stops the game for 0.2 s and leaves it slow for about 4 s",
+   "offsets": [],
+   "how": "One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.",
+   "evidence": "60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open."
   },
   {
    "id": "blocky-tower-light",

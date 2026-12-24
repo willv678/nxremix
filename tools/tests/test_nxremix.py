@@ -375,7 +375,9 @@ class Run(Case):
         self.assertEqual(str(got['cwd']), p['cwd'])
         self.assertGreater(len(theirs), 15)
         for k, v in theirs.items(): self.assertEqual(p['env'].get(k), v, k)
-        self.assertEqual(set(p['env']) - set(theirs), {'DM_APP_POOL_MB', 'DM_NVN_ANISO', 'DM_EXPOSE_SCENE_DEPTH', 'DM_EXPOSE_SCENE_GBUF'})
+        self.assertEqual(set(p['env']) - set(theirs), {'DM_APP_POOL_MB', 'DM_NVN_ANISO', 'DM_EXPOSE_SCENE_DEPTH', 'DM_EXPOSE_SCENE_GBUF',
+                                                              'DM_PSO_USER'})
+        self.assertNotIn('/runs/', str(p['env']['DM_PSO_USER']))       # a run folder is emptied at every start
 
     def test_start_is_sandboxed(self):
         g = self.game(); g.apply_binary('4k')

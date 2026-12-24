@@ -47,7 +47,7 @@
   "note": "The host NXRemaster's recipes run on: DM_APP_POOL_MB, and DM_SCREEN_WIDTH for 16:10."
  },
  "launcher": {
-  "tagline": "1440p at a steady 60 fps, twice the Switch's frame rate, with sharper shadows.",
+  "tagline": "60 fps at 1440p, twice the Switch's frame rate, with sharper shadows.",
   "tall": true,
   "recommended": {
    "res": "1440p",

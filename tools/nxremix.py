@@ -507,6 +507,8 @@ class Game:
     # ---- run -------------------------------------------------------------------------------
     def run_dir(self, name) -> Path: return self.work / 'runs' / name
 
+    def pipelines(self, shaders) -> Path: return self.work / 'pipelines' / shaders
+
     def patch_by_id(self, pid) -> dict:
         return next((p for p in self.patches['patches'] if p['id'] == pid), {})
 
@@ -536,6 +538,9 @@ class Game:
         env = {'DM_ROOT': d, 'DM_SAVE': d / 'save', 'DM_TEMP': d / 'temp', 'DM_ALBUM_DIR': d / 'album', 'DM_SYSTEM_DIR': d / 'system',
                'DM_NVN_MISSING_KEYS': d / 'shader_missing.txt', 'DM_ROMFS': res / 'romfs.img', 'DM_MSL_DIR': msl, 'DM_FONT_DIR': res / 'dm/font',
                'DM_NVN_SHMAP': res / 'dm/shader_map.tsv', 'DM_AOC_DIR': res / 'aoc', 'DM_PSO_BUNDLE': res / 'pso', 'DM_LANG': 'en-US',
+               # the pipelines this Mac had to build while playing: kept, so the next start builds them before the first frame.
+               # In the run folder, as the host does by default, they were lost at every start. One place per look.
+               'DM_PSO_USER': self.pipelines(shaders) / 'pso_user.tsv',
                'DM_CTL': d / 'ctl', 'DM_SAVE_SYNC': '0', 'DM_NVN_TSV': d / 'frames.tsv', 'DM_NVN_TSV_CALLS': '0'}
         env.update(self.cfg.get('env', {}))
         if self.cfg.get('backend') == 'vulkan' and b['res'] and tuple(b['res']) != tuple(self.profile.memory.base):
@@ -696,6 +701,7 @@ class Game:
         if kw.get('grass'): shutil.copyfile(self.set_dir(plan['shaders']) / 'grass.tsv', self.guard(self.cache / 'grass.tsv'))
         if plan['romfs_edits']: self.write_romfs_edits(plan['romfs_edits'], d / 'overlay')
         (d / 'ctl').touch()
+        self.guard(self.pipelines(plan['shaders'])).mkdir(parents=True, exist_ok=True)
         cmd = self._runtime_bundle_cmd(d, list(plan['cmd'])) if kw.get('window', True) else list(plan['cmd'])
         (d / 'env.txt').write_text(''.join(f'{k}={v}\n' for k, v in plan['env'].items()))
         (d / 'host.txt').write_text(plan['cmd'][0] + '\n')

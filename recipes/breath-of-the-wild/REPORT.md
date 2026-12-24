@@ -12,7 +12,7 @@
 | Status | `playable` |
 | Shader sets | `stock` |
 
-60 fps at 1440p or 2560x1600 with 4096 sun shadows, on nxnative's own 60 fps frame step. The look itself (light, bump maps, draw distance) is still the game's.
+60 fps at 1440p with 4096 sun shadows, on nxnative's own 60 fps frame step. It dips for a few seconds when a new area loads. The look itself (light, bump maps, grass) is still the game's.
 
 - Host: no published commit. The host NXRemaster's recipes run on: DM_APP_POOL_MB, and DM_SCREEN_WIDTH for 16:10.
 
@@ -48,6 +48,7 @@ Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap
 
 ## Candidates (not proven)
 
+- **Walking into a new area stops the game for 0.2 s and leaves it slow for about 4 s** (fps). 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open. Found by: One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.
 - **Square blotches of light on the towers are the bump map, not the shadows** (textures). The same blotches at shadow sizes 896, 2048 and 4096. A smoother or larger bump map should remove them; not tried. Found by: The game puts its light through a hard step. A low-resolution bump map shows its texels there.
 - **Sun shadow distance is set by mode: 50, 120, 220 or 300** (shadows). `0x124f03c`, `0x124f06c`. Not changed yet. Found by: Read in the code at main+0x124ef18: +0x50 of the shadow manager.
 

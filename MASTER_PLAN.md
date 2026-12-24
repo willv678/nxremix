@@ -57,7 +57,8 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [x] Build the app with nxnative (base + update + DLC)
 - [x] Boot to the title and Will's saves in a sandbox; 60 fps on this Mac. *Done when: measured outdoors, not in a menu.*
 - [x] Recipe started, with the ladder filled in
-- [x] 1440p, and 16:10 (2560x1600), at 60 fps
+- [x] 1440p, and 16:10 (2560x1600), at 60 fps standing still and on most of a walk
+- [ ] The dip when a new area loads: a 0.2 s stop, then about 4 s at 20 to 48 fps
 - [x] People, animals, enemies and items from 1.5 times as far (four saves on the Great Plateau; no town tried yet)
 - [ ] Longer grass distance: the biggest visible gain in this game
 - [ ] Walk around for ten minutes, a town, a shrine, the map and menus, with the recommended settings
@@ -129,3 +130,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-24 | Breath of the Wild: 1440p and 16:10 at 60 fps with 4096 shadows, from Will's own saves in a sandbox |
 | 2026-12-24 | New app installed. Four games started and closed from it by keyboard. Found and fixed: Three Houses refused to start after a resolution change; the shelf lost the game being played |
 | 2026-12-24 | Breath of the Wild: draw distance x1.5, with the game's 512-entry lists enlarged. `apply` now undoes hand-made edits left in the sandbox copy: they had stacked up and spoiled an hour of tests |
+| 2026-12-24 | All sandbox games: pipelines built while playing are kept for the next start (Zelda's test walk: 232 built the first time, 15 the third). Zelda's walk is 60 fps but for one dip at a new area |
