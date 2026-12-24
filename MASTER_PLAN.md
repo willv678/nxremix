@@ -131,3 +131,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-24 | New app installed. Four games started and closed from it by keyboard. Found and fixed: Three Houses refused to start after a resolution change; the shelf lost the game being played |
 | 2026-12-24 | Breath of the Wild: draw distance x1.5, with the game's 512-entry lists enlarged. `apply` now undoes hand-made edits left in the sandbox copy: they had stacked up and spoiled an hour of tests |
 | 2026-12-24 | All sandbox games: pipelines built while playing are kept for the next start (Zelda's test walk: 232 built the first time, 15 the third). Zelda's walk is 60 fps but for one dip at a new area |
+| 2026-12-24 | Breath of the Wild: outdoor shadows reach twice as far. The first push of it (a few minutes) would not start from the app: a read-back mistake, fixed, with a test over every recipe |

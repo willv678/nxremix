@@ -46,9 +46,10 @@ def state(data, table):
     """→ {offset: 'stock' | <choice> | None (unknown bytes)}. With no sites yet the map reads as stock."""
     if not table: return {'no sites yet': 'stock'}
     out = {}
-    for off, (_, stock, choices) in table.items():
-        w = word(data, off, stock)
-        out[off] = 'stock' if w == stock else next((c for c, v in choices.items() if v == w), None)
+    held = {off: {c for c, v in {'stock': stock, **choices}.items() if v == word(data, off, stock)} for off, (_, stock, choices) in table.items()}
+    both = set.intersection(*held.values())             # two choices can share a word: the choice all sites agree on is the one
+    for off, fits in held.items():
+        out[off] = next((c for c in fits if c in both), None) or next(iter(sorted(fits)), None)
     return out
 
 

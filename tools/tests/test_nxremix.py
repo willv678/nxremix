@@ -748,6 +748,20 @@ class CommandLine(Case):
         g.apply_binary('1080p')
         self.assertNotIn('DM_VK_RES', g.run_plan()['env'])
 
+    def test_every_recipe_reads_back_what_it_patched(self):
+        for f in sorted((REPO / 'recipes').glob('*/game.json')):
+            if json.loads(f.read_text()).get('player_app'): continue
+            g = nxremix.Game(f.parent.name, work=self.work, app=self.tmp / 'R.app', host=self.host)
+            for group, table in g.shadow_mod.GROUPS.items():
+                choices = {c for _, _, ch in table.values() for c in ch} | {'stock'}
+                for choice in choices if table else ():
+                    data = bytearray(getattr(g.shadow_mod, 'SIZE', g.profile.file_size))
+                    for off, (_, stock, _c) in table.items(): data[off:off + len(stock) // 2] = bytes.fromhex(stock)
+                    writes, problems = g.shadow_mod.plan(data, {group: choice})
+                    self.assertEqual(problems, [], (g.name, group, choice))
+                    for off, new in writes: data[off:off + len(new)] = new
+                    self.assertEqual(set(g.shadow_mod.state(data, table).values()), {choice}, (g.name, group))
+
     def test_apply_undoes_edits_it_does_not_know(self):
         cfg = json.loads((REPO / 'recipes/pikmin-1/game.json').read_text())
         g = nxremix.Game('pikmin-1', work=self.work, app=self.tmp / 'P.app', host=self.host)
