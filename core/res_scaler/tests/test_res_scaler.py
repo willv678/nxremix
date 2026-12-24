@@ -457,5 +457,27 @@ class UltrawideAspect(unittest.TestCase):
         self.assertEqual(data, stock)
 
 
+
+class SizesAboveTheBase(unittest.TestCase):
+    def test_a_stock_word_can_be_the_targets_own(self):
+        import struct
+        from core.res_scaler import arm64, patcher, tiers
+        mem = tiers.MemoryModel(base=(1600, 900), ref=(2560, 1440), stock={}, ref_growth={}, containers={}, step=1, app_pool_stock_mb=1, app_pool_headroom_mb=0,
+                                app_pool_step_mb=1, app_pool_verified_mb={})
+        S = patcher.Site
+        sites = (S('res', 0, 'mov64', arm64.movz(8, 1920, 0, 1), (8, 'w'), ''), S('res', 4, 'pair_hi', arm64.movk(8, 1080, 2, 1), (8, 'h'), ''),
+                 S('res', 8, 'movk64_f32', arm64.movk(8, 0x44c8, 3, 1), (8, 'w'), ''), S('res', 12, 'mov64_f32', arm64.movz(8, 0x44f0, 1, 1), (8, 'w'), ''))
+        prof = patcher.Profile('t', 16, mem, sites, {'res': ''}, ('res',))
+        stock = bytearray(b''.join(struct.pack('<I', s.stock) for s in sites))
+        self.assertEqual(patcher.summary(prof, stock)['res'], 'stock')
+        for w, h in ((1920, 1080), (2560, 1440)):
+            data = bytearray(stock); writes, problems = patcher.plan(prof, data, patcher.target_for(prof, w, h), ('res',))
+            self.assertEqual(problems, []); patcher.apply_to(data, writes)
+            self.assertEqual(patcher.summary(prof, data)['res'], f'{w}x{h}')
+            back, _ = patcher.plan(prof, data, None, ('res',)); patcher.apply_to(data, back); self.assertEqual(data, stock)
+        half = bytearray(stock); half[0:4] = struct.pack('<I', arm64.movz(8, 2560, 0, 1))
+        self.assertEqual(patcher.summary(prof, half)['res'], 'mixed')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -16,10 +16,13 @@ Site kinds
   f32_aspect  a 32-bit float aspect ratio (w/h or h/w)               arg: 'wh' | 'hw'
   f64_aspect  a 64-bit float aspect ratio (w/h or h/w)               arg: 'wh' | 'hw'
   mov_f32  mov wD, #float bits (movz ..., lsl #16)               arg: (rd, 'gc_w' | 'gc_h')
+  mov64    mov xD, #value (movz)                                arg: (rd, 'w' | 'h')
+  mov64_f32   mov xD, #float bits (movz ..., lsl #16)              arg: (rd, 'w' | 'h')
+  movk64_f32  the float in the high half of xD (movk ..., lsl #48) arg: (rd, 'w' | 'h')
   fixed       one replacement word, the same at every resolution     arg: the word
 """
 import struct
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import arm64
@@ -32,6 +35,9 @@ GC = {'gc_w': 640, 'gc_h': 528}
 
 def gc_scale(w: int) -> int: return -(-w // GC['gc_w'])
 
+
+# where a float's top half sits: instruction, 64-bit register, 16-bit field
+F32_HALF = {'mov_f32': ('movz', 0, 1), 'mov64_f32': ('movz', 1, 1), 'movk64_f32': ('movk', 1, 3)}
 
 PROTECTED = ('/Applications/', '_build/')     # the installed app and nxnative's build folder: patch a clone
 
@@ -98,6 +104,9 @@ def encode(site: Site, target: Target, stock_res: bool) -> int:
         ratio = (target.w / target.h) if a == 'wh' else (target.h / target.w)
         return struct.unpack('<Q', struct.pack('<d', ratio))[0]
     if k == 'mov_f32': return arm64.movz(a[0], _f32_top(target.dim(a[1])), 1)
+    if k == 'mov64': return arm64.movz(a[0], target.dim(a[1]), 0, 1)
+    if k == 'mov64_f32': return arm64.movz(a[0], _f32_top(target.dim(a[1])), 1, 1)
+    if k == 'movk64_f32': return arm64.movk(a[0], _f32_top(target.dim(a[1])), 3, 1)
     if k == 'fixed': return a
     raise ValueError(f'unknown site kind `{k}`')
 
@@ -122,9 +131,13 @@ def decode(site: Site, word: int, base) -> str | None:
     if k == 'mov32':
         m = arm64.decode_mov_wide(word)
         return str(m[3]) if m and m[:3] == ('movz', 0, a[0]) and m[4] == 0 and _plausible_dim(m[3], a[1], base) else None
-    if k == 'mov_f32':
+    if k == 'mov64':
         m = arm64.decode_mov_wide(word)
-        if not (m and m[:3] == ('movz', 0, a[0]) and m[4] == 1): return None
+        return str(m[3]) if m and m[:3] == ('movz', 1, a[0]) and m[4] == 0 and _plausible_dim(m[3], a[1], base) else None
+    if k in F32_HALF:
+        m = arm64.decode_mov_wide(word)
+        op, sf, hw = F32_HALF[k]
+        if not (m and m[:3] == (op, sf, a[0]) and m[4] == hw): return None
         v = struct.unpack('<f', struct.pack('<I', m[3] << 16))[0]
         return str(int(v)) if v == v and 0 < v < 65536 and v == int(v) and _plausible_dim(int(v), a[1], base) else None
     if k == 'pair_lo':
@@ -190,6 +203,21 @@ def describe(profile: Profile, data) -> list[str]:
     return lines
 
 
+SIZED = ('mov32', 'pair_lo', 'pair_hi', 'cmp32', 'mov64', 'mov64_f32', 'movk64_f32')
+
+
+def _own_size(site: Site, base) -> str | None:
+    """The number a size site's stock word holds, or None."""
+    return decode(replace(site, stock=-1), site.stock, base) if site.kind in ('u32', *SIZED) else None
+
+
+def _keeps_stock(site: Site, w: int, h: int) -> bool:
+    """A patch to w x h leaves this site's stock word as it is."""
+    if site.kind in ('size32', 'u64'): return False
+    try: return encode(site, Target(w, h, None), False) == site.stock
+    except ValueError: return False
+
+
 def summary(profile: Profile, data) -> dict:
     """group → 'stock' | 'patched' | '<w>x<h>' | 'mixed' | 'unknown', from what the sites hold."""
     out = {}
@@ -197,15 +225,19 @@ def summary(profile: Profile, data) -> dict:
         sts = [(s, st) for s, _, st in states(profile, data) if s.group == g]
         if any(st is None for _, st in sts): out[g] = 'unknown'; continue
         if all(st == 'stock' for _, st in sts): out[g] = 'stock'; continue
-        if any(st == 'stock' for _, st in sts): out[g] = 'mixed'; continue
+        # A game can hold sizes above its base already (Breath of the Wild: a 1920x1080 picture of a 1600x900 world), so a
+        # stock word can be the target's own. It counts only when the patch to that size would leave it as it is.
+        kept = [s for s, st in sts if st == 'stock']
+        sts = [(s, _own_size(s, profile.memory.base) if st == 'stock' else st) for s, st in sts]
         dims = {}
         for s, st in sts:
-            key = s.arg if s.kind == 'u32' else s.arg[1] if s.kind in ('mov32', 'pair_lo', 'pair_hi', 'cmp32') else None
-            if key in ('w', 'h'): dims.setdefault(key, set()).add(st)
+            key = s.arg if s.kind == 'u32' else s.arg[1] if s.kind in SIZED else None
+            if key in ('w', 'h') and st: dims.setdefault(key, set()).add(st)
         if dims and all(len(v) == 1 for v in dims.values()) and set(dims) == {'w', 'h'}:
-            out[g] = f'{next(iter(dims["w"]))}x{next(iter(dims["h"]))}'
+            w, h = (int(next(iter(dims[d]))) for d in 'wh')
+            out[g] = f'{w}x{h}' if all(_keeps_stock(s, w, h) for s in kept) else 'mixed'
         else:
-            out[g] = 'mixed' if dims else 'patched'
+            out[g] = 'mixed' if dims or kept else 'patched'
     return out
 
 

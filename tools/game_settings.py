@@ -34,6 +34,11 @@ def light_env(g) -> str | None:
     return (g.cfg.get('launcher') or {}).get('look_env')
 
 
+def has_tall(g) -> bool:
+    """The game can draw a 16:10 picture (game.json `launcher.tall`): the host's screen-shape stubs exist for this build."""
+    return bool((g.cfg.get('launcher') or {}).get('tall'))
+
+
 def shadow_labels(sizes, stock) -> list[tuple[str, str]]:
     """Shadow map sizes, smallest first, named from the game's own size upwards."""
     up = sorted((int(s) for s in sizes if int(s) >= int(stock)))
@@ -46,6 +51,7 @@ def options(g, launcher) -> list[dict]:
     if look: out.append(_option('look', 'Look', look, 'Original is the game as it came. Switching the first time can take a minute.' if not light_env(g) else 'Remastered adds sun shadows and warmer light.'))
     res = launcher._game_res_choices(g)
     if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res], 'Higher is sharper and works your Mac harder.'))
+    if has_tall(g): out.append(_option('tall', 'Screen shape', (('off', '16:9'), ('on', '16:10 (MacBook)')), '16:10 fills a MacBook screen and shows more above and below.'))
     if launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps')), '120 needs a 120 Hz screen.'))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
     if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
@@ -63,7 +69,7 @@ def values(g, prefs: dict, launcher) -> dict[str, str]:
     onoff = lambda k: 'on' if prefs.get(k) else 'off'
     have = {'look': (f"light:{'on' if prefs.get('lighting', True) else 'off'}" if light_env(g) else prefs.get('shaders')), 'res': prefs.get('res'),
             'frame_rate': '120' if prefs.get('frame_gen') == 'native120' else '60', 'shadows': str(prefs.get('shadows')),
-            'grass_dist': onoff('grass_dist'), 'clouds': onoff('clouds'), 'upscale': onoff('upscale'), 'fps': onoff('fps'), 'audio': onoff('audio')}
+            'tall': onoff('tall'), 'grass_dist': onoff('grass_dist'), 'clouds': onoff('clouds'), 'upscale': onoff('upscale'), 'fps': onoff('fps'), 'audio': onoff('audio')}
     out = {}
     for o in options(g, launcher):
         ids = [c['id'] for c in o['choices']]
@@ -87,5 +93,5 @@ def prefs(g, chosen: dict, base: dict, launcher) -> dict:
 
 def original(g, launcher) -> dict[str, str]:
     """Every choice as the game came, as far as the recipe offers it."""
-    return {o['id']: next((c['id'] for c in o['choices'] if c['label'] == 'Original'), {'res': '1080p', 'frame_rate': '60', 'upscale': 'off', 'audio': 'on'}.get(o['id'], o['choices'][0]['id']))
+    return {o['id']: next((c['id'] for c in o['choices'] if c['label'] == 'Original'), {'res': '1080p', 'tall': 'off', 'frame_rate': '60', 'upscale': 'off', 'audio': 'on'}.get(o['id'], o['choices'][0]['id']))
             for o in options(g, launcher)}

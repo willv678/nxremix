@@ -1,0 +1,89 @@
+{
+ "summary": "",
+ "ladder": {},
+ "findings": [
+  {
+   "id": "render-size",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "The picture's size and the world's size are set in one function",
+   "offsets": [
+    "0x1266074",
+    "0x12660bc",
+    "0x12660c8",
+    "0x1266918"
+   ],
+   "how": "Searched the code for 1920 and 1600 as integers and as floats. main+0x1266074 (docked or handheld) stores the output size at +0x1210 and the world's base width at +0x1214 (1600, or 1280 handheld). The world view is that width x the dynamic scale (0.8 to 1.0) / output.",
+   "evidence": "Both at 2560x1440: 60 fps in a window on an M2 Pro, GPU 11 ms a frame on the Great Plateau tower and 14 ms in tall grass. 3200x1800 and 3840x2160 draw correctly but hold 30 fps in the grass."
+  },
+  {
+   "id": "heaps",
+   "area": "memory",
+   "status": "confirmed",
+   "title": "Four fixed heap sizes hold the render targets",
+   "offsets": [
+    "0x1261704",
+    "0xc61b14",
+    "0xc617c0",
+    "0x71c"
+   ],
+   "how": "The game crashed in agl (main+0xed7128, null texture memory) when the 115 MB render-target pool ran out. Growing only that pool made a later heap fail (main+0x153da84), because the root heap (0xc617c0) is a constant of its own beside nn::os::SetMemoryHeapSize (0x71c).",
+   "evidence": "With all four raised and DM_APP_POOL_MB set, 1080p to 4K start and play without a red line."
+  },
+  {
+   "id": "sun-shadow-size",
+   "area": "shadows",
+   "status": "confirmed",
+   "title": "Sun shadow map size is a four-entry table",
+   "offsets": [
+    "0x124ef04",
+    "0x124ef08",
+    "0x124f264"
+   ],
+   "how": "Three 896x896 maps in a pass dump. A probe on agl's setSize (main+0xfbd604) led to main+0x124f264, which reads the size from the shadow manager's table {480, 720, 720, 896}.",
+   "evidence": "A pass dump shows 2048 and 4096. GPU 11.0, 11.1 and 11.8 ms a frame."
+  },
+  {
+   "id": "screen-16-10",
+   "area": "aspect",
+   "status": "confirmed",
+   "title": "16:10 comes from the host",
+   "offsets": [
+    "0x1f1dbb4",
+    "0x1f1db6c"
+   ],
+   "how": "nxnative has screen-shape stubs for this build (DM_SCREEN_ASPECT). DM_SCREEN_WIDTH makes them follow a wider output.",
+   "evidence": "2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames."
+  },
+  {
+   "id": "gpu-clock-headless",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "Measure speed in a window, not headless",
+   "offsets": [],
+   "how": "Without a window macOS lowers the GPU clock over about 5 seconds until frames are late, and the game then stays at 30 fps. Every pass gets slower by the same factor (2.6).",
+   "evidence": "Same build and scene: GPU 21 ms and 38 fps headless, 11 ms and 60 fps in a window."
+  },
+  {
+   "id": "blocky-tower-light",
+   "area": "textures",
+   "status": "candidate",
+   "title": "Square blotches of light on the towers are the bump map, not the shadows",
+   "offsets": [],
+   "how": "The game puts its light through a hard step. A low-resolution bump map shows its texels there.",
+   "evidence": "The same blotches at shadow sizes 896, 2048 and 4096. A smoother or larger bump map should remove them; not tried."
+  },
+  {
+   "id": "shadow-distance",
+   "area": "shadows",
+   "status": "candidate",
+   "title": "Sun shadow distance is set by mode: 50, 120, 220 or 300",
+   "offsets": [
+    "0x124f03c",
+    "0x124f06c"
+   ],
+   "how": "Read in the code at main+0x124ef18: +0x50 of the shadow manager.",
+   "evidence": "Not changed yet."
+  }
+ ]
+}

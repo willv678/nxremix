@@ -1,0 +1,59 @@
+{
+ "how_to_read": "Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.",
+ "status": "playable",
+ "engine": "Nintendo EPD (sead / agl / ksys)",
+ "game_version": "1.9.0",
+ "features": [
+  "60fps",
+  "native_1440p",
+  "sharper_shadows",
+  "aspect_16_10"
+ ],
+ "name": "The Legend of Zelda: Breath of the Wild",
+ "title_id": "01007EF00011E000",
+ "build_id": "cd57b23fa4bbad65803d9788c01821ee",
+ "app": "~/games/BOTW-nxnative/Breath of the Wild.app",
+ "work": "~/games/BOTW-nxnative/work",
+ "build": "~/games/BOTW-nxnative/01007EF00011E000_build",
+ "extract": "extract",
+ "chain": "ac039319bdb1",
+ "nxnative": "~/dev/nxnative",
+ "host": "~/dev/nxnative/dm/host/gen/01007EF00011E000/dmhost",
+ "binary": "main.patched.bin",
+ "res_profile": "res_profile.py",
+ "shadows": {
+  "module": "shadow_patches.py",
+  "group": "shadow",
+  "stock": 896,
+  "sizes": [
+   896,
+   2048,
+   4096
+  ]
+ },
+ "shaders": {
+  "roles": "shader_roles.json",
+  "patches": "shader_patches.json",
+  "sets": {
+   "stock": []
+  }
+ },
+ "env": {
+  "DM_NVN_ANISO": "16"
+ },
+ "pbr_cache": "pbr-cache",
+ "host_ref": {
+  "repo": "willv678/nxnative",
+  "branch": "nxremaster-host",
+  "note": "The host NXRemaster's recipes run on: DM_APP_POOL_MB, and DM_SCREEN_WIDTH for 16:10."
+ },
+ "launcher": {
+  "tagline": "1440p at a steady 60 fps, twice the Switch's frame rate, with sharper shadows.",
+  "tall": true,
+  "recommended": {
+   "res": "1440p",
+   "shadows": "4096",
+   "upscale": false
+  }
+ }
+}

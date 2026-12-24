@@ -25,6 +25,15 @@ class GameSettings(Case):
         rec = launcher.recommended_profile(g)
         self.assertEqual(game_settings.prefs(g, {'res': '9000p', 'frame_rate': '120', 'nonsense': 'on'}, rec, launcher), rec)
 
+    def test_screen_shape_only_where_the_game_can(self):
+        g = self.game(); rec = launcher.recommended_profile(g)
+        self.assertNotIn('tall', [o['id'] for o in game_settings.options(g, launcher)])
+        g.cfg['launcher'] = {'tall': True}; rec = launcher.recommended_profile(g)
+        want = game_settings.prefs(g, {'tall': 'on', 'res': '1440p'}, rec, launcher)
+        env = launcher.build_run_kwargs(g, want)['extra_env']
+        self.assertIn('DM_SCREEN_ASPECT=1.6', env); self.assertIn('DM_SCREEN_WIDTH=2560', env)
+        self.assertFalse([e for e in launcher.build_run_kwargs(g, rec)['extra_env'] if 'SCREEN' in e])
+
     def test_words_are_for_players(self):
         text = str([(o['label'], o['note'], [c['label'] for c in o['choices']]) for o in game_settings.options(self.game(), launcher)]).lower()
         for word in ('shader', 'metalfx', 'preset', 'stock', 'binary', 'nvn', 'vulkan', 'phase', 'agx'): self.assertNotIn(word, text)

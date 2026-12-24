@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "game": "01007EF00011E000",
+ "units": "norm",
+ "note": "UI boxes for core/critic/compare.py, as fractions of frame width and height so one set serves every render size. A box marks screen area the UI draws on in that scene state; the strict UI gate expects those pixels to be byte-identical between stock and candidate. Coordinates only, no game pixels.",
+ "default_scene": "scene_1",
+ "scenes": {
+  "scene_1": {
+   "note": "TEMPLATE. Capture a stock frame of the first test scene, draw one box per HUD element (padded outward), then set verified to true after a stock-vs-stock strict run reports 0 changed pixels.",
+   "verified": false,
+   "boxes": []
+  }
+ }
+}

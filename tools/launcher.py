@@ -51,7 +51,7 @@ CURATED_PROFILES: tuple[tuple[str, str], ...] = (
 )
 SHADOW_CHOICES = ('4096', '2048', '1024')
 APP_NAME = 'NXRemaster.app'
-_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting')
+_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting', 'tall')
 _UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
 _TRAILING_VERSION_RE = re.compile(r'\s+\d+(?:\.\d+)+$')
 
@@ -213,7 +213,7 @@ def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
         out['frame_gen'] = fg
     for k in _BOOL_PREF_KEYS:
         v = raw.get(k)
-        if isinstance(v, bool) and (k != 'lighting' or game_settings.light_env(g)):
+        if isinstance(v, bool) and (k != 'lighting' or game_settings.light_env(g)) and (k != 'tall' or game_settings.has_tall(g)):
             out[k] = v
     return out
 
@@ -302,6 +302,7 @@ def recommended_profile(g: nxremix.Game) -> dict:
         'audio': True,
         'grass': False,
         **({'lighting': True} if game_settings.light_env(g) else {}),
+        **({'tall': False} if game_settings.has_tall(g) else {}),
     }
     raw.update((g.cfg.get('launcher') or {}).get('recommended') or {})
     return normalize_prefs(g, raw, raw)
@@ -416,6 +417,8 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     look_env = game_settings.light_env(g)
     if look_env and not want.get('lighting', True):
         extra_env.append(f'{look_env}=0')
+    if want.get('tall') and game_settings.has_tall(g):
+        extra_env.extend(['DM_SCREEN_ASPECT=1.6', f'DM_SCREEN_WIDTH={max(1920, nxremix.parse_resolution(want["res"])[0])}'])
     return {
         'window': True,
         'fps': bool(want.get('fps')),
