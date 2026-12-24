@@ -32,7 +32,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `fps120` | **possible** | The game steps by real time already. |
 | `shadow_res` | **done** | 896 to 4096. |
 | `draw_dist` | **done** | People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass distance not found yet. |
-| `shadow_dist` | **possible** | Set by mode in the shadow manager. |
+| `shadow_dist` | **done** | Outdoors, 120 to 240. Shrines and other modes not looked at. |
 | `textures` | **possible** | Bump maps first: they make square blotches in the sun. |
 
 Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
@@ -45,12 +45,12 @@ Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap
 - **16:10 comes from the host** (resolution). `0x1f1dbb4`, `0x1f1db6c`. 2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames. Found by: nxnative has screen-shape stubs for this build (DM_SCREEN_ASPECT). DM_SCREEN_WIDTH makes them follow a wider output.
 - **Measure speed in a window, not headless** (fps). Same build and scene: GPU 21 ms and 38 fps headless, 11 ms and 60 fps in a window. Found by: Without a window macOS lowers the GPU clock over about 5 seconds until frames are late, and the game then stays at 30 fps. Every pass gets slower by the same factor (2.6).
 - **Actors appear at a stored distance or one by size; the load lists hold only 512** (culling). `0x10b0f70`, `0x10b1060`, `0x1724c74`, `0x1518550`, `0x151a2a4`, `0x151a358`. x1.5 draws 17 to 23 percent more at two saves (3,320 to 4,076 and 5,190 to 6,075 draws), GPU 0.3 to 0.9 ms more on the tower and none in the grass, CPU about 2 ms. With 1,024 entries, eight runs over four saves at x1.5 and x2 were clean, one of them with 533 entries. All on the Great Plateau; no town tried. Found by: Rising tables found by core/scanner led to main+0x10b0f70, which reads `traverseDist`. Twice the distance crashed at main+0x151a358 with a garbage pointer: main+0x151a2a4 adds to a 512-entry list and never checks its size.
+- **Outdoor sun shadows reach 120; the other modes are 300, 50 and 220** (shadows). `0x124f034`, `0x124f044`, `0x124f054`, `0x124f064`. Great Plateau: doubling the first takes 4,819 draws to 5,099; doubling the 300 or the 220 changes nothing there. At 240 a far tree casts a shadow that was missing, the near shadow edge looks the same at 4096, and GPU time is the same within 0.1 ms. Found by: Read in main+0x124ef18, which stores it at +0x50 of the shadow manager. The outdoor mode was told apart by doubling one value at a time and counting draws.
 
 ## Candidates (not proven)
 
 - **Walking into a new area stops the game for 0.2 s and leaves it slow for about 4 s** (fps). 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open. Found by: One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.
 - **Square blotches of light on the towers are the bump map, not the shadows** (textures). The same blotches at shadow sizes 896, 2048 and 4096. A smoother or larger bump map should remove them; not tried. Found by: The game puts its light through a hard step. A low-resolution bump map shows its texels there.
-- **Sun shadow distance is set by mode: 50, 120, 220 or 300** (shadows). `0x124f03c`, `0x124f06c`. Not changed yet. Found by: Read in the code at main+0x124ef18: +0x50 of the shadow manager.
 
 ## Binary sites this recipe patches
 
@@ -88,6 +88,7 @@ Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap
 | offset | what | choices |
 |---|---|---|
 | `0x124ef04` | docked sun shadow map size (movk x8, #size, lsl #48) | 2048, 4096 |
+| `0x124f034` | outdoor sun shadow distance, 120 -> 240 (mov w11, #0x42f00000) | 2048, 4096 |
 
 **draw** (`shadow_patches.py`)
 

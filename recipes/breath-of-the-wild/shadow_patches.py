@@ -11,6 +11,7 @@ SIZE = 32659460
 
 SHADOW = {
     0x124ef04: ('docked sun shadow map size (movk x8, #size, lsl #48)', '0870e0f2', {'2048': '0800e1f2', '4096': '0800e2f2'}),
+    0x124f034: ('outdoor sun shadow distance, 120 -> 240 (mov w11, #0x42f00000)', '0b5ea852', {'2048': '0b6ea852', '4096': '0b6ea852'}),
 }
 
 # How far away people, animals, enemies and items appear. `ksys::act` works it out at main+0x10b0f70: the actor's own

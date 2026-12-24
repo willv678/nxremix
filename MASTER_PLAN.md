@@ -63,7 +63,7 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [ ] Longer grass distance: the biggest visible gain in this game
 - [ ] Walk around for ten minutes, a town, a shrine, the map and menus, with the recommended settings
 - [x] Sharper sun shadows (896 to 4096)
-- [ ] Longer shadow distance
+- [x] Longer shadow distance outdoors (120 to 240)
 - [ ] Corner shading, light shafts, distant haze that does not wash out
 - [ ] Smooth the square light blotches on the towers and cliffs (low-resolution bump maps)
 - [ ] Ground, rock and cliff textures

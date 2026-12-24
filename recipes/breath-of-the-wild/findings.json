@@ -27,8 +27,8 @@
    "note": "The game steps by real time already."
   },
   "shadow_dist": {
-   "state": "possible",
-   "note": "Set by mode in the shadow manager."
+   "state": "done",
+   "note": "Outdoors, 120 to 240. Shrines and other modes not looked at."
   },
   "textures": {
    "state": "possible",
@@ -145,14 +145,16 @@
   {
    "id": "shadow-distance",
    "area": "shadows",
-   "status": "candidate",
-   "title": "Sun shadow distance is set by mode: 50, 120, 220 or 300",
+   "status": "confirmed",
+   "title": "Outdoor sun shadows reach 120; the other modes are 300, 50 and 220",
    "offsets": [
-    "0x124f03c",
-    "0x124f06c"
+    "0x124f034",
+    "0x124f044",
+    "0x124f054",
+    "0x124f064"
    ],
-   "how": "Read in the code at main+0x124ef18: +0x50 of the shadow manager.",
-   "evidence": "Not changed yet."
+   "how": "Read in main+0x124ef18, which stores it at +0x50 of the shadow manager. The outdoor mode was told apart by doubling one value at a time and counting draws.",
+   "evidence": "Great Plateau: doubling the first takes 4,819 draws to 5,099; doubling the 300 or the 220 changes nothing there. At 240 a far tree casts a shadow that was missing, the near shadow edge looks the same at 4096, and GPU time is the same within 0.1 ms."
   }
  ]
 }
