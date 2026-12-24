@@ -198,7 +198,14 @@ final class AppModel: ObservableObject {
   enum Move { case left, right, up, down, confirm, settings, back }
 
   func move(_ m: Move) {
-    guard let game = focused, errorMessage == nil, !confirmingClose else { return }
+    // A controller answers the two dialogs as well: confirm is their main button.
+    if errorMessage != nil { if m == .confirm || m == .back { errorMessage = nil }; return }
+    guard let game = focused else { return }
+    if confirmingClose {
+      if m == .confirm || m == .back { confirmingClose = false }
+      if m == .confirm { close(game) }
+      return
+    }
     if showSettings {
       let rows = game.options.filter { !$0.advanced }
       switch m {
@@ -218,7 +225,7 @@ final class AppModel: ObservableObject {
     switch m {
     case .left: focusedSlug = games[max(0, at - 1)].slug
     case .right: focusedSlug = games[min(games.count - 1, at + 1)].slug
-    case .confirm: play(game)
+    case .confirm: if game.isRunning { confirmingClose = true } else { play(game) }
     case .settings, .up: openSettings()
     case .down, .back: break
     }

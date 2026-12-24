@@ -56,7 +56,7 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [x] Unpack; check the title IDs and the version
 - [x] Build the app with nxnative (base + update + DLC)
 - [x] Boot to the title and Will's saves in a sandbox; 60 fps on this Mac. *Done when: measured outdoors, not in a menu.*
-- [ ] Recipe started, with the ladder filled in
+- [x] Recipe started, with the ladder filled in
 - [x] 1440p, and 16:10 (2560x1600), at 60 fps
 - [ ] Longer grass, tree and object distance: the biggest visible gain in this game
 - [x] Sharper sun shadows (896 to 4096)
@@ -71,17 +71,19 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 
 Direction: a calm game shelf, like a console home screen. Big art, one Play button, few words.
 
-- [ ] Remove the before/after picture
-- [ ] No engine names, title IDs or recipe words on the main screens
-- [ ] Shelf: large cover art, last played first, keyboard and controller movement
-- [ ] Game page: art, Play, and one short line on what is improved
+- [x] Remove the before/after picture
+- [x] No engine names, title IDs or recipe words on the main screens
+- [x] Shelf: large cover art, last played first, keyboard movement
+- [ ] Controller movement tried with a real controller (written, not tried)
+- [x] Game page: art, Play, and one short line on what is improved
 - [ ] Settings a player understands: Look, Resolution (with "Match my screen"), Frame rate, Shadows. Advanced is folded away
 - [ ] Each setting says what it costs or changes in plain words; nothing is offered that does not work
 - [ ] Clear states: ready, preparing (with progress), needs something (with the button that fixes it)
 - [ ] Add a game: drop files in, see each step, get a clear message when it fails
 - [ ] One-button texture setup with a progress bar
 - [ ] Light and dark, window sizes from small to full screen
-- [ ] Pikmin, Mario, Three Houses, Xenoblade and Bayonetta all launch from it with the chosen settings
+- [x] Pikmin, Mario, Three Houses and Zelda start, show as playing and close from it, by keyboard
+- [ ] Xenoblade and Bayonetta launch from it with the chosen settings
 - [ ] Will looks at it and says it is good
 
 ## 4. The other games
@@ -123,3 +125,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-24 | Bayonetta at 120: 120.0 frames and a countdown of 60.0 a second; plane, camera, run, dodge and punch right. About 1,000 fixed per-frame steps left to sort |
 | 2026-12-24 | Breath of the Wild built (18.4 GB). New home screen for the app: shelf, one Play button, plain settings, controller |
 | 2026-12-24 | Breath of the Wild: 1440p and 16:10 at 60 fps with 4096 shadows, from Will's own saves in a sandbox |
+| 2026-12-24 | New app installed. Four games started and closed from it by keyboard. Found and fixed: Three Houses refused to start after a resolution change; the shelf lost the game being played |

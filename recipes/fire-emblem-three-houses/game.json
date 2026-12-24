@@ -534,6 +534,11 @@
   }
  },
  "launcher": {
-  "tagline": "New lighting, redrawn walls, floors and characters, and a longer view."
+  "tagline": "New lighting, redrawn walls, floors and characters, and a longer view.",
+  "recommended": {
+   "res": "1152p",
+   "shadows": "2048",
+   "upscale": true
+  }
  }
 }

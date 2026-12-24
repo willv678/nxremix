@@ -40,6 +40,14 @@ class LauncherTests(Case):
         self.assertEqual(launcher.needs_apply(st_ext, {**want, 'clouds': False, 'grass_dist': True}, g), {'binary': True, 'shaders': False})
         self.assertEqual(launcher.needs_apply(st_ext, {**want, 'clouds': True, 'grass_dist': False}, g), {'binary': True, 'shaders': False})
 
+    def test_a_look_built_for_another_size_is_built_again(self):
+        g = self.game()
+        g.apply_binary('1440p', 4096); g.apply_shaders('phase6_fast_1440p')
+        want = {'shaders': 'phase6_fast_1440p', 'res': '1440p', 'shadows': '4096'}
+        f = g.set_dir('phase6_fast_1440p') / 'viewport.json'
+        f.write_text('[2560, 1440]'); self.assertFalse(launcher.needs_apply(g.status(), want, g)['shaders'])
+        f.write_text('[2048, 1152]'); self.assertTrue(launcher.needs_apply(g.status(), want, g)['shaders'])
+
     def test_build_run_kwargs_and_plan(self):
         g = self.game()
         g.apply_binary('1440p', 4096)
@@ -159,7 +167,7 @@ class LauncherTests(Case):
         self.assertIn('Recommended', profiles)
         self.assertEqual(profiles['Recommended'], launcher.recommended_profile(g))
         self.assertEqual(profiles['Recommended']['shaders'], 'phase6_fast_1440p')
-        self.assertEqual(profiles['Recommended']['res'], '1080p')
+        self.assertEqual(profiles['Recommended']['res'], '1152p')              # game.json `launcher.recommended`
         self.assertTrue(profiles['Recommended']['upscale'])
 
         custom = {
@@ -377,7 +385,8 @@ class LauncherTests(Case):
             entry = d['games'][0]
             self.assertFalse(entry['has_grass'])
             self.assertFalse(entry['has_upscale'])
-            self.assertFalse(launcher.recommended_profile(g)['upscale'])
+            g.cfg['launcher'] = {k: v for k, v in g.cfg['launcher'].items() if k != 'recommended'}   # the default, without the recipe's own
+        self.assertFalse(launcher.recommended_profile(g)['upscale'])
         g.cfg.pop('backend')
         g.set_has_grass = lambda s: s == 'phase1'
         with mock.patch('launcher.discover_games', return_value=[g.name]), \

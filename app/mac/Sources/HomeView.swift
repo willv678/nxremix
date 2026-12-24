@@ -61,12 +61,12 @@ struct HomeView: View {
     .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: drop)
     .sheet(isPresented: $showingAddGame) { AddGameSheet(model: model) }
     .alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-      Button("OK", role: .cancel) { model.errorMessage = nil }
+      Button("OK") { model.errorMessage = nil }.keyboardShortcut(.defaultAction)
     } message: {
       Text(model.errorMessage ?? "")
     }
     .confirmationDialog("Close \(model.focused?.displayTitle ?? "the game")?", isPresented: $model.confirmingClose, titleVisibility: .visible) {
-      Button("Close Game", role: .destructive) { if let game = model.focused { model.close(game) } }
+      Button("Close Game", role: .destructive) { if let game = model.focused { model.close(game) } }.keyboardShortcut(.defaultAction)
       Button("Keep Playing", role: .cancel) {}
     } message: {
       Text("Anything since your last save in the game is lost.")
@@ -181,6 +181,11 @@ struct HomeView: View {
       .onChange(of: model.focusedSlug) { _, slug in
         withAnimation(.easeInOut(duration: 0.25)) { scroller.scrollTo(slug, anchor: .center) }
       }
+      // A game that was just started moves to the front of the shelf: follow it there.
+      .onChange(of: model.games.map(\.slug)) { _, _ in
+        guard let slug = model.focused?.slug else { return }
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.25)) { scroller.scrollTo(slug, anchor: .center) } }
+      }
     }
   }
 
@@ -209,7 +214,7 @@ struct HomeView: View {
       Spacer()
       if !model.games.isEmpty {
         hint("arrow.left.arrow.right", "Choose")
-        hint("return", "Play")
+        hint("return", model.focused?.isRunning == true ? "Close" : "Play")
         hint("space", "Settings")
       }
     }

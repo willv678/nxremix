@@ -403,6 +403,11 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
     shaders_dirty = status.get('shaders') != want['shaders']
     if not shaders_dirty and status.get('shader_patches') and not status.get('shaders_built'):
         shaders_dirty = True
+    # A look with surface relief is built for one render size: another size needs it built again.
+    if game is not None and has_res and game.sets.get(want['shaders']):
+        built_for = game.set_viewport(want['shaders'])
+        if built_for and want['res'] in nxremix.RES_CHOICES and tuple(built_for) != tuple(nxremix.parse_resolution(want['res'])):
+            shaders_dirty = True
     return {'binary': binary_dirty, 'shaders': shaders_dirty}
 
 
