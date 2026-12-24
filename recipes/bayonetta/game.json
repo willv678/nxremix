@@ -38,5 +38,8 @@
  "env": {
   "DM_NVN_ANISO": "16"
  },
- "pbr_cache": "pbr-cache"
+ "pbr_cache": "pbr-cache",
+ "launcher": {
+  "tagline": "Runs at 60 fps with sharper floors and walls. The remaster is still being made."
+ }
 }

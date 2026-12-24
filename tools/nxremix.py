@@ -1021,6 +1021,7 @@ def cmd_import_nsp(a) -> int:
     if a.title_id: cmd += ['--title-id', a.title_id]
     if a.name: cmd += ['--app-name', a.name]
     if a.keys: cmd += ['-k', str(Path(a.keys).expanduser())]
+    if a.allow_other_metal: cmd += ['--allow-other-metal']
     if a.dry_run:
         print(f'dry run: would build {src} -> {app_out}')
         print(f'         work-dir: {work_dir}')
@@ -1127,6 +1128,7 @@ def main(argv=None) -> int:
     imp.add_argument('--work-dir', help='nxnative build directory (default ~/games/<slug>-nxnative)')
     imp.add_argument('--app-out', help='installed .app output path (default /Applications/<name>.app)')
     imp.add_argument('--nxnative', default='~/dev/nxnative')
+    imp.add_argument('--allow-other-metal', action='store_true', help='build the shaders with this Mac\'s Metal compiler when nxnative was tested with another version: check the picture afterwards')
     imp.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(argv)
     if a.cmd == 'new-game': return a.f(a)

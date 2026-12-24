@@ -391,7 +391,7 @@ class LauncherTests(Case):
         with tempfile.TemporaryDirectory() as td:
             nsp = Path(td) / 'Demo.nsp'
             nsp.write_bytes(b'fake')
-            with mock.patch('subprocess.run', return_value=mock.Mock(returncode=0)) as run_mock:
+            with mock.patch('subprocess.Popen', return_value=mock.Mock(stdout=[], wait=lambda: 0)) as run_mock:
                 res = launcher.run_cli_action({'op': 'import_game', 'source': str(nsp), 'name': 'Demo', 'dry_run': True})
             self.assertTrue(res['ok'])
             cmd = run_mock.call_args[0][0]
@@ -406,6 +406,14 @@ class LauncherTests(Case):
         self.assertIn('build-host', cmd)
         self.assertIn('--app-pool-mb', cmd)
         self.assertIn('6144', cmd)
+
+    def test_import_shows_steps_and_says_what_is_wrong(self):
+        text, done = launcher.import_progress('[02:56:49] [6/8] Mac shaders · compiling: 76%, 14,796/19,592 shaders, 4:06 · ETA 1:44')
+        self.assertEqual(text, 'Step 6 of 8: rebuilding the graphics…')
+        self.assertAlmostEqual(done, 5.76 / 8)
+        self.assertIsNone(launcher.import_progress('some other line'))
+        self.assertIn('prod.keys', launcher.import_problem(['BuildError: no prod.keys found']))
+        self.assertIn('last words', launcher.import_problem(['x', 'last words']))
 
 
 if __name__ == '__main__':

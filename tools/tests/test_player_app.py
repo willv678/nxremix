@@ -56,13 +56,6 @@ class PlayerApp(unittest.TestCase):
             (dm / 'launcher.json').write_text(json.dumps({'settings': have})); self.assertEqual(player_app.problems(self.g), [])
             (dm / 'launcher.json').write_text(json.dumps({'settings': have[1:]})); self.assertIn('Screen Shape', player_app.problems(self.g)[0])
 
-    def test_comparisons_need_both_pictures(self):
-        import json
-        c = self.g.work / 'compare'; c.mkdir(parents=True)
-        for n in 'abc': (c / n).write_text('')
-        (c / 'compare.json').write_text(json.dumps([{'title': 'T', 'before': 'a', 'after': 'b'}, {'title': 'U', 'before': 'c', 'after': 'gone'}]))
-        self.assertEqual([r['title'] for r in launcher.comparisons(self.g)], ['T'])
-
     def test_the_original_app_blocks_a_start(self):
         exe = f'{self.g.app}/Contents/MacOS/dmhost /x'
         self.assertTrue(player_app.original_running(self.g, [(7, exe)]))

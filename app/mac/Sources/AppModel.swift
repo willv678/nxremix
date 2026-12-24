@@ -1,4 +1,6 @@
 import AppKit
+import Combine
+import CoreImage
 import Foundation
 
 /// Caches game icon images on the main actor so grid scrolling stays smooth.
@@ -28,8 +30,20 @@ enum IconCache {
     return resolved
   }
 
-  static func appIcon() -> NSImage? {
-    NSImage(named: "AppIcon") ?? NSApp.applicationIconImage
+  private static var soft: [String: NSImage] = [:]
+
+  /// The art as a small, strongly blurred picture for the background: drawn once, so it costs nothing while moving around.
+  static func backdrop(for game: GameEntry) -> NSImage? {
+    if let hit = soft[game.slug] { return hit }
+    guard let art = image(for: game), let cg = art.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+    let source = CIImage(cgImage: cg), scale = 256 / max(1, source.extent.width)
+    let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+    let area = small.extent.insetBy(dx: 16, dy: 16)   // without the icon's rounded, see-through corners
+    let blurred = small.cropped(to: area).clampedToExtent().applyingGaussianBlur(sigma: 16).cropped(to: area)
+    guard let out = CIContext().createCGImage(blurred, from: area) else { return nil }
+    let result = NSImage(cgImage: out, size: area.size)
+    soft[game.slug] = result
+    return result
   }
 }
 
@@ -60,39 +74,36 @@ enum LauncherBridgeError: LocalizedError {
 /// Main application state and async bridge to `tools/launcher.py`.
 @MainActor
 final class AppModel: ObservableObject {
+  /// Last played first, then by title.
   @Published private(set) var games: [GameEntry] = []
-  @Published var selectedSlug: String?
-  @Published var draftPrefs: GamePrefs = .default
-  @Published var selectedProfileName: String = "Recommended"
-  @Published var showAllDevPresets: Bool = false
+  @Published var focusedSlug: String?
+  @Published var showSettings = false
+  /// The settings row that keys and the controller act on.
+  @Published var focusedRow = 0
+  /// Choices made here that the next refresh has not confirmed yet.
+  @Published private var pending: [String: [String: String]] = [:]
 
-  @Published private(set) var isRefreshing: Bool = false
-  @Published private(set) var isBusy: Bool = false
-  @Published private(set) var busyLabel: String?
-  @Published private(set) var busyDetail: String?
+  @Published private(set) var isBusy = false
+  @Published private(set) var busySlug: String?
+  @Published private(set) var busyText: String?
   @Published private(set) var busyProgress: Double?
-  @Published private(set) var hasLoadedOnce: Bool = false
+  @Published private(set) var hasLoadedOnce = false
 
   @Published var toastMessage: String?
   @Published var errorMessage: String?
+  @Published var confirmingClose = false
 
-  private static let lastGameKey = "lastGame"
   let repoPath: String
+  private var isRefreshing = false
   private var pollTask: Task<Void, Never>?
   private var toastTask: Task<Void, Never>?
+  private var saveTask: Task<Void, Never>?
 
   init() {
     self.repoPath = Self.resolveRepoPath()
   }
 
-  var selectedGame: GameEntry? {
-    guard let slug = selectedSlug else { return nil }
-    return games.first { $0.slug == slug }
-  }
-
-  var anyRunningGame: GameEntry? {
-    games.first { $0.isRunning }
-  }
+  var focused: GameEntry? { games.first { $0.slug == focusedSlug } ?? games.first }
 
   // MARK: - Path & Toolchain Discovery
 
@@ -144,14 +155,11 @@ final class AppModel: ObservableObject {
 
   func start() {
     guard pollTask == nil else { return }
-    Task { await refresh(silent: false) }
     pollTask = Task { [weak self] in
       while !Task.isCancelled {
+        guard let self else { break }
+        if !self.isBusy { await self.refresh() }
         try? await Task.sleep(for: .seconds(2))
-        guard !Task.isCancelled, let self else { break }
-        if !self.isBusy && !self.isRefreshing {
-          await self.refresh(silent: true)
-        }
       }
     }
   }
@@ -161,307 +169,185 @@ final class AppModel: ObservableObject {
     pollTask = nil
   }
 
-  // MARK: - Selection & Draft Sync
-
-  func selectGame(_ slug: String?) {
-    selectedSlug = slug
-    guard let slug, let game = games.first(where: { $0.slug == slug }) else { return }
-    UserDefaults.standard.set(slug, forKey: Self.lastGameKey)
-    syncDraft(from: game)
-  }
-
-  func syncDraft(from game: GameEntry) {
-    let profileName = game.profiles[game.activeProfile] != nil
-      ? game.activeProfile
-      : (game.orderedProfileNames.first ?? "Recommended")
-    selectedProfileName = profileName
-    draftPrefs = game.profiles[profileName] ?? .default
-    ensurePresetVisibility(for: game)
-  }
-
-  private func ensurePresetVisibility(for game: GameEntry) {
-    let inCurated = game.curatedChoices.contains { $0.id == draftPrefs.shaders }
-    let inDev = game.devChoices.contains { $0.id == draftPrefs.shaders }
-    if !inCurated && inDev {
-      showAllDevPresets = true
-    }
-  }
-
-  func hasUnsavedChanges(for game: GameEntry) -> Bool {
-    guard let stored = game.profiles[selectedProfileName] else { return true }
-    return draftPrefs != stored
-  }
-
-  func needsApply(for game: GameEntry) -> Bool {
-    if game.isPlayerApp { return false }  // its choices take effect at the next start, with nothing to build
-    if hasUnsavedChanges(for: game) { return true }
-    if !game.status.cloneMade { return true }
-    if game.status.shaders != draftPrefs.shaders { return true }
-    if game.status.res.caseInsensitiveCompare(draftPrefs.res) != .orderedSame { return true }
-    if game.status.shadows != draftPrefs.shadows { return true }
-    return false
-  }
-
-  // MARK: - Bridge Operations
-
-  func refresh(silent: Bool) async {
+  func refresh() async {
     if isRefreshing { return }
-    if !silent { isRefreshing = true }
-    defer { if !silent { isRefreshing = false } }
-
+    isRefreshing = true
+    defer { isRefreshing = false }
     do {
-      let data = try await Self.runLauncher(
-        repo: repoPath,
-        arguments: ["tools/launcher.py", "--dump-state"]
-      )
-      let state = try JSONDecoder().decode(DumpState.self, from: data)
-      let previous = selectedGame
-      games = state.games
-
-      if !hasLoadedOnce {
-        hasLoadedOnce = true
-        let last = UserDefaults.standard.string(forKey: Self.lastGameKey)
-        if selectedSlug == nil, let first = games.first(where: { $0.slug == last }) ?? games.first {
-          selectGame(first.slug)
-        }
-      } else if let current = selectedSlug,
-                let updated = games.first(where: { $0.slug == current }) {
-        // Keep user's in-progress form edits intact during silent 2s polls;
-        // only clamp profile name if that profile no longer exists.
-        // The game's own settings window can change its choices too: follow it unless there are unsaved edits here.
-        if updated.profiles[selectedProfileName] == nil
-            || (updated.isPlayerApp && previous.map { draftPrefs == $0.profiles[selectedProfileName] && $0 != updated } == true) {
-          syncDraft(from: updated)
-        }
-      } else if selectedSlug != nil {
-        selectedSlug = games.first?.slug
-        if let g = selectedGame { syncDraft(from: g) }
-      }
+      let data = try await Self.runLauncher(repo: repoPath, arguments: ["tools/launcher.py", "--dump-state"])
+      show(try JSONDecoder().decode(DumpState.self, from: data).games)
     } catch {
-      if !silent {
-        errorMessage = error.localizedDescription
+      if !hasLoadedOnce { errorMessage = error.localizedDescription }   // later polls try again by themselves
+    }
+    hasLoadedOnce = true
+  }
+
+  func show(_ list: [GameEntry]) {
+    let sorted = list.sorted {
+      $0.lastPlayed != $1.lastPlayed ? $0.lastPlayed > $1.lastPlayed
+        : $0.isEarly != $1.isEarly ? !$0.isEarly
+        : $0.displayTitle.localizedCaseInsensitiveCompare($1.displayTitle) == .orderedAscending
+    }
+    if sorted != games { games = sorted }
+    if focusedSlug == nil || !games.contains(where: { $0.slug == focusedSlug }) { focusedSlug = games.first?.slug }
+    hasLoadedOnce = true
+  }
+
+  // MARK: - Moving around
+
+  enum Move { case left, right, up, down, confirm, settings, back }
+
+  func move(_ m: Move) {
+    guard let game = focused, errorMessage == nil, !confirmingClose else { return }
+    if showSettings {
+      let rows = game.options.filter { !$0.advanced }
+      switch m {
+      case .back, .settings: showSettings = false
+      case .up: focusedRow = max(0, focusedRow - 1)
+      case .down: focusedRow = min(max(0, rows.count - 1), focusedRow + 1)
+      case .left, .right, .confirm:
+        guard rows.indices.contains(focusedRow) else { return }
+        let option = rows[focusedRow], ids = option.choices.map(\.id)
+        let at = ids.firstIndex(of: value(option, of: game)) ?? 0
+        let to = m == .left ? max(0, at - 1) : m == .right ? min(ids.count - 1, at + 1) : (at + 1) % ids.count
+        if to != at { set(option, to: ids[to], for: game) }
+      }
+      return
+    }
+    let at = games.firstIndex { $0.slug == game.slug } ?? 0
+    switch m {
+    case .left: focusedSlug = games[max(0, at - 1)].slug
+    case .right: focusedSlug = games[min(games.count - 1, at + 1)].slug
+    case .confirm: play(game)
+    case .settings, .up: openSettings()
+    case .down, .back: break
+    }
+  }
+
+  func openSettings() {
+    focusedRow = 0
+    showSettings = true
+  }
+
+  // MARK: - Settings
+
+  func value(_ option: GameOption, of game: GameEntry) -> String {
+    pending[game.slug]?[option.id] ?? game.values[option.id] ?? option.choices.first?.id ?? ""
+  }
+
+  func current(_ game: GameEntry) -> [String: String] {
+    game.values.merging(pending[game.slug] ?? [:]) { _, new in new }
+  }
+
+  func set(_ option: GameOption, to choice: String, for game: GameEntry) { set([option.id: choice], for: game) }
+
+  /// Shows the choice at once and saves it a moment later, so several quick changes are one save.
+  func set(_ choices: [String: String], for game: GameEntry) {
+    pending[game.slug, default: [:]].merge(choices) { _, new in new }
+    saveTask?.cancel()
+    saveTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(250))
+      guard !Task.isCancelled else { return }
+      await self?.save()
+    }
+  }
+
+  private func save() async {
+    for (slug, choices) in pending {
+      if await perform(["op": "set_options", "game": slug, "options": choices], text: nil, slug: nil) == nil {
+        pending[slug] = nil   // show what is really saved
+      } else if pending[slug] == choices {
+        pending[slug] = nil
       }
     }
   }
 
-  func play(game: GameEntry) {
+  // MARK: - Actions
+
+  func play(_ game: GameEntry) {
+    guard !isBusy, !game.isRunning, game.blocker == nil else { return }
+    if let other = games.first(where: \.isRunning) {
+      errorMessage = "\(other.displayTitle) is still open. Close it first."
+      return
+    }
+    showSettings = false
+    saveTask?.cancel()
     Task {
-      await performAction(
-        busyText: "Launching \(game.title)…",
-        payload: [
-          "op": "play",
-          "game": game.slug,
-          "profile": selectedProfileName,
-          "want": draftPrefs.cliDictionary,
-        ],
-        resyncDraft: true
-      )
+      await save()
+      await perform(["op": "start", "game": game.slug], text: "Starting \(game.displayTitle)…", slug: game.slug)
     }
   }
 
-  func apply(game: GameEntry) {
-    Task {
-      await performAction(
-        busyText: "Applying settings…",
-        payload: [
-          "op": "apply",
-          "game": game.slug,
-          "profile": selectedProfileName,
-          "want": draftPrefs.cliDictionary,
-        ],
-        resyncDraft: true
-      )
-    }
+  func close(_ game: GameEntry) {
+    Task { await perform(["op": "stop", "game": game.slug], text: "Closing \(game.displayTitle)…", slug: game.slug) }
   }
 
-  func stop(game: GameEntry) {
+  func importGame(source: URL) {
+    guard !isBusy else { return }
     Task {
-      await performAction(
-        busyText: "Stopping \(game.title)…",
-        payload: [
-          "op": "stop",
-          "game": game.slug,
-        ],
-        resyncDraft: false
-      )
-    }
-  }
-
-  func buildHost(for game: GameEntry, appPoolMB: Int = 6144) {
-    Task {
-      await performAction(
-        busyText: "Rebuilding \(appPoolMB) MiB host for \(game.title)…",
-        payload: [
-          "op": "build_host",
-          "game": game.slug,
-          "app_pool_mb": appPoolMB,
-        ],
-        resyncDraft: false
-      )
-    }
-  }
-
-  func importGame(source: URL, name: String? = nil) {
-    Task {
-      var payload: [String: Any] = [
-        "op": "import_game",
-        "source": source.path,
-      ]
-      if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-        payload["name"] = name.trimmingCharacters(in: .whitespacesAndNewlines)
-      }
-      await performAction(
-        busyText: "Importing \(source.lastPathComponent) via nxnative…",
-        payload: payload,
-        resyncDraft: true
-      )
-    }
-  }
-
-  func selectProfile(_ name: String, for game: GameEntry) {
-    selectedProfileName = name
-    if let prefs = game.profiles[name] {
-      draftPrefs = prefs
-      ensurePresetVisibility(for: game)
-    }
-    Task {
-      await performAction(
-        busyText: nil,
-        payload: [
-          "op": "set_profile",
-          "game": game.slug,
-          "name": name,
-        ],
-        resyncDraft: true
-      )
-    }
-  }
-
-  func saveProfile(name: String, for game: GameEntry) {
-    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return }
-    Task {
-      let result = await performAction(
-        busyText: "Saving profile…",
-        payload: [
-          "op": "save_profile",
-          "game": game.slug,
-          "name": trimmed,
-          "want": draftPrefs.cliDictionary,
-        ],
-        resyncDraft: true
-      )
-      if result?.ok == true {
-        selectedProfileName = trimmed
-      }
-    }
-  }
-
-  func deleteProfile(name: String, for game: GameEntry) {
-    Task {
-      await performAction(
-        busyText: "Deleting profile…",
-        payload: [
-          "op": "delete_profile",
-          "game": game.slug,
-          "name": name,
-        ],
-        resyncDraft: true
-      )
+      let before = Set(games.map(\.slug))
+      guard await perform(["op": "import_game", "source": source.path], text: "Adding \(source.lastPathComponent)…", slug: nil) != nil else { return }
+      if let new = games.first(where: { !before.contains($0.slug) }) { focusedSlug = new.slug }
     }
   }
 
   func openStudio(for game: GameEntry) {
     Task {
-      let result = await performAction(
-        busyText: "Opening Texture Studio…",
-        payload: [
-          "op": "open_studio",
-          "game": game.slug,
-          "open_browser": false,
-        ],
-        resyncDraft: false
-      )
-      guard let result, result.ok else { return }
-      let rawURL = (result.url?.isEmpty == false ? result.url! : nil)
-        ?? "http://127.0.0.1:8765/#game=\(game.slug)"
-      if let targetURL = URL(string: rawURL) {
-        NSWorkspace.shared.open(targetURL)
-      }
+      guard let result = await perform(["op": "open_studio", "game": game.slug, "open_browser": false], text: nil, slug: nil),
+            let url = result.url.flatMap(URL.init(string:)) else { return }
+      NSWorkspace.shared.open(url)
     }
   }
 
   func openWorkFolder(for game: GameEntry) {
-    Task {
-      await performAction(
-        busyText: nil,
-        payload: [
-          "op": "open_work",
-          "game": game.slug,
-        ],
-        resyncDraft: false
-      )
-    }
+    Task { await perform(["op": "open_work", "game": game.slug], text: nil, slug: nil) }
   }
 
-  // MARK: - Action Execution
-
   @discardableResult
-  private func performAction(
-    busyText: String?,
-    payload: [String: Any],
-    resyncDraft: Bool
-  ) async -> ActionResult? {
-    guard let jsonData = try? JSONSerialization.data(withJSONObject: payload),
-          let jsonString = String(data: jsonData, encoding: .utf8) else {
+  private func perform(_ payload: [String: Any], text: String?, slug: String?) async -> ActionResult? {
+    guard let json = try? JSONSerialization.data(withJSONObject: payload), let argument = String(data: json, encoding: .utf8) else {
       errorMessage = LauncherBridgeError.invalidJSONPayload.localizedDescription
       return nil
     }
-
-    isBusy = true
-    busyLabel = busyText
-    busyDetail = nil
-    busyProgress = nil
-    defer {
-      isBusy = false
-      busyLabel = nil
-      busyDetail = nil
+    if text != nil {
+      isBusy = true
+      busyText = text
+      busySlug = slug
       busyProgress = nil
     }
-
+    defer {
+      if text != nil {
+        isBusy = false
+        busyText = nil
+        busySlug = nil
+        busyProgress = nil
+      }
+    }
     do {
-      let data = try await Self.runLauncher(
-        repo: repoPath,
-        arguments: ["tools/launcher.py", "--cli-action", jsonString]
-      ) { [weak self] message, fraction in
-        self?.busyDetail = message
+      let data = try await Self.runLauncher(repo: repoPath, arguments: ["tools/launcher.py", "--cli-action", argument]) { [weak self] message, fraction in
+        guard text != nil else { return }
+        self?.busyText = message
         self?.busyProgress = fraction
       }
       let result = try JSONDecoder().decode(ActionResult.self, from: data)
-      if result.ok {
-        if let msg = result.message, !msg.isEmpty {
-          showToast(msg)
-        }
-        await refresh(silent: true)
-        if resyncDraft, let game = selectedGame {
-          syncDraft(from: game)
-        }
-        return result
-      } else {
-        errorMessage = result.error ?? "Action failed."
+      guard result.ok else {
+        errorMessage = result.error ?? "That did not work."
         return nil
       }
+      if text != nil, let message = result.message, !message.isEmpty { toast(message) }
+      await refresh()
+      return result
     } catch {
       errorMessage = error.localizedDescription
       return nil
     }
   }
 
-  private func showToast(_ message: String) {
+  private func toast(_ message: String) {
     toastTask?.cancel()
     toastMessage = message
     toastTask = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(3.5))
+      try? await Task.sleep(for: .seconds(4))
       guard !Task.isCancelled else { return }
       self?.toastMessage = nil
     }

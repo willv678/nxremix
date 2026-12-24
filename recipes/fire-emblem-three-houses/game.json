@@ -532,5 +532,8 @@
     "lod": "800 2400 0.55 0.60"
    }
   }
+ },
+ "launcher": {
+  "tagline": "New lighting, redrawn walls, floors and characters, and a longer view."
  }
 }

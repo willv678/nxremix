@@ -22,10 +22,12 @@ emulator. Each game teaches the next one through its recipe.
 ### 120 fps at normal speed
 - [x] Find what sets the characters' speed (the master speed number)
 - [x] Mission countdown at the right speed (59 a second, 60 is right)
-- [ ] The falling plane and city at the right speed. *Done when: the same background at the same countdown value as at 60 fps.*
+- [x] The falling plane and city at the right speed. *Done when: the same background at the same countdown value as at 60 fps.*
+- [ ] The scripted camera in that fight still steps 60 times a second (its script runs every second frame): make it smooth
 - [ ] Find which of the 18 gated subsystems really need the gate, and drop the rest
-- [ ] Jump, run and attack speed match 60 fps. *Done when: measured within 2 percent.*
-- [ ] Dodge window and Witch Time last as long as at 60 fps. *This decides whether 120 is fair to play.*
+- [x] Run, dodge and punch match 60 fps within 2 percent; the jump lasts as long but is 4 percent higher. *Done when: measured within 2 percent.*
+- [ ] Enemies' and other fixed per-frame timers (about 1,000 places): a tool that finds, sorts and corrects them
+- [ ] Dodge window and Witch Time last as long (the code says yes; not timed yet) as at 60 fps. *This decides whether 120 is fair to play.*
 - [ ] Camera turn speed, button-hold timing, combo timing
 - [ ] Menus, loading screens, cutscenes (30 fps ones too), movies, sound in step
 - [ ] A normal level from start to finish of one chapter, not only the plane fight
@@ -51,8 +53,8 @@ If parts cannot be fixed: keep the game at 60 and draw a true extra view between
 Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are no files for it yet.) nxnative already runs this game at 60 fps with a tested profile, so this is also the best test of
 "any game in, remaster out".
 
-- [ ] Unpack; check the title IDs and the version
-- [ ] Build the app with nxnative (base + update + DLC)
+- [x] Unpack; check the title IDs and the version
+- [x] Build the app with nxnative (base + update + DLC)
 - [ ] Boot to the title and a new game in a sandbox; 60 fps on this Mac. *Done when: measured outdoors, not in a menu.*
 - [ ] Recipe started, with the ladder filled in
 - [ ] 1440p, and 16:10
@@ -116,3 +118,5 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | When | What |
 |---|---|
 | 2026-12-24 | Plan written. Bayonetta: characters and countdown right at 120 fps, plane and city still at 2x |
+| 2026-12-24 | Bayonetta at 120: 120.0 frames and a countdown of 60.0 a second; plane, camera, run, dodge and punch right. About 1,000 fixed per-frame steps left to sort |
+| 2026-12-24 | Breath of the Wild built (18.4 GB). New home screen for the app: shelf, one Play button, plain settings, controller |

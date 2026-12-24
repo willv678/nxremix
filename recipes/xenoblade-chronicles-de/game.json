@@ -63,5 +63,8 @@
  "env": {
   "DM_NVN_ANISO": "16"
  },
- "pbr_cache": "pbr-cache"
+ "pbr_cache": "pbr-cache",
+ "launcher": {
+  "tagline": "A sharper picture, clearer shadows, and grass and creatures seen from much further away."
+ }
 }

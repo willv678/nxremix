@@ -302,7 +302,7 @@ def main(argv=None) -> int:
         if a.cmd == 'build':
             print(binary(rebuild=True)); return 0
         h = harness(a.harness)
-        only = sorted(p.parent.name for p in (REPO / 'recipes').glob('*/game.json'))
+        only = sorted(p.parent.name for p in (REPO / 'recipes').glob('*/game.json') if a.shader_set in json.loads(p.read_text()).get('shaders', {}).get('sets', {}))   # the recipes that have it
         wants_look = bool(getattr(a, 'input_png', None)) and a.input_curve == 'agx' and not a.input_look and len(only) == 1      # the frame's look is the recipe's
         if a.recipe is None and (a.shader_set or wants_look): a.recipe = only[0] if only else None
         base = recipe_defines(h, a.recipe, a.shader_set) if a.recipe else {}

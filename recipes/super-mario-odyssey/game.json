@@ -62,5 +62,11 @@
  "env": {
   "DM_NVN_ANISO": "16"
  },
- "pbr_cache": "pbr-cache"
+ "pbr_cache": "pbr-cache",
+ "launcher": {
+  "tagline": "Richer colour, sharper shadows and a sharper picture.",
+  "recommended": {
+   "res": "1440p"
+  }
+ }
 }

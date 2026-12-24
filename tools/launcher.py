@@ -32,6 +32,7 @@ sys.path.insert(0, str(REPO / 'tools'))
 
 import nxremix  # noqa: E402
 import player_app  # noqa: E402
+import game_settings  # noqa: E402
 
 PRIORITY_SETS = (
     'phase6_fast_1440p',
@@ -50,7 +51,7 @@ CURATED_PROFILES: tuple[tuple[str, str], ...] = (
 )
 SHADOW_CHOICES = ('4096', '2048', '1024')
 APP_NAME = 'NXRemaster.app'
-_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass')
+_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting')
 _UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
 _TRAILING_VERSION_RE = re.compile(r'\s+\d+(?:\.\d+)+$')
 
@@ -212,7 +213,7 @@ def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
         out['frame_gen'] = fg
     for k in _BOOL_PREF_KEYS:
         v = raw.get(k)
-        if isinstance(v, bool):
+        if isinstance(v, bool) and (k != 'lighting' or game_settings.light_env(g)):
             out[k] = v
     return out
 
@@ -300,7 +301,9 @@ def recommended_profile(g: nxremix.Game) -> dict:
         'fps': False,
         'audio': True,
         'grass': False,
+        **({'lighting': True} if game_settings.light_env(g) else {}),
     }
+    raw.update((g.cfg.get('launcher') or {}).get('recommended') or {})
     return normalize_prefs(g, raw, raw)
 
 
@@ -310,17 +313,6 @@ def builtin_profiles(g: nxremix.Game) -> dict[str, dict]:
     if player_app.spec(g):
         out['Original Look'] = {'options': player_app.original_look(g)}
     return out
-
-
-def comparisons(g: nxremix.Game) -> list[dict]:
-    """Before/after pictures in <work>/compare, as compare.json lists them. They show the game, so they stay out of git."""
-    folder = g.work / 'compare'
-    try:
-        rows = json.loads((folder / 'compare.json').read_text())
-        out = [{'title': str(r['title']), 'before': str(folder / r['before']), 'after': str(folder / r['after'])} for r in rows]
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
-    return [r for r in out if Path(r['before']).is_file() and Path(r['after']).is_file()]
 
 
 def _write_profiles_doc(g: nxremix.Game, active: str, profiles: dict[str, dict]) -> dict:
@@ -421,6 +413,9 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     fg = str(want.get('frame_gen') or 'off').lower()
     if fg == 'native120' and has_fps120(g):
         extra_env.extend(['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
+    look_env = game_settings.light_env(g)
+    if look_env and not want.get('lighting', True):
+        extra_env.append(f'{look_env}=0')
     return {
         'window': True,
         'fps': bool(want.get('fps')),
@@ -523,18 +518,18 @@ def _apply_and_maybe_launch(
     if need['binary']:
         res_arg = clean_want['res'] if (getattr(g.profile, 'sites', ()) and clean_want['res'] in nxremix.RES_CHOICES) else None
         sh_arg = int(clean_want['shadows']) if g.shadow_mod.GROUPS.get('shadow') else None
-        _notify_progress(progress_cb, f"Patching binary ({res_arg or 'stock'}, {sh_arg or 'stock'} shadows)…")
+        _notify_progress(progress_cb, 'Setting up the picture…')
         clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
         gd_arg = ('far' if clean_want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
         g.apply_binary(res_arg, sh_arg, clouds=clouds_arg, grass_dist=gd_arg)
     if need['shaders']:
         sh_name = clean_want['shaders']
         if is_set_built(g, sh_name):
-            _notify_progress(progress_cb, f"Activating shader preset `{sh_name}`…")
+            _notify_progress(progress_cb, 'Switching the look…')
         else:
             _notify_progress(
                 progress_cb,
-                f"Building shader preset `{sh_name}` for {clean_want['res']} (first compile takes ~1 min)…",
+                'Preparing the new look. This takes about a minute, once…',
                 0.0,
             )
         if 'progress_cb' in inspect.signature(g.apply_shaders).parameters:
@@ -542,25 +537,23 @@ def _apply_and_maybe_launch(
         else:
             g.apply_shaders(sh_name)
     if not need['binary'] and not need['shaders']:
-        _notify_progress(progress_cb, 'Settings already applied — launching directly…')
+        _notify_progress(progress_cb, 'Starting…')
 
     if launch_after:
         if running_pid(g):
             raise nxremix.RemixError('Game is already running (use Stop first).')
-        extras = [f"MetalFX {'on' if clean_want.get('upscale') else 'off'}"]
-        if clean_want.get('grass') and g.set_has_grass(clean_want['shaders']):
-            extras.append('shell grass')
-        _notify_progress(progress_cb, f"Starting {display_title(g)} ({clean_want['res']}, {', '.join(extras)})…")
+        _notify_progress(progress_cb, f'Starting {display_title(g)}…')
         pid = g.run(name='nxremix', keep_save=True, **build_run_kwargs(g, clean_want))
+        mark_played(g)
         return {
             'ok': True,
             'pid': pid,
-            'message': f"Started PID {pid} ({clean_want['shaders']}, {clean_want['res']}).",
+            'message': f'{display_title(g)} is starting.',
             'profiles': updated_profiles,
         }
     return {
         'ok': True,
-        'message': f"Applied `{clean_want['shaders']}` at {clean_want['res']} (shadows {clean_want['shadows']}).",
+        'message': 'Settings are ready.',
         'profiles': updated_profiles,
     }
 
@@ -576,7 +569,40 @@ def _play_app(g: nxremix.Game, want: dict, prof_name: str | None, launch_after: 
     text = player_app.summary(g, player_app.write_choices(g, clean['options']))
     if not launch_after:
         return {'ok': True, 'message': f'Saved: {text}.', 'profiles': updated}
-    return {'ok': True, 'pid': player_app.start(g), 'message': f'Starting {display_title(g)} ({text}).', 'profiles': updated}
+    pid = player_app.start(g)
+    mark_played(g)
+    return {'ok': True, 'pid': pid, 'message': f'{display_title(g)} is starting.', 'profiles': updated}
+
+
+def played_path(g: nxremix.Game) -> Path:
+    return g.work / 'launcher_played'
+
+
+def mark_played(g: nxremix.Game) -> None:
+    """Remember that the game was started from here, for the order of the shelf."""
+    target = g.guard(played_path(g))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.touch()
+
+
+def _shelf(g: nxremix.Game) -> dict:
+    """What the home screen says about a game."""
+    words = g.cfg.get('launcher') or {}
+    p = played_path(g)
+    return {'tagline': words.get('tagline') or 'Runs natively on your Mac.', 'last_played': p.stat().st_mtime if p.is_file() else 0,
+            'save_note': 'Plays with your own save.' if player_app.spec(g) else 'Plays with its own copy of your save. Your real save is never changed.'}
+
+
+def set_options(g: nxremix.Game, chosen: dict) -> dict:
+    """Save the player's choices; the next start uses them."""
+    if player_app.spec(g):
+        player_app.write_choices(g, {**player_app.read_choices(g), **chosen})
+        return {'ok': True}
+    active, have = load_profiles(g)
+    prefs = normalize_prefs(g, game_settings.prefs(g, chosen, have[active], sys.modules[__name__]), have[active])
+    if prefs == have['Recommended']: set_active_profile(g, 'Recommended')
+    else: save_profile(g, 'Current', prefs, active=True)
+    return {'ok': True}
 
 
 def _player_state(g: nxremix.Game) -> dict:
@@ -587,7 +613,7 @@ def _player_state(g: nxremix.Game) -> dict:
         same = [n for n, p in profiles.items() if p['options'] == cur]
         if same: active = same[0]
         else: active, profiles['Current'] = 'Current', {'options': cur}
-    probs = player_app.problems(g)
+    probs, have_rec = player_app.problems(g), normalize_prefs(g, {}, {})['options']
     found = player_app.bundle(g).is_dir()
     return {
         'slug': g.name, 'title': display_title(g), 'raw_name': g.cfg.get('name') or g.name, 'title_id': g.cfg.get('title_id') or '',
@@ -598,7 +624,7 @@ def _player_state(g: nxremix.Game) -> dict:
         'has_clouds': False, 'has_grass_dist': False, 'has_grass': False, 'has_upscale': False, 'has_fps120': False,
         'options': [{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
                      'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)],
-        'summary': player_app.summary(g, cur), 'comparisons': comparisons(g),
+        'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'recommended': have_rec, 'original': player_app.original_look(g),
         'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
     }
 
@@ -620,7 +646,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
     slugs = discover_games()
     if game_filter is not None:
         slugs = [s for s in slugs if s == game_filter]
-    entries = []
+    entries, me = [], sys.modules[__name__]
     for slug in slugs:
         g = nxremix.Game(slug)
         if player_app.spec(g):
@@ -652,7 +678,8 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'has_grass': any(g.set_has_grass(s) for s in g.sets),
             'has_upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
             'has_fps120': has_fps120(g),
-            'comparisons': comparisons(g),
+            'options': game_settings.options(g, me), 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
+            'recommended': game_settings.values(g, profiles['Recommended'], me), 'original': game_settings.original(g, me),
             'status': {
                 'res': _res_label(st.get('res')),
                 'shadows': str(st.get('shadows') or ''),
@@ -684,6 +711,54 @@ def _require_str(payload: dict, key: str) -> str:
     return val
 
 
+_BUILD_LINE = re.compile(r'^\[[\d:]+\] \[(\d+)/(\d+)\] ([^·…]+?) *(?:·|…|$)(.*)')
+
+
+_BUILD_STEPS = (('extract', 'unpacking the game'), ('check', 'checking the files'), ('rewrite', 'adapting the game to your Mac'), ('shader', 'reading the graphics'),
+                ('mac shaders', 'rebuilding the graphics'), ('mac host', 'building the player'), ('pipeline', 'making it start fast'),
+                ('prewarm', 'making it start fast'), ('mac app', 'putting it together'))
+
+
+def import_progress(line: str) -> tuple[str, float] | None:
+    """(what to show, how far) from a progress line of nxnative's build script, or None for any other line."""
+    m = _BUILD_LINE.match(line)
+    if not m:
+        return None
+    step, steps, what, rest = int(m[1]), int(m[2]), m[3].strip(), m[4]
+    pct = re.search(r'(\d+)%', rest)
+    done = (step - 1 + (int(pct[1]) / 100 if pct else 0)) / max(1, steps)
+    words = next((w for k, w in _BUILD_STEPS if what.lower().startswith(k)), what)
+    return f'Step {step} of {steps}: {words}…', min(done, 0.99)
+
+
+def import_problem(lines: list[str]) -> str:
+    """Why an import failed, in words that say what to do."""
+    text = '\n'.join(lines)
+    low = text.lower()
+    if 'prod.keys' in low or 'no keys' in low or 'keyset' in low:
+        return 'This game file is locked. NXRemaster needs the keys from your own Switch: a file called prod.keys in the folder ~/.switch.'
+    if 'no space left' in low or 'not enough space' in low or 'free space' in low:
+        return 'Your Mac does not have enough free space for this game. Free some space and try again.'
+    if 'metal toolchain' in low or 'metaltoolchain' in low:
+        return 'Xcode\'s Metal Toolchain is missing. In Terminal, run: xcodebuild -downloadComponent MetalToolchain'
+    last = [l.strip() for l in lines if l.strip()][-3:]
+    return 'The game could not be added.\n\n' + '\n'.join(last)
+
+
+def _import_with_progress(cmd: list[str], progress_cb=None) -> None:
+    """Run an import; its output stays out of ours, which is one JSON result."""
+    _notify_progress(progress_cb, 'Checking the files…', 0.0)
+    tail: list[str] = []
+    proc = subprocess.Popen(cmd, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    for line in proc.stdout:
+        tail = (tail + [line.rstrip()])[-60:]
+        step = import_progress(line)
+        if step: _notify_progress(progress_cb, *step)
+    if proc.wait() != 0:
+        raise nxremix.RemixError(import_problem(tail))
+    _notify_progress(progress_cb, 'Done.', 1.0)
+
+
 def run_cli_action(payload: dict, progress_cb=None) -> dict:
     """Execute a launcher JSON action against a game recipe and return a JSON result dict."""
     if not isinstance(payload, dict):
@@ -706,14 +781,8 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
             cmd += ['--slug', slug.strip()]
         if payload.get('dry_run'):
             cmd.append('--dry-run')
-        if progress_cb:
-            progress_cb(f'Importing {src_path.name} via nxnative…', 0.1)
-        rc = subprocess.run(cmd, cwd=REPO).returncode
-        if rc != 0:
-            raise nxremix.RemixError(f'import-nsp exited with status {rc}')
-        if progress_cb:
-            progress_cb('Import complete.', 1.0)
-        return {'ok': True, 'message': f'Imported {src_path.name} into NXRemaster.'}
+        _import_with_progress(cmd, progress_cb)
+        return {'ok': True, 'message': f'{src_path.stem} is on your shelf.'}
 
     g = nxremix.Game(_require_str(payload, 'game'))
 
@@ -732,6 +801,16 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
             progress_cb('Host rebuilt.', 1.0)
         return {'ok': True, 'message': f'Built {pool_mb} MiB dmhost for {g.name}.'}
 
+    if op == 'set_options':
+        chosen = payload.get('options')
+        if not isinstance(chosen, dict): raise nxremix.RemixError('missing options')
+        return set_options(g, chosen)
+    if op == 'start':                                                   # play with the saved choices
+        if player_app.spec(g): want = {'options': player_app.read_choices(g)}
+        else: active, have = load_profiles(g); want = have[active]
+        res = _apply_and_maybe_launch(g, want, None, launch_after=True, progress_cb=progress_cb)
+        res.pop('profiles', None)
+        return res
     if op in ('apply', 'play'):
         want = payload.get('want')
         if not isinstance(want, dict):
@@ -741,7 +820,7 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
         return res
     if op == 'stop':
         stopped = player_app.stop(g) if player_app.spec(g) else g.stop('nxremix')
-        return {'ok': True, 'stopped': bool(stopped), 'message': 'Stopped game cleanly.' if stopped else 'Game is not running.'}
+        return {'ok': True, 'stopped': bool(stopped), 'message': 'Game closed.' if stopped else 'Game is not running.'}
     if op == 'save_profile':
         name = _require_str(payload, 'name') if 'name' in payload else ''
         want = payload.get('want')

@@ -74,7 +74,7 @@ rm -rf "$ICONSET"
 
 # Compile SwiftUI app.
 swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos14.0 \
-  -framework AppKit -framework SwiftUI \
+  -framework AppKit -framework SwiftUI -framework GameController \
   "$MAC"/Sources/*.swift \
   -o "$APP/Contents/MacOS/NXRemaster"
 

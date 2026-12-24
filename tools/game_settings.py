@@ -1,0 +1,91 @@
+"""One list of settings for every game, in words a player knows.
+
+A recipe that is one finished app has its own list (`settings.json`, tools/player_app.py). For a game that runs in the
+sandbox the list is made here from what the recipe can really do, and turned back into the launcher's preferences.
+The app shows this list as it is: nothing about shaders, presets or binaries reaches the screen.
+"""
+from __future__ import annotations
+
+RES_NOTES = {'1080p': 'The lightest on your Mac.', '4k': 'The sharpest and the heaviest: expect a lower frame rate.'}
+SHADOW_NAMES = ('Original', 'High', 'Highest', 'Extreme')
+
+
+def _option(id_, label, choices, note='', advanced=False) -> dict:
+    return {'id': id_, 'label': label, 'note': note, 'advanced': advanced, 'choices': [{'id': i, 'label': t} for i, t in choices]}
+
+
+def _switch(id_, label, note='', advanced=False, off='Off', on='On') -> dict:
+    return _option(id_, label, (('off', off), ('on', on)), note, advanced)
+
+
+def looks(g, launcher) -> list[tuple[str, str]]:
+    """(choice, label) of the looks a player picks from: a shader set, or `light:on` / `light:off` for a look the host adds."""
+    if light_env(g): return [('light:off', 'Original'), ('light:on', 'Remastered')]
+    names = {i: t for i, t in launcher._shader_choice_items(g)}
+    if len(names) < 2: return []
+    out = [('stock', 'Original')] if 'stock' in names else []
+    for i, t in names.items():
+        if i != 'stock': out.append((i, 'Remastered + 3D grass (early)' if g.set_has_grass(i) else t.split(' (')[0]))
+    return out
+
+
+def light_env(g) -> str | None:
+    """The host switch that is the whole remastered look of a game without shader sets (game.json `launcher.look_env`)."""
+    return (g.cfg.get('launcher') or {}).get('look_env')
+
+
+def shadow_labels(sizes, stock) -> list[tuple[str, str]]:
+    """Shadow map sizes, smallest first, named from the game's own size upwards."""
+    up = sorted((int(s) for s in sizes if int(s) >= int(stock)))
+    return [(str(s), SHADOW_NAMES[min(i, len(SHADOW_NAMES) - 1)]) for i, s in enumerate(up)]
+
+
+def options(g, launcher) -> list[dict]:
+    out, groups = [], g.shadow_mod.GROUPS
+    look = looks(g, launcher)
+    if look: out.append(_option('look', 'Look', look, 'Original is the game as it came. Switching the first time can take a minute.' if not light_env(g) else 'Remastered adds sun shadows and warmer light.'))
+    res = launcher._game_res_choices(g)
+    if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res], 'Higher is sharper and works your Mac harder.'))
+    if launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps')), '120 needs a 120 Hz screen.'))
+    shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
+    if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
+    if 'grass' in groups: out.append(_option('grass_dist', 'Grass and plants', (('off', 'Original'), ('on', 'Far')), 'Far shows them from further away.'))
+    if 'clouds' in groups: out.append(_option('clouds', 'Clouds', (('off', 'Original'), ('on', 'Sharper'))))
+    if g.cfg.get('backend', 'nvn') != 'vulkan':
+        out.append(_switch('upscale', 'Smart upscaling', 'Makes the picture crisper when the resolution is below your screen\'s.', True))
+    out.append(_switch('fps', 'Show frame rate', advanced=True))
+    out.append(_option('audio', 'Sound', (('on', 'On'), ('off', 'Muted')), advanced=True))
+    return out
+
+
+def values(g, prefs: dict, launcher) -> dict[str, str]:
+    """The choice of every option, from launcher preferences."""
+    onoff = lambda k: 'on' if prefs.get(k) else 'off'
+    have = {'look': (f"light:{'on' if prefs.get('lighting', True) else 'off'}" if light_env(g) else prefs.get('shaders')), 'res': prefs.get('res'),
+            'frame_rate': '120' if prefs.get('frame_gen') == 'native120' else '60', 'shadows': str(prefs.get('shadows')),
+            'grass_dist': onoff('grass_dist'), 'clouds': onoff('clouds'), 'upscale': onoff('upscale'), 'fps': onoff('fps'), 'audio': onoff('audio')}
+    out = {}
+    for o in options(g, launcher):
+        ids = [c['id'] for c in o['choices']]
+        out[o['id']] = have[o['id']] if have[o['id']] in ids else ids[0]
+    return out
+
+
+def prefs(g, chosen: dict, base: dict, launcher) -> dict:
+    """Launcher preferences for these choices; anything not chosen, or not offered, stays as in `base`."""
+    out = dict(base)
+    offered = {o['id']: {c['id'] for c in o['choices']} for o in options(g, launcher)}
+    for k, v in (chosen or {}).items():
+        if v not in offered.get(k, ()): continue
+        if k == 'look' and light_env(g): out['lighting'] = v == 'light:on'
+        elif k == 'look': out['shaders'] = v; out['grass'] = g.set_has_grass(v)
+        elif k == 'frame_rate': out['frame_gen'] = 'native120' if v == '120' else 'off'
+        elif k in ('res', 'shadows'): out[k] = v
+        else: out[k] = v == 'on'
+    return out
+
+
+def original(g, launcher) -> dict[str, str]:
+    """Every choice as the game came, as far as the recipe offers it."""
+    return {o['id']: next((c['id'] for c in o['choices'] if c['label'] == 'Original'), {'res': '1080p', 'frame_rate': '60', 'upscale': 'off', 'audio': 'on'}.get(o['id'], o['choices'][0]['id']))
+            for o in options(g, launcher)}

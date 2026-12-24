@@ -61,5 +61,12 @@
    "count": 2
   }
  ],
- "texture_overlay": "texture-overlay"
+ "texture_overlay": "texture-overlay",
+ "launcher": {
+  "tagline": "Sun shadows, warmer light and a sharper picture.",
+  "look_env": "DM_VK_LIGHT",
+  "recommended": {
+   "res": "1440p"
+  }
+ }
 }

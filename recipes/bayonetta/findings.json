@@ -134,7 +134,78 @@
     "0x9e1698"
    ],
    "how": "0xdbc24 and 0x76eb64 call the subsystems in turn. A gate in the 603 free words at 0x9e1698 returns early when the frame number (the int the entry at 0x104fc98 points to) is odd. The countdown is lowered at 0x1fbf0c, called from 0x76ebb8.",
-   "evidence": "With 18 subsystems gated and the master speed at 0.5, the countdown took 10.1 s for 600 ticks (5.05 s without) while the game ran about 118 frames a second. Only the countdown was checked, so which of the other 17 should stay gated is open. The plane's motion is in none of them."
+   "evidence": "With 18 subsystems gated and the master speed at 0.5, the countdown took 10.1 s for 600 ticks (5.05 s without) while the game ran about 118 frames a second. Only the countdown was checked, so which of the other 17 should stay gated is open. The plane's motion is in none of them: see stage-script-camera."
+  },
+  {
+   "id": "fixed-speed-objects",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "Objects with their own fixed speed skip the master speed",
+   "offsets": [
+    "0xdb798",
+    "0xdd5a4",
+    "0x58237c",
+    "0x582440"
+   ],
+   "how": "Two of the speed getters return the object's own speed (+0x14, used when +0x44 is set) without the master: 0xdb798 and 0xdd5a4. Animated stage objects hand the animation player a hard-coded 1.0 (0x58237c, 0x582440 and others like them). Multiply the master into the first two; load the master in place of the 1.0 in the rest.",
+   "evidence": "After 40 of the 95 hard-coded 1.0 sites were changed, the stage's path clocks no longer advanced with the master at 0.02. The other 55 store the register twice and are untouched: what they move is not known."
+  },
+  {
+   "id": "stage-script-camera",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "The plane fight's view is turned by the stage's own script",
+   "offsets": [
+    "0xdbccc",
+    "0xdbce8",
+    "0xdbd04",
+    "0xdbd20",
+    "0x7f9378",
+    "0x21974",
+    "0x108d140"
+   ],
+   "how": "The camera follows a region camera (0x108d140, run by 0x21974) whose data the stage script rewrites every frame (0x7f9378, reached through the indirect call before 0xdbcd0). Gate the four indirect calls to every second frame.",
+   "evidence": "At 120 fps with the gates on, the background matches the ungated run at the same countdown value in four pairs of screenshots; before, it ran 2x ahead. Ungated, everything advances once per frame, as at 60 fps. Catch: a gated script moves on every second frame, so this view still steps 60 times a second."
+  },
+  {
+   "id": "speed-groups",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "Speed groups: how Witch Time slows some things and not others",
+   "offsets": [
+    "0xddcfc",
+    "0xddb00",
+    "0x104fb60",
+    "0x104ffa8",
+    "0xdd8b4",
+    "0xdd92c",
+    "0xdd998"
+   ],
+   "how": "0xddcfc runs once per tick and works out four group speeds (object at table entry 0x104fb60, +0x88/+0x94/+0xa0/+0xac) from 512 records of 0x60 bytes (table entry 0x104ffa8: +0 group, +8 in use, +0x44 own fixed speed). Bayonetta and most enemies are in group 1; her record is at +0x7c8 of the player object (*(*(0x104e818)+0x10)), her place at +0xa0.",
+   "evidence": "The timers of holds and slow-downs subtract group speed x master speed, so their length is right at half speed by construction (read in the code, not timed). Three blends add a fixed step per frame and need the master multiplied in: 0xdd8ec, 0xdd970 and 0xdd9dc."
+  },
+  {
+   "id": "moves-at-120",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "Bayonetta's moves keep their speed at 120 fps",
+   "offsets": [
+    "0x606558"
+   ],
+   "how": "Test build with group 1 frozen except Bayonetta and the stage held still; the same button presses with the master at 1.0 (one tick per frame, as at 60 fps) and at 0.5, compared per game tick with the host's `track` command.",
+   "evidence": "Punch: 2.55 against 2.54 travelled, both over after 68 to 69 ticks. Dodge: 4.86 against 4.86. Run: 2.65 against 2.69 in 25 ticks. Jump: 61 against 62 ticks in the air, but 3.92 against 4.09 high (+4 percent): gravity is applied once before the first step, so half steps start 2 percent faster."
+  },
+  {
+   "id": "fixed-steps",
+   "area": "fps",
+   "status": "candidate",
+   "title": "About 1,000 places step by a fixed amount per frame",
+   "offsets": [
+    "0x60673c",
+    "0xc99000"
+   ],
+   "how": "Static search. Fields multiplied by a constant each frame (105 with 0.8 to 0.995; knockback at 0x60673c is one), 1,023 float fields that add a constant (268 of them count down by 1.0) and 624 integer fields that count down by one. Each needs the step scaled, or for integers every second frame, but some are one-time counts: sort them by watching which run on every frame for the same object.",
+   "evidence": "Counts from the search. Which of them matter in play is not known yet."
   }
  ]
 }
