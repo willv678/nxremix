@@ -24,8 +24,8 @@
  "host_ref": {
   "repo": "https://github.com/willv678/nxnative",
   "branch": "nxremaster-host",
-  "commit": "9626aa85",
-  "note": "Needed for `DM_VK_RES`, which `nxremix.py run` sets from the patched render size."
+  "commit": "8e89f8c4",
+  "note": "Needed for `DM_VK_RES`, which `nxremix.py run` sets from the patched render size, and for `DM_VK_LIGHT` (sun shadows, corner shading)."
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
@@ -48,7 +48,9 @@
   }
  },
  "env": {
-  "DM_OPMODE": "1"
+  "DM_OPMODE": "1",
+  "DM_VK_LIGHT": "1",
+  "DM_VK_LIGHT_NOCAST": "192/387a11276fd483d1,144/7a2c8133d80b3369"
  },
  "pbr_cache": "pbr-cache",
  "romfs_edits": [

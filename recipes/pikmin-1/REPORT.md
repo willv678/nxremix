@@ -12,11 +12,11 @@
 | Status | `verified` |
 | Shader sets | `stock` |
 
-Real 4K: the game is Nintendo's GameCube emulator, and one number in its config sets how finely the 3D world is drawn. World textures can be replaced with PNGs. The shader rows wait for a Vulkan path in our patchers.
+Real 4K, real sun shadows and corner shading. The game is Nintendo's GameCube emulator: one number sets how finely the world is drawn (and one instruction cuts it to 3), and every object is placed by a matrix we can read, so the host draws the world again from the sun. World textures can be replaced with PNGs.
 
 Recommended: `python3 tools/nxremix.py apply --game pikmin-1 --res 4k`
 
-- Host: `nxremaster-host` at `9626aa85` in https://github.com/willv678/nxnative. Needed for `DM_VK_RES`, which `nxremix.py run` sets from the patched render size.
+- Host: `nxremaster-host` at `8e89f8c4` in https://github.com/willv678/nxnative. Needed for `DM_VK_RES`, which `nxremix.py run` sets from the patched render size, and for `DM_VK_LIGHT` (sun shadows, corner shading).
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -26,19 +26,21 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 
 | row | state | note |
 |---|---|---|
-| `native_res` | **done** | The world too since 2026-12-22. Before, only the output and the HUD grew. |
+| `native_res` | **done** | The world too since 2026-12-24. The 2026-12-22 claim was wrong: the game cut the scale to 3, so it stayed at 1920x1080. |
 | `shaders_ahead` | **partial** | Two shaders are missing from the library; see below. |
 | `present_upscale` | **blocked** | Not offered for Vulkan games. |
 | `tonemap` | **blocked** | The shader patchers read NVN shaders only. |
-| `shadow_res` | **untried** | No shadow size site is known. |
-| `ao` | **blocked** | The same: no Vulkan path in the patchers. |
+| `shadow_res` | **done** | The game has no shadow map, only painted discs. The host adds two 4096 maps from the game's own sun, which moves through the day. |
+| `ao` | **done** | `DM_VK_LIGHT`, in the host rather than in the game's shaders. |
 | `textures` | **partial** | Works in the game. Five surfaces of the Impact Site are remade; the taste check is Will's. |
 
 Not tried: `aniso`, `edge_aa`, `mip_bias`, `fps60`, `fps120`, `input_lag`, `ultrawide`, `temporal`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Confirmed
 
-- **The 3D world is drawn at 640x528 times `Upscale` in `hagi.config`, whatever the output size** (resolution). `0x1b6de4`, `0x1bed44`, `0x1bed4c`, `0x1c5e0c`, `0x1c5e14`, `0x1c5e38`, `0x1c5e3c`, `0x2e4290`, `0x2e4294`. `Upscale` is 3 docked and 2 handheld, and nxnative's guessed profile runs handheld. With 6, and the buffers at the eight words made 3840x3168, the whole scene draws at 4K width: no crash, 30.0 fps against 29.9 before (the game's own rate). Found by: Stair steps on edges were 3 pixels wide in a "4K" shot and 1.5 in a 1080p one: both 1280 wide. `DM_VK_LOG=1` then showed one 1920x1584 depth buffer at every setting.
+- **The 3D world is drawn at 640x528 times `Upscale` in `hagi.config`, cut to 3 by one instruction** (resolution). `0x1b6de4`, `0x1bed44`, `0x1bed4c`, `0x1c5e0c`, `0x1c5e14`, `0x1c5e38`, `0x1c5e3c`, `0x2e4290`, `0x2e4294`, `0x2e3cf0`. Bigger buffers and `Upscale` 6 alone still draw 1920x1080 in a corner that is then enlarged: this recipe called that 4K for two days. With the cut removed the viewport is 3840x2160 and edges are one pixel wide. About 15 ms of GPU a frame at 4K with the lighting on an M2 Pro (33 available), 30.0 fps. Found by: Stair steps on edges were 3 pixels wide in a "4K" shot and 1.5 in a 1080p one: both 1280 wide. `DM_VK_LOG=1` then showed one 1920x1584 depth buffer at every setting. `DM_VK_TRACE` then showed a 1920x1080 viewport inside the 3840x3168 buffer; the code that multiplies by the scale (0x167f08) led back to `min(scale, 3)` at 0x2e3cf0.
+- **Sun shadows and corner shading without touching a shader (`DM_VK_LIGHT`)** (shadows). The first draw of a frame is the map, so its matrix is the camera: the sun is at about (1500, 2000, 0) in the world and moves with the clock. Shadows stayed attached in six shots while walking. In the heaviest spot found, the stump, a 4K frame takes 15 ms of GPU with it and 7 without; 30.0 fps both ways. Seen at the Impact Site only, with no Pikmin out. Found by: `DM_VK_TRACE=<frame>` lists every draw. Hagi's vertex shaders place a vertex in camera space (matrices at 3.0), light it with the game's own light (position at 3.3), then project it with a push constant. Swapping that one matrix draws the same scene from the sun.
+- **Characters are drawn with slightly different depth numbers in the projection** (shadows). Asking for exactly the world's projection left Olimar without a shadow. Compare the field of view (the first two rows) only. The cursor ring and arrow are drawn the same way and must be named in `DM_VK_LIGHT_NOCAST`.
 - **Correction: the first 18 words change the output and the HUD, not the world** (resolution). `0x1cd160`, `0x1cd170`, `0x1dec78`, `0x1dec88`, `0x2d6f14`, `0x155d60`. Earlier versions of this recipe said "native 4K, verified live" from a 3840x2160 swap chain and a full frame. The world was 1280 wide and enlarged. Measure an edge, not the swap chain.
 - **A texture's ID is an AES hash of its GameCube bytes, mip after mip** (textures). `0x393e48`, `0x16c564`, `0x16c744`. All 111 loose `.bti` images give an ID that the game ships a replacement for. `core/assets/hagi_hash.py` is the same hash in Python. Replacing 156 textures of the five levels with numbered ones showed which is which: at the Impact Site landing, `practice` 2 and 4 are the ground, 7 the stump, 12 the bark, 15 the leaves. Found by: The hash was read from the code, and the game's own function was run in an emulator to compare.
 - **A replacement PNG over 3.5 MB hangs the game, with nothing in the log** (textures). `0x2deb10`, `0x1ab3ac`. The reader has 8 blocks of 512 KB and waits for a ninth that never frees. Pixel size is not the limit: 2048x2048 works. The index file may be 32 KB (1,927 textures). `tools/pikmin_textures.py pack` keeps to both. Found by: Eight packs, one image each: 2048x2048 at 0.1 MB ran, at 4.4 MB and more it stopped near frame 600.
@@ -81,3 +83,4 @@ Not tried: `aniso`, `edge_aa`, `mip_bias`, `fps60`, `fps120`, `input_lag`, `ultr
 | `0x1c5e3c` | world scissor H |
 | `0x1c5e0c` | world viewport W |
 | `0x1c5e14` | world viewport H |
+| `0x2e3cf0` | the scale from hagi.config, no longer cut to 3 (csel w9, w8, #3 -> mov w9, w8) |

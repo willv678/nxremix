@@ -2,8 +2,8 @@
 
 Output: the size of the final targets, the compares next to them, and the output clamp (18 words).
 World: Nintendo's GameCube emulator draws the 3D scene into its own buffer, 640x528 times `Upscale` in
-RomFS `hagi.config` (3 docked, 2 handheld), and enlarges it to the output. The buffer is allocated for 3.
-The last 8 words allocate it for the output's width; `nxremix.py run` serves a hagi.config with the same number.
+RomFS `hagi.config` (3 docked, 2 handheld), and enlarges it to the output. The buffer is allocated for 3,
+and the game cuts the number to 3 as it starts: the last word stops that. The 8 before it allocate it for the output's width; `nxremix.py run` serves a hagi.config with the same number.
 """
 from core.res_scaler.patcher import Profile, Site
 from core.res_scaler.tiers import MB, MemoryModel
@@ -54,6 +54,7 @@ SITES = (
     Site('res', 0x1c5e3c, 'mov32', 0x5280c605, (5, 'gc_h'), 'world scissor H'),
     Site('res', 0x1c5e0c, 'mov_f32', 0x52a89e08, (8, 'gc_w'), 'world viewport W'),
     Site('res', 0x1c5e14, 'mov_f32', 0x52a898c8, (8, 'gc_h'), 'world viewport H'),
+    Site('res', 0x2e3cf0, 'fixed', 0x1a983109, 0x2a0803e9, 'the scale from hagi.config, no longer cut to 3 (csel w9, w8, #3 -> mov w9, w8)'),
 )
 
 PROFILE = Profile(
