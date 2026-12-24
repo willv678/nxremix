@@ -27,7 +27,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **blocked** | 1440p targets work, but the picture lands in the top-left quarter: the 3D viewport and the HUD read one shared size. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `fps120` | **possible** | In progress. The game's master speed slows Bayonetta and the enemies correctly; the camera, the stage and the countdown count frames and still run at 2x. |
+| `fps120` | **possible** | In progress. At 120 fps the characters follow the master speed and the countdown is right (59 a second). The falling plane and its scenery still run at 2x. |
 | `tonemap` | **untried** | 458 shaders are classified, but the scanner found no tone-curve composite. It needs a pass dump. |
 
 Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
@@ -44,12 +44,12 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 - **The swap chain and the internal targets do scale to 1440p** (resolution). `0xf008b8`, `0x1039e78`. 2560x1440 screenshots, attachment traffic exactly 4x (153 to 623 MB a frame), no crash.
 - **Button order to load the save into combat** (input). PLUS, A, A, LEFT, A. The checkpoint prompt starts on NO.
 - **One number scales the speed of Bayonetta and the enemies** (fps). `0xf00360`, `0x63b18`. Set live to 0.02 at 120 fps, Bayonetta and two enemies stood still for over a second while the camera, the plane and the countdown went on. At 0.5 the fight plays slower; the exact ratio is not measured. Found by: Every speed getter multiplies by the float at 0xf00360 (table entry 0x104e890). The start-up code at 0x63b18 writes 1.0 over it, so a value patched into the file is lost: set it after start-up or change that store.
+- **Running a subsystem on every second frame corrects its clock** (fps). `0xdbc24`, `0x76eb64`, `0x76ebb8`, `0x1fbf0c`, `0x9e1698`. With 18 subsystems gated and the master speed at 0.5, the countdown took 10.1 s for 600 ticks (5.05 s without) while the game ran about 118 frames a second. Only the countdown was checked, so which of the other 17 should stay gated is open. The plane's motion is in none of them. Found by: 0xdbc24 and 0x76eb64 call the subsystems in turn. A gate in the 603 free words at 0x9e1698 returns early when the frame number (the int the entry at 0x104fc98 points to) is odd. The countdown is lowered at 0x1fbf0c, called from 0x76ebb8.
 
 ## Candidates (not proven)
 
 - **Point only the 3D viewport reads at a new size** (resolution). `0x368bc`, `0x368c8`, `0x368cc`. The next step for 1440p: leave the shared pair alone and change the two reads.
 - **The fixed update loop to separate from drawing** (fps). `0xd9a58`, `0xd9ec4`. `cMain::update()`. Found while ruling out the constants above; not changed yet.
-- **What still counts frames: the countdown, the camera and the stage** (fps). `0x1fbf28`, `0xdbc24`. Found with a write watchpoint. About 7,500 places in the code step a counter by 1, many of them not clocks, so running whole subsystems on every second frame is the next thing to try. Found by: The countdown is an int in frames at 0x31ac1d8, lowered at 0x1fbf28. 0xdbc24 is the per-frame function that calls each subsystem in turn.
 
 ## Binary sites this recipe patches
 

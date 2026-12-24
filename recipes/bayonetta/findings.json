@@ -13,7 +13,7 @@
   },
   "fps120": {
    "state": "possible",
-   "note": "In progress. The game's master speed slows Bayonetta and the enemies correctly; the camera, the stage and the countdown count frames and still run at 2x."
+   "note": "In progress. At 120 fps the characters follow the master speed and the countdown is right (59 a second). The falling plane and its scenery still run at 2x."
   },
   "tonemap": {
    "state": "untried",
@@ -124,14 +124,17 @@
   {
    "id": "frame-counters",
    "area": "fps",
-   "status": "candidate",
-   "title": "What still counts frames: the countdown, the camera and the stage",
+   "status": "confirmed",
+   "title": "Running a subsystem on every second frame corrects its clock",
    "offsets": [
-    "0x1fbf28",
-    "0xdbc24"
+    "0xdbc24",
+    "0x76eb64",
+    "0x76ebb8",
+    "0x1fbf0c",
+    "0x9e1698"
    ],
-   "how": "The countdown is an int in frames at 0x31ac1d8, lowered at 0x1fbf28. 0xdbc24 is the per-frame function that calls each subsystem in turn.",
-   "evidence": "Found with a write watchpoint. About 7,500 places in the code step a counter by 1, many of them not clocks, so running whole subsystems on every second frame is the next thing to try."
+   "how": "0xdbc24 and 0x76eb64 call the subsystems in turn. A gate in the 603 free words at 0x9e1698 returns early when the frame number (the int the entry at 0x104fc98 points to) is odd. The countdown is lowered at 0x1fbf0c, called from 0x76ebb8.",
+   "evidence": "With 18 subsystems gated and the master speed at 0.5, the countdown took 10.1 s for 600 ticks (5.05 s without) while the game ran about 118 frames a second. Only the countdown was checked, so which of the other 17 should stay gated is open. The plane's motion is in none of them."
   }
  ]
 }
