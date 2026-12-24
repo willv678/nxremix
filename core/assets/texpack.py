@@ -180,12 +180,22 @@ def softness(a: np.ndarray) -> float:
     return float((g - _rs(a1, w, h, Image.BICUBIC)).std() / max((a1 - _rs(a2, w // 2, h // 2, Image.BICUBIC)).std(), 1e-4))
 
 
-def upscale2(run, a: np.ndarray) -> np.ndarray:
+def keep_grain(u: np.ndarray, src: np.ndarray) -> np.ndarray:
+    """The network paints over fine even grain (cast metal, felt). Where u has less fine contrast than the source, the missing
+    share of the source's comes back; edges and lines the network sharpened stay as they are. Both H x W x 3, same size."""
+    h, w = u.shape[:2]
+    fu, fs = u - _low(u, 4), src - _low(src, 4)
+    def dev(x):
+        return np.sqrt(np.maximum(_low((x ** 2).mean(-1, keepdims=True), 16), 1e-10))
+    return u + fs * (1 - dev(fu) / np.maximum(dev(fs), 1e-5)).clip(0, 1)
+
+
+def upscale2(run, a: np.ndarray, halve: bool = True) -> np.ndarray:
     """a: float RGBA. A soft picture is halved first, so the network rebuilds its finest detail instead of keeping the blur.
     run: a 4x upscaler of float RGB. Edges wrap; colours in the large are the source's."""
     h, w = a.shape[:2]
     p, W, H = 32, 2 * w, 2 * h
-    half = softness(a) < SOFT
+    half = halve and softness(a) < SOFT
     pad = np.pad(a[..., :3], ((p, p), (p, p), (0, 0)), 'wrap')
     if half:
         pad = _rs(pad, (w + 2 * p) // 2, (h + 2 * p) // 2, Image.LANCZOS).clip(0, 1)
@@ -193,7 +203,8 @@ def upscale2(run, a: np.ndarray) -> np.ndarray:
     if not half:
         u = _rs(u, u.shape[1] // 2, u.shape[0] // 2, Image.BOX)
     u = u[2 * p:-2 * p, 2 * p:-2 * p]
-    u = u + _low(_rs(a[..., :3], W, H, Image.BICUBIC), 16) - _low(u, 16)
+    b = _rs(a[..., :3], W, H, Image.BICUBIC)
+    u = keep_grain(u + _low(b, 16) - _low(u, 16), b)
     al = np.asarray(Image.fromarray(a[..., 3]).resize((W, H), Image.BICUBIC))
     return np.dstack([u, al]).clip(0, 1)
 
@@ -201,13 +212,13 @@ def upscale2(run, a: np.ndarray) -> np.ndarray:
 def cmd_up(a):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import esrgan
-    net = esrgan.load_model('x4plus', 'mps')[0]
+    net = esrgan.load_model('x4plus_anime_6B' if a.anime else 'x4plus', 'mps')[0]
     a.pngs.mkdir(parents=True, exist_ok=True)
     for k in json.loads((a.out / 'index.json').read_text()):
         if a.keys and not any(k.startswith(p) for p in a.keys) or (a.pngs / f'{k}.png').exists():
             continue
         src = np.asarray(Image.open(a.out / f'{k}.png').convert('RGBA'), np.float32) / 255
-        r = upscale2(lambda x: esrgan.run_tiled(net, x, device='mps', tile=256), src)
+        r = upscale2(lambda x: esrgan.run_tiled(net, x, device='mps', tile=256), src, not a.anime)
         Image.fromarray((r * 255 + .5).astype(np.uint8)).save(a.pngs / f'{k}.png', compress_level=1)
         print(k, src.shape[1], 'x', src.shape[0], 'softness', round(softness(src), 2), flush=True)
 
@@ -285,6 +296,7 @@ def main(argv=None):
         p = sp.add_parser(n); p.add_argument('out', type=Path); p.add_argument('pngs', type=Path); p.set_defaults(f=f)
         if n == 'up':
             p.add_argument('keys', nargs='*')
+            p.add_argument('--anime', action='store_true', help='for painted characters: the drawing model, and no halving')
     p = sp.add_parser('pack'); p.add_argument('dump', type=Path); p.add_argument('pngs', type=Path); p.add_argument('pack', type=Path); p.add_argument('--quality', default='fast'); p.set_defaults(f=cmd_pack)
     a = ap.parse_args(argv)
     return a.f(a)

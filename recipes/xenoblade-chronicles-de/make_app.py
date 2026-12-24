@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn your own packed Xenoblade Chronicles DE (Switch 2 Edition) app into the remastered one NXRemaster starts.
 
-  python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <dmhost> [--out <new app>] [--replace]
+  python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <dmhost> [--out <new app>] [--textures <pack.nxtp>] [--replace]
 
 The packed app is what nxnative's build_ipa_from_nsp.py --platform mac-app makes. It is copied, never changed: on an
 APFS disk the copy shares its data with the original and takes almost no space. --out defaults to game.json's
@@ -10,6 +10,8 @@ APFS disk the copy shares its data with the original and takes almost no space. 
     every screen shape and resolution (stock bytes are checked here first, all or nothing)
   - a mod folder with the engine's settings file, changed as settings.json says
   - the host switches of settings.json in Resources/dm/env.txt, and its choices in Resources/dm/launcher.json
+  - the texture pack of --textures (core/assets/texpack.py makes one from your own game) as Resources/dm/characters.nxtp;
+    without one the game draws its own textures
   - the host given with --host (game.json's host_ref)
   - its own bundle ID, so its saved choices are separate
 It keeps the title ID, so it opens the same save as the original app. Run only one of them at a time.
@@ -93,7 +95,7 @@ def sign(*targets):
     for t in targets: subprocess.run(['codesign', '--force', '--sign', '-', str(t)], check=True, capture_output=True)
 
 
-def build(app: Path, host: Path, out: Path, replace=False) -> str:
+def build(app: Path, host: Path, out: Path, replace=False, textures: Path | None = None) -> str:
     app, host, out = (Path(p).expanduser().resolve() for p in (app, host, out))
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     if info.get('DMTitleID') != TITLE: raise SystemExit(f'{app} is not {TITLE}')
@@ -103,6 +105,7 @@ def build(app: Path, host: Path, out: Path, replace=False) -> str:
     player = game['player']
     if out.exists() and plistlib.loads((out / 'Contents/Info.plist').read_bytes()).get('CFBundleIdentifier') != player['bundle_id']:
         raise SystemExit(f'{out} is not an app this script made: left alone')
+    if textures and textures.open('rb').read(4) != b'NXTP': raise SystemExit(f'{textures} is not a texture pack')
     check((app / 'Contents/Resources/dm/main.patched.bin').read_bytes(), rows())   # every check before the copy
     ini = change_ini(stock_ini(app), cfg['ini'])
     launcher = add_options(json.loads((app / 'Contents/Resources/dm/launcher.json').read_text()), cfg['options'])
@@ -115,6 +118,7 @@ def build(app: Path, host: Path, out: Path, replace=False) -> str:
     shutil.copy2(HERE / 'patches.tsv', c / 'Resources/dm/main.words.tsv')
     (c / 'Resources/dm/env.txt').write_text('# NXRemaster, recipes/xenoblade-chronicles-de/settings.json\n' + ''.join(f'{k}={v}\n' for k, v in cfg['env'].items()))
     (c / 'Resources/dm/launcher.json').write_text(json.dumps(launcher, indent=1, ensure_ascii=False) + '\n')
+    if textures: subprocess.run(['cp', '-c', str(textures), str(c / 'Resources/dm/characters.nxtp')], check=True)
     shutil.copy2(host, c / 'MacOS/dmhost')
     mods = c / 'PlugIns/Mods.bundle'
     shader = mods / 'Contents/Resources/mods/000/monolib/shader'; shader.mkdir(parents=True)
@@ -132,9 +136,9 @@ def build(app: Path, host: Path, out: Path, replace=False) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--app', required=True, type=Path); ap.add_argument('--host', required=True, type=Path)
-    ap.add_argument('--out', type=Path, default=Path(json.loads((HERE / 'game.json').read_text())['player']['bundle'])); ap.add_argument('--replace', action='store_true')
+    ap.add_argument('--out', type=Path, default=Path(json.loads((HERE / 'game.json').read_text())['player']['bundle'])); ap.add_argument('--textures', type=Path); ap.add_argument('--replace', action='store_true')
     a = ap.parse_args()
-    print(build(a.app, a.host, a.out, a.replace))
+    print(build(a.app, a.host, a.out, a.replace, a.textures))
     return 0
 
 

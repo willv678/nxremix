@@ -31,8 +31,8 @@
  "host_ref": {
   "repo": "https://github.com/willv678/nxnative",
   "branch": "xc1-next",
-  "commit": "03812fc8a",
-  "note": "For `make_app.py --host`. Five commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), and texture packs. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`."
+  "commit": "727d34175",
+  "note": "For `make_app.py --host`. Six commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), and texture packs. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`."
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",

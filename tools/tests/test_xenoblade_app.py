@@ -57,6 +57,20 @@ class Words(unittest.TestCase):
             self.assertEqual(branch(new[at], at), site + 4)
 
 
+    def test_16_9_keeps_the_games_hud(self):
+        hud = {0x1db1c4, 0xa05e04, 0x79e968}
+        self.assertFalse(hud & set(choose(DM_PRESENT_SHAPE='16x9')))
+        c = choose(DM_PRESENT_SHAPE='16x10')
+        self.assertEqual((c[0x1db1c4] >> 5 & 0xffff, c[0xa05e04]), (0x4496, 0x44160000))   # 1200.0 and 600.0
+
+    def test_hud_code_returns_after_its_call(self):
+        new = choose(DM_PRESENT_SHAPE='16x10')
+        for site, back in ((0x79e968, 0x79e99c), (0x7a1c70, 0x7a1ca4), (0x7a3950, 0x7a3990), (0x7a4748, 0x7a474c), (0x7a48b0, 0x7a48b4), (0x7a76f8, 0x7a7754), (0x7aead0, 0x7aeb28)):
+            at = branch(new[site], site); self.assertIn(new[at], (0x1f010c41, 0x1f060821))
+            while branch(new[at], at) is None: at += 4
+            self.assertEqual(branch(new[at], at), back)
+
+
 class Settings(unittest.TestCase):
     def test_only_the_value_changes(self):
         text = 'a=1\r\ntssaoRadius = 1.0 ; note\r\nb = 2\r\n'
@@ -70,6 +84,12 @@ class Settings(unittest.TestCase):
         self.assertEqual(have['settings'][0]['default'], '0')
         self.assertEqual({e: s['default'] for e, s in new.items()}, {o['env']: o['default'] for o in CFG['options']})
         with self.assertRaises(SystemExit): app.add_options(have, [{'env': 'DM_FULLSCREEN', 'default': '2', 'options': [['2', 'x']]}])
+
+    def test_the_build_passes_the_pack_on(self):
+        import sys; from unittest import mock
+        with mock.patch.object(app, 'build', return_value='') as b, mock.patch.object(sys, 'argv', ['x', '--app', 'a', '--host', 'h', '--textures', 't.nxtp']):
+            app.main()
+        self.assertEqual(b.call_args.args[-1], Path('t.nxtp'))
 
     def test_file(self):
         self.assertEqual(CFG['env']['DM_NVN_GPU_TS'], 'segment_gaps')   # without it the dynamic resolution misses frames in fights

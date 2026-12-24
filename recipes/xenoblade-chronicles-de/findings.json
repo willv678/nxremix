@@ -226,9 +226,30 @@
    "id": "texture-pack",
    "area": "textures",
    "status": "candidate",
-   "title": "Textures can be swapped by content, for the small and the large copy alike",
+   "title": "World textures: little to gain",
    "how": "DM_NVN_TEXPACK_DUMP on the host, core/assets/texpack.py, then DM_NVN_TEXPACK. A pack with each texture's name printed on it shows what a surface is made of.",
    "evidence": "The game keeps a small copy of each map texture for afar and streams the large one near: replace both. Rock whose finest octave is weak (ratio 0.49 against 0.85 and up) looks far better when halved before Real-ESRGAN x4; crisp grass does not. In the game the gain is modest: cliffs mix one picture stretched over the whole wall with a small detail layer. 60 fps with 738 MB of pictures. Only one field was done."
+  },
+  {
+   "id": "hud-16x10",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "One call sets the HUD canvas: 1920x1080 at 0x1db1b8",
+   "offsets": [
+    "0x1db1c4",
+    "0xa05e04",
+    "0x79e968"
+   ],
+   "how": "Every HUD element is scaled by 2/width and 2/height of a canvas (+0x654, +0x658) that one call sets. Height 1200 keeps the whole HUD in shape at 16:10. The world-to-screen function (0x17af10) has its own half size, 960x540, and needs 600. Pictures that filled the old canvas (menu backdrops, the character viewer) are stretched to the new one by a rule in the seven places that write an element's matrix.",
+   "evidence": "Field, menus, equipment, area map and a fight at 16:10: circles are round, the target ring sits on its creature (it was above it before the 600). At 16:9 none of the words are written. HUD elements at the bottom end a tenth above the screen's edge. Not seen: shops, dialogue, cutscenes with text."
+  },
+  {
+   "id": "character-textures",
+   "area": "textures",
+   "status": "confirmed",
+   "title": "Party gear at twice the size with the drawing model",
+   "how": "texpack.py up --anime on what the four members wear (Change Equipment > View Character is the place to compare), then pairs for the small copies. The model paints over fine grain, so keep_grain gives it back.",
+   "evidence": "44 pictures and 40 small copies, 305 MB. Cleaner outlines, straps and hair up close; the same frame rate. Only the gear Shulk, Sharla, Reyn and Dunban wore in one save; everything else keeps the game's textures."
   }
  ]
 }

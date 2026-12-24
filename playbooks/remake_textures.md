@@ -30,6 +30,7 @@ No file format to work out: the host recognises a texture by its content (`DM_NV
    anything. In Xenoblade the picture that mattered most was stretched over a whole cliff and easy to miss.
 3. `texpack.py up` (Real-ESRGAN on this Mac, free). A soft picture is halved first; crisp ones are not. Without that step rock came
    out almost as it went in. Nano Banana made cartoon pebbles of the same rock.
+   Painted characters: `up --anime` (the drawing model). They gain more than walls do.
 4. `texpack.py pairs`: games stream a large copy near the player and draw a small one from afar. Replace both.
 5. `texpack.py pack`, then compare at the screen's own pixels, not in a shrunken picture.
 

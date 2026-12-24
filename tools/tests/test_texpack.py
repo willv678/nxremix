@@ -46,6 +46,14 @@ class TexPack(unittest.TestCase):
         self.assertEqual(u.shape, (128, 256, 4))
         self.assertLess(np.abs(u.mean((0, 1)) - a.mean((0, 1))).max(), .01)
 
+    def test_grain_comes_back_and_edges_stay(self):
+        r = np.random.default_rng(4).normal(0, .03, (128, 128, 1)).astype(np.float32).repeat(3, 2) + .5
+        got = t.keep_grain(np.full_like(r, .5), r)
+        self.assertGreater(got.std(), .02)
+        edge = np.zeros((128, 128, 3), np.float32); edge[:, 64:] = 1
+        soft = t._rs(t._rs(edge, 32, 128, 4), 128, 128, 3)
+        self.assertLess(np.abs(t.keep_grain(edge, soft) - edge).max(), .02)
+
     def test_small_copies_find_their_large_one(self):
         from PIL import Image
         g = np.random.default_rng(3)
