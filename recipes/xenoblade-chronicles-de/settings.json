@@ -79,6 +79,22 @@
    ]
   },
   {
+   "env": "NXR_POP",
+   "label": "Creature Distance",
+   "default": "far",
+   "options": [
+    [
+     "stock",
+     "Original"
+    ],
+    [
+     "far",
+     "Far"
+    ]
+   ],
+   "note": "Far shows creatures from twice as far away, so they no longer appear in front of you."
+  },
+  {
    "env": "DM_FULLSCREEN",
    "label": "Display",
    "default": "1",
@@ -92,6 +108,22 @@
      "Window"
     ]
    ]
+  },
+  {
+   "env": "DM_HDR",
+   "label": "HDR",
+   "default": "0",
+   "options": [
+    [
+     "0",
+     "Off"
+    ],
+    [
+     "1",
+     "On"
+    ]
+   ],
+   "note": "Brighter sun, sky and effects on an HDR screen, such as a MacBook Pro's own. No effect on other screens."
   },
   {
    "env": "DM_METAL_HUD",

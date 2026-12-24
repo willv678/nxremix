@@ -21,6 +21,8 @@ Open NXRemaster, click the game, choose, Play. It opens one finished app with yo
 | Screen Shape | Automatic (16:10 on a MacBook's screen, 16:9 on a monitor), 16:9, 16:10 |
 | Resolution | 1440p; 1080p for a cooler and quieter Mac |
 | Shadows, Grass & Plants | as in the table above, or original |
+| Creature Distance | creatures appear from twice as far (300 m in most areas), or original |
+| HDR | the host's inverse tone map, for a screen with HDR; off unless chosen |
 | Display | fullscreen or window. Fullscreen matters on a 144 or 165 Hz monitor: nxnative switches it to 120 Hz only there |
 
 ## Build it once

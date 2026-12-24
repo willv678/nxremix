@@ -14,7 +14,7 @@
 
 Switch 2 Edition at 1440p, 60 fps in the field, in fights, in towns and in story scenes, with the spare GPU time spent on the picture: 3D drawn at up to 1920x1080 (stock 1280x720), sharper sun shadows, grass and plants that reach further, deeper corner shading. In 16:9, and in 16:10 for a MacBook screen. `make_app.py` makes a separate app out of your own.
 
-- Host: `xc1-next` at `6add334a7` in https://github.com/willv678/nxnative. For `make_app.py --host`. Four commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, and words chosen at launch (`main.words.tsv`). `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`.
+- Host: `xc1-next` at `03812fc8a` in https://github.com/willv678/nxnative. For `make_app.py --host`. Five commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), and texture packs. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -58,6 +58,11 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shad
 - **The two composites that take the grade** (shaders). `df90d0a9013e75cd` (title) and `4c9d696feb099bf4` (Colony 9 field). 86.1% of pixels change at the title, no measurable GPU cost. Found by: pass dump
 - **Flat blue and purple frames in the intro were a host fault** (host). A window image was handed back one present too early, so the game overwrote values the GPU was still reading. Fixed by the acquire-next change, which is in `nxremaster-host`.
 - **Holds 60 fps for 20 minutes with flat memory** (fps). The packed 16:9 app, running about and fast travelling between three places in 19 laps: every 300-frame block had a median under 17 ms, memory stayed at 4.9 to 5.2 GB, no error lines. The only regular long frames are the fast travel loads, about 0.2 s each. Seen on the MacBook's screen in fullscreen with the 16:10 app: 899 of 900 frames on time in the field, 895 of 900 in a fight. A 165 Hz monitor has not been measured.
+- **Creatures appear inside FLD_maplist.ene_disp_r metres (150 in most areas)** (culling). `0x102bd0`, `0x135c60`, `0x1412f0`, `0x148370`, `0x14e0f0`. 54 to 96 more draws in each of four directions of the same field, still 60 fps. A herd that walked into view is there from the start. The later epilogue areas ship with 200. Found by: Decoded the BDAT tables and searched the column names for distances. Five systems read the byte and widen it with `and w8, w0, #0xff`; `ubfiz w8, w0, #1, #8` there doubles it, and the release distance follows because it is added to it.
+
+## Candidates (not proven)
+
+- **Textures can be swapped by content, for the small and the large copy alike** (textures). The game keeps a small copy of each map texture for afar and streams the large one near: replace both. Rock whose finest octave is weak (ratio 0.49 against 0.85 and up) looks far better when halved before Real-ESRGAN x4; crisp grass does not. In the game the gain is modest: cliffs mix one picture stretched over the whole wall with a small detail layer. 60 fps with 738 MB of pictures. Only one field was done. Found by: DM_NVN_TEXPACK_DUMP on the host, core/assets/texpack.py, then DM_NVN_TEXPACK. A pack with each texture's name printed on it shows what a surface is made of.
 
 ## Binary sites this recipe patches
 

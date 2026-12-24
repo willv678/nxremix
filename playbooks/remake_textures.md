@@ -20,3 +20,17 @@ image model (Nano Banana) made a difference you can see. `tools/remake_textures.
 `collect` refuses a result whose shapes moved. `join` takes the colours in the large from the original, which is what
 keeps a remake from looking washed out. The pictures are game images: tell the user which service they go to, and never
 commit them.
+
+## NVN games: swap textures as the game loads them
+
+No file format to work out: the host recognises a texture by its content (`DM_NVN_TEXPACK`, on nxnative branch `xc1-next`).
+
+1. Run once with `DM_NVN_TEXPACK_DUMP=<folder>`, then `core/assets/texpack.py decode`.
+2. `texpack.py names`, `pack`, and run with that pack: each surface shows the key of what it is made of. Do this before remaking
+   anything. In Xenoblade the picture that mattered most was stretched over a whole cliff and easy to miss.
+3. `texpack.py up` (Real-ESRGAN on this Mac, free). A soft picture is halved first; crisp ones are not. Without that step rock came
+   out almost as it went in. Nano Banana made cartoon pebbles of the same rock.
+4. `texpack.py pairs`: games stream a large copy near the player and draw a small one from afar. Replace both.
+5. `texpack.py pack`, then compare at the screen's own pixels, not in a shrunken picture.
+
+Switch 1 block order, colour formats (BC1, BC3, BC7), 2D textures. Normal maps stay as they are.
