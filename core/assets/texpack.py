@@ -26,6 +26,7 @@ MAGIC, VERSION = 0x5054584e, 1
 BC = {130: (8, 'bc1', 0), 131: (8, 'bc1', 1), 134: (16, 'bc3', 0), 135: (16, 'bc3', 1), 140: (8, 'bc4', 0), 142: (16, 'bc5', 0), 152: (16, 'bc7', 0), 153: (16, 'bc7', 1)}
 COLOUR = {130, 131, 134, 135, 152, 153}
 ASTC4 = {0: 204, 1: 186}   # MTLPixelFormatASTC_4x4_LDR / _sRGB
+ASTC6 = {0: 208, 1: 190}   # MTLPixelFormatASTC_6x6_LDR / _sRGB: under half the size, no visible loss on enlarged pictures
 M = (1 << 64) - 1
 
 
@@ -118,29 +119,36 @@ def cmd_sheet(a):
 
 
 def write_pack(path: Path, entries: list[tuple]):
-    """entries: (key, src dict, metal format, w, h, [level bytes])"""
+    """entries: (key, src dict, metal format, w, h, levels). levels: [level bytes], or the Path of a file that holds them in a
+    row; entries with the same Path share one copy."""
     entries = sorted(entries, key=lambda e: e[0])
     off = (HEAD.size + ENT.size * len(entries) + 63) // 64 * 64
-    ents, blobs = b'', []
+    ents, blobs, at = b'', [], {}
     for k, s, mf, w, h, lv in entries:
-        b = b''.join(lv)
-        ents += ENT.pack(k, s['w'], s['h'], s['fmt'], s['levels'], mf, w, h, len(lv), off, len(b))
-        blobs.append(b)
-        off += len(b)
+        shared = isinstance(lv, Path)
+        b = lv if shared else b''.join(lv)
+        n = b.stat().st_size if shared else len(b)
+        o = at.get(b, off) if shared else off
+        ents += ENT.pack(k, s['w'], s['h'], s['fmt'], s['levels'], mf, w, h, max(w, h).bit_length() if shared else len(lv), o, n)
+        if o == off:
+            blobs.append(b)
+            off += n
+            if shared:
+                at[b] = o
     tmp = path.with_suffix('.part')
     with open(tmp, 'wb') as f:
         head = HEAD.pack(MAGIC, VERSION, len(entries), 0) + ents
         f.write(head + b'\0' * ((-len(head)) % 64))
         for b in blobs:
-            f.write(b)
+            f.write(b.read_bytes() if isinstance(b, Path) else b)
     tmp.replace(path)
 
 
-def encode(img: np.ndarray, srgb: int, quality: str = 'fast') -> list[bytes]:
-    """ASTC 4x4 with a full mip chain. Colour is averaged in linear light, not weighted by alpha, which is data in many games."""
+def encode(img: np.ndarray, srgb: int, quality: str = 'fast', block: int = 4) -> list[bytes]:
+    """ASTC (block x block texels) with a full mip chain. Colour is averaged in linear light, not weighted by alpha, which is data in many games."""
     import astc_encoder as A
     P = A.ASTCProfile.LDR_SRGB if srgb else A.ASTCProfile.LDR
-    cfg = A.ASTCConfig(P, 4, 4, quality={'fast': 10, 'medium': 60}[quality])
+    cfg = A.ASTCConfig(P, block, block, quality={'fast': 10, 'medium': 60}[quality])
     lin = img.astype(np.float32) / 255
     lin[..., :3] = lin[..., :3] ** 2.2
     out = []
@@ -149,7 +157,7 @@ def encode(img: np.ndarray, srgb: int, quality: str = 'fast') -> list[bytes]:
         u = lin.copy()
         u[..., :3] = np.clip(u[..., :3], 0, 1) ** (1 / 2.2)
         u = (np.clip(u, 0, 1) * 255 + .5).astype(np.uint8)
-        pw, ph = (w + 3) // 4 * 4, (h + 3) // 4 * 4
+        pw, ph = -(-w // block) * block, -(-h // block) * block
         if (pw, ph) != (w, h):
             u = np.pad(u, ((0, ph - h), (0, pw - w), (0, 0)), 'edge')
         out.append(A.ASTCContext(cfg).compress(A.ASTCImage(A.ASTCType.U8, pw, ph, 1, u.tobytes()), A.ASTCSwizzle.from_str('RGBA')))
@@ -168,7 +176,7 @@ def _low(a, r):
     return _rs(_rs(a, w // r, h // r, Image.BOX), w, h, Image.BICUBIC)
 
 
-SOFT = .62
+SOFT, PAD = .62, 32
 
 
 def softness(a: np.ndarray) -> float:
@@ -190,21 +198,23 @@ def keep_grain(u: np.ndarray, src: np.ndarray) -> np.ndarray:
     return u + fs * (1 - dev(fu) / np.maximum(dev(fs), 1e-5)).clip(0, 1)
 
 
-def upscale2(run, a: np.ndarray, halve: bool = True) -> np.ndarray:
+def upscale2(run, a: np.ndarray, halve: bool = True, times: int = 2) -> np.ndarray:
     """a: float RGBA. A soft picture is halved first, so the network rebuilds its finest detail instead of keeping the blur.
     run: a 4x upscaler of float RGB. Edges wrap; colours in the large are the source's."""
     h, w = a.shape[:2]
-    p, W, H = 32, 2 * w, 2 * h
+    p, W, H = PAD, times * w, times * h
     half = halve and softness(a) < SOFT
     pad = np.pad(a[..., :3], ((p, p), (p, p), (0, 0)), 'wrap')
     if half:
         pad = _rs(pad, (w + 2 * p) // 2, (h + 2 * p) // 2, Image.LANCZOS).clip(0, 1)
     u = np.asarray(run(pad.astype(np.float32)), np.float32)
-    if not half:
+    if half and times != 2:
+        raise ValueError('a halved picture can only be made twice as large')
+    if not half and times == 2:
         u = _rs(u, u.shape[1] // 2, u.shape[0] // 2, Image.BOX)
-    u = u[2 * p:-2 * p, 2 * p:-2 * p]
+    u = u[times * p:-times * p, times * p:-times * p]
     b = _rs(a[..., :3], W, H, Image.BICUBIC)
-    u = keep_grain(u + _low(b, 16) - _low(u, 16), b)
+    u = keep_grain(u + _low(b, 8 * times) - _low(u, 8 * times), b)
     al = np.asarray(Image.fromarray(a[..., 3]).resize((W, H), Image.BICUBIC))
     return np.dstack([u, al]).clip(0, 1)
 

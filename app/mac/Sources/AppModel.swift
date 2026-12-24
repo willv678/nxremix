@@ -76,6 +76,7 @@ final class AppModel: ObservableObject {
   @Published var toastMessage: String?
   @Published var errorMessage: String?
 
+  private static let lastGameKey = "lastGame"
   let repoPath: String
   private var pollTask: Task<Void, Never>?
   private var toastTask: Task<Void, Never>?
@@ -165,6 +166,7 @@ final class AppModel: ObservableObject {
   func selectGame(_ slug: String?) {
     selectedSlug = slug
     guard let slug, let game = games.first(where: { $0.slug == slug }) else { return }
+    UserDefaults.standard.set(slug, forKey: Self.lastGameKey)
     syncDraft(from: game)
   }
 
@@ -218,7 +220,8 @@ final class AppModel: ObservableObject {
 
       if !hasLoadedOnce {
         hasLoadedOnce = true
-        if selectedSlug == nil, let first = games.first {
+        let last = UserDefaults.standard.string(forKey: Self.lastGameKey)
+        if selectedSlug == nil, let first = games.first(where: { $0.slug == last }) ?? games.first {
           selectGame(first.slug)
         }
       } else if let current = selectedSlug,

@@ -247,9 +247,17 @@
    "id": "character-textures",
    "area": "textures",
    "status": "confirmed",
-   "title": "Party gear at twice the size with the drawing model",
-   "how": "texpack.py up --anime on what the four members wear (Change Equipment > View Character is the place to compare), then pairs for the small copies. The model paints over fine grain, so keep_grain gives it back.",
-   "evidence": "44 pictures and 40 small copies, 305 MB. Cleaner outlines, straps and hair up close; the same frame rate. Only the gear Shulk, Sharla, Reyn and Dunban wore in one save; everything else keeps the game's textures."
+   "title": "Every character's textures, from the game's files",
+   "how": "core/assets/monolith.py reads chr/*.wismt and works out the running game's keys (50 of 50 party textures and all 337 captured ones that are characters match). Up to 512: 4 times as large; up to 1024: twice. ASTC 6x6.",
+   "evidence": "In a photo at arm's length from a townsperson the gain is small: a little cleaner eyes and buckles. The 3D picture is 1440x812 to 1920x1080, about the texture's own detail at that distance. It shows most in close-ups. Same frame rate."
+  },
+  {
+   "id": "soft-picture",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The picture is soft because it is upscaled and never sharpened",
+   "how": "Photos of one townsperson with old textures, new textures, and `DM_DLSS_SHARPEN` at 0.5 and 0.85.",
+   "evidence": "Light sharpening after MetalFX does more for the whole picture than larger textures. No measurable GPU cost, frames still on time. At 0.85 hard diagonal edges begin to show steps, so 0.6 is the default. A finer mip bias is no use: the game sets -2 itself."
   }
  ]
 }

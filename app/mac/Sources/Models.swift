@@ -33,6 +33,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   /// Choices of a game that is one finished app (`tools/player_app.py`); nil for a game run in the sandbox.
   let options: [GameOption]?
   let summary: String?
+  let comparisons: [Comparison]?
   let status: GameStatus
 
   var id: String { slug }
@@ -68,11 +69,28 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
     return suffix.isEmpty ? nil : suffix
   }
 
+  /// Profiles that every player has; `Current` is a choice that has no name yet.
+  static let builtinProfiles = ["Recommended", "Original Look", "Current"]
+
+  /// What the recipe's status means for somebody who wants to play.
+  var statusLabel: String? {
+    switch recipeStatus?.lowercased() {
+    case "verified": return "Ready"
+    case "playable": return "Playable"
+    case "experimental": return "Experimental"
+    case "draft": return "Early Work"
+    default: return nil
+    }
+  }
+
+  var isEarly: Bool { ["draft", "experimental"].contains(recipeStatus?.lowercased() ?? "") }
+
   /// Profile names ordered with "Recommended" first, then alphabetically.
   var orderedProfileNames: [String] {
     profiles.keys.sorted { a, b in
-      if a == "Recommended" { return true }
-      if b == "Recommended" { return false }
+      let order = Self.builtinProfiles
+      let ia = order.firstIndex(of: a) ?? order.count, ib = order.firstIndex(of: b) ?? order.count
+      if ia != ib { return ia < ib }
       return a.localizedCaseInsensitiveCompare(b) == .orderedAscending
     }
   }
@@ -97,7 +115,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case slug, title, app, work, profiles, status, engine, options, summary
+    case slug, title, app, work, profiles, status, engine, options, summary, comparisons
     case rawName = "raw_name"
     case titleId = "title_id"
     case recipeStatus = "recipe_status"
@@ -115,6 +133,13 @@ struct GameEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
     case hasUpscale = "has_upscale"
     case hasFps120 = "has_fps120"
   }
+}
+
+/// Pictures of one place before and after, kept in the game's work folder.
+struct Comparison: Codable, Equatable, Hashable, Sendable {
+  let title: String
+  let before: String
+  let after: String
 }
 
 /// One setting a recipe offers, with its values, as `settings.json` lists it.

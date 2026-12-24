@@ -36,6 +36,33 @@ class PlayerApp(unittest.TestCase):
         launcher.save_profile(self.g, 'Quiet', {'options': self.saved})
         self.assertEqual(launcher._player_state(self.g)['active_profile'], 'Quiet')
 
+    def test_original_look_is_built_in(self):
+        self._write(self.g, player_app.original_look(self.g))
+        st = launcher._player_state(self.g)
+        self.assertEqual((st['active_profile'], self.saved['NXR_SHADOWS'], self.saved['DM_FULLSCREEN']), ('Original Look', 'stock', '1'))
+        for f in (lambda: launcher.save_profile(self.g, 'Original Look', {}), lambda: launcher.delete_profile(self.g, 'Original Look')):
+            with self.assertRaises(nxremix.RemixError): f()
+        launcher._apply_and_maybe_launch(self.g, {'options': {'NXR_RES': '1080'}}, 'Original Look', True)   # changed on the way: not saved over it
+        self.assertEqual(launcher._player_state(self.g)['active_profile'], 'Current')
+        launcher._apply_and_maybe_launch(self.g, {'options': {'NXR_RES': '1080', 'NXR_GRASS': 'stock'}}, 'Current', True)
+        self.assertNotIn('Current', launcher.load_profiles(self.g)[1])
+
+    def test_a_build_without_a_new_setting_says_so(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(player_app, 'bundle', lambda g: Path(t)):
+            dm = Path(t) / 'Contents/Resources/dm'; dm.mkdir(parents=True)
+            (Path(t) / 'Contents/Info.plist').write_text(''); (dm / 'main.words.tsv').write_bytes((self.g.dir / 'patches.tsv').read_bytes())
+            have = [{'env': o['env']} for o in player_app.options(self.g)]
+            (dm / 'launcher.json').write_text(json.dumps({'settings': have})); self.assertEqual(player_app.problems(self.g), [])
+            (dm / 'launcher.json').write_text(json.dumps({'settings': have[1:]})); self.assertIn('Screen Shape', player_app.problems(self.g)[0])
+
+    def test_comparisons_need_both_pictures(self):
+        import json
+        c = self.g.work / 'compare'; c.mkdir(parents=True)
+        for n in 'abc': (c / n).write_text('')
+        (c / 'compare.json').write_text(json.dumps([{'title': 'T', 'before': 'a', 'after': 'b'}, {'title': 'U', 'before': 'c', 'after': 'gone'}]))
+        self.assertEqual([r['title'] for r in launcher.comparisons(self.g)], ['T'])
+
     def test_the_original_app_blocks_a_start(self):
         exe = f'{self.g.app}/Contents/MacOS/dmhost /x'
         self.assertTrue(player_app.original_running(self.g, [(7, exe)]))

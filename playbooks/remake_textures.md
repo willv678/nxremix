@@ -34,4 +34,9 @@ No file format to work out: the host recognises a texture by its content (`DM_NV
 4. `texpack.py pairs`: games stream a large copy near the player and draw a small one from afar. Replace both.
 5. `texpack.py pack`, then compare at the screen's own pixels, not in a shrunken picture.
 
+**All characters without playing** (Monolith Soft's `.wismt` files: Xenoblade): `core/assets/monolith.py scan`, `up`, `pack` read them
+from the romfs image and work out the same keys the running game has. Pictures up to 512 are made 4 times as large: townspeople
+and creatures gain far more than the party, whose textures were 1024 to begin with. For another engine, write the reader of its
+model files and check its keys against a `DM_NVN_TEXPACK_DUMP` before remaking anything.
+
 Switch 1 block order, colour formats (BC1, BC3, BC7), 2D textures. Normal maps stay as they are.

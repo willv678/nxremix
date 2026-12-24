@@ -34,6 +34,11 @@ def normalize(g, raw) -> dict[str, str]:
     return {o['env']: raw[o['env']] if raw.get(o['env']) in [v[0] for v in o['options']] else o['default'] for o in options(g)}
 
 
+def original_look(g) -> dict[str, str]:
+    """The recommended choices with every one that has an `Original` set to it."""
+    return {o['env']: next((v for v, t in o['options'] if t == 'Original'), o['default']) for o in options(g)}
+
+
 def read_choices(g) -> dict[str, str]:
     """What the next start uses: the app's saved choices."""
     r = subprocess.run(['defaults', 'export', spec(g)['bundle_id'], '-'], capture_output=True)
@@ -84,6 +89,10 @@ def problems(g) -> list[str]:
     if not (b / 'Contents/Info.plist').is_file(): return [f'The remastered game is not built yet: {b} (see the recipe\'s README)']
     table = b / 'Contents/Resources/dm/main.words.tsv'
     if not table.is_file() or table.read_bytes() != (g.dir / 'patches.tsv').read_bytes(): return ['The recipe has changed since this game was built: run its make_app.py with --replace']
+    try: known = {s.get('env') for s in json.loads((b / 'Contents/Resources/dm/launcher.json').read_text())['settings']}
+    except (OSError, ValueError, KeyError): known = set()
+    new = [o['label'] for o in options(g) if o['env'] not in known]
+    if new: return [f"This build does not have {', '.join(new)} yet: run the recipe's make_app.py with --replace"]
     return []
 
 

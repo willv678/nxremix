@@ -22,7 +22,8 @@ Open NXRemaster, click the game, choose, Play. It opens one finished app with yo
 | Resolution | 1440p; 1080p for a cooler and quieter Mac |
 | Shadows, Grass & Plants | as in the table above, or original |
 | Creature Distance | creatures appear from twice as far (300 m in most areas), or original |
-| Character Textures | party gear drawn at twice the size, from a pack made of your own game (`make_app.py --textures`), or original |
+| Sharpness | crisper edges and surfaces everywhere; menus and text unchanged |
+| Character Textures | everyone's textures at two to four times the size, from a pack made of your own game (`make_app.py --textures`), or original |
 | HDR | the host's inverse tone map, for a screen with HDR; off unless chosen |
 | Display | fullscreen or window. Fullscreen matters on a 144 or 165 Hz monitor: nxnative switches it to 120 Hz only there |
 

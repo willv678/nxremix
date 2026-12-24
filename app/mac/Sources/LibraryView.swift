@@ -26,14 +26,14 @@ struct LibraryView: View {
   }
 
   private var statusSummaryText: String {
-    if let running = model.anyRunningGame, let pid = running.runningPid {
-      return "\(running.title) running (PID \(pid))"
+    if let running = model.anyRunningGame {
+      return "\(running.displayTitle) is running"
     }
     if !model.hasLoadedOnce {
       return "Loading NXRemaster library…"
     }
     let count = filteredGames.count
-    return "\(count) remastered game\(count == 1 ? "" : "s")"
+    return "\(count) game\(count == 1 ? "" : "s")"
   }
 
   private var compactRepoPath: String {
@@ -163,12 +163,6 @@ struct LibraryView: View {
         .frame(width: 8, height: 8)
       Text(statusSummaryText)
         .fontWeight(.medium)
-      Text("·")
-        .foregroundStyle(.tertiary)
-      Text(compactRepoPath)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .truncationMode(.middle)
       Spacer()
       if model.isBusy || model.isRefreshing {
         HStack(spacing: 6) {
@@ -313,13 +307,17 @@ private struct GameTile: View {
         }
         .disabled(!game.appFound)
       }
-      Button("Apply Settings") {
-        model.selectGame(game.slug)
-        model.apply(game: game)
+      if !game.isPlayerApp {
+        Button("Apply Settings") {
+          model.selectGame(game.slug)
+          model.apply(game: game)
+        }
+        .disabled(!game.appFound)
       }
-      .disabled(!game.appFound)
       Divider()
-      Button("Open Texture Studio") { model.openStudio(for: game) }
+      if !game.isPlayerApp {
+        Button("Open Texture Studio") { model.openStudio(for: game) }
+      }
       Button("Show Work Folder") { model.openWorkFolder(for: game) }
       if game.appFound {
         Button("Show App in Finder") {
@@ -330,8 +328,8 @@ private struct GameTile: View {
   }
 
   private var badgeHelpText: String {
-    if game.isRunning, let pid = game.runningPid {
-      return "Running (PID \(pid))"
+    if game.isRunning {
+      return "Running"
     }
     if !game.appFound {
       return "App not found at \(game.app)"
@@ -339,6 +337,7 @@ private struct GameTile: View {
     if !game.status.problems.isEmpty {
       return game.status.problems.joined(separator: "\n")
     }
+    if game.isEarly { return "Early work: expect problems" }
     return game.appliedSummary
   }
 }
@@ -404,6 +403,9 @@ struct GameStatusBadge: View {
     }
     if game.hasIssues {
       return ("exclamationmark.circle.fill", .orange)
+    }
+    if game.isEarly {
+      return ("hammer.circle.fill", .gray)
     }
     return ("checkmark.circle.fill", .green)
   }

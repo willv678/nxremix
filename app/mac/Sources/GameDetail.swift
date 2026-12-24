@@ -41,7 +41,7 @@ struct GameDetail: View {
   }
 
   private var canDeleteSelectedProfile: Bool {
-    model.selectedProfileName != "Recommended" && game.profiles.count > 1
+    !GameEntry.builtinProfiles.contains(model.selectedProfileName)
   }
 
   var body: some View {
@@ -49,6 +49,10 @@ struct GameDetail: View {
       VStack(alignment: .leading, spacing: 14) {
         header
         actionSection
+        if let pairs = game.comparisons, !pairs.isEmpty {
+          BeforeAfterCard(pairs: pairs)
+            .id(game.slug)
+        }
         Divider()
         profileSection
         if let options = game.options {
@@ -92,9 +96,9 @@ struct GameDetail: View {
           .font(.title3.weight(.semibold))
           .fixedSize(horizontal: false, vertical: true)
 
-        if let status = game.recipeStatus, !status.isEmpty {
+        if let status = game.recipeStatus, let label = game.statusLabel {
           HStack(spacing: 6) {
-            Text(status.uppercased())
+            Text(label)
               .font(.system(size: 10, weight: .bold))
               .padding(.horizontal, 6)
               .padding(.vertical, 2)
@@ -108,12 +112,12 @@ struct GameDetail: View {
           }
         }
 
-        if game.isRunning, let pid = game.runningPid {
+        if game.isRunning {
           HStack(spacing: 6) {
             Circle()
               .fill(Color.green)
               .frame(width: 7, height: 7)
-            Text("Running (PID \(pid))")
+            Text("Running")
               .font(.callout.weight(.medium))
               .foregroundStyle(.secondary)
           }
@@ -172,42 +176,32 @@ struct GameDetail: View {
         }
       }
 
-      HStack(spacing: 6) {
-        if !game.isPlayerApp {
+      if !game.isPlayerApp {
+        HStack(spacing: 6) {
           Button("Apply") {
             model.apply(game: game)
           }
           .disabled(!game.appFound || model.isBusy || !model.needsApply(for: game))
-        }
 
-        Button("Save As…") {
-          newProfileName = model.selectedProfileName == "Recommended"
-            ? "Custom"
-            : model.selectedProfileName
-          showSaveSheet = true
-        }
-        .disabled(model.isBusy)
+          Spacer(minLength: 0)
 
-        Spacer(minLength: 0)
-
-        if !game.isPlayerApp {
           Button {
             model.openStudio(for: game)
           } label: {
             Label("Studio", systemImage: "paintbrush.pointed")
           }
           .disabled(model.isBusy)
-        }
 
-        Button {
-          model.openWorkFolder(for: game)
-        } label: {
-          Label("Work", systemImage: "folder")
+          Button {
+            model.openWorkFolder(for: game)
+          } label: {
+            Label("Work", systemImage: "folder")
+          }
+          .help("Open work folder in Finder")
+          .disabled(model.isBusy)
         }
-        .help("Open work folder in Finder")
-        .disabled(model.isBusy)
+        .controlSize(.small)
       }
-      .controlSize(.small)
 
       if model.isBusy {
         VStack(alignment: .leading, spacing: 5) {
@@ -285,9 +279,19 @@ struct GameDetail: View {
         .help(
           canDeleteSelectedProfile
             ? "Delete profile \"\(model.selectedProfileName)\""
-            : "The Recommended profile cannot be deleted"
+            : "Built-in profiles cannot be deleted"
         )
         .disabled(!canDeleteSelectedProfile || model.isBusy)
+
+        Spacer(minLength: 0)
+
+        Button("Save As…") {
+          newProfileName = GameEntry.builtinProfiles.contains(model.selectedProfileName)
+            ? "Custom"
+            : model.selectedProfileName
+          showSaveSheet = true
+        }
+        .disabled(model.isBusy)
       }
     }
   }

@@ -95,6 +95,26 @@
    "note": "Far shows creatures from twice as far away, so they no longer appear in front of you."
   },
   {
+   "env": "DM_DLSS_SHARPEN",
+   "label": "Sharpness",
+   "default": "0.6",
+   "options": [
+    [
+     "0",
+     "Original"
+    ],
+    [
+     "0.6",
+     "Sharper"
+    ],
+    [
+     "0.9",
+     "Sharpest"
+    ]
+   ],
+   "note": "Crisper edges and surfaces everywhere. Menus and text stay as they are."
+  },
+  {
    "env": "DM_NVN_TEXPACK",
    "label": "Character Textures",
    "default": "characters.nxtp",
@@ -108,7 +128,7 @@
      "Sharper"
     ]
    ],
-   "note": "Sharper redraws your party's faces, hair and gear at twice the size."
+   "note": "Sharper redraws faces, hair, clothes and gear of everyone: party, townspeople and creatures."
   },
   {
    "env": "DM_FULLSCREEN",

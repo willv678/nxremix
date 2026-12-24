@@ -50,6 +50,10 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | `bayonetta` | Stock 720p at 60 fps | Very early. 1440p fills only a quarter of the frame |
 | `xenoblade-chronicles-de` | Switch 2 Edition at 1440p60, 16:9 and 16:10, with bigger shadow maps and longer grass and plant range. One finished app that NXRemaster opens with the player's own save (`player` in `game.json`, `tools/player_app.py`); shape and resolution are settings | Textures, pop-in of props, HDR. The colour grade only fits the older app |
 
+NXRemaster shows a before/after slider for a game whose `<work>/compare/compare.json` lists
+`[{"title", "before", "after"}]` (file names in that folder). "Before" is the game with the `Original Look` profile,
+never an older remaster. The pictures show the game: they stay out of git.
+
 Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `docs/phase6.md`.
 
 ## Which host a recipe needs

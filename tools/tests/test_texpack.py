@@ -4,6 +4,11 @@ from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'core/assets'))
 import texpack as t
+try:
+    import astc_encoder as _
+    HAVE_ASTC = True
+except ImportError:
+    HAVE_ASTC = False
 
 
 class TexPack(unittest.TestCase):
@@ -20,6 +25,22 @@ class TexPack(unittest.TestCase):
             self.assertEqual(out[:4].tolist(), [0, 1, 4, 5])          # 16 bytes, then the next column of the GOB
             self.assertEqual(out[w], 2)                               # second row
             self.assertEqual(out[8], (512 << tile) // 8)              # next GOB column
+
+    def test_shared_picture_is_stored_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            p, q = Path(d) / 'a.nxtp', Path(d) / 'x.bin'
+            q.write_bytes(b''.join(t.encode(np.zeros((16, 8, 4), np.uint8), 0, 'fast', 6)) if HAVE_ASTC else b'z' * 16 * (6 + 2 + 1 + 1 + 1))
+            src = dict(w=4, h=8, fmt=0x42, levels=1)
+            t.write_pack(p, [(1, src, 208, 8, 16, q), (2, src, 208, 8, 16, q)])
+            b = p.read_bytes()
+            a, c = (t.ENT.unpack_from(b, t.HEAD.size + i * t.ENT.size) for i in (0, 1))
+            self.assertEqual((a[1:], a[8], a[10], len(b)), (c[1:], 5, 176, a[9] + 176))
+
+    def test_four_times(self):
+        a = np.random.default_rng(1).random((64, 32, 4)).astype(np.float32)
+        u = t.upscale2(lambda x: np.repeat(np.repeat(x, 4, 0), 4, 1), a, False, 4)
+        self.assertEqual(u.shape, (256, 128, 4))
+        self.assertLess(abs(u[..., :3].mean() - a[..., :3].mean()), .01)
 
     def test_pack_layout(self):
         with tempfile.TemporaryDirectory() as d:

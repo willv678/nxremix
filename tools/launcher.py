@@ -304,6 +304,25 @@ def recommended_profile(g: nxremix.Game) -> dict:
     return normalize_prefs(g, raw, raw)
 
 
+def builtin_profiles(g: nxremix.Game) -> dict[str, dict]:
+    """Profiles every player has. They cannot be changed or deleted."""
+    out = {'Recommended': recommended_profile(g)}
+    if player_app.spec(g):
+        out['Original Look'] = {'options': player_app.original_look(g)}
+    return out
+
+
+def comparisons(g: nxremix.Game) -> list[dict]:
+    """Before/after pictures in <work>/compare, as compare.json lists them. They show the game, so they stay out of git."""
+    folder = g.work / 'compare'
+    try:
+        rows = json.loads((folder / 'compare.json').read_text())
+        out = [{'title': str(r['title']), 'before': str(folder / r['before']), 'after': str(folder / r['after'])} for r in rows]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [r for r in out if Path(r['before']).is_file() and Path(r['after']).is_file()]
+
+
 def _write_profiles_doc(g: nxremix.Game, active: str, profiles: dict[str, dict]) -> dict:
     target = g.guard(profiles_path(g))
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -314,7 +333,8 @@ def _write_profiles_doc(g: nxremix.Game, active: str, profiles: dict[str, dict])
 
 def load_profiles(g: nxremix.Game) -> tuple[str, dict[str, dict]]:
     """Load per-game named profiles, seeding and normalizing 'Recommended'."""
-    rec = recommended_profile(g)
+    fixed = builtin_profiles(g)
+    rec = fixed['Recommended']
     p = profiles_path(g)
     raw_doc: dict = {}
     if p.is_file():
@@ -326,11 +346,13 @@ def load_profiles(g: nxremix.Game) -> tuple[str, dict[str, dict]]:
             raw_doc = {}
 
     raw_profiles = raw_doc.get('profiles') if isinstance(raw_doc.get('profiles'), dict) else {}
-    profiles: dict[str, dict] = {'Recommended': rec}
+    profiles: dict[str, dict] = dict(fixed)
     for name, val in raw_profiles.items():
         if isinstance(name, str) and name.strip() and isinstance(val, dict):
             profiles[name.strip()] = normalize_prefs(g, val, rec)
 
+    if player_app.spec(g):
+        profiles.update(fixed)
     active = raw_doc.get('active')
     if not isinstance(active, str) or active not in profiles:
         active = 'Recommended'
@@ -342,6 +364,8 @@ def save_profile(g: nxremix.Game, name: str, prefs: dict, active: bool = True) -
     clean = name.strip()
     if not clean:
         raise nxremix.RemixError('profile name cannot be empty')
+    if player_app.spec(g) and clean in builtin_profiles(g):
+        raise nxremix.RemixError(f"'{clean}' is built in: choose another name")
     g.guard(profiles_path(g))
     cur_active, profiles = load_profiles(g)
     profiles[clean] = normalize_prefs(g, prefs, recommended_profile(g))
@@ -351,8 +375,8 @@ def save_profile(g: nxremix.Game, name: str, prefs: dict, active: bool = True) -
 def delete_profile(g: nxremix.Game, name: str) -> dict:
     """Delete a saved profile by name, refusing to delete 'Recommended'."""
     clean = name.strip()
-    if clean == 'Recommended':
-        raise nxremix.RemixError("cannot delete the 'Recommended' profile")
+    if clean in builtin_profiles(g):
+        raise nxremix.RemixError(f"cannot delete the '{clean}' profile")
     g.guard(profiles_path(g))
     cur_active, profiles = load_profiles(g)
     profiles.pop(clean, None)
@@ -547,7 +571,7 @@ def _play_app(g: nxremix.Game, want: dict, prof_name: str | None, launch_after: 
         raise nxremix.RemixError('The game is running: quit it first.')
     clean = normalize_prefs(g, want, {})
     updated = None
-    if isinstance(prof_name, str) and prof_name.strip() and prof_name.strip() != 'Recommended':
+    if isinstance(prof_name, str) and prof_name.strip() and prof_name.strip() not in (*builtin_profiles(g), 'Current'):
         updated = save_profile(g, prof_name.strip(), clean, active=True)['profiles']
     text = player_app.summary(g, player_app.write_choices(g, clean['options']))
     if not launch_after:
@@ -574,7 +598,7 @@ def _player_state(g: nxremix.Game) -> dict:
         'has_clouds': False, 'has_grass_dist': False, 'has_grass': False, 'has_upscale': False, 'has_fps120': False,
         'options': [{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
                      'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)],
-        'summary': player_app.summary(g, cur),
+        'summary': player_app.summary(g, cur), 'comparisons': comparisons(g),
         'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
     }
 
@@ -628,6 +652,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'has_grass': any(g.set_has_grass(s) for s in g.sets),
             'has_upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
             'has_fps120': has_fps120(g),
+            'comparisons': comparisons(g),
             'status': {
                 'res': _res_label(st.get('res')),
                 'shadows': str(st.get('shadows') or ''),
