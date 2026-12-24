@@ -249,7 +249,7 @@
    "status": "confirmed",
    "title": "Every character's textures, from the game's files",
    "how": "core/assets/monolith.py reads chr/*.wismt and works out the running game's keys (50 of 50 party textures and all 337 captured ones that are characters match). Up to 512: 4 times as large; up to 1024: twice. ASTC 6x6.",
-   "evidence": "In a photo at arm's length from a townsperson the gain is small: a little cleaner eyes and buckles. The 3D picture is 1440x812 to 1920x1080, about the texture's own detail at that distance. It shows most in close-ups. Same frame rate."
+   "evidence": "In a photo at arm's length from a townsperson the gain is small: a little cleaner eyes and buckles. The 3D picture is 1440x812 to 1920x1080, about the texture's own detail at that distance. It shows most in close-ups. 4,292 pictures, a 7.1 GB pack. The same GPU time as without it, standing in the field."
   },
   {
    "id": "soft-picture",
