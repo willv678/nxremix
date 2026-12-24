@@ -61,7 +61,7 @@ class Lookup(unittest.TestCase):
 
     def test_by_engine(self):
         r = report.lookup('sead', nxnative='/nowhere')
-        self.assertEqual((r['exact'], r['engine']), ([], ['super-mario-odyssey']))
+        self.assertEqual((r['exact'], r['engine']), ([], ['breath-of-the-wild', 'super-mario-odyssey']))
 
     def test_an_unknown_title_goes_through_nxnative_to_its_engine(self):
         with tempfile.TemporaryDirectory() as td:
