@@ -31,7 +31,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `shaders_ahead` | **done** | No hitches in new areas |
 | `edge_aa` | **partial** | The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) holds 60 fps (median) in Cap Kingdom at 4K, for about 1.3 ms in the final pass; the gain is small. |
 | `present_upscale` | **possible** | The host switch is general; at native 4K there is little to gain. |
-| `fps120` | **blocked** | The game counts frames, not time: raw 120 Hz runs it at 2x speed. |
+| `fps120` | **possible** | Open, not ruled out. Two shortcuts failed. Left to try: run the game at 60 and draw a second, in-between view of the camera and characters. |
 | `tonemap` | **done** | Two composites only: Cap Kingdom and Darker Side. Other kingdoms use other composite keys. |
 | `shadow_res` | **done** | Sharper sun shadows |
 | `ao` | **partial** | Test copy only, not worth turning on: hard to see in either kingdom, and Cap Kingdom at 4K drops from 60 to about 48 fps. The shader fix is on the local branch `gtao-half-fix`. |
@@ -44,8 +44,8 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_so
 
 ## Dead ends (do not repeat these)
 
-- **Presenting at 120 Hz without changing the game** (fps). Locked 120.0 fps, and Mario moves at twice the speed. Found by: Holding the stick for a fixed real time and comparing the distance.
-- **Looking for one time-step value to halve** (fps). `0x731fdc`, `0x959c8c`. `procCalc_` passes no time step and `getNerveStep` is a whole-number frame counter. There is no global rate in `sead` or `al`, so 120 fps means drawing between updates or changing every actor.
+- **This shortcut fails: presenting at 120 Hz without changing the game** (fps). Locked 120.0 fps, and Mario moves at twice the speed. Found by: Holding the stick for a fixed real time and comparing the distance.
+- **This shortcut fails: looking for one time-step value to halve** (fps). `0x731fdc`, `0x959c8c`. `procCalc_` passes no time step and `getNerveStep` is a whole-number frame counter. There is no global rate in `sead` or `al`, so 120 fps means drawing between updates or changing every actor.
 - **Raising LodDistanceScale in the GraphicsQualityInfo constructor** (culling). `0xa57fec`, `0xa581bc`. Not worth trying: the stage settings overwrite it (read in the code, not run).
 
 ## Confirmed

@@ -12,8 +12,8 @@
    "state": "done"
   },
   "fps120": {
-   "state": "blocked",
-   "note": "Fixed 60 Hz update loop: raw 120 Hz runs at 2x speed."
+   "state": "possible",
+   "note": "Open, not ruled out. The Mac has the room (2 ms of GPU a frame). Only two shortcuts failed; the next step is the update loop itself, `cMain::update()`."
   },
   "tonemap": {
    "state": "untried",
@@ -60,7 +60,7 @@
    "id": "fps120-raw",
    "area": "fps",
    "status": "dead_end",
-   "title": "Presenting at 120 Hz without changing the game",
+   "title": "This shortcut fails: presenting at 120 Hz without changing the game",
    "how": "The on-screen timer against 5 s of real time.",
    "evidence": "Locked 120 fps at 2.0 ms GPU, and the stage timer runs at exactly 2.00x."
   },
@@ -68,7 +68,7 @@
    "id": "fps120-constants",
    "area": "fps",
    "status": "dead_end",
-   "title": "Halving the speed getters, the game clock step and the 1/60 constant together",
+   "title": "This shortcut fails: halving the speed getters, the game clock step and the 1/60 constant together",
    "offsets": [
     "0xdb76c",
     "0xdd48c",

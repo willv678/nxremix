@@ -19,8 +19,8 @@
    "note": "The host switch is general; at native 4K there is little to gain."
   },
   "fps120": {
-   "state": "blocked",
-   "note": "The game counts frames, not time: raw 120 Hz runs it at 2x speed."
+   "state": "possible",
+   "note": "Open, not ruled out. Two shortcuts failed. Left to try: run the game at 60 and draw a second, in-between view of the camera and characters."
   },
   "tonemap": {
    "state": "done",
@@ -101,7 +101,7 @@
    "id": "fps120-raw",
    "area": "fps",
    "status": "dead_end",
-   "title": "Presenting at 120 Hz without changing the game",
+   "title": "This shortcut fails: presenting at 120 Hz without changing the game",
    "how": "Holding the stick for a fixed real time and comparing the distance.",
    "evidence": "Locked 120.0 fps, and Mario moves at twice the speed."
   },
@@ -109,7 +109,7 @@
    "id": "fps120-scale",
    "area": "fps",
    "status": "dead_end",
-   "title": "Looking for one time-step value to halve",
+   "title": "This shortcut fails: looking for one time-step value to halve",
    "offsets": [
     "0x731fdc",
     "0x959c8c"

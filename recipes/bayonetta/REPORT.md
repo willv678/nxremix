@@ -27,7 +27,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **blocked** | 1440p targets work, but the picture lands in the top-left quarter: the 3D viewport and the HUD read one shared size. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `fps120` | **blocked** | Fixed 60 Hz update loop: raw 120 Hz runs at 2x speed. |
+| `fps120` | **possible** | Open, not ruled out. The Mac has the room (2 ms of GPU a frame). Only two shortcuts failed; the next step is the update loop itself, `cMain::update()`. |
 | `tonemap` | **untried** | 458 shaders are classified, but the scanner found no tone-curve composite. It needs a pass dump. |
 
 Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
@@ -35,8 +35,8 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 ## Dead ends (do not repeat these)
 
 - **Raising the shared 1280x720 float pair** (resolution). `0xc99998`, `0x10e0f4`, `0x863a64`. It is read by the 3D viewport and by HUD and refraction effects. Changing it fills the frame and adds a half-size HUD on top.
-- **Presenting at 120 Hz without changing the game** (fps). Locked 120 fps at 2.0 ms GPU, and the stage timer runs at exactly 2.00x. Found by: The on-screen timer against 5 s of real time.
-- **Halving the speed getters, the game clock step and the 1/60 constant together** (fps). `0xdb76c`, `0xdd48c`, `0xddc4c`, `0xdb8c8`, `0xc99ebc`. The patches were applied live and the timer still ran at 2.00x. The update loop itself has to be separated from drawing.
+- **This shortcut fails: presenting at 120 Hz without changing the game** (fps). Locked 120 fps at 2.0 ms GPU, and the stage timer runs at exactly 2.00x. Found by: The on-screen timer against 5 s of real time.
+- **This shortcut fails: halving the speed getters, the game clock step and the 1/60 constant together** (fps). `0xdb76c`, `0xdd48c`, `0xddc4c`, `0xdb8c8`, `0xc99ebc`. The patches were applied live and the timer still ran at 2.00x. The update loop itself has to be separated from drawing.
 - **The distance tables the finder lists are not draw distances** (culling). `0xd5c920`, `0xc9b8f0`, `0xc9b910`, `0xc9b830`. Read in the code: per-object game logic (ranges and timers), nothing about drawing.
 
 ## Confirmed
