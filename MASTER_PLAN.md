@@ -1,0 +1,118 @@
+# NXRemaster: master plan
+
+Started 2026-12-24. This is the one list of what is left to do. Tick a box only when its "done when" was seen, not when
+the code was written. What each game can do today is in `recipes/<game>/REPORT.md`; do not copy it here.
+
+**Goal:** open one app, pick a Switch game, press Play, and get a version that is clearly better than the original or an
+emulator. Each game teaches the next one through its recipe.
+
+**What counts as better, in this order**
+1. It plays right: correct speed, no crashes, saves safe.
+2. It feels better: higher frame rate, steady, responsive.
+3. It looks better at 1440p: light, shadows, draw distance, textures. 4K is not a goal.
+4. It is easy: no folders, no jargon, no setup steps.
+
+**Order of work:** 1 Bayonetta 120 fps → 2 Breath of the Wild setup → 3 the app → 4 Bayonetta 1440p and looks →
+5 Breath of the Wild looks → 6 the rest. When one item is stuck or waiting on a long build, take the next.
+
+---
+
+## 1. Bayonetta
+
+### 120 fps at normal speed
+- [x] Find what sets the characters' speed (the master speed number)
+- [x] Mission countdown at the right speed (59 a second, 60 is right)
+- [ ] The falling plane and city at the right speed. *Done when: the same background at the same countdown value as at 60 fps.*
+- [ ] Find which of the 18 gated subsystems really need the gate, and drop the rest
+- [ ] Jump, run and attack speed match 60 fps. *Done when: measured within 2 percent.*
+- [ ] Dodge window and Witch Time last as long as at 60 fps. *This decides whether 120 is fair to play.*
+- [ ] Camera turn speed, button-hold timing, combo timing
+- [ ] Menus, loading screens, cutscenes (30 fps ones too), movies, sound in step
+- [ ] A normal level from start to finish of one chapter, not only the plane fight
+- [ ] Put it in the recipe as an option. 60 fps stays the default until all of the above passes
+
+If parts cannot be fixed: keep the game at 60 and draw a true extra view between updates. Smoother, not more responsive.
+
+### Full-screen 1440p
+- [ ] The 3D picture fills the whole screen. Lead: send only the 3D view's reads (`0x368C8` / `0x368CC`) to a new size
+- [ ] HUD, blur and refraction effects at the right size and place
+- [ ] 16:10 for the MacBook screen
+
+### Looks
+- [ ] Pass dump of a normal level; find the final colour step, shadows and depth
+- [ ] Sharper shadows (1024 today; two candidate places in the game code)
+- [ ] Corner shading and contact shadows, carried over from Three Houses
+- [ ] Colour: keep the game's own taste, fix only haze and banding
+- [ ] Bayonetta's own textures, then the enemies', then the world
+- [ ] Before/after check by Will
+
+## 2. Breath of the Wild (new)
+
+Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are no files for it yet.) nxnative already runs this game at 60 fps with a tested profile, so this is also the best test of
+"any game in, remaster out".
+
+- [ ] Unpack; check the title IDs and the version
+- [ ] Build the app with nxnative (base + update + DLC)
+- [ ] Boot to the title and a new game in a sandbox; 60 fps on this Mac. *Done when: measured outdoors, not in a menu.*
+- [ ] Recipe started, with the ladder filled in
+- [ ] 1440p, and 16:10
+- [ ] Longer grass, tree and object distance: the biggest visible gain in this game
+- [ ] Sharper sun shadows and longer shadow distance
+- [ ] Corner shading, light shafts, distant haze that does not wash out
+- [ ] Ground, rock and cliff textures
+- [ ] Edge smoothing. Lead: MetalFX temporal, as in Xenoblade; the game needs motion vectors for it
+- [ ] 120 fps: the game already steps by real time, so it may be possible in light areas
+
+## 3. The NXRemaster app
+
+Direction: a calm game shelf, like a console home screen. Big art, one Play button, few words.
+
+- [ ] Remove the before/after picture
+- [ ] No engine names, title IDs or recipe words on the main screens
+- [ ] Shelf: large cover art, last played first, keyboard and controller movement
+- [ ] Game page: art, Play, and one short line on what is improved
+- [ ] Settings a player understands: Look, Resolution (with "Match my screen"), Frame rate, Shadows. Advanced is folded away
+- [ ] Each setting says what it costs or changes in plain words; nothing is offered that does not work
+- [ ] Clear states: ready, preparing (with progress), needs something (with the button that fixes it)
+- [ ] Add a game: drop files in, see each step, get a clear message when it fails
+- [ ] One-button texture setup with a progress bar
+- [ ] Light and dark, window sizes from small to full screen
+- [ ] Pikmin, Mario, Three Houses, Xenoblade and Bayonetta all launch from it with the chosen settings
+- [ ] Will looks at it and says it is good
+
+## 4. The other games
+
+- [ ] **Pikmin 1**: test with a full squad, other areas and a full day. HDR and 60 fps only if cheap; otherwise finished
+- [ ] **Mario Odyssey**: the Cap Kingdom crash (needs Will's yes first); edge smoothing on the scene instead of the glow;
+      120 fps by drawing between updates
+- [ ] **Three Houses**: try 120 fps; grass on battle maps; the sky; corner shading fix
+- [ ] **Xenoblade Chronicles**: finished and being played. Change nothing unless Will asks. Open: 60 fps check in 16:9
+
+## 5. For every game
+
+- [ ] A 120 fps guide from Bayonetta: find the master speed, freeze it, gate what still moves
+- [ ] The gate tool as a shared part, not a Bayonetta script
+- [ ] One command that runs a game's check: boots, frame rate, screenshot, no new red lines, saves untouched
+- [ ] HDR to the screen
+- [ ] Clean old test runs (they use a lot of disk; list them for Will before deleting)
+- [ ] README and site show real results only
+
+## 6. Waiting on Will
+
+- Mario's Cap Kingdom crash fix: yes or no
+- Tears of the Kingdom: files, if wanted
+- Taste checks: Bayonetta's look, the app, Pikmin's ground textures
+
+## Rules that hold all night
+
+- Never save in a game; never touch the real saves. Tests run on copies.
+- No game files, screenshots of textures or keys in git.
+- One game running at a time when measuring speed.
+- Installed apps are replaced only after the new version passed its check. Xenoblade's app is left alone.
+- Say what was seen and what was not. A shortcut that failed is written down as a failed shortcut, not as "impossible".
+
+## Log
+
+| When | What |
+|---|---|
+| 2026-12-24 | Plan written. Bayonetta: characters and countdown right at 120 fps, plane and city still at 2x |

@@ -2,6 +2,8 @@
 
 The folder, the CLI and the environment variables still say `nxremix`. The project and the app are called NXRemaster.
 
+What is left to do, in order: `MASTER_PLAN.md`. Tick a box there only when its "done when" was seen.
+
 ## The goal
 
 Drop in any Switch game (`.nsp`, `.xci`, `.nup`) and an agent applies every trick we have taught it: native high
