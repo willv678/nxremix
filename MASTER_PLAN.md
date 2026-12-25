@@ -72,8 +72,8 @@ If parts cannot be fixed: keep the game at 60 and draw a true extra view between
 
 ### Looks
 - [ ] Pass dump of a normal level; find the final colour step, shadows and depth
-- [ ] Sharper shadows (1024 today; two candidate places in the game code)
-- [ ] Corner shading and contact shadows, carried over from Three Houses
+- [x] Sharper shadows: nothing to sharpen where it was looked for. Chapter II's opening scene and first fight draw no shadow map, only the 3D picture and its depth; Bayonetta has no shadow on the ground there
+- [ ] Corner shading and contact shadows, carried over from Three Houses: the change that would show most, since the fight has none. The depth picture they need is there (2560x1440)
 - [ ] Colour: keep the game's own taste, fix only haze and banding
 - [ ] Bayonetta's own textures, then the enemies', then the world
 - [ ] Before/after check by Will
