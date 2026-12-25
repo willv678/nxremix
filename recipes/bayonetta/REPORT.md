@@ -52,6 +52,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 - **Bayonetta's moves keep their speed at 120 fps** (fps). `0x606558`. Punch: 2.55 against 2.54 travelled, both over after 68 to 69 ticks. Dodge: 4.86 against 4.86. Run: 2.65 against 2.69 in 25 ticks. Jump: 61 against 62 ticks in the air, but 3.92 against 4.09 high (+4 percent): gravity is applied once before the first step, so half steps start 2 percent faster. Found by: Test build with group 1 frozen except Bayonetta and the stage held still; the same button presses with the master at 1.0 (one tick per frame, as at 60 fps) and at 0.5, compared per game tick with the host's `track` command.
 - **A press must be seen by code that runs on every second frame** (input). `0xd7108`, `0x8a8084`, `0x104e8e8`. Before, menus lost presses at 120. After, 16 of 16 quick presses arrived, and holding a direction for half a second moves as far as at 60. Found by: The game reads the controller once a frame (0xd7108). Read it on the frames the gated subsystems run on, and on the others clear pressed, released and repeat in the four copies of the pads.
 - **120 fps where it fits, 60 where it does not, at the right speed in both** (fps). `0xf00364`, `0xf00360`, `0xd7108`. M2 Pro, 720p, no window. A 60 s fight in Chapter II: 118 to 121 fps, game time 1.00 to 1.02 of real time. Chapter II's opening scene: about 115 fps, 0.99 to 1.02, and still level with the 60 fps run after 44 s; at a fixed 120 it ran 3 to 6% slow. Witch Time 1.0, 1.5 and 2.0 s as at 60. Not checked: other chapters, bosses, vehicles, a real window, sound by ear. Found by: Everything follows the master speed: at 1.0 the patch does what the original does. The host writes the wanted speed at 0xf00364; the game takes it at the start of its own frame, because the picture is presented from another thread (0x1003, the game runs in 0x1001). A frame that comes late is followed by one full step. nxnative: dm/host/hle_fpslock.c, dm/gfx/nvn/nvn_fstep.h. Patch: fps_patches.py.
+- **The camera is a job of its own: run it on every second frame and show the half-way view in between** (fps). `0x1258`, `0x176c`, `0x12d4`, `0x3dec`. Chapter I's platform, the same stick movements at 60 and 120: turns of 86, 86, 173 and 173 degrees and a tilt of 23 in both (before: 173, 205, 363, 346 and 47). Top speed 167 to 186 degrees a second against 164 to 207. The reset button snaps back at 534 against 549. Fight and cutscene still at 118 to 120 fps, game time 1.00 to 1.01. No window: not judged by eye in motion. Found by: 0x1258 (camera in x0, called at 0x176c) turns by a fixed amount a frame, twice as fast at 120. Wrapped: on every second frame it runs with its own speed (+0x2d0) at 1.0, and the view shown is the mean of the last two eye and look-at points (+0x1b0, +0x1c0; the matrices come from vtable +0x28), then the last one. Three traps: run it on the frames where bit 0 of the level counter is set, or the camera at a level's start ends in another place; it copies the player's pad (player +0x965e0, at 0x3dec) on a frame where presses are already cleared, so they are collected and added back; when something else moved the camera since, that place is kept. Cutscene cameras (+0x2e0) run as before.
 
 ## Candidates (not proven)
 
@@ -60,10 +61,13 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 
 ## Binary sites this recipe patches
 
-**fps** (`shadow_patches.py`): 673 words
+**fps** (`shadow_patches.py`): 668 words
 
 | what | words | first at | choices |
 |---|---|---|---|
+| camera reads the master speed | 1 | `0x12d4` | 120 |
+| camera update | 1 | `0x176c` | 120 |
+| camera copies the player's pad | 1 | `0x3dec` | 120 |
 | per-frame step | 18 | `0x26768` | 120 |
 | per-frame count | 22 | `0x2f80c` | 120 |
 | start-up no longer sets the speed to 1.0 | 1 | `0x63b18` | 120 |
@@ -72,28 +76,14 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 | once-a-frame call -> its gate | 22 | `0xdbc5c` | 120 |
 | slow motion blend: step x master speed | 10 | `0xdd8e0` | 120 |
 | fixed 1.0 -> master speed | 40 | `0x27d1d0` | 120 |
-| gate for 0x1fbf0c | 9 | `0x9e16a0` | 120 |
-| gate for 0x1f6398 | 9 | `0x9e16c4` | 120 |
-| gate for 0x1f78f8 | 9 | `0x9e16e8` | 120 |
-| gate for 0x76c300 | 9 | `0x9e170c` | 120 |
-| gate for 0x8ac4b8 | 9 | `0x9e1730` | 120 |
-| gate for 0xb77d4 | 9 | `0x9e1754` | 120 |
-| gate for 0x1f91d4 | 9 | `0x9e1778` | 120 |
-| gate for 0x201734 | 9 | `0x9e179c` | 120 |
-| gate for 0xb8e84 | 9 | `0x9e17c0` | 120 |
-| gate for 0x1f8234 | 9 | `0x9e17e4` | 120 |
-| gate for 0x1fc9fc | 9 | `0x9e1808` | 120 |
-| gate for 0x2002dc | 9 | `0x9e182c` | 120 |
-| gate for 0xfd6d0 | 9 | `0x9e1850` | 120 |
-| gate for 0x766f64 | 9 | `0x9e1874` | 120 |
-| gate for 0x877754 | 9 | `0x9e1898` | 120 |
-| gate for 0x50cbc | 9 | `0x9e18bc` | 120 |
-| gate for 0x5824c | 9 | `0x9e18e0` | 120 |
-| gate for 0x1c82e4 | 9 | `0x9e1904` | 120 |
-| gate for the stage scripts | 9 | `0x9e1928` | 120 |
-| own speed x master speed | 14 | `0x9e194c` | 120 |
-| the master speed as a float | 8 | `0x9e1984` | 120 |
-| step x master speed | 72 | `0x9e19a4` | 120 |
-| count on every second frame | 242 | `0x9e1ac4` | 120 |
-| controller at 120 fps | 49 | `0x9e1e8c` | 120 |
+| gate: the shared check | 9 | `0x9e16a0` | 120 |
+| gates | 56 | `0x9e16c4` | 120 |
+| own speed x master speed | 14 | `0x9e17a4` | 120 |
+| the master speed as a float | 8 | `0x9e17dc` | 120 |
+| step x master speed | 72 | `0x9e17fc` | 120 |
+| count on every second frame | 242 | `0x9e191c` | 120 |
+| controller at 120 fps | 49 | `0x9e1ce4` | 120 |
+| camera on every second frame, half way in between | 83 | `0x9e1da8` | 120 |
+| camera's own speed | 6 | `0x9e1ef4` | 120 |
+| camera's presses | 9 | `0x9e1f0c` | 120 |
 | the speed the host wants | 1 | `0xf00364` | 120 |

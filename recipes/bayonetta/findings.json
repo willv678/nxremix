@@ -232,6 +232,20 @@
    ],
    "how": "Everything follows the master speed: at 1.0 the patch does what the original does. The host writes the wanted speed at 0xf00364; the game takes it at the start of its own frame, because the picture is presented from another thread (0x1003, the game runs in 0x1001). A frame that comes late is followed by one full step. nxnative: dm/host/hle_fpslock.c, dm/gfx/nvn/nvn_fstep.h. Patch: fps_patches.py.",
    "evidence": "M2 Pro, 720p, no window. A 60 s fight in Chapter II: 118 to 121 fps, game time 1.00 to 1.02 of real time. Chapter II's opening scene: about 115 fps, 0.99 to 1.02, and still level with the 60 fps run after 44 s; at a fixed 120 it ran 3 to 6% slow. Witch Time 1.0, 1.5 and 2.0 s as at 60. Not checked: other chapters, bosses, vehicles, a real window, sound by ear."
+  },
+  {
+   "id": "camera-at-120",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "The camera is a job of its own: run it on every second frame and show the half-way view in between",
+   "offsets": [
+    "0x1258",
+    "0x176c",
+    "0x12d4",
+    "0x3dec"
+   ],
+   "how": "0x1258 (camera in x0, called at 0x176c) turns by a fixed amount a frame, twice as fast at 120. Wrapped: on every second frame it runs with its own speed (+0x2d0) at 1.0, and the view shown is the mean of the last two eye and look-at points (+0x1b0, +0x1c0; the matrices come from vtable +0x28), then the last one. Three traps: run it on the frames where bit 0 of the level counter is set, or the camera at a level's start ends in another place; it copies the player's pad (player +0x965e0, at 0x3dec) on a frame where presses are already cleared, so they are collected and added back; when something else moved the camera since, that place is kept. Cutscene cameras (+0x2e0) run as before.",
+   "evidence": "Chapter I's platform, the same stick movements at 60 and 120: turns of 86, 86, 173 and 173 degrees and a tilt of 23 in both (before: 173, 205, 363, 346 and 47). Top speed 167 to 186 degrees a second against 164 to 207. The reset button snaps back at 534 against 549. Fight and cutscene still at 118 to 120 fps, game time 1.00 to 1.01. No window: not judged by eye in motion."
   }
  ]
 }

@@ -31,17 +31,18 @@ emulator. Each game teaches the next one through its recipe.
   - Which run on every frame: the host now counts it (`DM_PROBE_COUNT`). In the plane fight, standing still for 9 s, 42 of 1,104 steps ran at all: 10 on every frame (need a look), 9 on every second (right already), 6 now and then
   - In a real fight (punches, jumps, dodges; 8,809 places watched, whole-number counters too), 40 of the every-frame ones (plane fight and Chapter II's first fight) are now corrected in the test copy (`timers.py`). Both fights played for 20 to 60 s with no errors; the animation clock runs at half a step a frame, as it should
   - Left alone: `0x8e1438` (corrected, Plus no longer skips the opening movie; what it counts is not known), `0x7bb5e8` (a spring, needs its own fix), `0x8a8284` / `0x8a82c4` / `0x1ba544` (not read yet)
-  - Four camera steps (`0x4454`, `0x5118`, `0x5120`, `0x1b0f8`) run at half rate in the plane fight and at full rate in Chapter II, so a fixed correction is wrong in one of them. Several decays also wait for a correction of their own
+  - Several decays wait for a correction of their own
 - [x] Every button press arrives at 120. *Before the fix most quick taps in the chapter menu were lost, because half-rate systems missed presses that began on the frame they skip; now 16 of 16 arrive, quick or held (`timers.py`, `pad`). Earlier fights ran without this fix*
 - [x] Cutscenes at the right speed. *Seen: Chapter II's opening scene at about 115 fps, 0.99 to 1.02 of real time, still level with the 60 fps run after 44 s (windowless, 720p). The host shows 120 where a scene fits and 60 where it does not, and a late frame is followed by one full step, so nothing falls behind. Before, it ran 3 to 6% slow*
   - Still to do for the steps above: the same count in more levels, menus and cutscenes, since only what runs there shows up; compare how long HUD fades and enemy timers last against 60 fps
   - Not covered: about 340 groups whose constant is also used for something else, 99 with no fitting stored value, and the whole-number countdowns (624)
 - [x] Witch Time lasts as long as at 60 fps. *Seen in Chapter II: 0.50-0.53, 1.50 and 2.00 s at 60; 0.51-0.52, 1.53-1.54 and 2.03-2.04 s at 120 (windowless runs, 117 to 120 fps). Hit pauses match too*
 - [ ] The dodge window (how late a dodge still counts) lasts as long as at 60 fps
-- [ ] Camera turn speed, button-hold timing, combo timing
+- [x] Camera turn speed and the camera reset button. *Seen in Chapter I: the same stick movements turn it 86, 86, 173 and 173 degrees at 60 and at 120; the reset snaps back as fast*
+- [ ] Button-hold and combo timing
 - [ ] Menus, loading screens, cutscenes (30 fps ones too), movies, sound in step
 - [ ] A normal level from start to finish of one chapter, not only the plane fight
-- [ ] Put it in the recipe as an option. 60 fps stays the default until all of the above passes
+- [x] In the recipe and the app as "120 fps (testing)". 60 fps stays the default until all of the above passes
 
 If parts cannot be fixed: keep the game at 60 and draw a true extra view between updates. Smoother, not more responsive.
 

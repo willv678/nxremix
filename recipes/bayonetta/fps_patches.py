@@ -8,6 +8,7 @@ The game counts frames: at 120 fps everything ran twice as fast. It has one mast
   - objects that hand the player a fixed 1.0 hand over the master speed: FIXED
   - blends into and out of slow motion scale their fixed step
   - single per-frame steps seen running on every frame: half a step (FRACTIONS), or a count on every second (COUNTDOWNS)
+  - the camera is worked out on every second frame and shown half way in between on the others
   - the controller is read on the frames those subsystems run on, so no press is lost between them
 
 At a master speed of 1.0 every one of these does what the original does, so one file serves 60 and 120. The host writes
@@ -21,6 +22,8 @@ import struct
 SPEED, WANT = 0xf00360, 0xf00364      # the master speed, and the one the host wants next (0 in the original)
 CODE, CODE_END = 0x9e16a0, 0x9e1698 + 603 * 4                 # unused space at the end of the text
 FRAMES = 0x104fc98                    # GOT slot of the frame counters: +0 in a level, +4 since the start
+CAMERA = 0x47de400                    # unused memory behind the game's own: 1 while a blend is shown, true eye and look-at, what is shown
+CAMERA_ODD = True                     # the camera's frames: the ones after the gated subsystems'
 MASTER = 0x104e890                    # GOT slot of the master speed
 NOP, RET, BLR_X8, BR_X8 = 0xd503201f, 0xd65f03c0, 0xd63f0100, 0xd61f0100
 
@@ -104,13 +107,17 @@ class _Patch:
 
 
 def _gates(p):
-    for target, sites in [*GATED, (None, SCRIPTS)]:
+    c = p.at
+    check = p.code('gate: the shared check', [
+        _adrp(17, c, SPEED), _ldr_w(17, 17, SPEED & 0xfff), _tbnz(17, 23, 6),                  # speed 1.0: always run
+        _adrp(17, c + 12, FRAMES), _ldr_x(17, 17, FRAMES & 0xfff), _ldr_w(17, 17, 0), _tbz(17, 0, 2), RET, 0xd61f0200])    # br x16
+    for target, sites in GATED:
         c = p.at
-        p.code(f'gate for {target:#x}' if target else 'gate for the stage scripts', [
-            _adrp(16, c, SPEED), _ldr_w(16, 16, SPEED & 0xfff), _tbnz(16, 23, 6),              # speed 1.0: always run
-            _adrp(16, c + 12, FRAMES), _ldr_x(16, 16, FRAMES & 0xfff), _ldr_w(16, 16, 0), _tbz(16, 0, 2), RET,
-            _b(c + 32, target) if target else BR_X8])
-        for s in sites: p.put(s, 'once-a-frame call -> its gate', _bl(s, target) if target else BLR_X8, _bl(s, c))
+        p.code('gates', [_adrp(16, c, target), 0x91000210 | ((target & 0xfff) << 10), _b(c + 8, check)])
+        for s in sites: p.put(s, 'once-a-frame call -> its gate', _bl(s, target), _bl(s, c))
+    c = p.at
+    p.code('gates', [0xaa0803f0, _b(c + 4, check)])                                            # mov x16, x8: the stage scripts
+    for s in SCRIPTS: p.put(s, 'once-a-frame call -> its gate', BLR_X8, _bl(s, c))
 
 
 def _speeds(p):
@@ -170,11 +177,68 @@ def _controller(p):
     p.code('controller at 120 fps', w); p.put(0xd7108, 'controller reading', _bl(0xd7108, 0x8a8084), _bl(0xd7108, c))
 
 
+def _camera(p):
+    """The camera is a job of its own (0x1258, once a frame) and turned twice as fast at 120. Here it is worked out on every
+    second frame, with its own speed at 1.0, and the view shown is half way between the last two results, then the last
+    one: right speed, and it still moves 120 times a second. A jump (a cut) is shown at once. Cutscene cameras (+0x2e0) and
+    a master speed of 1.0 go the original way."""
+    EYE = 0x1b0
+    ldp_q = lambda a, b, n, off: 0xad400000 | ((off >> 4) << 15) | (b << 10) | (n << 5) | a
+    stp_q = lambda a, b, n, off: 0xad000000 | ((off >> 4) << 15) | (b << 10) | (n << 5) | a
+    add_i = lambda d, n, v: 0x91000000 | (v << 10) | (n << 5) | d
+    w, fix, label = [], [], {}
+    at = lambda: p.at + 4 * len(w)
+    def jump(op, to): fix.append((len(w), op, to)); w.append(0)
+    def page(): w.append(_adrp(8, at(), CAMERA)); w.append(add_i(8, 8, CAMERA & 0xfff))
+    def call(to): w.append(_bl(at(), to))
+    w += [0xa9bf7bf3, 0xaa0003f3]; page()                                                  # stp x19, x30, [sp, #-16]! ; mov x19, x0
+    w.append(_ldr_x(12, 19, 0x1470)); jump(0xb400000c, 'pads')                             # the player, and what it saw pressed:
+    w += [0x52800000 | (0x65e4 << 5) | 13, 0x72a00000 | (9 << 5) | 13, 0xb8606800 | (13 << 16) | (12 << 5) | 12,
+          _ldr_w(11, 8, 4), 0x2a0c016b, _str_w(11, 8, 4)]; label['pads'] = len(w)          #   kept until the camera next runs
+    w.append(_ldr_w(9, 8, 0)); jump(0x34000009, 'clean')                                   # the view shown last was a blend:
+    w += [ldp_q(0, 1, 19, EYE), ldp_q(2, 3, 8, 48), 0x6ea08c42, 0x6ea18c63, 0x4e231c42, 0x6eb1a842, 0x1e26004a]           #   still the one we left?
+    jump(0x3400000a, 'clean')                                                              #   no: the game placed the camera, keep that
+    w += [ldp_q(0, 1, 8, 16), stp_q(0, 1, 19, EYE)]; label['clean'] = len(w)               #   yes: the true one goes back in
+    w.append(_str_w(31, 8, 0))
+    w += [_adrp(10, at(), SPEED), _ldr_w(10, 10, SPEED & 0xfff)]; jump(0x37000000 | (23 << 19) | 10, 'original')
+    w.append(_ldr_x(10, 19, 0x2e0)); jump(0xb500000a, 'original')
+    jump(0x34000009, 'work')
+    w.append(_adrp(10, at(), FRAMES)); w += [_ldr_x(10, 10, FRAMES & 0xfff), _ldr_w(10, 10, 0)]; jump((0x37000000 if CAMERA_ODD else 0x36000000) | 10, 'work')
+    for to, frm in ((0x280, 0x200), (0x170, 0xb0)):                                        # second frame: keep the last matrices, as 0x1258 does
+        w += [add_i(0, 19, to), add_i(1, 19, frm), 0x52800802]; call(0x9e08e8)             # memcpy, 0x40 bytes
+    jump(0x14000000, 'view')
+    label['work'] = len(w)
+    w += [ldp_q(0, 1, 19, EYE), stp_q(0, 1, 8, 48), 0x52800029, _str_w(9, 8, 0), 0xaa1303e0]; call(0x1258); page(); w.append(_str_w(31, 8, 4))
+    w += [ldp_q(0, 1, 19, EYE), stp_q(0, 1, 8, 16), ldp_q(2, 3, 8, 48),
+          0x4ea0d444, 0x4ea1d465, 0x6e24dc84, 0x4e25cca4, 0x6e24d484, 0x7e30d884,          # |moved|^2 of both points
+          0x1e221005]; w.append(0x1e252080)                                                # fmov s5, #4 ; fcmp s4, s5
+    w.append(stp_q(0, 1, 8, 48)); jump(0x5400000c, 'done')
+    w += [0x4e22d400, 0x4e23d421, 0x4f03f402, 0x6e22dc00, 0x6e22dc21, stp_q(0, 1, 19, EYE), stp_q(0, 1, 8, 48)]    # the mean
+    label['view'] = len(w)
+    w += [0xaa1303e0, _ldr_x(8, 19, 0), _ldr_x(8, 8, 0x28), BLR_X8]
+    label['done'] = len(w)
+    w += [0xa8c17bf3, RET]
+    label['original'] = len(w)
+    w += [_str_w(31, 8, 4), 0xaa1303e0, 0xa8c17bf3]; w.append(_b(at(), 0x1258))
+    for i, op, to in fix:
+        n = label[to] - i
+        w[i] = op | (n & 0x3ffffff) if op == 0x14000000 else op | ((n & 0x3fff) << 5) if op >> 25 == 0x1b else op | ((n & 0x7ffff) << 5)
+    c = p.code('camera on every second frame, half way in between', w)
+    p.put(0x176c, 'camera update', _bl(0x176c, 0x1258), _bl(0x176c, c))
+    c = p.at
+    p.code("camera's own speed", [_adrp(16, c, CAMERA), _ldr_w(16, 16, CAMERA & 0xfff), _ldr_w(9, 9, 0), 0x34000050, 0x52a7f009, RET])
+    p.put(0x12d4, 'camera reads the master speed', _ldr_w(9, 9, 0), _bl(0x12d4, c))
+    c = p.at
+    p.code("camera's presses", [0xf81f0ffe, _bl(c + 4, 0x6e30), _adrp(8, c + 8, CAMERA), _ldr_w(9, 8, (CAMERA & 0xfff) + 4),
+                                _ldr_w(10, 20, 4), 0x2a090149, _str_w(9, 20, 4), 0xf84107fe, RET])
+    p.put(0x3dec, "camera copies the player's pad", _bl(0x3dec, 0x6e30), _bl(0x3dec, c))
+
+
 def table():
     """{offset: (what, original bytes, {'120': new bytes})}, as in the recipes' other patch tables."""
     p = _Patch()
     p.put(0x63b18, 'start-up no longer sets the speed to 1.0', 0xbd000108, NOP)
-    _gates(p); _speeds(p); _steps(p); _controller(p)
+    _gates(p); _speeds(p); _steps(p); _controller(p); _camera(p)
     p.put(WANT, 'the speed the host wants', 0, 0x3f800000)
     h = lambda w: struct.pack('<I', w).hex()
     return {o: (what, h(old), {'120': h(new)}) for o, (what, old, new) in p.words.items()}
