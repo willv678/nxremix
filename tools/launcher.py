@@ -428,7 +428,8 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
         binary_dirty = True
     if game is not None and game_settings.has_far(game) and status.get('draw_dist') != ('far' if want.get('far') else 'stock'):
         binary_dirty = True
-    shaders_dirty = status.get('shaders') != want['shaders']
+    binary_dirty = binary_dirty or bool((status.get('outdated') or {}).get('binary'))                  # the recipe was updated since
+    shaders_dirty = status.get('shaders') != want['shaders'] or bool((status.get('outdated') or {}).get('shaders'))
     if not shaders_dirty and status.get('shader_patches') and not status.get('shaders_built'):
         shaders_dirty = True
     # A look with surface relief is built for one render size: another size needs it built again.
@@ -731,7 +732,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
                 'cache_overrides': st.get('cache', {}).get('files', {}).get('albedo', 0),
                 'host_found': bool(st.get('host_found')),
                 'clone_made': bool(st.get('clone_made')),
-                'problems': list(st.get('problems', [])),
+                'problems': [] if (st.get('outdated') or {}).get('binary') else list(st.get('problems', [])),     # an older recipe's copy: Play makes it again
             },
         })
     return {'repo': str(REPO), 'games': entries}

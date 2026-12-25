@@ -108,6 +108,20 @@ class Binary(Case):
         self.assertEqual((self.app / 'Contents/Resources/dm' / CFG['binary']).read_bytes(), self.stock)   # the app is only read
         self.assertEqual(g.state()['stock_sha256'], nxremix.sha256(g.backup))
 
+    def test_a_copy_an_older_recipe_made_is_made_again(self):
+        g = self.game(); g.apply_binary('4k', 2048); want = g.binary.read_bytes()
+        self.assertFalse(g.outdated()['binary'])
+        old = bytearray(want); off = next(iter(g.shadow_mod.GROUPS['shadow'])); old[off:off + 4] = b'\x01\x02\x03\x04'
+        g.binary.write_bytes(old); g.save_state(binary_mark='older')
+        self.assertTrue(g.outdated()['binary']); self.assertTrue(g.binary_state()['problems'])
+        g.apply_binary('4k', 2048)
+        self.assertEqual(g.binary.read_bytes(), want); self.assertFalse(g.outdated()['binary'])
+
+    def test_a_look_an_older_recipe_made_is_out_of_date(self):
+        g = self.game(); name = next(n for n, ids in g.sets.items() if ids)
+        g.apply_shaders(name); self.assertFalse(g.outdated()['shaders'])
+        g.save_state(shader_mark='older'); self.assertTrue(g.outdated()['shaders'])
+
     def test_every_tier_reads_back_and_matches_a_fresh_apply(self):
         fresh = {}
         for res in nxremix.RES_CHOICES:

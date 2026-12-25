@@ -178,6 +178,24 @@ class Game:
         write_atomic(self.state_path, (json.dumps(s, indent=1, sort_keys=True) + '\n').encode())
         return s
 
+    # ---- what a recipe update leaves behind --------------------------------------------------
+    def binary_mark(self) -> str:
+        """Changes when the recipe's patches of the game code do. Kept in state.json by apply: another mark there means the copy is an older recipe's."""
+        text = repr([sorted((k, repr(v)) for k, v in vars(s).items()) if hasattr(s, '__dict__') else repr(s) for s in self.profile.sites]) + repr(self.shadow_mod.GROUPS)
+        return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+    def shader_mark(self, name) -> str:
+        """The same for a look: its patches, and the shader code they put in."""
+        h = hashlib.sha256(json.dumps([self.patch_by_id(i) for i in self.sets.get(name, [])], sort_keys=True).encode())
+        for f in [*sorted((REPO / 'core/shaders').glob('*.metal')), *sorted((REPO / 'core/shader_patcher').glob('*.py'))]: h.update(f.name.encode() + f.read_bytes())
+        return h.hexdigest()[:16]
+
+    def outdated(self) -> dict[str, bool]:
+        """What was made by another version of the recipe: {'binary', 'shaders'}. `apply` makes both again."""
+        st = self.state()
+        return {'binary': self.binary.is_file() and self.backup.is_file() and st.get('binary_mark') != self.binary_mark(),
+                'shaders': bool(self.sets.get(st['shaders'])) and st.get('shader_mark') != self.shader_mark(st['shaders'])}
+
     # ---- binary ----------------------------------------------------------------------------
     def binary_source(self) -> Path:
         """The file `run` would use: the work-folder copy once it exists, the app's own before that."""
@@ -250,6 +268,7 @@ class Game:
             if self.clone.exists(): shutil.rmtree(self.clone)           # a half-made copy without the binary
             self.clone.parent.mkdir(parents=True, exist_ok=True)
             shutil.copytree(src, self.clone, symlinks=True)
+            self.save_state(binary_mark=self.binary_mark())
         if not self.backup.is_file():
             self.guard(self.backup).parent.mkdir(parents=True, exist_ok=True)
             # The stock file is the app's own. A copy that was patched before this tool kept a backup is never used as one.
@@ -332,13 +351,16 @@ class Game:
         if dry_run and not self.binary.is_file(): data = bytearray(self.binary_source().read_bytes())
         else:
             self.ensure_clone(); data = bytearray(self.binary.read_bytes())
+        if self.outdated()['binary'] and self.binary_state(data)['problems'] and not self.binary_state(self.backup.read_bytes())['problems']:
+            data = bytearray(self.backup.read_bytes())                          # words of an older recipe this one cannot read: start from the kept original
         stray = self.undo_strays(data)
         rw, sw, problems = self.plan_binary(data, res, shadows, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps)
         if problems: raise RemixError('binary not changed:\n  ' + '\n  '.join(problems))
-        if (rw or sw or stray) and not dry_run:
+        if (rw or sw or stray or self.outdated()['binary']) and not dry_run:
             res_patcher.apply_to(data, rw)
             for off, new in sw: data[off:off + len(new)] = new
-            write_atomic(self.guard(self.binary), bytes(data))
+            if bytes(data) != self.binary.read_bytes(): write_atomic(self.guard(self.binary), bytes(data))
+        if not dry_run: self.save_state(binary_mark=self.binary_mark())
         return len(rw) + len(sw) + stray
 
     def undo_strays(self, data) -> int:
@@ -504,7 +526,7 @@ class Game:
         if not img.exists():
             if img.is_symlink(): img.unlink()
             img.symlink_to(stock_img.resolve())
-        self.save_state(shaders=name, patches_file=str(self.patches_file) if self.patches_file else None)
+        self.save_state(shaders=name, patches_file=str(self.patches_file) if self.patches_file else None, shader_mark=self.shader_mark(name))
         return {'set': name, 'patches': ids, 'shaders': len(texts), 'built': built}
 
     # ---- cache -----------------------------------------------------------------------------
@@ -751,7 +773,7 @@ class Game:
                 'shaders': st['shaders'], 'shader_patches': self.sets.get(st['shaders'], []), 'patches_file': st.get('patches_file'),
                 'shaders_built': len(json.loads(built.read_text())) if built.is_file() else 0,
                 'needs_hooks_host': self.needs_hooks(st['shaders']), 'cache': cache, 'host': plan['cmd'][0], 'host_found': Path(plan['cmd'][0]).is_file(),
-                'run': plan, 'problems': b['problems']}
+                'run': plan, 'problems': b['problems'], 'outdated': self.outdated()}
 
 
 # ---- command line ------------------------------------------------------------------------------
