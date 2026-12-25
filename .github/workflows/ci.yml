@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install offline test dependencies
-        run: python -m pip install numpy pillow pyyaml xxhash astc-encoder-py etcpak texture2ddecoder
+        run: python -m pip install numpy pillow pyyaml xxhash astc-encoder-py etcpak texture2ddecoder unicorn
       - name: Validate community recipes
         run: python tools/validate_recipes.py --strict
       - name: Run offline unit tests
@@ -22,6 +22,7 @@ jobs:
           python -m unittest discover -s core/res_scaler/tests -t .
           python -m unittest discover -s core/scanner/tests -t .
           python -m unittest discover -s tools/tests -p "test_nxremix.py"
+          python -m unittest discover -s tools/tests -p "test_bayonetta_fps.py"
           python -m unittest discover -s tools/tests -p "test_launcher.py"
           python -m unittest discover -s tools/tests -p "test_validate_recipes.py"
           python -m unittest discover -s tools/tests -p "test_report.py"

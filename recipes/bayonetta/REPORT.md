@@ -28,7 +28,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
 | `edge_aa` | **done** | Less shimmer on ropes, hair and railings |
-| `fps120` | **possible** | Offered as testing: fights, cutscenes, camera and Witch Time checked against 60 in two chapters. Some small timers are still uncorrected. |
+| `fps120` | **possible** | Offered as testing. Fights, cutscenes, camera and Witch Time checked against 60; the opening of every chapter runs without errors. Open: whether the dodge window is as long as at 60, and a chapter played from start to finish. |
 | `tonemap` | **untried** | 458 shaders are classified, but the scanner found no tone-curve composite. It needs a pass dump. |
 | `ao` | **blocked** | Tried in the last pass: it lands on the glows and smoke. It needs a place before those are drawn. |
 
@@ -41,6 +41,7 @@ Not tried: `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `te
 - **This shortcut fails: halving the speed getters, the game clock step and the 1/60 constant together** (fps). `0xdb76c`, `0xdd48c`, `0xddc4c`, `0xdb8c8`, `0xc99ebc`. The patches were applied live and the timer still ran at 2.00x. The update loop itself has to be separated from drawing.
 - **Not needed: separating the update loop from drawing** (fps). `0xd9a58`, `0xd9ec4`. `cMain::update()`. Not changed: the master speed and gates give the right speed without it (speed-per-frame).
 - **The distance tables the finder lists are not draw distances** (culling). `0xd5c920`, `0xc9b8f0`, `0xc9b910`, `0xc9b830`. Read in the code: per-object game logic (ranges and timers), nothing about drawing.
+- **Do not correct timers that take off a speed they got from the game** (fps). `0xdb76c`, `0x4a28f4`, `0x335d98`, `0x4e4578`, `0x51d7d8`, `0x51d9e0`, `0x5a6ffc`, `0x7cd780`. 0x4a28f4 was in the first version of the patch by mistake. The search now follows every step back to a fixed number. Found by: They look the same, but the step comes from the speed function 0xdb76c or the object's own speed (+0x7d0), which follow the master speed. Corrected again they run at half speed.
 - **Corner shading from the scene depth in the same pass** (shaders). Same frame side by side: a dotted pattern on the blue floor glow and the pink halos, and a dark game made darker. It would have to go before the see-through things are drawn, which was not tried. Found by: scene_ao on 81ca8d54ad85d2e7 with NXR_DEPTH_FORWARD_Z and the host's DM_EXPOSE_SCENE_DEPTH (nxnative branch nxremaster-light). The pass comes after the glows and smoke, so the shading is laid over them too.
 
 ## Confirmed
@@ -54,6 +55,7 @@ Not tried: `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `te
 - **The plane fight's view is turned by the stage's own script** (fps). `0xdbccc`, `0xdbce8`, `0xdbd04`, `0xdbd20`, `0x7f9378`, `0x21974`, `0x108d140`. At 120 fps with the gates on, the background matches the ungated run at the same countdown value in four pairs of screenshots; before, it ran 2x ahead. Ungated, everything advances once per frame, as at 60 fps. Catch: a gated script moves on every second frame, so this view still steps 60 times a second. Found by: The camera follows a region camera (0x108d140, run by 0x21974) whose data the stage script rewrites every frame (0x7f9378, reached through the indirect call before 0xdbcd0). Gate the four indirect calls to every second frame.
 - **Speed groups: how Witch Time slows some things and not others** (fps). `0xddcfc`, `0xddb00`, `0x104fb60`, `0x104ffa8`, `0xdd8b4`, `0xdd92c`, `0xdd998`. The timers of holds and slow-downs subtract group speed x master speed, so their length is right at half speed by construction (read in the code, not timed). Three blends add a fixed step per frame and need the master multiplied in: 0xdd8ec, 0xdd970 and 0xdd9dc. Found by: 0xddcfc runs once per tick and works out four group speeds (object at table entry 0x104fb60, +0x88/+0x94/+0xa0/+0xac) from 512 records of 0x60 bytes (table entry 0x104ffa8: +0 group, +8 in use, +0x44 own fixed speed). Bayonetta and most enemies are in group 1; her record is at +0x7c8 of the player object (*(*(0x104e818)+0x10)), her place at +0xa0.
 - **Bayonetta's moves keep their speed at 120 fps** (fps). `0x606558`. Punch: 2.55 against 2.54 travelled, both over after 68 to 69 ticks. Dodge: 4.86 against 4.86. Run: 2.65 against 2.69 in 25 ticks. Jump: 61 against 62 ticks in the air, but 3.92 against 4.09 high (+4 percent): gravity is applied once before the first step, so half steps start 2 percent faster. Found by: Test build with group 1 frozen except Bayonetta and the stage held still; the same button presses with the master at 1.0 (one tick per frame, as at 60 fps) and at 0.5, compared per game tick with the host's `track` command.
+- **412 timers and steps that count frames, corrected with a few shared helpers** (fps). `0x507db8`, `0x606ee0`, `0x50ab98`, `0x87b7b8`, `0x47de480`. Missile ride (Chapter XIV), hands off: at 60 health is lost every 0.9 to 1.05 s, with the old patch at 120 every 0.37 to 0.53 s, now with the same gaps as at 60 within 0.03 s. The opening of all 18 places in the chapter list, moving and fighting for 36 s each at 120 and 1440p without a window: no error, 120 fps in 17 of them and 60 in Chapter XI. The enemies' countdown and three fades were added after that and seen in Chapters II, VIII, X and XIV only. Every helper also runs in an emulator against the original instruction (tools/tests/test_bayonetta_fps.py). Found by: 250 float timers have one shape: a field is loaded, a fixed 1.0 taken off, stored back, compared with 0 (tools/frame_timers.py). 69 are +0x840, the pause before something may hit again. 56 are one whole-number countdown (+0x7d4) that every kind of enemy has its own copy of. The other 106 were seen running on every frame in a count over every chapter (DM_PROBE_COUNT) and read one by one. Each place calls a helper that scales the step by the speed that holds right now (0x47de480): the master speed, or 1.0 inside a gated subsystem. Whole-number counts go on every second frame. All of it: fps_patches.py; method: playbooks/fps120.md.
 - **A press must be seen by code that runs on every second frame** (input). `0xd7108`, `0x8a8084`, `0x104e8e8`. Before, menus lost presses at 120. After, 16 of 16 quick presses arrived, and holding a direction for half a second moves as far as at 60. Found by: The game reads the controller once a frame (0xd7108). Read it on the frames the gated subsystems run on, and on the others clear pressed, released and repeat in the four copies of the pads.
 - **120 fps where it fits, 60 where it does not, at the right speed in both** (fps). `0xf00364`, `0xf00360`, `0xd7108`. M2 Pro, 720p, no window. A 60 s fight in Chapter II: 118 to 121 fps, game time 1.00 to 1.02 of real time. Chapter II's opening scene: about 115 fps, 0.99 to 1.02, and still level with the 60 fps run after 44 s; at a fixed 120 it ran 3 to 6% slow. Witch Time 1.0, 1.5 and 2.0 s as at 60. Not checked: other chapters, bosses, vehicles, a real window, sound by ear. Found by: Everything follows the master speed: at 1.0 the patch does what the original does. The host writes the wanted speed at 0xf00364; the game takes it at the start of its own frame, because the picture is presented from another thread (0x1003, the game runs in 0x1001). A frame that comes late is followed by one full step. nxnative: dm/host/hle_fpslock.c, dm/gfx/nvn/nvn_fstep.h. Patch: fps_patches.py.
 - **The camera is a job of its own: run it on every second frame and show the half-way view in between** (fps). `0x1258`, `0x176c`, `0x12d4`, `0x3dec`. Chapter I's platform, the same stick movements at 60 and 120: turns of 86, 86, 173 and 173 degrees and a tilt of 23 in both (before: 173, 205, 363, 346 and 47). Top speed 167 to 186 degrees a second against 164 to 207. The reset button snaps back at 534 against 549. Fight and cutscene still at 118 to 120 fps, game time 1.00 to 1.01. No window: not judged by eye in motion. Found by: 0x1258 (camera in x0, called at 0x176c) turns by a fixed amount a frame, twice as fast at 120. Wrapped: on every second frame it runs with its own speed (+0x2d0) at 1.0, and the view shown is the mean of the last two eye and look-at points (+0x1b0, +0x1c0; the matrices come from vtable +0x28), then the last one. Three traps: run it on the frames where bit 0 of the level counter is set, or the camera at a level's start ends in another place; it copies the player's pad (player +0x965e0, at 0x3dec) on a frame where presses are already cleared, so they are collected and added back; when something else moved the camera since, that place is kept. Cutscene cameras (+0x2e0) run as before.
@@ -62,33 +64,33 @@ Not tried: `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `te
 ## Candidates (not proven)
 
 - **Point only the 3D viewport reads at a new size** (resolution). `0x368bc`, `0x368c8`, `0x368cc`. Never tried: not needed any more, see target-scale.
-- **About 1,000 places step by a fixed amount per frame** (fps). `0x60673c`, `0xc99000`. Counts from the search. Which of them matter in play is not known yet. Found by: Static search. Fields multiplied by a constant each frame (105 with 0.8 to 0.995; knockback at 0x60673c is one), 1,023 float fields that add a constant (268 of them count down by 1.0) and 624 integer fields that count down by one. Each needs the step scaled, or for integers every second frame, but some are one-time counts: sort them by watching which run on every frame for the same object.
+- **Steps still at double speed at 120** (fps). `0x7bb5e8`, `0x23bef8`, `0x30acb0`, `0x57c4bc`, `0x3f8178`, `0x6097d4`, `0x6c647c`, `0x2b5e4`, `0x2b5ec`, `0x4bc8c4`, `0x8e1438`, `0x236d68`, `0x55290c`, `0x281684`, `0x397df4`. Seen on every frame in the count. No visible fault is known from them. Found by: Values multiplied by a constant each frame (0x7bb5e8 runs all the time), a timer paired with a counter that fires at exactly 50 (0x2b5e4), the length of a trail (0x4bc8c4), and two not understood. 0x8e1438 is left alone on purpose: corrected, + no longer skips the opening.
+- **Is the dodge window shorter at 120? Not settled** (fps). Chapters II and X, 50 s each: at 60, 10 of 14 lasted 1.5 s or more; at 120, 5 of 13. The lengths themselves are the same at both. Too few to tell from chance; the longer test was cut off. Found by: Witch Time lasts 0.5, 1.0, 1.5 or 2.0 s, and which one depends on the timing of the dodge. Compare how often each comes up while dodging every 0.45 s.
 
 ## Binary sites this recipe patches
 
-**fps** (`shadow_patches.py`): 668 words
+**fps** (`shadow_patches.py`): 992 words
 
 | what | words | first at | choices |
 |---|---|---|---|
 | camera reads the master speed | 1 | `0x12d4` | 120 |
 | camera update | 1 | `0x176c` | 120 |
 | camera copies the player's pad | 1 | `0x3dec` | 120 |
-| per-frame step | 18 | `0x26768` | 120 |
-| per-frame count | 22 | `0x2f80c` | 120 |
+| per-frame step x master speed | 402 | `0x26768` | 120 |
+| per-frame count: on every second frame | 210 | `0x2f80c` | 120 |
 | start-up no longer sets the speed to 1.0 | 1 | `0x63b18` | 120 |
 | controller reading | 1 | `0xd7108` | 120 |
 | own speed -> with the master speed | 2 | `0xdb798` | 120 |
 | once-a-frame call -> its gate | 22 | `0xdbc5c` | 120 |
 | slow motion blend: step x master speed | 10 | `0xdd8e0` | 120 |
 | fixed 1.0 -> master speed | 40 | `0x27d1d0` | 120 |
-| gate: the shared check | 9 | `0x9e16a0` | 120 |
-| gates | 56 | `0x9e16c4` | 120 |
-| own speed x master speed | 14 | `0x9e17a4` | 120 |
-| the master speed as a float | 8 | `0x9e17dc` | 120 |
-| step x master speed | 72 | `0x9e17fc` | 120 |
-| count on every second frame | 242 | `0x9e191c` | 120 |
-| controller at 120 fps | 49 | `0x9e1ce4` | 120 |
-| camera on every second frame, half way in between | 83 | `0x9e1da8` | 120 |
-| camera's own speed | 6 | `0x9e1ef4` | 120 |
-| camera's presses | 9 | `0x9e1f0c` | 120 |
+| gate: the shared check | 19 | `0x9e16a0` | 120 |
+| gates | 56 | `0x9e16ec` | 120 |
+| own speed x master speed | 14 | `0x9e17cc` | 120 |
+| the master speed as a float | 8 | `0x9e1804` | 120 |
+| the way back | 54 | `0x9e1954` | 120 |
+| controller at 120 fps | 51 | `0x9e1c1c` | 120 |
+| camera on every second frame, half way in between | 83 | `0x9e1ce8` | 120 |
+| camera's own speed | 6 | `0x9e1e34` | 120 |
+| camera's presses | 9 | `0x9e1e4c` | 120 |
 | the speed the host wants | 1 | `0xf00364` | 120 |

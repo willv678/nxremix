@@ -46,7 +46,7 @@ remastered game without help.* Until now it only worked on Will's Mac: paths, sa
 - [ ] The scripted camera in that fight still steps 60 times a second (its script runs every second frame): make it smooth
 - [ ] Find which of the 18 gated subsystems really need the gate, and drop the rest
 - [x] Run, dodge and punch match 60 fps within 2 percent; the jump lasts as long but is 4 percent higher. *Done when: measured within 2 percent.*
-- [ ] Enemies' and other fixed per-frame timers (about 1,000 places): a tool that finds, sorts and corrects them
+- [x] Enemies' and other fixed per-frame timers: 412 corrected (`tools/frame_timers.py` finds them). *Seen: hits on the missile ride come as far apart as at 60; all 18 chapter openings run without errors.* The notes below are how it got there
   - Finds and corrects: written (`plan.py`, `correct.py` in the game's work folder). 616 of 1,033 groups of steps can be put right in place; read back, not run in the game yet
   - Which run on every frame: the host now counts it (`DM_PROBE_COUNT`). In the plane fight, standing still for 9 s, 42 of 1,104 steps ran at all: 10 on every frame (need a look), 9 on every second (right already), 6 now and then
   - In a real fight (punches, jumps, dodges; 8,809 places watched, whole-number counters too), 40 of the every-frame ones (plane fight and Chapter II's first fight) are now corrected in the test copy (`timers.py`). Both fights played for 20 to 60 s with no errors; the animation clock runs at half a step a frame, as it should
@@ -57,7 +57,7 @@ remastered game without help.* Until now it only worked on Will's Mac: paths, sa
   - Still to do for the steps above: the same count in more levels, menus and cutscenes, since only what runs there shows up; compare how long HUD fades and enemy timers last against 60 fps
   - Not covered: about 340 groups whose constant is also used for something else, 99 with no fitting stored value, and the whole-number countdowns (624)
 - [x] Witch Time lasts as long as at 60 fps. *Seen in Chapter II: 0.50-0.53, 1.50 and 2.00 s at 60; 0.51-0.52, 1.53-1.54 and 2.03-2.04 s at 120 (windowless runs, 117 to 120 fps). Hit pauses match too*
-- [ ] The dodge window (how late a dodge still counts) lasts as long as at 60 fps
+- [ ] The dodge window (how late a dodge still counts) lasts as long as at 60 fps. First count: long Witch Times 10 of 14 at 60, 5 of 13 at 120, too few to tell. Next: 100 or more dodges at each
 - [x] Camera turn speed and the camera reset button. *Seen in Chapter I: the same stick movements turn it 86, 86, 173 and 173 degrees at 60 and at 120; the reset snaps back as fast*
 - [ ] Button-hold and combo timing
 - [ ] Menus, loading screens, cutscenes (30 fps ones too), movies, sound in step
@@ -132,7 +132,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 
 ## 5. For every game
 
-- [ ] A 120 fps guide from Bayonetta: find the master speed, freeze it, gate what still moves
+- [x] A 120 fps guide from Bayonetta: `playbooks/fps120.md`
 - [ ] The gate tool as a shared part, not a Bayonetta script
 - [ ] One command that runs a game's check: boots, frame rate, screenshot, no new red lines, saves untouched
 - [ ] HDR to the screen
@@ -173,3 +173,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Tried it as a stranger: an empty home folder, a fresh clone, a game file. Adding a game had never worked for anyone: six faults found and fixed. Pikmin and Bayonetta now go from file to game |
 | 2026-12-25 | Bayonetta draws at real 1440p and holds 120 fps there (60 at 4K). Done in the graphics layer, not in the game, so other games can use it. Mario goes from file to app as a stranger in 19 minutes |
 | 2026-12-25 | Zelda: thicker grass, our edge smoothing in place of the game's speckled one, and the slow walks explained (our longer view of creatures; now a choice). Bayonetta: smooth edges at no cost. Corner shading in Bayonetta and edge smoothing in Mario tried and dropped |
+| 2026-12-25 | Bayonetta at 120: enemies and hazards hit twice as often as at 60. Fixed, together with 411 other timers that count frames. One timer of the first version was corrected twice and ran at half speed; the search now proves where each step comes from |

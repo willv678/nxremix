@@ -10,7 +10,8 @@ The first version meant for someone else's Mac.
 - **The app is a shelf.** Large covers, one Play button, settings in plain words, keyboard and controller.
 - **Six remasters:** Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.
 - **Bayonetta at 120 fps** at the right game speed, as a testing option: characters, camera, cutscenes, Witch Time and every
-  button press were checked against 60 fps in two chapters.
+  button press were checked against 60 fps. 412 timers that count frames are corrected, so enemies no longer hit twice as often;
+  the opening of every chapter was run at 120. Nobody has played it through at 120 yet.
 - **Bayonetta at 1440p**, up from 720p, still 120 fps on an M2 Pro. The game itself is not changed: the picture is drawn larger
   in the graphics layer. Edges are smoothed too, at no cost that shows. 4K runs at 60 fps.
 - **Games without a remaster can be sharper too.** The same larger picture is offered for most games you add (1.5x, 2x, 3x).
