@@ -25,7 +25,7 @@
  },
  "bench": [
   {
-   "file": "{repo}/MORNING_BRIEF.md",
+   "file": "{repo}/docs/history/MORNING_BRIEF.md",
    "label": "MORNING_BRIEF.md"
   },
   {

@@ -783,7 +783,7 @@ class Studio:
     def __init__(self, recipes=None, work=None, stage=None, docs=None, replay_build=None):
         self.recipes = Path(recipes or REPO / 'recipes')
         self.work, self.stage, self.replay_build = work, stage, replay_build
-        self.docs = [Path(d) for d in docs] if docs is not None else [REPO / 'MORNING_BRIEF.md', *sorted((REPO / 'docs').glob('phase*.md'))]
+        self.docs = [Path(d) for d in docs] if docs is not None else [REPO / 'docs/history/MORNING_BRIEF.md', *sorted((REPO / 'docs').glob('phase*.md'))]
         self._games, self._lock = {}, threading.Lock()
 
     def names(self) -> list:

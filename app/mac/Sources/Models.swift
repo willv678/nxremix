@@ -6,6 +6,24 @@ struct DumpState: Codable, Sendable {
   let games: [GameEntry]
 }
 
+/// What `python3 tools/nxremix.py setup --json` prints: what this Mac still needs.
+struct SetupState: Codable, Equatable, Sendable {
+  struct Check: Codable, Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let ok: Bool
+    let why: String
+    let byHand: String
+    enum CodingKeys: String, CodingKey { case id, name, ok, why; case byHand = "by_hand" }
+  }
+
+  let ready: Bool
+  let checks: [Check]
+  let notes: [String]
+  let keys: Bool
+  var missing: [Check] { checks.filter { !$0.ok } }
+}
+
 /// One game on the shelf, with its settings as the recipe offers them (tools/game_settings.py).
 struct GameEntry: Codable, Identifiable, Equatable, Sendable {
   let slug: String

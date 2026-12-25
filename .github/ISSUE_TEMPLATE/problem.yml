@@ -1,0 +1,24 @@
+name: Something is wrong
+description: A game does not start, looks wrong, runs badly, or could not be added
+body:
+  - type: markdown
+    attributes:
+      value: Never attach game files, prod.keys, saves, or links to them. Such reports are deleted.
+  - type: input
+    id: game
+    attributes: { label: Game and version, placeholder: "Super Mario Odyssey 1.0.0" }
+    validations: { required: true }
+  - type: input
+    id: mac
+    attributes: { label: Mac and macOS, placeholder: "MacBook Pro M2 Pro, 32 GB, macOS 27.3" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "Where in the game, what you saw, what you expected, and the settings you chose." }
+    validations: { required: true }
+  - type: textarea
+    id: status
+    attributes:
+      label: What these print
+      description: "`python3 tools/nxremix.py setup --check` and `python3 tools/nxremix.py status --game <game>`. Look over them first: they can show folder names from your Mac."
+      render: text

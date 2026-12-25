@@ -729,6 +729,11 @@ class CommandLine(Case):
             rc, out, _ = self._import(CFG['title_id'], 'ab' * 16)
         self.assertEqual(rc, 0); self.assertIn('WARNING', out); self.assertNotIn('Use it:', out)
 
+    def test_a_recipes_profile_values(self):
+        f = self.tmp / 'game.tsv'; f.write_text('title_id\t01\nfps_max\t60\n')
+        self.assertTrue(nxremix.set_profile(f, {'fps_max': '120', 'fps_target': '60'})); self.assertEqual(f.read_text(), 'title_id\t01\nfps_max\t120\nfps_target\t60\n')
+        self.assertFalse(nxremix.set_profile(f, {'fps_max': '120', 'fps_target': '60'}))
+
     def test_import_of_a_new_game_scaffolds_and_names_the_same_engine(self):
         self._fake_nxnative()
         rc, out, ran = self._import('0100ABCDEF012000', 'cd' * 16)

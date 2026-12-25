@@ -236,8 +236,16 @@ struct HomeView: View {
       VStack(spacing: 14) {
         Image(systemName: "gamecontroller").font(.system(size: 54)).foregroundStyle(.secondary)
         Text("No games yet").font(.title.weight(.semibold))
-        Text("Drop a game you own here, or choose its files.").foregroundStyle(.secondary)
-        Button("Add Game…") { showingAddGame = true }.buttonStyle(BigButton(prominent: true))
+        if let setup = model.setup, !setup.ready {
+          SetupSteps(setup: setup, model: model)
+        } else {
+          Text("Drop a game you own here, or choose its files.").foregroundStyle(.secondary)
+          Button("Add Game…") { showingAddGame = true }.buttonStyle(BigButton(prominent: true))
+        }
+        if !model.others.isEmpty {
+          Text("Remasters so far: \(model.others.joined(separator: ", ")). Other games may run too, as they are.")
+            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 560).padding(.top, 14)
+        }
       }
     }
   }
@@ -263,9 +271,38 @@ struct HomeView: View {
   }
 }
 
+/// What a new Mac still needs, and the button that gets it.
+struct SetupSteps: View {
+  let setup: SetupState
+  @ObservedObject var model: AppModel
+
+  var body: some View {
+    VStack(spacing: 14) {
+      Text("A few things are needed before you can add a game.").foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 10) {
+        ForEach(setup.missing) { item in
+          HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "circle.dashed").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+              Text(item.name).font(.headline)
+              Text(item.byHand.isEmpty ? item.why : item.byHand).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+          }
+        }
+      }
+      .frame(maxWidth: 440, alignment: .leading)
+      HStack(spacing: 12) {
+        Button("Set Up…") { model.openSetup() }.buttonStyle(BigButton(prominent: true))
+        Button("Check Again") { Task { await model.checkSetup() } }.buttonStyle(BigButton(prominent: false))
+      }
+      Text("Set Up opens Terminal and asks before it installs anything.").font(.callout).foregroundStyle(.secondary)
+    }
+  }
+}
+
 /// Which files can be a game.
 enum GameFiles {
-  static let extensions = ["nsp", "xci", "nup"]
+  static let extensions = ["nsp", "nsz", "xci", "xcz", "nup"]
   static let refusal = "That is not a game file. Use an .nsp, .xci or .nup file, or a folder that holds them."
 
   static func accepts(_ url: URL) -> Bool {

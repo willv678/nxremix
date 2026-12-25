@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.0.0 (not released yet)
+
+The first version meant for someone else's Mac.
+
+- **Setup in one command.** `nxremix.py setup` says what is missing, asks, and gets it. The app shows the same list.
+- **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
+  remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
+- **The app is a shelf.** Large covers, one Play button, settings in plain words, keyboard and controller.
+- **Six remasters:** Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.
+- **Bayonetta at 120 fps** at the right game speed, as a testing option: characters, camera, cutscenes, Witch Time and every
+  button press were checked against 60 fps in two chapters.
+
+Known problems are on each game's page (`recipes/<game>/REPORT.md`) and in the README's table.

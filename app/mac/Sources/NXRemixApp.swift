@@ -39,6 +39,7 @@ enum Snapshot {
         for settings in [false, true] {
           let model = AppModel()
           model.show(games)
+          if let f = env["NXR_SETUP"], let d = FileManager.default.contents(atPath: f), let s = try? JSONDecoder().decode(SetupState.self, from: d) { model.show(setup: s) }
           if let slug = env["NXR_GAME"] { model.focusedSlug = slug }
           model.showSettings = settings
           let view = NSHostingView(rootView: HomeView(model: model).frame(width: size.width, height: size.height))

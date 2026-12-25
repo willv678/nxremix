@@ -89,6 +89,11 @@ final class AppModel: ObservableObject {
   @Published private(set) var busyProgress: Double?
   @Published private(set) var hasLoadedOnce = false
 
+  /// nil until it was checked.
+  @Published private(set) var setup: SetupState?
+  /// Games there is a remaster for that are not on this Mac.
+  @Published private(set) var others: [String] = []
+
   @Published var toastMessage: String?
   @Published var errorMessage: String?
   @Published var confirmingClose = false
@@ -155,6 +160,7 @@ final class AppModel: ObservableObject {
 
   func start() {
     guard pollTask == nil else { return }
+    Task { await checkSetup() }
     pollTask = Task { [weak self] in
       while !Task.isCancelled {
         guard let self else { break }
@@ -182,8 +188,24 @@ final class AppModel: ObservableObject {
     hasLoadedOnce = true
   }
 
+  func checkSetup() async {
+    if ProcessInfo.processInfo.environment["NXR_SETUP"] != nil { return }   // a drawn screen, not this Mac
+    guard let data = try? await Self.runLauncher(repo: repoPath, arguments: ["tools/nxremix.py", "setup", "--json"]) else { return }
+    setup = try? JSONDecoder().decode(SetupState.self, from: data)
+  }
+
+  func show(setup state: SetupState) { setup = state }
+
+  func openSetup() { Task { await perform(["op": "open_setup"], text: nil, slug: nil) } }
+
+  func addKeys(source: URL) {
+    Task { if await perform(["op": "set_keys", "source": source.path], text: nil, slug: nil) != nil { await checkSetup() } }
+  }
+
   func show(_ list: [GameEntry]) {
-    let sorted = list.sorted {
+    let missing = list.filter { !$0.appFound && !$0.isRunning }.map(\.displayTitle).sorted()
+    if missing != others { others = missing }
+    let sorted = list.filter { $0.appFound || $0.isRunning }.sorted {
       $0.lastPlayed != $1.lastPlayed ? $0.lastPlayed > $1.lastPlayed
         : $0.isEarly != $1.isEarly ? !$0.isEarly
         : $0.displayTitle.localizedCaseInsensitiveCompare($1.displayTitle) == .orderedAscending

@@ -10,18 +10,29 @@ struct AddGameSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       Text("Add a game").font(.title.weight(.bold))
-      Text("Choose a game you own, as an .nsp, .xci or .nup file, or a folder with the game, its update and its add-ons.")
+      Text("Choose a game you own: an .nsp, .xci or .nup file, or a folder with the game, its update and its add-ons.")
         .foregroundStyle(.secondary)
       VStack(alignment: .leading, spacing: 12) {
         step(1, "The game is unpacked and checked.")
         step(2, "It is rebuilt to run on your Mac. This can take 10 to 30 minutes.")
         step(3, "It appears on your shelf, ready to play. If a remaster for it exists, that is used.")
       }
+      if let setup = model.setup, !setup.ready {
+        VStack(alignment: .leading, spacing: 8) {
+          Label("This Mac still needs: \(setup.missing.map(\.name).joined(separator: ", ")).", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+          HStack { Button("Set Up…") { model.openSetup() }; Button("Check Again") { Task { await model.checkSetup() } } }
+        }
+      } else if model.setup?.keys == false {
+        VStack(alignment: .leading, spacing: 8) {
+          Text(".nsp and .xci files are locked. They need the key file (prod.keys) from your own Switch, once.").fixedSize(horizontal: false, vertical: true)
+          Button("Choose Key File…", action: chooseKeys)
+        }
+      }
       Text("Your files stay on this Mac and are not changed.").font(.callout).foregroundStyle(.secondary)
       HStack {
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-        Button("Choose Files…", action: choose).keyboardShortcut(.defaultAction).disabled(model.isBusy)
+        Button("Choose Files…", action: choose).keyboardShortcut(.defaultAction).disabled(model.isBusy || model.setup?.ready == false)
       }
       .controlSize(.large)
     }
@@ -34,6 +45,14 @@ struct AddGameSheet: View {
       Text("\(number)").font(.headline).foregroundStyle(Color.accentColor)
       Text(text).fixedSize(horizontal: false, vertical: true)
     }
+  }
+
+  private func chooseKeys() {
+    let panel = NSOpenPanel()
+    panel.message = "Choose the prod.keys file from your Switch"
+    panel.showsHiddenFiles = true
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    model.addKeys(source: url)
   }
 
   private func choose() {

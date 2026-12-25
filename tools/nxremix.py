@@ -1009,6 +1009,22 @@ def _checklist(slug: str) -> str:
             f'  5. write findings.json as you go, dead ends too, then: python3 tools/report.py --game {slug}')
 
 
+def set_profile(game_tsv: Path, values: dict) -> bool:
+    """Put a recipe's values into the game profile nxnative guessed for a game it has none for. → whether anything changed."""
+    old = game_tsv.read_text(); lines = [l for l in old.splitlines() if l.split('\t')[0] not in values]
+    new = '\n'.join(lines + [f'{k}\t{v}' for k, v in values.items()]) + '\n'
+    if sorted(new.split('\n')) == sorted(old.split('\n')): return False
+    game_tsv.write_text(new); return True
+
+
+def finish_host(cfg: dict, build: Path, nxn: Path) -> None:
+    """Build the game's host again when its recipe sets profile values (game.json `profile`, such as the highest frame rate)."""
+    root = build / 'profile'; tsv = root / cfg['title_id'] / 'game.tsv'
+    if not cfg.get('profile') or not tsv.is_file() or not set_profile(tsv, cfg['profile']): return
+    print('building the player with this recipe\'s settings…')
+    subprocess.run(['make', '-C', str(nxn / 'dm/host'), f'GAME={cfg["title_id"]}', f'DM_GAMES_DIR={root}', 'DM_GAMES_FIRST=1', 'dmhost'], check=True, stdout=subprocess.DEVNULL)
+
+
 def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build_id: str | None, recipes: Path | None = None) -> int:
     """A recipe for the imported title exists: point it at this machine's files if needed, and say how to use it."""
     folder = Path(recipes or REPO / 'recipes') / slug
@@ -1067,11 +1083,14 @@ def cmd_import_nsp(a) -> int:
                 link.symlink_to(src)
     app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
     cmd = [py, str(script), str(nsp_arg), '--platform', 'mac-app', '--provisional', '--keep-extracted',
+           '--allow-other-metal',                                         # Apple's current Xcode is often newer than the one nxnative was tested with
            '--progress', 'lines', '--work-dir', str(work_dir / 'build'), '-o', str(app_out)]
     if a.title_id: cmd += ['--title-id', a.title_id]
     if a.name: cmd += ['--app-name', a.name]
-    if a.keys: cmd += ['-k', str(Path(a.keys).expanduser())]
-    if a.allow_other_metal: cmd += ['--allow-other-metal']
+    keys = Path(a.keys).expanduser() if a.keys else setup_mac.keys_file()
+    if keys.is_file(): cmd += ['-k', str(keys)]
+    elif src.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz') and not a.dry_run:
+        print(f'nxremix import-nsp: this file needs prod.keys from your own Switch, at {setup_mac.keys_file()} (or --keys)', file=sys.stderr); return 1
     if a.dry_run:
         print(f'dry run: would build {src} -> {app_out}')
         print(f'         work-dir: {work_dir}')
@@ -1092,7 +1111,10 @@ def cmd_import_nsp(a) -> int:
     work = work_dir / 'work'
     build_id = nxremix_init.main_build_id(app_out)
     known = report.lookup(title, nxnative=nxn)
-    if known['exact']: return use_existing(known['exact'][0], app_out, build_dir, work, nxn, build_id)
+    if known['exact']:
+        try: finish_host(report.load(REPO / 'recipes' / known['exact'][0])[0], build_dir, nxn)
+        except subprocess.CalledProcessError: print('nxremix import-nsp: the game was built, but not its player with the recipe\'s settings', file=sys.stderr); return 1
+        return use_existing(known['exact'][0], app_out, build_dir, work, nxn, build_id)
     shaders = _find_built_shaders(build_dir)
     if shaders is None:
         print(f'nxremix import-nsp: no shader cache found under {build_dir / "shader"}', file=sys.stderr); return 1
@@ -1180,9 +1202,9 @@ def main(argv=None) -> int:
     imp.add_argument('--work-dir', help='nxnative build directory (default ~/games/<slug>-nxnative)')
     imp.add_argument('--app-out', help='installed .app output path (default /Applications/<name>.app)')
     imp.add_argument('--nxnative', default=str(setup_mac.nxnative_dir()))
-    imp.add_argument('--allow-other-metal', action='store_true', help='build the shaders with this Mac\'s Metal compiler when nxnative was tested with another version: check the picture afterwards')
     imp.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(argv)
+    setup_mac.add_brew_to_path()
     if a.cmd == 'new-game': return a.f(a)
     if a.cmd == 'ui': return a.f(a)
     if a.cmd == 'setup': return setup_mac.main(a)

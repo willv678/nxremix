@@ -14,7 +14,7 @@
 
 Early. 60 fps at 720p. A test build runs the plane fight at 120 fps at the right speed; higher resolution is not solved.
 
-- Host: no published commit. 120 fps needs this branch. The game's profile is not in nxnative: build with DM_GAMES_DIR=~/games/bayonetta-nxnative/profile DM_GAMES_FIRST=1 make -C dm/host GAME=010076F0049A2000 dmhost, with fps_max 120 and fps_target 60 in its game.tsv.
+- Host: no published commit. 120 fps needs this branch. nxnative has no profile for the game: import-nsp lets it guess one and adds the values under `profile` here.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

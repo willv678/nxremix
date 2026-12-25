@@ -36,6 +36,24 @@ def nxnative_dir() -> Path:
 def venv_python(nxn: Path) -> Path: return nxn / '.venv/bin/python'
 
 
+def keys_file() -> Path: return Path.home() / '.switch/prod.keys'
+
+
+def add_brew_to_path() -> None:
+    """An app opened from Finder does not have Homebrew's tools in its PATH."""
+    path = os.environ.get('PATH', '/usr/bin:/bin:/usr/sbin:/sbin')
+    if '/opt/homebrew/bin' not in path.split(':'): os.environ['PATH'] = '/opt/homebrew/bin:' + path
+
+
+def take_keys(src: Path) -> None:
+    """Copy the player's own key file to where the tools look for it, readable by them only. What is in it is never shown."""
+    try: text = src.read_text()
+    except (OSError, UnicodeDecodeError): text = ''
+    if not re.search(r'^\s*header_key\s*=\s*[0-9A-Fa-f]{64}\s*$', text, re.M): raise ValueError('That is not a prod.keys file from a Switch.')
+    f = keys_file(); f.parent.mkdir(mode=0o700, exist_ok=True)
+    with open(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as h: h.write(text)
+
+
 def ok(cmd, **kw) -> bool:
     try: return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw).returncode == 0
     except OSError: return False
@@ -88,7 +106,7 @@ def notes(nxn: Path) -> list[str]:
     home = nxn if nxn.exists() else nxn.parent if nxn.parent.exists() else Path.home()
     free = shutil.disk_usage(home).free / 1e9
     if free < FREE_GB: said.append(f'{free:.0f} GB free. Adding a game takes about twice its size plus 10 GB.')
-    if not (Path.home() / '.switch/prod.keys').is_file(): said.append('No ~/.switch/prod.keys. Game files from a Switch need the keys from your own console there (.nup files and dump folders do not).')
+    if not keys_file().is_file(): said.append('No ~/.switch/prod.keys. Game files from a Switch need the keys from your own console there (.nup files and dump folders do not).')
     if (nxn / '.git').exists():
         b = branch_of(nxn)
         if b != NXN_BRANCH: said.append(f'nxnative is on the branch {b or "(none)"}; NXRemaster is made for {NXN_BRANCH}: git -C {nxn} switch {NXN_BRANCH}')
@@ -157,7 +175,7 @@ def recipe_for(path: Path, title: str | None = None, recipes: Path | None = None
 def main(a) -> int:
     nxn = nxnative_dir()
     if a.json:
-        rows = checks(nxn); print(json.dumps({'ready': all(r['ok'] for r in rows), 'checks': rows, 'notes': notes(nxn)})); return 0
+        rows = checks(nxn); print(json.dumps({'ready': all(r['ok'] for r in rows), 'checks': rows, 'notes': notes(nxn), 'keys': keys_file().is_file()})); return 0
     tried = set()
     while True:
         rows = checks(nxn); bad = next((r for r in rows if not r['ok']), None)

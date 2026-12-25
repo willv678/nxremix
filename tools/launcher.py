@@ -22,6 +22,7 @@ import shlex
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -33,6 +34,7 @@ sys.path.insert(0, str(REPO / 'tools'))
 import nxremix  # noqa: E402
 import player_app  # noqa: E402
 import game_settings  # noqa: E402
+import setup_mac  # noqa: E402
 
 PRIORITY_SETS = (
     'phase6_fast_1440p',
@@ -757,7 +759,7 @@ def import_problem(lines: list[str]) -> str:
     text = '\n'.join(lines)
     low = text.lower()
     if 'prod.keys' in low or 'no keys' in low or 'keyset' in low:
-        return 'This game file is locked. NXRemaster needs the keys from your own Switch: a file called prod.keys in the folder ~/.switch.'
+        return 'This game file is locked. It needs the key file (prod.keys) from your own Switch. Choose it in Add Game.'
     if 'no space left' in low or 'not enough space' in low or 'free space' in low:
         return 'Your Mac does not have enough free space for this game. Free some space and try again.'
     if 'metal toolchain' in low or 'metaltoolchain' in low:
@@ -770,7 +772,7 @@ def _import_with_progress(cmd: list[str], progress_cb=None) -> None:
     """Run an import; its output stays out of ours, which is one JSON result."""
     _notify_progress(progress_cb, 'Checking the files…', 0.0)
     tail: list[str] = []
-    proc = subprocess.Popen(cmd, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    proc = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     for line in proc.stdout:
         tail = (tail + [line.rstrip()])[-60:]
         step = import_progress(line)
@@ -804,6 +806,16 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
             cmd.append('--dry-run')
         _import_with_progress(cmd, progress_cb)
         return {'ok': True, 'message': f'{src_path.stem} is on your shelf.'}
+
+    if op == 'open_setup':                                              # in Terminal: it asks before it installs, and Homebrew may want a password
+        script = Path(tempfile.mkdtemp(prefix='nxremaster-')) / 'NXRemaster Setup.command'
+        script.write_text(f'#!/bin/zsh\nclear\ncd {shlex.quote(str(REPO))}\n{shlex.quote(sys.executable)} tools/nxremix.py setup\necho; echo "You can close this window."\n')
+        script.chmod(0o755); subprocess.run(['open', '-a', 'Terminal', str(script)], check=True)
+        return {'ok': True, 'message': 'Setup is open in Terminal.'}
+    if op == 'set_keys':
+        try: setup_mac.take_keys(Path(_require_str(payload, 'source')))
+        except (ValueError, OSError) as e: raise nxremix.RemixError(str(e))
+        return {'ok': True, 'message': 'Key file added.'}
 
     g = nxremix.Game(_require_str(payload, 'game'))
 
