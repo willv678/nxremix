@@ -19400,20 +19400,21 @@
    "params": {},
    "note": "Confirmed live via passdump in Darker Side (5ad440c473fa05dd, exp->AgX HDR) and Cap Kingdom (1068aa25d67ab129, filmic LUT grade). Runs in alHdrCompose before UI.",
    "defines": {
-    "NXR_AGX_EXPOSURE": "0.72",
-    "NXR_AGX_POWER": "1.20",
-    "NXR_AGX_SATURATION": "1.24",
+    "NXR_AGX_EXPOSURE": "1.15",
+    "NXR_AGX_POWER": "1.55",
+    "NXR_AGX_SATURATION": "1.12",
     "NXR_AGX_PEAK": "1.0",
-    "NXR_AGX_MIX": "1.0",
+    "NXR_AGX_MIX": "0.3",
     "NXR_EPD_AGX_EXPOSURE": "1.20",
     "NXR_EPD_AGX_LIFT": "1.00",
-    "NXR_EPD_EXPOSURE": "1.14",
+    "NXR_EPD_EXPOSURE": "1.02",
     "NXR_EPD_TOE": "0.009",
-    "NXR_EPD_CONTRAST": "1.18",
-    "NXR_EPD_SAT": "1.24",
-    "NXR_EPD_VIBRANCE": "0.38",
-    "NXR_EPD_WARM": "0.06",
-    "NXR_EPD_COOL": "0.06",
+    "NXR_EPD_CONTRAST": "1.08",
+    "NXR_EPD_SHOULDER": "0.0",
+    "NXR_EPD_SAT": "1.04",
+    "NXR_EPD_VIBRANCE": "0.10",
+    "NXR_EPD_WARM": "0.02",
+    "NXR_EPD_COOL": "0.02",
     "NXR_EPD_LIFT": "0.0"
    }
   },
@@ -19428,7 +19429,7 @@
    "params": {},
    "note": "Confirmed live via passdump in Darker Side pass 68685 (960x540 bloom bright pass).",
    "defines": {
-    "NXR_EPD_BLOOM_GAIN": "1.75",
+    "NXR_EPD_BLOOM_GAIN": "1.0",
     "NXR_EPD_BLOOM_CAP": "3.4"
    }
   },

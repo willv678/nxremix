@@ -28,7 +28,7 @@ remastered game without help.* Until now it only worked on Will's Mac: paths, sa
 - [x] One setup command (`nxremix.py setup`): says what is missing, gets it, fetches the right nxnative
 - [x] Import knows the game first, uses the nxnative its recipe needs, and points the recipe at the new files
 - [x] The first Play works without a hand-made save: the player's own save if there is one, else a new game
-- [ ] Proven in an empty home folder from a fresh clone. Done: Pikmin (new game at 1440p), Bayonetta (menu, 120 fps chosen), Mario (first scene; once more, now that the import uses nxnative's own settings), Zelda (from base/update/dlc folders to the opening scene, 1440p). Three Houses (4 minutes to add, 1 for the first look, title and menu)
+- [x] Proven in an empty home folder from a fresh clone. Done: Pikmin (new game at 1440p), Bayonetta (menu, 120 fps chosen), Mario (19 minutes to add; opening scene at 1440p with 4096 shadows and our look), Zelda (from base/update/dlc folders to the opening scene, 1440p). Three Houses (4 minutes to add, 1 for the first look, title and menu)
 - [x] What each game is without Will's private texture folders is known, and the README says that and no more
 - [x] The app shows what is missing on a new Mac, with a button, instead of six games that cannot start
 - [x] The shelf shows only games the player has; the empty shelf names the others

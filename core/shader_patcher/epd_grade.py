@@ -40,6 +40,9 @@ _EPD_GRADE_HELPER = """
 #ifndef NXR_EPD_LIFT
 #define NXR_EPD_LIFT 0.0
 #endif
+#ifndef NXR_EPD_SHOULDER
+#define NXR_EPD_SHOULDER 0.32          // 0 where the game's own curve already rolls its whites off: a second one greys them
+#endif
 static inline float3 nxr_epd_grade(float3 c)
 {
     c = max(c, float3(0.0));
@@ -65,7 +68,7 @@ static inline float3 nxr_epd_grade(float3 c)
     float sat_mult = mix(NXR_EPD_SAT + NXR_EPD_VIBRANCE, NXR_EPD_SAT, clamp(sat_cur, 0.0, 1.0));
     c = max(mix(float3(lum), c, sat_mult), float3(0.0));
     // Soft highlight shoulder (keeps moon/clouds bright without harsh clipping)
-    c = c / (1.0 + max(c - float3(0.65), float3(0.0)) * 0.32);
+    c = c / (1.0 + max(c - float3(0.65), float3(0.0)) * NXR_EPD_SHOULDER);
     c = clamp(c, float3(0.0), float3(1.0));
     return select(c, float3(0.0), isnan(c) || isinf(c));
 }
@@ -87,7 +90,8 @@ static inline float3 nxr_epd_exp_to_agx(float3 c)
     // Soft highlight shoulder so sunlit whites gleam cleanly without clipping
     o = o / (1.0 + max(o - float3(0.75), float3(0.0)) * 0.25);
     o = clamp(o, float3(0.0), float3(1.0));
-    return select(o, float3(0.0), isnan(o) || isinf(o));
+    o = select(o, float3(0.0), isnan(o) || isinf(o));
+    return mix(c, o, float(NXR_AGX_MIX));   // 0 = the game's own curve
 }
 """
 
