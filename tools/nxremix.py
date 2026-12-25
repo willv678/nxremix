@@ -1132,6 +1132,7 @@ def cmd_import_nsp(a) -> int:
 
 
 def main(argv=None) -> int:
+    setup_mac.add_brew_to_path()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
     nxremix_init.add_subcommand(sp)
@@ -1204,7 +1205,6 @@ def main(argv=None) -> int:
     imp.add_argument('--nxnative', default=str(setup_mac.nxnative_dir()))
     imp.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(argv)
-    setup_mac.add_brew_to_path()
     if a.cmd == 'new-game': return a.f(a)
     if a.cmd == 'ui': return a.f(a)
     if a.cmd == 'setup': return setup_mac.main(a)
