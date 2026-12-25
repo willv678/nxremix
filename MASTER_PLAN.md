@@ -93,7 +93,8 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [x] People, animals, enemies and items from 1.5 times as far (four saves on the Great Plateau; no town tried yet)
 - [x] Thicker grass in every field, at no cost
 - [ ] Grass that starts further out (another value, not found)
-- [ ] Walk around for ten minutes, a town, a shrine, the map and menus, with the recommended settings
+- [x] A long walk, the map, inventory and system menus with the recommended settings: 8.4 minutes of running on the Great Plateau, 8 of 504 seconds under 50 fps, no red line (no window)
+- [ ] A town and a shrine (Will's saves are all on the Great Plateau)
 - [x] Sharper sun shadows (896 to 4096)
 - [x] Longer shadow distance outdoors (120 to 240)
 - [ ] Corner shading, light shafts, distant haze that does not wash out
@@ -171,3 +172,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Bayonetta switches between 120 and 60 by itself and keeps the right speed in both; a cutscene stays in step. "120 fps (testing)" is now a choice in the app, 60 is the default. The same fix lets any 120 fps game return to 120 after a heavy moment |
 | 2026-12-25 | Tried it as a stranger: an empty home folder, a fresh clone, a game file. Adding a game had never worked for anyone: six faults found and fixed. Pikmin and Bayonetta now go from file to game |
 | 2026-12-25 | Bayonetta draws at real 1440p and holds 120 fps there (60 at 4K). Done in the graphics layer, not in the game, so other games can use it. Mario goes from file to app as a stranger in 19 minutes |
+| 2026-12-25 | Zelda: thicker grass, our edge smoothing in place of the game's speckled one, and the slow walks explained (our longer view of creatures; now a choice). Bayonetta: smooth edges at no cost. Corner shading in Bayonetta and edge smoothing in Mario tried and dropped |
