@@ -12,4 +12,7 @@ The first version meant for someone else's Mac.
 - **Bayonetta at 120 fps** at the right game speed, as a testing option: characters, camera, cutscenes, Witch Time and every
   button press were checked against 60 fps in two chapters.
 
+- **Bayonetta at 1440p**, up from 720p, still 120 fps on an M2 Pro. The game itself is not changed: the picture is drawn larger
+  in the graphics layer, which can work for other games that have no remaster yet.
+
 Known problems are on each game's page (`recipes/<game>/REPORT.md`) and in the README's table.

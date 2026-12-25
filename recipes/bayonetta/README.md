@@ -72,6 +72,8 @@ commit anything dumped or captured from the game.
 
 ## Native 1440p Resolution Findings (`7AE22DDABCE854F5`)
 
+**Solved another way:** `DM_TARGET_SCALE` in the host (findings.json `target-scale`). The notes below are the search in the game's code, kept for the record.
+
 - `0x00F008B8/BC` (`1280, 720`) + `0x01039E78..0x01039E8C` (four consecutive `1280, 720` `u32` pairs) lift the **swapchain** cleanly to `2560×1440` (`screenshot 2560x1440 format 80 ok`).
 - Scaling the `210` `1280×720` `mov32` pairs from `res_candidates.tsv` lifts internal attachment bandwidth **exact `4.00×`** (`153 MB → 623 MB/frame`, zero crashes).
 - `0x00C99998/9C` is a single shared `.rodata` `(1280.0f, 720.0f)` pair read by both the 3D viewport (`0x000368BC`) and 2D HUD/refraction effects (`0x10e0f4`, `0x863a64`, etc.). Patching `0x00C99998` directly fills the full `2560×1440` frame but introduces a half-size refraction/HUD overlay; leaving it at stock `1280×720` keeps the image artifact-free in the top-left `1280×720` quadrant. Next step: redirect only the 3D viewport/present references (`0x000368C8/CC`) to `2560.0f × 1440.0f` instead of modifying `.rodata` `0x00C99998`.

@@ -34,6 +34,17 @@ class GameSettings(Case):
         self.assertIn('DM_SCREEN_ASPECT=1.6', env); self.assertIn('DM_SCREEN_WIDTH=2560', env)
         self.assertFalse([e for e in launcher.build_run_kwargs(g, rec)['extra_env'] if 'SCREEN' in e])
 
+    def test_sizes_the_host_makes(self):
+        g = self.game()
+        g.cfg['target_scale'] = {'720p': 1, '1080p': 1.5, '1440p': 2}
+        g.cfg['launcher'] = {'recommended': {'res': '1440p'}}
+        rec = launcher.recommended_profile(g)
+        self.assertEqual(rec['res'], '1440p')
+        self.assertEqual(game_settings.original(g, launcher)['res'], '720p')
+        env = lambda res: launcher.build_run_kwargs(g, game_settings.prefs(g, {'res': res}, rec, launcher))['extra_env']
+        self.assertIn('DM_TARGET_SCALE=2', env('1440p')); self.assertIn('DM_TARGET_SCALE=1.5', env('1080p')); self.assertIn('DM_TARGET_SCALE=1', env('720p'))
+        self.assertNotIn('DM_TARGET_SCALE', str(launcher.build_run_kwargs(self.game(), rec)['extra_env']))
+
     def test_words_are_for_players(self):
         text = str([(o['label'], o['note'], [c['label'] for c in o['choices']]) for o in game_settings.options(self.game(), launcher)]).lower()
         for word in ('shader', 'metalfx', 'preset', 'stock', 'binary', 'nvn', 'vulkan', 'phase', 'agx'): self.assertNotIn(word, text)

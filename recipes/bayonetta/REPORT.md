@@ -12,9 +12,9 @@
 | Status | `draft` |
 | Shader sets | `stock` |
 
-Early. 60 fps at 720p. A test build runs the plane fight at 120 fps at the right speed; higher resolution is not solved.
+1440p with the HUD at its right size, at 60 fps, or at 120 fps as a testing option. Colours, shadows and textures are still the original ones.
 
-- Host: no published commit. 120 fps needs this branch. nxnative has no profile for the game: import-nsp lets it guess one and adds the values under `profile` here.
+- Host: no published commit. 120 fps and the larger picture need this branch. nxnative's own profile is for update 1.1: for the 1.0 this recipe is made on, import-nsp has it derive one and adds the values under `profile` here.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -24,10 +24,10 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 
 | row | state | note |
 |---|---|---|
-| `native_res` | **blocked** | 1440p targets work, but the picture lands in the top-left quarter: the 3D viewport and the HUD read one shared size. |
+| `native_res` | **done** | The host draws the game's 720p picture larger; no change to the game's code. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `fps120` | **possible** | In progress. 120 fps with the game at the right speed: countdown, plane, camera, run, dodge and punch. The jump is 4% high, and about 1,000 fixed per-frame steps are not sorted yet. |
+| `fps120` | **possible** | Offered as testing: fights, cutscenes, camera and Witch Time checked against 60 in two chapters. Some small timers are still uncorrected. |
 | `tonemap` | **untried** | 458 shaders are classified, but the scanner found no tone-curve composite. It needs a pass dump. |
 
 Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
@@ -42,6 +42,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 
 ## Confirmed
 
+- **1440p and 4K with no patch: the host makes the game's 1280x720 targets larger** (resolution). Same moment at 720p and 1440p: railings, hair and stone edges are drawn in real detail, HUD at its right size. Chapter II's fight: 120 fps at 1440p (GPU 5.7 ms), 60 at 4K, about 73 at 4K with 120 asked for. No window, so not judged by eye in motion. Found by: DM_TARGET_SCALE=2 (nxnative, nvn_tscale.h). The game keeps counting in 1280x720, so the HUD and refraction, which share numbers with the 3D view, stay right. Works in the graphics layer: try it first on any NVN game with a fixed size.
 - **The swap chain and the internal targets do scale to 1440p** (resolution). `0xf008b8`, `0x1039e78`. 2560x1440 screenshots, attachment traffic exactly 4x (153 to 623 MB a frame), no crash.
 - **Button order to load the save into combat** (input). PLUS, A, A, LEFT, A. The checkpoint prompt starts on NO.
 - **One number scales the speed of Bayonetta and the enemies** (fps). `0xf00360`, `0x63b18`. Set live to 0.02 at 120 fps, Bayonetta and two enemies stood still for over a second while the camera, the plane and the countdown went on. At 0.5 the fight plays slower; the exact ratio is not measured. Found by: Every speed getter multiplies by the float at 0xf00360 (table entry 0x104e890). The start-up code at 0x63b18 writes 1.0 over it, so a value patched into the file is lost: set it after start-up or change that store.
@@ -56,7 +57,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 
 ## Candidates (not proven)
 
-- **Point only the 3D viewport reads at a new size** (resolution). `0x368bc`, `0x368c8`, `0x368cc`. The next step for 1440p: leave the shared pair alone and change the two reads.
+- **Point only the 3D viewport reads at a new size** (resolution). `0x368bc`, `0x368c8`, `0x368cc`. Never tried: not needed any more, see target-scale.
 - **About 1,000 places step by a fixed amount per frame** (fps). `0x60673c`, `0xc99000`. Counts from the search. Which of them matter in play is not known yet. Found by: Static search. Fields multiplied by a constant each frame (105 with 0.8 to 0.995; knockback at 0x60673c is one), 1,023 float fields that add a constant (268 of them count down by 1.0) and 624 integer fields that count down by one. Each needs the step scaled, or for integers every second frame, but some are one-time counts: sort them by watching which run on every frame for the same object.
 
 ## Binary sites this recipe patches

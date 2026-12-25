@@ -100,5 +100,6 @@ def prefs(g, chosen: dict, base: dict, launcher) -> dict:
 
 def original(g, launcher) -> dict[str, str]:
     """Every choice as the game came, as far as the recipe offers it."""
-    return {o['id']: next((c['id'] for c in o['choices'] if c['label'] == 'Original'), {'res': '1080p', 'tall': 'off', 'far': 'off', 'frame_rate': '60', 'upscale': 'off', 'audio': 'on'}.get(o['id'], o['choices'][0]['id']))
+    own = next((r for r, k in launcher.target_scales(g).items() if k == 1), '1080p')
+    return {o['id']: next((c['id'] for c in o['choices'] if c['label'] == 'Original'), {'res': own, 'tall': 'off', 'far': 'off', 'frame_rate': '60', 'upscale': 'off', 'audio': 'on'}.get(o['id'], o['choices'][0]['id']))
             for o in options(g, launcher)}

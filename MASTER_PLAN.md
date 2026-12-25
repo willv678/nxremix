@@ -169,3 +169,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Bayonetta at 120 lost most quick button taps in menus: found and fixed. Cutscenes run slow at 120 because the GPU cannot keep up; plan is to play them at 60 |
 | 2026-12-25 | Bayonetta switches between 120 and 60 by itself and keeps the right speed in both; a cutscene stays in step. "120 fps (testing)" is now a choice in the app, 60 is the default. The same fix lets any 120 fps game return to 120 after a heavy moment |
 | 2026-12-25 | Tried it as a stranger: an empty home folder, a fresh clone, a game file. Adding a game had never worked for anyone: six faults found and fixed. Pikmin and Bayonetta now go from file to game |
+| 2026-12-25 | Bayonetta draws at real 1440p and holds 120 fps there (60 at 4K). Done in the graphics layer, not in the game, so other games can use it. Mario goes from file to app as a stranger in 19 minutes |

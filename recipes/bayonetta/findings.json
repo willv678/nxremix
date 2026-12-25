@@ -1,9 +1,9 @@
 {
- "summary": "Early. 60 fps at 720p. A test build runs the plane fight at 120 fps at the right speed; higher resolution is not solved.",
+ "summary": "1440p with the HUD at its right size, at 60 fps, or at 120 fps as a testing option. Colours, shadows and textures are still the original ones.",
  "ladder": {
   "native_res": {
-   "state": "blocked",
-   "note": "1440p targets work, but the picture lands in the top-left quarter: the 3D viewport and the HUD read one shared size."
+   "state": "done",
+   "note": "The host draws the game's 720p picture larger; no change to the game's code."
   },
   "aniso": {
    "state": "done"
@@ -13,7 +13,7 @@
   },
   "fps120": {
    "state": "possible",
-   "note": "In progress. 120 fps with the game at the right speed: countdown, plane, camera, run, dodge and punch. The jump is 4% high, and about 1,000 fixed per-frame steps are not sorted yet."
+   "note": "Offered as testing: fights, cutscenes, camera and Witch Time checked against 60 in two chapters. Some small timers are still uncorrected."
   },
   "tonemap": {
    "state": "untried",
@@ -21,6 +21,14 @@
   }
  },
  "findings": [
+  {
+   "id": "target-scale",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "1440p and 4K with no patch: the host makes the game's 1280x720 targets larger",
+   "how": "DM_TARGET_SCALE=2 (nxnative, nvn_tscale.h). The game keeps counting in 1280x720, so the HUD and refraction, which share numbers with the 3D view, stay right. Works in the graphics layer: try it first on any NVN game with a fixed size.",
+   "evidence": "Same moment at 720p and 1440p: railings, hair and stone edges are drawn in real detail, HUD at its right size. Chapter II's fight: 120 fps at 1440p (GPU 5.7 ms), 60 at 4K, about 73 at 4K with 120 asked for. No window, so not judged by eye in motion."
+  },
   {
    "id": "swapchain-1440",
    "area": "resolution",
@@ -54,7 +62,7 @@
     "0x368c8",
     "0x368cc"
    ],
-   "evidence": "The next step for 1440p: leave the shared pair alone and change the two reads."
+   "evidence": "Never tried: not needed any more, see target-scale."
   },
   {
    "id": "fps120-raw",

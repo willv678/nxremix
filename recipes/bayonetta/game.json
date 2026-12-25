@@ -18,7 +18,7 @@
  "profile": {"fps_max": "120", "fps_target": "60"},
  "host_ref": {
   "branch": "nxremaster-host",
-  "note": "120 fps needs this branch. nxnative has no profile for the game: import-nsp lets it guess one and adds the values under `profile` here."
+  "note": "120 fps and the larger picture need this branch. nxnative's own profile is for update 1.1: for the 1.0 this recipe is made on, import-nsp has it derive one and adds the values under `profile` here."
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
@@ -38,11 +38,21 @@
   }
  },
  "env": {
-  "DM_NVN_ANISO": "16"
+  "DM_NVN_ANISO": "16",
+  "DM_TARGET_SCALE": "2"
+ },
+ "target_scale": {
+  "720p": 1,
+  "1080p": 1.5,
+  "1440p": 2,
+  "4k": 3
  },
  "pbr_cache": "pbr-cache",
  "launcher": {
-  "tagline": "Runs at 60 fps with sharper floors and walls. The remaster is still being made.",
-  "fps120": "testing"
+  "tagline": "Sharp at 1440p, twice the original in each direction, with cleaner floors and walls.",
+  "fps120": "testing",
+  "recommended": {
+   "res": "1440p"
+  }
  }
 }

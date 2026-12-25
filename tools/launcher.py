@@ -84,7 +84,14 @@ def is_set_built(g: nxremix.Game, set_name: str) -> bool:
     return msl_dir.is_dir() and any(msl_dir.glob('*.metallib'))
 
 
+def target_scales(g: nxremix.Game) -> dict[str, float]:
+    """Picture size → how many times larger the host draws the game's own targets (game.json `target_scale`), for a game whose code stays at its own size."""
+    return g.cfg.get('target_scale') or {}
+
+
 def _game_res_choices(g: nxremix.Game) -> list[str]:
+    if target_scales(g):
+        return list(target_scales(g))
     if getattr(g.profile, 'sites', ()):
         return list(nxremix.RES_CHOICES)
     return ['stock']
@@ -199,6 +206,15 @@ def _res_label(res) -> str:
     return '1080p'
 
 
+def _own_res(g: nxremix.Game, status: dict) -> str:
+    """The picture size in use: read from the patched game, or, when the host makes it larger, the recommended one."""
+    scales = target_scales(g)
+    if not scales:
+        return _res_label(status.get('res'))
+    want = ((g.cfg.get('launcher') or {}).get('recommended') or {}).get('res')
+    return want if want in scales else next(iter(scales))
+
+
 def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
     """Validate raw launcher preferences against recipe options and fallback defaults."""
     if player_app.spec(g):
@@ -234,7 +250,7 @@ def default_prefs(g: nxremix.Game) -> dict:
     has_grass_dist = 'grass' in g.shadow_mod.GROUPS
     base = {
         'shaders': set_name,
-        'res': _res_label(st['res']),
+        'res': _own_res(g, st),
         'shadows': str(st['shadows'] or g.cfg['shadows']['stock']),
         'frame_gen': 'off',
         'clouds': (st.get('clouds') == 2048) if st.get('clouds') is not None else False,
@@ -432,6 +448,8 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     if fg == 'native120' and has_fps120(g):
         # with its own patch the host picks 120 or 60 as the scene allows, and the game's speed with it
         extra_env.extend(['DM_FPS_TARGET=120', 'DM_PRESENT_LINK=2'] if 'fps' in g.shadow_mod.GROUPS else ['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
+    if target_scales(g):
+        extra_env.append(f'DM_TARGET_SCALE={target_scales(g).get(want.get("res"), 1):g}')
     look_env = game_settings.light_env(g)
     if look_env and not want.get('lighting', True):
         extra_env.append(f'{look_env}=0')
@@ -704,7 +722,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'options': game_settings.options(g, me), 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
             'recommended': game_settings.values(g, profiles['Recommended'], me), 'original': game_settings.original(g, me),
             'status': {
-                'res': _res_label(st.get('res')),
+                'res': _own_res(g, st),
                 'shadows': str(st.get('shadows') or ''),
                 'clouds': st.get('clouds'),
                 'grass_dist': st.get('grass_dist'),
