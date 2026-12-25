@@ -10,7 +10,7 @@
 | Engine | Nintendo EPD (sead / agl / ksys) |
 | Graphics | NVN |
 | Status | `playable` |
-| Shader sets | `stock` |
+| Shader sets | `stock`, `remastered` |
 
 60 fps at 1440p with 4096 sun shadows, on nxnative's own 60 fps frame step. It dips for a few seconds when a new area loads. The look itself (light, bump maps, grass) is still the game's.
 
@@ -27,6 +27,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **done** | 2560x1440, and 2560x1600 for a 16:10 screen. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
+| `edge_aa` | **done** | Less shimmer on ropes, hair and railings |
 | `present_upscale` | **done** | Closer to 4K on a 4K screen at a lower render size |
 | `fps60` | **done** | The Switch runs at 30; nxnative's frame step. |
 | `fps120` | **possible** | The game steps by real time already. |
@@ -35,7 +36,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `shadow_dist` | **done** | Outdoors, 120 to 240. Shrines and other modes not looked at. |
 | `textures` | **possible** | Bump maps first: they make square blotches in the sun. |
 
-Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Confirmed
 
@@ -45,9 +46,10 @@ Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap
 - **16:10 comes from the host** (resolution). `0x1f1dbb4`, `0x1f1db6c`. 2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames. Found by: nxnative has screen-shape stubs for this build (DM_SCREEN_ASPECT). DM_SCREEN_WIDTH makes them follow a wider output.
 - **Measure speed in a window, not headless** (fps). Same build and scene: GPU 21 ms and 38 fps headless, 11 ms and 60 fps in a window. Found by: Without a window macOS lowers the GPU clock over about 5 seconds until frames are late, and the game then stays at 30 fps. Every pass gets slower by the same factor (2.6).
 - **Actors appear at a stored distance or one by size; the load lists hold only 512** (culling). `0x10b0f70`, `0x10b1060`, `0x1724c74`, `0x1518550`, `0x151a2a4`, `0x151a358`. x1.5 draws 17 to 23 percent more at two saves (3,320 to 4,076 and 5,190 to 6,075 draws), GPU 0.3 to 0.9 ms more on the tower and none in the grass, CPU about 2 ms. With 1,024 entries, eight runs over four saves at x1.5 and x2 were clean, one of them with 533 entries. All on the Great Plateau; no town tried. Found by: Rising tables found by core/scanner led to main+0x10b0f70, which reads `traverseDist`. Twice the distance crashed at main+0x151a358 with a garbage pointer: main+0x151a2a4 adds to a 512-entry list and never checks its size.
-- **Walking into new areas: smooth with the original actor distance, long 30 fps stretches with `far`** (fps). Fixed 32 second walk on the Great Plateau, 1440p, no window, M2 Pro. Seconds under 50 fps: 0 of 32 with the actor distance as it came (4 of 4 runs: 58.4 to 58.9 fps), 2 to 4 at x1.25 (3 runs), 9 at x1.5 (2 runs: 51.6 fps). The GPU time is the same (13.4 ms); the CPU's 95th percentile goes from 25 to 30 ms. So `far` is a choice and not the default. 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open. Found by: One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.
+- **Walking into new areas: smooth with the original actor distance, long 30 fps stretches with `far`** (fps). Fixed 32 second walk on the Great Plateau, 1440p, no window, M2 Pro. Seconds under 50 fps: 0 to 2 of 32 with the actor distance as it came (8 runs: 57.3 to 58.9 fps, six of them 0), 2 to 4 at x1.25 (3 runs), 9 at x1.5 (2 runs: 51.6 fps). The GPU time is the same (13.4 ms); the CPU's 95th percentile goes from 25 to 30 ms. So `far` is a choice and not the default. 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open. Found by: One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.
 - **Outdoor sun shadows reach 120; the other modes are 300, 50 and 220** (shadows). `0x124f034`, `0x124f044`, `0x124f054`, `0x124f064`. Great Plateau: doubling the first takes 4,819 draws to 5,099; doubling the 300 or the 220 changes nothing there. At 240 a far tree casts a shadow that was missing, the near shadow edge looks the same at 4096, and GPU time is the same within 0.1 ms. Found by: Read in main+0x124ef18, which stores it at +0x50 of the shadow manager. The outdoor mode was told apart by doubling one value at a time and counting draws.
 - **Grass is thinned by a stored number per tuft times 1000** (culling). `0x1496bb8`, `0x1497084`, `0x14984e4`, `0x1498fa4`, `0x1499d6c`, `0x1499f48`. Same field, same view: 4000 almost bare, 1000 the original, 500 fuller, 100 lush but with grass missing further out. At 500: GPU +0.1 ms in tall grass and on the walk, 58.4 to 58.9 fps against 58.8. Great Plateau only. How far out grass starts is another value, not found. Found by: Cemu's community pack (CC0) changes one constant of 1000 in the Wii U version. On Switch it is a mov in six loops of the terrain code (0x1478000 to 0x149a000, found by its strings tera_grass and GrassAlb). The tuft's 16-bit number / 65535 x 1000 is compared with limits that fall with distance.
+- **The game's own edge smoothing puts speckles on faces; ours takes its place** (shaders). Same view in two runs at 1440p: double outlines and dots in Link's eyes, ears and hair are gone, and ruins have firmer lines. GPU 12.6 to 12.9 ms standing still. The fixed walk, taken in turns: 57.3, 58.1 and 58.2 fps with it, 57.3, 58.4 and 58.4 without. The first walk with it builds about 120 pipelines and has a few slow seconds. A few single dark pixels in the hair remain. Great Plateau only. Found by: Pixel shader bd7ffdd435c6c3bc runs once a frame between the tone map (f7ee6fe10b925543) and the HUD. It is the game's own edge filter: it samples the picture several times a pixel, so a filter on each sample is wrong. aa_cas with replace_at puts our result over its output colour.
 
 ## Candidates (not proven)
 

@@ -103,7 +103,7 @@ def edge_aa(msl, scene=None, defines=None, max_hooks=2, **_):
     return {'member': chosen, 'hooks': len(hooks)}
 
 
-def aa_cas(msl, scene=None, defines=None, max_hooks=2, own_sampler=False, **_):
+def aa_cas(msl, scene=None, defines=None, max_hooks=2, own_sampler=False, replace_at=None, **_):
     """Hook CAS interior sharpening followed by FXAA 3.11 edge AA (crisp textures + smooth silhouettes).
 
     Because `nxr_edge_aa` returns `center_rgb` unchanged on low-contrast interior detail and isolated
@@ -112,6 +112,9 @@ def aa_cas(msl, scene=None, defines=None, max_hooks=2, own_sampler=False, **_):
 
     own_sampler: for a game that reads its scene with a nearest-pixel sampler (Bayonetta); the edge filter works by
     reading between pixels and does nothing through one.
+    replace_at: for a pass that is the game's own edge filter (Breath of the Wild). It takes several samples a pixel, so
+    filtering each of them is wrong: this is the expression of the pixel's own coordinate, and the filtered picture there
+    takes the place of the pass's colour. Alpha stays the game's.
     """
     chosen, hooks = _pick_rgb_hooks(msl, scene=scene, max_hooks=max_hooks, purpose='AA + CAS')
     tex, smp, _ = msl.texture(chosen)
@@ -125,8 +128,11 @@ def aa_cas(msl, scene=None, defines=None, max_hooks=2, own_sampler=False, **_):
     if own_sampler:
         smp = 'nxr_linear'
         msl.insert_after(msl.body_first, ['    constexpr sampler nxr_linear(coord::normalized, address::clamp_to_edge, filter::linear);'])
-        hooks = [(h, patchers.comps(h.type, h.swizzle, h.var, 'xyz')) for h in msl.samples(chosen)]   # the lines moved
-        hooks = [(h, c) for h, c in hooks if c]
+    if replace_at:
+        c0 = _color0_field(msl.text())
+        center = f'{tex}.sample({smp}, {replace_at}).xyz'
+        msl.insert_before_return([f'    out.{c0}.xyz = nxr_edge_aa({tex}, {smp}, {replace_at}, nxr_cas_filter({tex}, {smp}, {replace_at}, {center}));'])
+        return {'member': chosen, 'hooks': 1, 'order': 'cas->edge_aa', 'site': 'output'}
     for s, c in hooks:
         msl.insert_after(s.line, [
             f'{s.ind}{c} = nxr_cas_filter({tex}, {smp}, {s.coord}, {c});',

@@ -2455,6 +2455,30 @@
     "mean_confidence": null
    },
    "todo": "Applies to the bright pass only: pick it from this list with a pass dump (the first reduced-size pass after the scene)."
+  },
+  {
+   "id": "botw_edges",
+   "patcher": "aa_cas",
+   "select": {
+    "keys": [
+     "bd7ffdd435c6c3bc"
+    ]
+   },
+   "params": {
+    "own_sampler": true,
+    "replace_at": "in.m_27.xy"
+   },
+   "defines": {
+    "NXR_CAS_SHARPNESS": "0.20",
+    "NXR_CAS_MAX_BOOST": "0.14",
+    "NXR_CAS_MIN_DIM": "256u",
+    "NXR_AA_EDGE_THRESH": "0.075",
+    "NXR_AA_EDGE_MIN": "0.022",
+    "NXR_AA_SUBPIX": "0.5",
+    "NXR_AA_SEARCH_STEPS": "8",
+    "NXR_AA_STRENGTH": "1.0"
+   },
+   "note": "The pass before the HUD is the game's own edge smoothing, an old four-sample filter. Its result is replaced by ours, with light sharpening."
   }
  ]
 }

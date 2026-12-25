@@ -89,7 +89,7 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [x] Boot to the title and Will's saves in a sandbox; 60 fps on this Mac. *Done when: measured outdoors, not in a menu.*
 - [x] Recipe started, with the ladder filled in
 - [x] 1440p, and 16:10 (2560x1600), at 60 fps standing still and on most of a walk
-- [x] The dip when a new area loads: it came from our longer view of people and creatures. That is now a choice; the default walk has no slow second
+- [x] The dip when a new area loads: it came from our longer view of people and creatures. That is now a choice; the default walk has 0 to 2 slow seconds in 32
 - [x] People, animals, enemies and items from 1.5 times as far (four saves on the Great Plateau; no town tried yet)
 - [x] Thicker grass in every field, at no cost
 - [ ] Grass that starts further out (another value, not found)
@@ -99,7 +99,7 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [ ] Corner shading, light shafts, distant haze that does not wash out
 - [ ] Smooth the square light blotches on the towers and cliffs (low-resolution bump maps)
 - [ ] Ground, rock and cliff textures
-- [ ] Edge smoothing. Lead: MetalFX temporal, as in Xenoblade; the game needs motion vectors for it
+- [x] Edge smoothing: ours takes the place of the game's own, which left speckles on faces
 - [ ] 120 fps: the game already steps by real time, so it may be possible in light areas
 
 ## 3. The NXRemaster app

@@ -135,6 +135,13 @@ class TestUniversalPost(unittest.TestCase):
         self.assertIn('fp_t_tcb_8Smplr', out_own)
         _metal_compile(self, out_own)
 
+        # a pass that is the game's own edge filter: its samples stay, its output colour is replaced
+        out_rep, rep = patchers.apply(XCDE_ORDER_MSL, 'rep_t', 'aa_cas', own_sampler=True, replace_at='in.m_uv')
+        self.assertEqual((rep['hooks'], rep['site']), (1, 'output'))
+        self.assertEqual(out_rep.count('= nxr_edge_aa(spv'), 1)
+        self.assertRegex(out_rep, r'out\.m_\w+\.xyz = nxr_edge_aa\(spvDescriptorSet0\.fp_t_tcb_8, nxr_linear, in\.m_uv, nxr_cas_filter\(')
+        _metal_compile(self, out_rep)
+
     def test_cas_and_universal_post_reject_missing_hooks(self):
         no_rgb = SAMPLE_MSL.replace(
             'float3 _60 = spvDescriptorSet0.fp_t_tcb_10.sample(spvDescriptorSet0.fp_t_tcb_10Smplr, in.m_uv).xyz;',

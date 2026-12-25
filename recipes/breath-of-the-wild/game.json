@@ -35,7 +35,7 @@
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
   "sets": {
-   "stock": []
+   "stock": [], "remastered": ["botw_edges"]
   }
  },
  "env": {
@@ -48,11 +48,11 @@
   "note": "The host NXRemaster's recipes run on: DM_APP_POOL_MB, and DM_SCREEN_WIDTH for 16:10."
  },
  "launcher": {
-  "tagline": "60 fps at 1440p, twice the Switch's frame rate, with sharper shadows and thicker grass.",
+  "tagline": "60 fps at 1440p, twice the Switch's frame rate, with cleaner edges, sharper shadows and thicker grass.",
   "grass": "thicker",
   "tall": true,
   "recommended": {
-   "res": "1440p",
+   "res": "1440p", "shaders": "remastered",
    "shadows": "4096",
    "upscale": false,
    "far": false
