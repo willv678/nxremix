@@ -29,7 +29,9 @@ emulator. Each game teaches the next one through its recipe.
 - [ ] Enemies' and other fixed per-frame timers (about 1,000 places): a tool that finds, sorts and corrects them
   - Finds and corrects: written (`plan.py`, `correct.py` in the game's work folder). 616 of 1,033 groups of steps can be put right in place; read back, not run in the game yet
   - Which run on every frame: the host now counts it (`DM_PROBE_COUNT`). In the plane fight, standing still for 9 s, 42 of 1,104 steps ran at all: 10 on every frame (need a look), 9 on every second (right already), 6 now and then
-  - Still to do: count again while fighting, dodging, in Witch Time and in a normal level; read each every-frame step before correcting it; try the corrections in the game
+  - In a real fight (punches, jumps, dodges; 8,809 places watched, whole-number counters too), 31 of the every-frame ones are now corrected in the test copy (`timers.py`). The fight, HUD and enemies looked normal for about 6 s, no errors; the animation clock runs at half a step a frame, as it should
+  - Left alone: `0x8e1438` (corrected, Plus no longer skips the opening movie; what it counts is not known), `0x7bb5e8` (a spring, needs its own fix), `0x8a8284` / `0x8a82c4` / `0x1ba544` (not read yet)
+  - Still to do: the same count in Witch Time, a normal level, menus and cutscenes, since only what runs there shows up; compare how long HUD fades and enemy timers last against 60 fps
   - Not covered: about 340 groups whose constant is also used for something else, 99 with no fitting stored value, and the whole-number countdowns (624)
 - [ ] Dodge window and Witch Time last as long (the code says yes; not timed yet) as at 60 fps. *This decides whether 120 is fair to play.*
 - [ ] Camera turn speed, button-hold timing, combo timing
@@ -137,3 +139,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-24 | All sandbox games: pipelines built while playing are kept for the next start (Zelda's test walk: 232 built the first time, 15 the third). Zelda's walk is 60 fps but for one dip at a new area |
 | 2026-12-24 | Breath of the Wild: outdoor shadows reach twice as far. The first push of it (a few minutes) would not start from the app: a read-back mistake, fixed, with a test over every recipe |
 | 2026-12-25 | Bayonetta: the step tool finds and corrects 616 groups on paper, none tried in the game. A new host counter shows only 10 steps run on every frame while standing in the plane fight. Zelda's app copy still had a test save in every slot; put back to the eight from the Switch dump |
+| 2026-12-25 | Bayonetta: 31 timers that ran double speed at 120 are corrected and the plane fight still plays. The first try froze at start-up (wrong frame number), the second broke skipping the movie (one timer, left alone now) |
