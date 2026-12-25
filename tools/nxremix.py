@@ -1040,8 +1040,17 @@ def set_profile(game_tsv: Path, values: dict) -> bool:
 
 
 def finish_host(cfg: dict, build: Path, nxn: Path) -> None:
-    """Build the game's host again when its recipe sets profile values (game.json `profile`, such as the highest frame rate)."""
+    """Build the game's host again when its recipe sets profile values (game.json `profile`, such as the highest frame rate) or
+    runs on another branch's host (game.json `own_host`: branch, make arguments, the file it makes), kept as build/tools/dmhost-player."""
     root = build / 'profile'; tsv = root / cfg['title_id'] / 'game.tsv'
+    if player := cfg.get('own_host'):
+        print('building this game\'s own player…', flush=True)
+        tree = setup_mac.host_tree(cfg, nxn, branch=player['branch'])
+        own = [f'DM_GAMES_DIR={root}', 'DM_GAMES_FIRST=1'] if tsv.is_file() else []
+        subprocess.run(['make', '-C', str(tree / 'dm/host'), f'GAME={cfg["title_id"]}', *own, *player.get('make', []), 'dmhost'], check=True, stdout=subprocess.DEVNULL)
+        (build / 'tools').mkdir(parents=True, exist_ok=True)
+        shutil.copy2(tree / 'dm/host/gen' / cfg['title_id'] / player['file'], build / 'tools/dmhost-player')
+        return
     if not cfg.get('profile') or not tsv.is_file() or not set_profile(tsv, cfg['profile']): return
     print('building the player with this recipe\'s settings…')
     subprocess.run(['make', '-C', str(nxn / 'dm/host'), f'GAME={cfg["title_id"]}', f'DM_GAMES_DIR={root}', 'DM_GAMES_FIRST=1', 'dmhost'], check=True, stdout=subprocess.DEVNULL)
@@ -1054,7 +1063,7 @@ def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build
     print(f'\nA recipe for this game exists: no new one is made.\n' + '\n'.join(report.brief(folder)))
     if not (Path(cfg['app']).expanduser() / 'Contents/Resources/dm').is_dir() or not (Path(cfg['build']).expanduser() / 'shader').is_dir():
         std = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
-        host = std if std.is_file() else build / 'tools/dmhost'
+        host = build / 'tools/dmhost-player' if cfg.get('own_host') else std if std.is_file() else build / 'tools/dmhost'
         (folder / 'local.json').write_text(json.dumps({'app': str(app), 'build': str(build), 'work': str(work), 'host': str(host), 'nxnative': str(nxn)}, indent=1) + '\n')
         print(f'  paths     this machine\'s, in {folder / "local.json"} (git ignores it)')
     elif Path(cfg['app']).expanduser() != app:
@@ -1113,9 +1122,10 @@ def cmd_import_nsp(a) -> int:
                     if old.is_symlink(): old.unlink()
                 for f in files: (nsp_arg / f.name).symlink_to(f)
     app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
-    cmd = [py, str(script), str(nsp_arg), '--platform', 'mac-app', '--provisional', '--keep-extracted',
+    cmd = [py, str(script), str(nsp_arg), '--platform', 'mac-app', '--keep-extracted',
            '--allow-other-metal',                                         # Apple's current Xcode is often newer than the one nxnative was tested with
            '--progress', 'lines', '--work-dir', str(work_dir / 'build'), '-o', str(app_out)]
+    if known_file and known_file[1].get('provisional'): cmd.append('--provisional')     # the recipe was made on guessed settings; otherwise nxnative's own, tested ones where it has them
     if a.title_id: cmd += ['--title-id', a.title_id]
     if a.name: cmd += ['--app-name', a.name]
     keys = Path(a.keys).expanduser() if a.keys else setup_mac.keys_file()

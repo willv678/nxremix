@@ -713,6 +713,8 @@ class CommandLine(Case):
 
         def run(cmd, **_):
             ran.append([str(c) for c in cmd])
+            if cmd[0] == 'make' and (own := CFG.get('own_host')):
+                f = Path(cmd[2]) / 'gen' / title / own['file']; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b'host')
             (work / 'build/shader/cache/b-deadbeef1234').mkdir(parents=True, exist_ok=True); (work / 'build/profile' / title).mkdir(parents=True, exist_ok=True)
             (app / 'Contents/Resources/dm').mkdir(parents=True, exist_ok=True)
             (app / 'Contents/Resources/dm/main.fixups.tsv').write_text(f'# BUILD_ID\t{build_id}\n')
@@ -732,8 +734,11 @@ class CommandLine(Case):
         self._fake_nxnative()
         with mock.patch.object(nxremix, 'use_existing', side_effect=lambda *a: REAL_USE(*a, recipes=self.recipes_copy())):
             rc, out, ran = self._import(CFG['title_id'], CFG['build_id'])
-        self.assertEqual((rc, len(ran)), (0, 1))                       # the build only: nothing is scaffolded
+        self.assertEqual((rc, [c for c in ran if 'new-game' in c]), (0, []))      # nothing is scaffolded
+        self.assertNotIn('--provisional', ran[0])                      # nxnative's own settings for the game, not guesses
+        self.assertEqual(ran[-1][0], 'make'); self.assertIn(CFG['own_host']['make'][0], ran[-1])      # and the player the recipe's looks need
         local = json.loads((self.recipes_copy() / GAME / 'local.json').read_text())
+        self.assertEqual(Path(local['host']).read_bytes(), b'host')
         self.assertNotIn(Path(local['build']), Path(local['work']).parents)       # the guard refuses to write inside the build
         self.assertIn('no new one is made', out); self.assertIn('--shaders phase6_fast_1440p', out); self.assertNotIn('WARNING', out)
 

@@ -10,6 +10,7 @@
  "build_id": "7ae22ddabce854f51e76ed76a773cdd3",
  "app": "/Applications/Bayonetta.app",
  "work": "~/games/010076F0049A2000-work/nxremix",
+ "provisional": true,
  "build": "~/games/bayonetta-nxnative",
  "extract": "extract",
  "chain": "ac039319bdb1",

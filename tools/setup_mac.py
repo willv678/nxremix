@@ -124,12 +124,12 @@ def branch_of(tree: Path) -> str:
 
 
 # ---- a recipe's own nxnative ------------------------------------------------------------------
-def host_tree(cfg: dict, nxn: Path, make: bool = True) -> Path:
+def host_tree(cfg: dict, nxn: Path, make: bool = True, branch: str | None = None) -> Path:
     """The nxnative checkout a recipe's games are built with. Most use the main one; a recipe that names another branch gets
     that branch in a folder beside it, sharing the main one's Python packages."""
-    branch = (cfg.get('host_ref') or {}).get('branch') or NXN_BRANCH
+    branch = branch or (NXN_BRANCH if cfg.get('own_host') else (cfg.get('host_ref') or {}).get('branch')) or NXN_BRANCH      # `own_host`: built with the main one, run on another (nxremix.finish_host)
     own = Path(cfg.get('nxnative') or nxn).expanduser()
-    for tree in (nxn, own):
+    for tree in (nxn, own, nxn.with_name(f'nxnative-{branch}')):
         if (tree / 'scripts').is_dir() and branch_of(tree) == branch: return tree
     tree = nxn.with_name(f'nxnative-{branch}')
     if (tree / 'scripts').is_dir() or not make: return tree

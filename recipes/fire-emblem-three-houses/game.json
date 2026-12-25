@@ -24,6 +24,11 @@
  },
  "app": "/Applications/Fire Emblem Three Houses.app",
  "work": "~/games/FE3H-nxnative/010055D009F78000-work/nxremix",
+ "own_host": {
+  "branch": "worktree-nxremix-p6-host",
+  "make": ["CHAIN_PIN=ac039319bdb1:2"],
+  "file": "dmhost-ac039319bdb1"
+ },
  "build": "~/games/FE3H-nxnative/010055D009F78000_build",
  "extract": "extract/v327680",
  "chain": "ac039319bdb1",

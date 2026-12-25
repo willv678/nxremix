@@ -13,6 +13,7 @@
  "build_id": "cd57b23fa4bbad65803d9788c01821ee",
  "app": "/Applications/Breath of the Wild.app",
  "work": "~/games/BOTW-nxnative/work",
+ "provisional": true,
  "build": "~/games/BOTW-nxnative/01007EF00011E000_build",
  "extract": "extract",
  "chain": "ac039319bdb1",
