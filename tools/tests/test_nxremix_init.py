@@ -261,6 +261,27 @@ class LoadsInNxremix(Case):
         vk_game = nxremix.Game('vk-game', recipes=self.recipes, work=self.tmp / 'work', app=self.app)
         self.assertEqual(vk_game.status()['problems'], [])
 
+    def test_opengl_shader_dir_scaffolds_cleanly(self):
+        vk_dir = self.tmp / 'shader/vk'
+        vk_dir.mkdir(parents=True)
+        (vk_dir / 'gl_shaders.tsv').write_text(
+            '# Vulkan shaders\n'
+            '0095ae916becac32\tfrag\tu:0.1=1\t/0095ae916becac32.spv\n'
+            '01f1fa35f9cee60c\tvert\tu:3.0=0*4\t/01f1fa35f9cee60c.spv\n'
+        )
+        (vk_dir / 'gl_shaders.metallib').write_bytes(b'MTLB')
+        out, s = self.make('--slug', 'vk-game', '--shaders', str(vk_dir))
+        self.assertEqual((s['backend'], s['shaders'], s['chain']), ('gl', 2, None))
+        g = json.loads((out / 'game.json').read_text())
+        self.assertEqual((g['backend'], g['chain'], g['env']), ('gl', 'gl', {}))
+        roles = json.loads((out / 'shader_roles.json').read_text())
+        self.assertEqual((roles['backend'], roles['shaders']), ('gl', {}))
+        patches = json.loads((out / 'shader_patches.json').read_text())
+        self.assertEqual((patches['backend'], patches['patches']), ('gl', []))
+        self.assertNotIn('target_scale', g)          # the host's larger picture is for NVN games
+        vk_game = nxremix.Game('vk-game', recipes=self.recipes, work=self.tmp / 'work', app=self.app)
+        self.assertEqual(vk_game.status()['problems'], [])
+
 
 if __name__ == '__main__':
     unittest.main()

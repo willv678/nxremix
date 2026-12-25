@@ -990,6 +990,8 @@ def _find_built_shaders(build_dir: Path) -> Path | None:
     vk_dir = build_dir / 'shader/vk'
     if vk_dir.is_dir() and ((vk_dir / 'vk_shaders.tsv').is_file() or (vk_dir / 'vk_shaders.metallib').is_file()):
         return vk_dir
+    gl_dir = build_dir / 'shader/gl'
+    if (gl_dir / 'gl_shaders.tsv').is_file(): return gl_dir
     return None
 
 
@@ -1000,7 +1002,7 @@ def cmd_lookup(a) -> int:
 
 def cmd_auto(g: Game, a) -> int:
     """Write the generic grade (`auto` set) for the composites a pass dump shows being drawn."""
-    if g.cfg.get('backend') == 'vulkan': raise RemixError('the shader patchers read NVN shaders only; this is a Vulkan game')
+    if g.cfg.get('backend', 'nvn') != 'nvn': raise RemixError('the shader patchers read NVN shaders only; this game draws with ' + g.cfg['backend'])
     os.environ.setdefault('NXNATIVE', str(Path(g.cfg['nxnative']).expanduser())); os.environ.setdefault('DM_GAME', g.title)
     import auto_remaster
     from core import nxn

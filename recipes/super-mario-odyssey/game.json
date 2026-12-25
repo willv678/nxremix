@@ -66,6 +66,7 @@
  "launcher": {
   "tagline": "Richer colour, sharper shadows and a sharper picture.",
   "recommended": {
+   "shaders": "remastered",
    "res": "1440p",
    "shadows": "4096"
   }

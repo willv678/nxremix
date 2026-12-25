@@ -64,7 +64,7 @@ def options(g, launcher) -> list[dict]:
     if has_far(g): out.append(_option('far', 'People and creatures', (('off', 'Original'), ('on', 'Far')), 'Far shows them, and items, from half as far again.'))
     if 'grass' in groups: out.append(_option('grass_dist', 'Grass and plants', (('off', 'Original'), ('on', 'Far')), 'Far shows them from further away.'))
     if 'clouds' in groups: out.append(_option('clouds', 'Clouds', (('off', 'Original'), ('on', 'Sharper'))))
-    if g.cfg.get('backend', 'nvn') != 'vulkan':
+    if g.cfg.get('backend', 'nvn') == 'nvn':
         out.append(_switch('upscale', 'Smart upscaling', 'Makes the picture crisper when the resolution is below your screen\'s.', True))
     out.append(_switch('fps', 'Show frame rate', advanced=True))
     out.append(_option('audio', 'Sound', (('on', 'On'), ('off', 'Muted')), advanced=True))

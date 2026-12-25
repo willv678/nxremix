@@ -343,7 +343,7 @@ class LauncherTests(Case):
     def test_recommended_comes_from_the_recipe_not_from_what_is_applied(self):
         g = nxremix.Game('super-mario-odyssey')
         with mock.patch.object(nxremix.Game, 'status', side_effect=AssertionError('read what is applied')): want = launcher.recommended_profile(g)
-        self.assertEqual((want['res'], want['shadows']), ('1440p', '4096'))
+        self.assertEqual((want['shaders'], want['res'], want['shadows']), ('remastered', '1440p', '4096'))
 
     def test_cli_action_streams_progress_to_stderr_and_keeps_stdout_json(self):
         import contextlib, io

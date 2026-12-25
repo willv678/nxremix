@@ -290,13 +290,10 @@ def profiles_path(g: nxremix.Game) -> Path:
 
 
 def _pick_recommended_set(g: nxremix.Game) -> str:
-    candidates = [sid for sid, _ in CURATED_PROFILES if sid in g.sets] + ordered_sets(g.sets)
-    for sid in candidates:
-        if g.sets.get(sid) and is_set_built(g, sid):
-            return sid
-    if 'phase6_fast_1440p' in g.sets:
-        return 'phase6_fast_1440p'
-    return ordered_sets(g.sets)[0]
+    """The recipe's own choice (game.json `launcher.recommended.shaders`), or its original shaders. Never what happens to be built here: on a new Mac nothing is."""
+    want = ((g.cfg.get('launcher') or {}).get('recommended') or {}).get('shaders')
+    if want in g.sets: return want
+    return 'stock' if 'stock' in g.sets else ordered_sets(g.sets)[0]
 
 
 def recommended_profile(g: nxremix.Game) -> dict:
@@ -317,7 +314,7 @@ def recommended_profile(g: nxremix.Game) -> dict:
         'frame_gen': 'off',
         'clouds': False,
         'grass_dist': 'grass' in groups,
-        'upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
+        'upscale': g.cfg.get('backend', 'nvn') == 'nvn',
         'fps': False,
         'audio': True,
         'grass': False,
@@ -629,7 +626,7 @@ def _shelf(g: nxremix.Game) -> dict:
     words = g.cfg.get('launcher') or {}
     p = played_path(g)
     line = words.get('tagline') if g.cache.is_dir() or 'tagline_no_textures' not in words else words['tagline_no_textures']       # redrawn textures are not shipped: do not promise them
-    return {'tagline': line or 'Runs natively on your Mac.', 'last_played': p.stat().st_mtime if p.is_file() else 0,
+    return {'tagline': line or ('Not tried by us yet. It may run well, partly or not at all.' if g.cfg.get('draft') else 'Runs natively on your Mac.'), 'last_played': p.stat().st_mtime if p.is_file() else 0,
             'save_note': 'Plays with your own save.' if player_app.spec(g) else 'Plays with its own copy of your save. Your real save is never changed.'}
 
 
@@ -716,7 +713,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'has_clouds': 'clouds' in g.shadow_mod.GROUPS,
             'has_grass_dist': 'grass' in g.shadow_mod.GROUPS,
             'has_grass': any(g.set_has_grass(s) for s in g.sets),
-            'has_upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
+            'has_upscale': g.cfg.get('backend', 'nvn') == 'nvn',
             'has_fps120': has_fps120(g),
             'options': game_settings.options(g, me), 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
             'recommended': game_settings.values(g, profiles['Recommended'], me), 'original': game_settings.original(g, me),

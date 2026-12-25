@@ -145,7 +145,7 @@ def game_json(a, slug, chain, binary_rel, backend='nvn'):
         'features': [],
         'name': a.name or a.title, 'title_id': a.title, 'build_id': main_build_id(Path(a.app).expanduser()),
         'app': tilde(Path(a.app).expanduser()), 'work': tilde(work), 'build': tilde(build),
-        'extract': 'extract', 'chain': chain or ('vulkan' if backend == 'vulkan' else 'UNKNOWN'),
+        'extract': 'extract', 'chain': chain or (backend if backend != 'nvn' else 'UNKNOWN'),
         'nxnative': tilde(nxn), 'host': tilde(host),
         'binary': binary_rel,
         'res_profile': 'res_profile.py',
@@ -273,7 +273,7 @@ def ui_masks(title):
 
 
 def readme(a, slug, counts, probe_counts, chain, binary, n_shaders, backend='nvn'):
-    rows = '\n'.join(f'| `{r}` | {n} |' for r, n in counts if n) or ('| `(vulkan backend — no NVN MSL roles)` | 0 |' if backend == 'vulkan' else '')
+    rows = '\n'.join(f'| `{r}` | {n} |' for r, n in counts if n) or ('| `(no NVN shaders, so no roles)` | 0 |' if backend != 'nvn' else '')
     probe = ('\n'.join(f'| {g} | {n[0]} | {n[1]} |' for g, n in probe_counts.items()) if probe_counts
              else '| (no binary was found: run core/scanner/binary_probe.py on the game\'s `main.patched.bin`) | | |')
     vk_note = ('\n> **Backend: Vulkan.** This build ships SPIR-V shaders translated to `shader/vk/vk_shaders.metallib` '
@@ -341,9 +341,9 @@ def plan_files(a):
     nxn_smap = Path(a.nxnative).expanduser() / 'dm/games' / a.title / 'shader_map.tsv'
     smap = app_smap if app_smap.is_file() else (nxn_smap if nxn_smap.is_file() else None)
     backend = 'nvn'
-    if is_vulkan_dir(shaders) and not any(shaders.glob('*_b.metal')):
-        backend = 'vulkan'
-        vk_count = count_vulkan_shaders(shaders)
+    if (is_vulkan_dir(shaders) or (shaders / 'gl_shaders.tsv').is_file()) and not any(shaders.glob('*_b.metal')):
+        backend = 'vulkan' if is_vulkan_dir(shaders) else 'gl'
+        vk_count = count_vulkan_shaders(shaders) if backend == 'vulkan' else sum(1 for l in (shaders / 'gl_shaders.tsv').read_text().splitlines() if l and l[0] != '#')
         results = {}
         passes = []
         chain = None
@@ -378,15 +378,15 @@ def plan_files(a):
     counts = Counter(r['role'] for r in results.values())
     probe_counts = {g: (len(rows), sum(1 for c in rows if c['score'] >= 0.6)) for g, rows in groups.items()} if groups else {}
     roles_doc = (
-        {'game': a.title, 'backend': 'vulkan', 'source': shaders.name,
-         'note': 'Vulkan backend (SPIR-V translated via vk_shaders.py): NVN MSL shader role classification is not applicable.',
+        {'game': a.title, 'backend': backend, 'source': shaders.name,
+         'note': 'Not an NVN game: NVN MSL shader role classification is not applicable.',
          'shaders': {}}
-        if backend == 'vulkan'
+        if backend != 'nvn'
         else shader_classifier.draft_roles(results, a.title, shaders.name)
     )
     patches_doc = (
-        {'game': f'{name} ({a.title})', 'backend': 'vulkan', 'patches': []}
-        if backend == 'vulkan'
+        {'game': f'{name} ({a.title})', 'backend': backend, 'patches': []}
+        if backend != 'nvn'
         else shader_classifier.draft_patches(results, f'{name} ({a.title})', a.min_confidence)
     )
     files = {
