@@ -29,7 +29,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **done** | Crisp edges everywhere (1440p, 4K) |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `edge_aa` | **partial** | The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) holds 60 fps (median) in Cap Kingdom at 4K, for about 1.3 ms in the final pass; the gain is small. |
+| `edge_aa` | **partial** | The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) holds 60 fps (median) in Cap Kingdom at 4K, for about 1.3 ms in the final pass; the gain is small. Tried again at 1440p with a smooth sampler of its own (Moon Kingdom, same frame): hardly visible. The game smooths its edges itself, and well. |
 | `present_upscale` | **possible** | The host switch is general; at native 4K there is little to gain. |
 | `fps120` | **possible** | Open, not ruled out. Two shortcuts failed. Left to try: run the game at 60 and draw a second, in-between view of the camera and characters. |
 | `tonemap` | **done** | Two composites only: Cap Kingdom and Darker Side. Other kingdoms use other composite keys. |

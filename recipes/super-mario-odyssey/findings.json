@@ -12,7 +12,7 @@
   },
   "edge_aa": {
    "state": "partial",
-   "note": "The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) holds 60 fps (median) in Cap Kingdom at 4K, for about 1.3 ms in the final pass; the gain is small."
+   "note": "The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) holds 60 fps (median) in Cap Kingdom at 4K, for about 1.3 ms in the final pass; the gain is small. Tried again at 1440p with a smooth sampler of its own (Moon Kingdom, same frame): hardly visible. The game smooths its edges itself, and well."
   },
   "present_upscale": {
    "state": "possible",
