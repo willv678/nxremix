@@ -14,7 +14,7 @@
 
 Early. 60 fps at 720p. A test build runs the plane fight at 120 fps at the right speed; higher resolution is not solved.
 
-- Host: no published commit. Stock setup: the host nxnative builds with the app is enough.
+- Host: no published commit. 120 fps needs this branch. The game's profile is not in nxnative: build with DM_GAMES_DIR=~/games/bayonetta-nxnative/profile DM_GAMES_FIRST=1 make -C dm/host GAME=010076F0049A2000 dmhost, with fps_max 120 and fps_target 60 in its game.tsv.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -37,6 +37,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 - **Raising the shared 1280x720 float pair** (resolution). `0xc99998`, `0x10e0f4`, `0x863a64`. It is read by the 3D viewport and by HUD and refraction effects. Changing it fills the frame and adds a half-size HUD on top.
 - **This shortcut fails: presenting at 120 Hz without changing the game** (fps). Locked 120 fps at 2.0 ms GPU, and the stage timer runs at exactly 2.00x. Found by: The on-screen timer against 5 s of real time.
 - **This shortcut fails: halving the speed getters, the game clock step and the 1/60 constant together** (fps). `0xdb76c`, `0xdd48c`, `0xddc4c`, `0xdb8c8`, `0xc99ebc`. The patches were applied live and the timer still ran at 2.00x. The update loop itself has to be separated from drawing.
+- **Not needed: separating the update loop from drawing** (fps). `0xd9a58`, `0xd9ec4`. `cMain::update()`. Not changed: the master speed and gates give the right speed without it (speed-per-frame).
 - **The distance tables the finder lists are not draw distances** (culling). `0xd5c920`, `0xc9b8f0`, `0xc9b910`, `0xc9b830`. Read in the code: per-object game logic (ranges and timers), nothing about drawing.
 
 ## Confirmed
@@ -49,13 +50,50 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 - **The plane fight's view is turned by the stage's own script** (fps). `0xdbccc`, `0xdbce8`, `0xdbd04`, `0xdbd20`, `0x7f9378`, `0x21974`, `0x108d140`. At 120 fps with the gates on, the background matches the ungated run at the same countdown value in four pairs of screenshots; before, it ran 2x ahead. Ungated, everything advances once per frame, as at 60 fps. Catch: a gated script moves on every second frame, so this view still steps 60 times a second. Found by: The camera follows a region camera (0x108d140, run by 0x21974) whose data the stage script rewrites every frame (0x7f9378, reached through the indirect call before 0xdbcd0). Gate the four indirect calls to every second frame.
 - **Speed groups: how Witch Time slows some things and not others** (fps). `0xddcfc`, `0xddb00`, `0x104fb60`, `0x104ffa8`, `0xdd8b4`, `0xdd92c`, `0xdd998`. The timers of holds and slow-downs subtract group speed x master speed, so their length is right at half speed by construction (read in the code, not timed). Three blends add a fixed step per frame and need the master multiplied in: 0xdd8ec, 0xdd970 and 0xdd9dc. Found by: 0xddcfc runs once per tick and works out four group speeds (object at table entry 0x104fb60, +0x88/+0x94/+0xa0/+0xac) from 512 records of 0x60 bytes (table entry 0x104ffa8: +0 group, +8 in use, +0x44 own fixed speed). Bayonetta and most enemies are in group 1; her record is at +0x7c8 of the player object (*(*(0x104e818)+0x10)), her place at +0xa0.
 - **Bayonetta's moves keep their speed at 120 fps** (fps). `0x606558`. Punch: 2.55 against 2.54 travelled, both over after 68 to 69 ticks. Dodge: 4.86 against 4.86. Run: 2.65 against 2.69 in 25 ticks. Jump: 61 against 62 ticks in the air, but 3.92 against 4.09 high (+4 percent): gravity is applied once before the first step, so half steps start 2 percent faster. Found by: Test build with group 1 frozen except Bayonetta and the stage held still; the same button presses with the master at 1.0 (one tick per frame, as at 60 fps) and at 0.5, compared per game tick with the host's `track` command.
+- **A press must be seen by code that runs on every second frame** (input). `0xd7108`, `0x8a8084`, `0x104e8e8`. Before, menus lost presses at 120. After, 16 of 16 quick presses arrived, and holding a direction for half a second moves as far as at 60. Found by: The game reads the controller once a frame (0xd7108). Read it on the frames the gated subsystems run on, and on the others clear pressed, released and repeat in the four copies of the pads.
+- **120 fps where it fits, 60 where it does not, at the right speed in both** (fps). `0xf00364`, `0xf00360`, `0xd7108`. M2 Pro, 720p, no window. A 60 s fight in Chapter II: 118 to 121 fps, game time 1.00 to 1.02 of real time. Chapter II's opening scene: about 115 fps, 0.99 to 1.02, and still level with the 60 fps run after 44 s; at a fixed 120 it ran 3 to 6% slow. Witch Time 1.0, 1.5 and 2.0 s as at 60. Not checked: other chapters, bosses, vehicles, a real window, sound by ear. Found by: Everything follows the master speed: at 1.0 the patch does what the original does. The host writes the wanted speed at 0xf00364; the game takes it at the start of its own frame, because the picture is presented from another thread (0x1003, the game runs in 0x1001). A frame that comes late is followed by one full step. nxnative: dm/host/hle_fpslock.c, dm/gfx/nvn/nvn_fstep.h. Patch: fps_patches.py.
 
 ## Candidates (not proven)
 
 - **Point only the 3D viewport reads at a new size** (resolution). `0x368bc`, `0x368c8`, `0x368cc`. The next step for 1440p: leave the shared pair alone and change the two reads.
-- **The fixed update loop to separate from drawing** (fps). `0xd9a58`, `0xd9ec4`. `cMain::update()`. Found while ruling out the constants above; not changed yet.
 - **About 1,000 places step by a fixed amount per frame** (fps). `0x60673c`, `0xc99000`. Counts from the search. Which of them matter in play is not known yet. Found by: Static search. Fields multiplied by a constant each frame (105 with 0.8 to 0.995; knockback at 0x60673c is one), 1,023 float fields that add a constant (268 of them count down by 1.0) and 624 integer fields that count down by one. Each needs the step scaled, or for integers every second frame, but some are one-time counts: sort them by watching which run on every frame for the same object.
 
 ## Binary sites this recipe patches
 
-None yet. `res_candidates.tsv` lists places to look.
+**fps** (`shadow_patches.py`): 673 words
+
+| what | words | first at | choices |
+|---|---|---|---|
+| per-frame step | 18 | `0x26768` | 120 |
+| per-frame count | 22 | `0x2f80c` | 120 |
+| start-up no longer sets the speed to 1.0 | 1 | `0x63b18` | 120 |
+| controller reading | 1 | `0xd7108` | 120 |
+| own speed -> with the master speed | 2 | `0xdb798` | 120 |
+| once-a-frame call -> its gate | 22 | `0xdbc5c` | 120 |
+| slow motion blend: step x master speed | 10 | `0xdd8e0` | 120 |
+| fixed 1.0 -> master speed | 40 | `0x27d1d0` | 120 |
+| gate for 0x1fbf0c | 9 | `0x9e16a0` | 120 |
+| gate for 0x1f6398 | 9 | `0x9e16c4` | 120 |
+| gate for 0x1f78f8 | 9 | `0x9e16e8` | 120 |
+| gate for 0x76c300 | 9 | `0x9e170c` | 120 |
+| gate for 0x8ac4b8 | 9 | `0x9e1730` | 120 |
+| gate for 0xb77d4 | 9 | `0x9e1754` | 120 |
+| gate for 0x1f91d4 | 9 | `0x9e1778` | 120 |
+| gate for 0x201734 | 9 | `0x9e179c` | 120 |
+| gate for 0xb8e84 | 9 | `0x9e17c0` | 120 |
+| gate for 0x1f8234 | 9 | `0x9e17e4` | 120 |
+| gate for 0x1fc9fc | 9 | `0x9e1808` | 120 |
+| gate for 0x2002dc | 9 | `0x9e182c` | 120 |
+| gate for 0xfd6d0 | 9 | `0x9e1850` | 120 |
+| gate for 0x766f64 | 9 | `0x9e1874` | 120 |
+| gate for 0x877754 | 9 | `0x9e1898` | 120 |
+| gate for 0x50cbc | 9 | `0x9e18bc` | 120 |
+| gate for 0x5824c | 9 | `0x9e18e0` | 120 |
+| gate for 0x1c82e4 | 9 | `0x9e1904` | 120 |
+| gate for the stage scripts | 9 | `0x9e1928` | 120 |
+| own speed x master speed | 14 | `0x9e194c` | 120 |
+| the master speed as a float | 8 | `0x9e1984` | 120 |
+| step x master speed | 72 | `0x9e19a4` | 120 |
+| count on every second frame | 242 | `0x9e1ac4` | 120 |
+| controller at 120 fps | 49 | `0x9e1e8c` | 120 |
+| the speed the host wants | 1 | `0xf00364` | 120 |

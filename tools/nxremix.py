@@ -185,7 +185,7 @@ class Game:
     def binary_state(self, data=None) -> dict:
         """What the bytes hold: {'groups': {group: stock | WxH | patched | mixed | unknown}, 'res': (w, h) | None,
         'shadows': size | None, 'app_pool_mb': int | None, 'problems': [...]}."""
-        unread = {'groups': {}, 'res': None, 'shadows': None, 'clouds': None, 'grass_dist': None, 'draw_dist': None, 'app_pool_mb': None}
+        unread = {'groups': {}, 'res': None, 'shadows': None, 'clouds': None, 'grass_dist': None, 'draw_dist': None, 'fps': None, 'app_pool_mb': None}
         if data is None:
             src = self.binary_source()
             if not src.is_file(): return {**unread, 'problems': [f'no game code at {src}: is the app installed?']}
@@ -223,6 +223,11 @@ class Game:
             ds = set(self.shadow_mod.state(data, self.shadow_mod.GROUPS['draw']).values())
             draw_dist = next(iter(ds)) if len(ds) == 1 else None
             if draw_dist is None: problems.append('draw distance sites do not hold one setting')
+        fps = None
+        if 'fps' in self.shadow_mod.GROUPS:
+            fs = set(self.shadow_mod.state(data, self.shadow_mod.GROUPS['fps']).values())
+            fps = next(iter(fs)) if len(fs) == 1 else None
+            if fps is None: problems.append('frame rate sites do not hold one setting')
         pool = res_patcher.target_for(prof, *res).memory.app_pool_mb if res else None
         extra_sh = (getattr(self.shadow_mod, 'POOL_HEADROOM', {}) or {}).get(str(shadows) if shadows is not None else '')
         if extra_sh and res and res != prof.memory.base:
@@ -232,7 +237,7 @@ class Game:
                 need_mb = (t_mp.sizes['os_heap'] + extra_sh.get('os_heap', 0) + max(extra_sh.values())) // MB + prof.memory.app_pool_headroom_mb
                 stp_mb = prof.memory.app_pool_step_mb
                 pool = max(pool or 0, ((need_mb + stp_mb - 1) // stp_mb) * stp_mb)
-        return {'groups': groups, 'res': res, 'shadows': shadows, 'clouds': clouds, 'grass_dist': grass_dist, 'draw_dist': draw_dist,
+        return {'groups': groups, 'res': res, 'shadows': shadows, 'clouds': clouds, 'grass_dist': grass_dist, 'draw_dist': draw_dist, 'fps': fps,
                 'app_pool_mb': pool, 'problems': problems}
 
     def ensure_clone(self):
@@ -250,7 +255,7 @@ class Game:
             shutil.copyfile(src / self.cfg['binary'], self.backup)
             self.save_state(stock_sha256=sha256(self.backup))
 
-    def plan_binary(self, data, res=None, shadows=None, clouds=None, grass_dist=None, draw_dist=None):
+    def plan_binary(self, data, res=None, shadows=None, clouds=None, grass_dist=None, draw_dist=None, fps=None):
         """→ (res writes, shadow/binary writes, problems) for a bytearray; nothing is written."""
         rw, sw, problems = [], [], []
         # Resolve effective shadow size so shadow_mod.POOL_HEADROOM can bump resolution pools when needed.
@@ -303,6 +308,9 @@ class Game:
             if 'clouds' not in self.shadow_mod.GROUPS: problems.append('cloud RT patch not defined for this recipe')
             elif int(clouds) not in (768, 2048): problems.append(f'cloud RT size {clouds}: one of (768, 2048)')
             else: wanted['clouds'] = 'stock' if int(clouds) == 768 else str(int(clouds))
+        if fps is not None:
+            if 'fps' in self.shadow_mod.GROUPS: wanted['fps'] = fps
+            else: problems.append('this recipe has no patch for 120 fps')
         if draw_dist is not None:
             if 'draw' in self.shadow_mod.GROUPS: wanted['draw'] = draw_dist
             elif 'grass' in self.shadow_mod.GROUPS: grass_dist = draw_dist           # FE3H: people and grass are its two draw distances
@@ -319,12 +327,12 @@ class Game:
             w2, p = self.shadow_mod.plan(data, wanted); sw += w2; problems += p
         return rw, sw, problems
 
-    def apply_binary(self, res=None, shadows=None, dry_run=False, clouds=None, grass_dist=None, draw_dist=None) -> int:
+    def apply_binary(self, res=None, shadows=None, dry_run=False, clouds=None, grass_dist=None, draw_dist=None, fps=None) -> int:
         if dry_run and not self.binary.is_file(): data = bytearray(self.binary_source().read_bytes())
         else:
             self.ensure_clone(); data = bytearray(self.binary.read_bytes())
         stray = self.undo_strays(data)
-        rw, sw, problems = self.plan_binary(data, res, shadows, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist)
+        rw, sw, problems = self.plan_binary(data, res, shadows, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps)
         if problems: raise RemixError('binary not changed:\n  ' + '\n  '.join(problems))
         if (rw or sw or stray) and not dry_run:
             res_patcher.apply_to(data, rw)
@@ -733,7 +741,7 @@ class Game:
         return {'game': f'{self.cfg["name"]} ({self.title})', 'recipe': str(self.dir), 'app': str(self.app), 'app_found': (self.res / 'dm').is_dir(),
                 'clone': str(self.clone), 'clone_made': self.binary.is_file(), 'backup': str(self.backup), 'backup_kept': self.backup.is_file(),
                 'binary_is_stock': stock if stock is not None else (all(v == 'stock' for v in b['groups'].values()) and b['shadows'] == self.cfg['shadows']['stock']),
-                'res': b['res'], 'groups': b['groups'], 'shadows': b['shadows'], 'clouds': b['clouds'], 'grass_dist': b['grass_dist'], 'draw_dist': b['draw_dist'],
+                'res': b['res'], 'groups': b['groups'], 'shadows': b['shadows'], 'clouds': b['clouds'], 'grass_dist': b['grass_dist'], 'draw_dist': b['draw_dist'], 'fps': b['fps'],
                 'app_pool_mb': b['app_pool_mb'],
                 'shaders': st['shaders'], 'shader_patches': self.sets.get(st['shaders'], []), 'patches_file': st.get('patches_file'),
                 'shaders_built': len(json.loads(built.read_text())) if built.is_file() else 0,
@@ -760,13 +768,13 @@ def print_plan(plan, dry=True):
 def cmd_apply(g, a) -> int:
     clouds = getattr(a, 'clouds', None)
     grass_dist = getattr(a, 'grass_dist', None)
-    draw_dist = getattr(a, 'draw_dist', None)
-    if a.res is None and a.shadows is None and a.shaders is None and clouds is None and grass_dist is None and draw_dist is None:
-        raise RemixError('nothing to apply: give --res, --shadows, --draw-dist, --clouds, --grass-dist and / or --shaders')
+    draw_dist = getattr(a, 'draw_dist', None); fps = getattr(a, 'fps', None)
+    if a.res is None and a.shadows is None and a.shaders is None and clouds is None and grass_dist is None and draw_dist is None and fps is None:
+        raise RemixError('nothing to apply: give --res, --shadows, --draw-dist, --fps, --clouds, --grass-dist and / or --shaders')
     verb = 'would write' if a.dry_run else 'wrote'
-    if a.res is not None or a.shadows is not None or clouds is not None or grass_dist is not None or draw_dist is not None:
+    if a.res is not None or a.shadows is not None or clouds is not None or grass_dist is not None or draw_dist is not None or fps is not None:
         made = g.binary.is_file()
-        n = g.apply_binary(a.res, a.shadows, a.dry_run, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist)
+        n = g.apply_binary(a.res, a.shadows, a.dry_run, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps)
         if not made: print(f'{"would copy" if a.dry_run else "copied"} {g.res / "dm"} → {g.clone}; stock binary kept at {g.backup}')
         print(f'binary: {verb} {n} word(s)' if n else 'binary: already in that state, nothing written')
     if a.patches and a.shaders is None: raise RemixError('--patches goes with --shaders (the set to build from that file)')
@@ -1098,6 +1106,7 @@ def main(argv=None) -> int:
     s = sub('apply', cmd_apply)
     s.add_argument('--res', choices=RES_CHOICES); s.add_argument('--shadows', type=int, choices=(1024, 2048, 4096))
     s.add_argument('--clouds', type=int, choices=(768, 2048)); s.add_argument('--grass-dist', choices=('stock', 'far'))
+    s.add_argument('--fps', choices=('stock', '120'), help='the patch that keeps the game at its speed at 120 fps')
     s.add_argument('--draw-dist', choices=('stock', 'far'), help='how far away things are drawn and keep their detail')
     s.add_argument('--shaders'); s.add_argument('--dry-run', action='store_true')
     s.add_argument('--patches', help='with --shaders: a shader_patches.json to use instead of the recipe\'s (a Studio preset); the recipe is not changed')

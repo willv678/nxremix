@@ -90,7 +90,12 @@ def _game_res_choices(g: nxremix.Game) -> list[str]:
 
 def has_fps120(g: nxremix.Game) -> bool:
     """120 fps is offered only when the recipe says the game keeps its speed there: raw 120 Hz runs fixed-step games at 2x."""
-    return 'fps_unlock' in (g.cfg.get('features') or [])
+    return 'fps_unlock' in (g.cfg.get('features') or []) or fps120_testing(g)
+
+
+def fps120_testing(g: nxremix.Game) -> bool:
+    """The recipe has 120 fps at the right speed, but not every part of the game was checked: offered, and called that."""
+    return (g.cfg.get('launcher') or {}).get('fps120') == 'testing' and 'fps' in g.shadow_mod.GROUPS
 
 
 def _game_shadow_choices(g: nxremix.Game) -> list[str]:
@@ -401,6 +406,8 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
         want_gd = 'far' if want.get('grass_dist', True) else 'stock'
         if status.get('grass_dist') is not None and status.get('grass_dist') != want_gd:
             binary_dirty = True
+    if game is not None and 'fps' in game.shadow_mod.GROUPS and status.get('fps') != ('120' if want.get('frame_gen') == 'native120' else 'stock'):
+        binary_dirty = True
     if game is not None and game_settings.has_far(game) and status.get('draw_dist') != ('far' if want.get('far') else 'stock'):
         binary_dirty = True
     shaders_dirty = status.get('shaders') != want['shaders']
@@ -421,7 +428,8 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     extra_env = [f'DM_PRESENT_UPSCALE={upscale}']
     fg = str(want.get('frame_gen') or 'off').lower()
     if fg == 'native120' and has_fps120(g):
-        extra_env.extend(['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
+        # with its own patch the host picks 120 or 60 as the scene allows, and the game's speed with it
+        extra_env.extend(['DM_FPS_TARGET=120', 'DM_PRESENT_LINK=2'] if 'fps' in g.shadow_mod.GROUPS else ['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
     look_env = game_settings.light_env(g)
     if look_env and not want.get('lighting', True):
         extra_env.append(f'{look_env}=0')
@@ -533,6 +541,7 @@ def _apply_and_maybe_launch(
         clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
         gd_arg = ('far' if clean_want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
         far_arg = {'draw_dist': 'far' if clean_want.get('far') else 'stock'} if game_settings.has_far(g) else {}
+        if 'fps' in g.shadow_mod.GROUPS: far_arg['fps'] = '120' if clean_want.get('frame_gen') == 'native120' else 'stock'
         g.apply_binary(res_arg, sh_arg, clouds=clouds_arg, grass_dist=gd_arg, **far_arg)
     if need['shaders']:
         sh_name = clean_want['shaders']

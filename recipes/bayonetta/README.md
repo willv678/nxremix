@@ -66,8 +66,9 @@ commit anything dumped or captured from the game.
   - `0x000DB898` / `0x000DB8C8`: `g_GameTime` (`0x104fc98`) tick adding `1.0f` per frame (`fmov s1, #1.0`).
   - `0x00C99EBC`: single `1/60f` constant (`0x3c888889`), `10` code references (`0x1f6598`, `0x1f65f0`, `0x3e2db4`, `0x3e3380`, `0x5391dc`, `0x588344`, `0x5897b8`, `0x5b7d30`, `0x6c2e68`, `0x6c2e70`).
   - `0x005DA4E8`: `1P` speed reset (`mov w9, #0x3f800000`).
-- **Status of 120 fps @ 1× speed:** Live `hle_cheats.c` patching executes and flushes icache cleanly. Patching `0x000DB76C`, `0x000DD48C`, and `0x000DDC4C` to `0.125f` plus `0x000DB8C8` to `0.5f` and `0x00C99EBC` to `1/120f` still left the Verse 2 timer and jet camera running at `2.00×` (`04'90'49 → 04'73'83`). Achieving true `1.00×` @ `120 fps` requires decoupling render from the fixed 60 Hz `cMain::update()` loop (`0x000D9A58..0x000D9EC4`), not a single scalar constant patch.
-- **Note:** Keep Bayonetta at **`60 fps`** until render/logic decoupling is implemented.
+- **120 fps at the right speed works** (`fps_patches.py`; `nxremix.py apply --game bayonetta --fps 120`, or Frame rate in the app).
+  The host shows 120 where the scene fits and 60 where it does not. It is called "testing" until a whole chapter was played
+  at 120. How it works and what was measured: `speed-per-frame` in `REPORT.md`.
 
 ## Native 1440p Resolution Findings (`7AE22DDABCE854F5`)
 

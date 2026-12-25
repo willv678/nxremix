@@ -6,10 +6,16 @@ tools/nxremix.py calls. Fill SHADOW from the `shadow` rows of res_candidates.tsv
 and add the sizes to game.json `shadows.sizes`. A shadow map is rarely one word: FE3H needed the target
 size, a second fixed object and the caster's scissor rectangle (docs/phase1.md).
 """
+import importlib.util
+from pathlib import Path
+
 SIZE = 75498340
 
+_spec = importlib.util.spec_from_file_location('bayonetta_fps_patches', Path(__file__).with_name('fps_patches.py'))
+_fps = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_fps)
+
 SHADOW = {}
-GROUPS = {'shadow': SHADOW}
+GROUPS = {'shadow': SHADOW, 'fps': _fps.FPS}       # fps: 120 fps at the right speed
 
 
 def word(data, off, stock): return data[off:off + len(stock) // 2].hex()

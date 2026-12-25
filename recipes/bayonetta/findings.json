@@ -81,13 +81,13 @@
   {
    "id": "update-loop",
    "area": "fps",
-   "status": "candidate",
-   "title": "The fixed update loop to separate from drawing",
+   "status": "dead_end",
+   "title": "Not needed: separating the update loop from drawing",
    "offsets": [
     "0xd9a58",
     "0xd9ec4"
    ],
-   "evidence": "`cMain::update()`. Found while ruling out the constants above; not changed yet."
+   "evidence": "`cMain::update()`. Not changed: the master speed and gates give the right speed without it (speed-per-frame)."
   },
   {
    "id": "load-save",
@@ -206,6 +206,32 @@
    ],
    "how": "Static search. Fields multiplied by a constant each frame (105 with 0.8 to 0.995; knockback at 0x60673c is one), 1,023 float fields that add a constant (268 of them count down by 1.0) and 624 integer fields that count down by one. Each needs the step scaled, or for integers every second frame, but some are one-time counts: sort them by watching which run on every frame for the same object.",
    "evidence": "Counts from the search. Which of them matter in play is not known yet."
+  },
+  {
+   "id": "controller-at-120",
+   "area": "input",
+   "status": "confirmed",
+   "title": "A press must be seen by code that runs on every second frame",
+   "offsets": [
+    "0xd7108",
+    "0x8a8084",
+    "0x104e8e8"
+   ],
+   "how": "The game reads the controller once a frame (0xd7108). Read it on the frames the gated subsystems run on, and on the others clear pressed, released and repeat in the four copies of the pads.",
+   "evidence": "Before, menus lost presses at 120. After, 16 of 16 quick presses arrived, and holding a direction for half a second moves as far as at 60."
+  },
+  {
+   "id": "speed-per-frame",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "120 fps where it fits, 60 where it does not, at the right speed in both",
+   "offsets": [
+    "0xf00364",
+    "0xf00360",
+    "0xd7108"
+   ],
+   "how": "Everything follows the master speed: at 1.0 the patch does what the original does. The host writes the wanted speed at 0xf00364; the game takes it at the start of its own frame, because the picture is presented from another thread (0x1003, the game runs in 0x1001). A frame that comes late is followed by one full step. nxnative: dm/host/hle_fpslock.c, dm/gfx/nvn/nvn_fstep.h. Patch: fps_patches.py.",
+   "evidence": "M2 Pro, 720p, no window. A 60 s fight in Chapter II: 118 to 121 fps, game time 1.00 to 1.02 of real time. Chapter II's opening scene: about 115 fps, 0.99 to 1.02, and still level with the 60 fps run after 44 s; at a fixed 120 it ran 3 to 6% slow. Witch Time 1.0, 1.5 and 2.0 s as at 60. Not checked: other chapters, bosses, vehicles, a real window, sound by ear."
   }
  ]
 }

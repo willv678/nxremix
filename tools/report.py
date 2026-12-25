@@ -112,6 +112,12 @@ def _site_lines(recipe: Path, cfg: dict) -> list[str]:
         rows = {o: r for o, r in table.items() if o not in shown} if isinstance(table, dict) else {}
         if not rows: continue
         shown |= set(rows)
+        if len(rows) > 60:                                          # a patch of hundreds of words: what it does, not each word
+            kinds = {}
+            for o, r in sorted(rows.items()): kinds.setdefault((r[0], ', '.join(r[2])), []).append(o)
+            out += [f'**{group}** (`{cfg["shadows"]["module"]}`): {len(rows)} words', '', '| what | words | first at | choices |', '|---|---|---|---|']
+            out += [f'| {w} | {len(v)} | `{v[0]:#x}` | {c} |' for (w, c), v in kinds.items()] + ['']
+            continue
         out += [f'**{group}** (`{cfg["shadows"]["module"]}`)', '', '| offset | what | choices |', '|---|---|---|']
         out += [f'| `{o:#x}` | {r[0]} | {", ".join(r[2])} |' for o, r in sorted(rows.items())] + ['']
     return out or ['None yet. `res_candidates.tsv` lists places to look.', '']

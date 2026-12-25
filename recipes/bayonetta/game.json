@@ -14,9 +14,10 @@
  "extract": "extract",
  "chain": "ac039319bdb1",
  "nxnative": "~/dev/nxnative",
- "host": "~/games/bayonetta-nxnative/tools/dmhost",
+ "host": "~/dev/nxnative/dm/host/gen/010076F0049A2000/dmhost",
  "host_ref": {
-  "note": "Stock setup: the host nxnative builds with the app is enough."
+  "branch": "nxremaster-host",
+  "note": "120 fps needs this branch. The game's profile is not in nxnative: build with DM_GAMES_DIR=~/games/bayonetta-nxnative/profile DM_GAMES_FIRST=1 make -C dm/host GAME=010076F0049A2000 dmhost, with fps_max 120 and fps_target 60 in its game.tsv."
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
@@ -40,6 +41,7 @@
  },
  "pbr_cache": "pbr-cache",
  "launcher": {
-  "tagline": "Runs at 60 fps with sharper floors and walls. The remaster is still being made."
+  "tagline": "Runs at 60 fps with sharper floors and walls. The remaster is still being made.",
+  "fps120": "testing"
  }
 }
