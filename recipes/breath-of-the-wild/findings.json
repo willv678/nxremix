@@ -127,11 +127,11 @@
   {
    "id": "area-load-dip",
    "area": "fps",
-   "status": "candidate",
-   "title": "Walking into a new area stops the game for 0.2 s and leaves it slow for about 4 s",
+   "status": "confirmed",
+   "title": "Walking into new areas: smooth with the original actor distance, long 30 fps stretches with `far`",
    "offsets": [],
    "how": "One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.",
-   "evidence": "60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open."
+   "evidence": "Fixed 32 second walk on the Great Plateau, 1440p, no window, M2 Pro. Seconds under 50 fps: 0 of 32 with the actor distance as it came (4 of 4 runs: 58.4 to 58.9 fps), 2 to 4 at x1.25 (3 runs), 9 at x1.5 (2 runs: 51.6 fps). The GPU time is the same (13.4 ms); the CPU's 95th percentile goes from 25 to 30 ms. So `far` is a choice and not the default. 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open."
   },
   {
    "id": "blocky-tower-light",
@@ -155,6 +155,22 @@
    ],
    "how": "Read in main+0x124ef18, which stores it at +0x50 of the shadow manager. The outdoor mode was told apart by doubling one value at a time and counting draws.",
    "evidence": "Great Plateau: doubling the first takes 4,819 draws to 5,099; doubling the 300 or the 220 changes nothing there. At 240 a far tree casts a shadow that was missing, the near shadow edge looks the same at 4096, and GPU time is the same within 0.1 ms."
+  },
+  {
+   "id": "grass-density",
+   "area": "culling",
+   "status": "confirmed",
+   "title": "Grass is thinned by a stored number per tuft times 1000",
+   "offsets": [
+    "0x1496bb8",
+    "0x1497084",
+    "0x14984e4",
+    "0x1498fa4",
+    "0x1499d6c",
+    "0x1499f48"
+   ],
+   "how": "Cemu's community pack (CC0) changes one constant of 1000 in the Wii U version. On Switch it is a mov in six loops of the terrain code (0x1478000 to 0x149a000, found by its strings tera_grass and GrassAlb). The tuft's 16-bit number / 65535 x 1000 is compared with limits that fall with distance.",
+   "evidence": "Same field, same view: 4000 almost bare, 1000 the original, 500 fuller, 100 lush but with grass missing further out. At 500: GPU +0.1 ms in tall grass and on the walk, 58.4 to 58.9 fps against 58.8. Great Plateau only. How far out grass starts is another value, not found."
   }
  ]
 }

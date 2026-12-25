@@ -30,13 +30,26 @@ DRAW = {
     0x1518660: ('second list: storage at +0x5000', '08348252', {'far': '08008a52'}),
 }
 
+# How thick the grass stays. Every tuft carries a number from 0 to 1; the terrain code multiplies it by 1000 and leaves the
+# tuft out when the result is over a limit that falls with distance. Half the factor keeps more of them. Seen live in one
+# field: 4000 leaves it almost bare, 500 is fuller than the original, 100 is lush but grass further out goes missing.
+# The lead (a constant of 1000 in the Wii U version) is from Cemu's community graphic packs, CC0.
+GRASS = {
+    0x1496bb8: ('grass thinning, 1000 -> 500 (mov w3, #0x447a0000)', '438fa852', {'far': '437fa852'}),
+    0x1497084: ('grass thinning, 1000 -> 500 (mov w3, #0x447a0000)', '438fa852', {'far': '437fa852'}),
+    0x14984e4: ('grass thinning, 1000 -> 500 (mov w8, #0x447a0000)', '488fa852', {'far': '487fa852'}),
+    0x1498fa4: ('grass thinning, 1000 -> 500 (mov w11, #0x447a0000)', '4b8fa852', {'far': '4b7fa852'}),
+    0x1499d6c: ('grass thinning, 1000 -> 500 (mov w16, #0x447a0000)', '508fa852', {'far': '507fa852'}),
+    0x1499f48: ('grass thinning, 1000 -> 500 (mov w16, #0x447a0000)', '508fa852', {'far': '507fa852'}),
+}
+
 # Extra room in the pools, as in recipes/super-mario-odyssey/shadow_patches.py: three maps of 2 bytes a pixel
 _MB = 1 << 20
 POOL_HEADROOM = {
     '2048': {'dyn_tex': 32 * _MB, 'root_heap': 0, 'os_heap': 0},
     '4096': {'dyn_tex': 112 * _MB, 'root_heap': 0, 'os_heap': 0},
 }
-GROUPS = {'shadow': SHADOW, 'draw': DRAW}
+GROUPS = {'shadow': SHADOW, 'draw': DRAW, 'grass': GRASS}
 
 
 def word(data, off, stock): return data[off:off + len(stock) // 2].hex()

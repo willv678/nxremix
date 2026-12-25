@@ -61,8 +61,11 @@ def options(g, launcher) -> list[dict]:
                                                      'Not every part of the game was checked at 120. It needs a 120 Hz screen.' if launcher.fps120_testing(g) else '120 needs a 120 Hz screen.'))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
     if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
-    if has_far(g): out.append(_option('far', 'People and creatures', (('off', 'Original'), ('on', 'Far')), 'Far shows them, and items, from half as far again.'))
-    if 'grass' in groups: out.append(_option('grass_dist', 'Grass and plants', (('off', 'Original'), ('on', 'Far')), 'Far shows them from further away.'))
+    if has_far(g): out.append(_option('far', 'People and creatures', (('off', 'Original'), ('on', 'Far')), 'Far shows them, and items, from half as far again, but walking into new areas can drop to 30 fps.'))
+    if 'grass' in groups:                                                   # a recipe whose patch makes grass thicker, not farther, says so
+        thick = (g.cfg.get('launcher') or {}).get('grass') == 'thicker'
+        out.append(_option('grass_dist', 'Grass' if thick else 'Grass and plants', (('off', 'Original'), ('on', 'Thicker' if thick else 'Far')),
+                           'Thicker keeps more blades in every field.' if thick else 'Far shows them from further away.'))
     if 'clouds' in groups: out.append(_option('clouds', 'Clouds', (('off', 'Original'), ('on', 'Sharper'))))
     if g.cfg.get('backend', 'nvn') == 'nvn':
         out.append(_switch('upscale', 'Smart upscaling', 'Makes the picture crisper when the resolution is below your screen\'s.', True))

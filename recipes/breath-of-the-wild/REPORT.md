@@ -45,11 +45,12 @@ Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap
 - **16:10 comes from the host** (resolution). `0x1f1dbb4`, `0x1f1db6c`. 2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames. Found by: nxnative has screen-shape stubs for this build (DM_SCREEN_ASPECT). DM_SCREEN_WIDTH makes them follow a wider output.
 - **Measure speed in a window, not headless** (fps). Same build and scene: GPU 21 ms and 38 fps headless, 11 ms and 60 fps in a window. Found by: Without a window macOS lowers the GPU clock over about 5 seconds until frames are late, and the game then stays at 30 fps. Every pass gets slower by the same factor (2.6).
 - **Actors appear at a stored distance or one by size; the load lists hold only 512** (culling). `0x10b0f70`, `0x10b1060`, `0x1724c74`, `0x1518550`, `0x151a2a4`, `0x151a358`. x1.5 draws 17 to 23 percent more at two saves (3,320 to 4,076 and 5,190 to 6,075 draws), GPU 0.3 to 0.9 ms more on the tower and none in the grass, CPU about 2 ms. With 1,024 entries, eight runs over four saves at x1.5 and x2 were clean, one of them with 533 entries. All on the Great Plateau; no town tried. Found by: Rising tables found by core/scanner led to main+0x10b0f70, which reads `traverseDist`. Twice the distance crashed at main+0x151a358 with a garbage pointer: main+0x151a2a4 adds to a 512-entry list and never checks its size.
+- **Walking into new areas: smooth with the original actor distance, long 30 fps stretches with `far`** (fps). Fixed 32 second walk on the Great Plateau, 1440p, no window, M2 Pro. Seconds under 50 fps: 0 of 32 with the actor distance as it came (4 of 4 runs: 58.4 to 58.9 fps), 2 to 4 at x1.25 (3 runs), 9 at x1.5 (2 runs: 51.6 fps). The GPU time is the same (13.4 ms); the CPU's 95th percentile goes from 25 to 30 ms. So `far` is a choice and not the default. 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open. Found by: One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.
 - **Outdoor sun shadows reach 120; the other modes are 300, 50 and 220** (shadows). `0x124f034`, `0x124f044`, `0x124f054`, `0x124f064`. Great Plateau: doubling the first takes 4,819 draws to 5,099; doubling the 300 or the 220 changes nothing there. At 240 a far tree casts a shadow that was missing, the near shadow edge looks the same at 4096, and GPU time is the same within 0.1 ms. Found by: Read in main+0x124ef18, which stores it at +0x50 of the shadow manager. The outdoor mode was told apart by doubling one value at a time and counting draws.
+- **Grass is thinned by a stored number per tuft times 1000** (culling). `0x1496bb8`, `0x1497084`, `0x14984e4`, `0x1498fa4`, `0x1499d6c`, `0x1499f48`. Same field, same view: 4000 almost bare, 1000 the original, 500 fuller, 100 lush but with grass missing further out. At 500: GPU +0.1 ms in tall grass and on the walk, 58.4 to 58.9 fps against 58.8. Great Plateau only. How far out grass starts is another value, not found. Found by: Cemu's community pack (CC0) changes one constant of 1000 in the Wii U version. On Switch it is a mov in six loops of the terrain code (0x1478000 to 0x149a000, found by its strings tera_grass and GrassAlb). The tuft's 16-bit number / 65535 x 1000 is compared with limits that fall with distance.
 
 ## Candidates (not proven)
 
-- **Walking into a new area stops the game for 0.2 s and leaves it slow for about 4 s** (fps). 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open. Found by: One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.
 - **Square blotches of light on the towers are the bump map, not the shadows** (textures). The same blotches at shadow sizes 896, 2048 and 4096. A smoother or larger bump map should remove them; not tried. Found by: The game puts its light through a hard step. A low-resolution bump map shows its texels there.
 
 ## Binary sites this recipe patches
@@ -101,3 +102,14 @@ Not tried: `edge_aa`, `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap
 | `0x1518644` | first list: 512 -> 1024 entries | far |
 | `0x1518654` | second list: 512 -> 1024 entries | far |
 | `0x1518660` | second list: storage at +0x5000 | far |
+
+**grass** (`shadow_patches.py`)
+
+| offset | what | choices |
+|---|---|---|
+| `0x1496bb8` | grass thinning, 1000 -> 500 (mov w3, #0x447a0000) | far |
+| `0x1497084` | grass thinning, 1000 -> 500 (mov w3, #0x447a0000) | far |
+| `0x14984e4` | grass thinning, 1000 -> 500 (mov w8, #0x447a0000) | far |
+| `0x1498fa4` | grass thinning, 1000 -> 500 (mov w11, #0x447a0000) | far |
+| `0x1499d6c` | grass thinning, 1000 -> 500 (mov w16, #0x447a0000) | far |
+| `0x1499f48` | grass thinning, 1000 -> 500 (mov w16, #0x447a0000) | far |

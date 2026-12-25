@@ -89,9 +89,10 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [x] Boot to the title and Will's saves in a sandbox; 60 fps on this Mac. *Done when: measured outdoors, not in a menu.*
 - [x] Recipe started, with the ladder filled in
 - [x] 1440p, and 16:10 (2560x1600), at 60 fps standing still and on most of a walk
-- [ ] The dip when a new area loads: a 0.2 s stop, then about 4 s at 20 to 48 fps
+- [x] The dip when a new area loads: it came from our longer view of people and creatures. That is now a choice; the default walk has no slow second
 - [x] People, animals, enemies and items from 1.5 times as far (four saves on the Great Plateau; no town tried yet)
-- [ ] Longer grass distance: the biggest visible gain in this game
+- [x] Thicker grass in every field, at no cost
+- [ ] Grass that starts further out (another value, not found)
 - [ ] Walk around for ten minutes, a town, a shrine, the map and menus, with the recommended settings
 - [x] Sharper sun shadows (896 to 4096)
 - [x] Longer shadow distance outdoors (120 to 240)

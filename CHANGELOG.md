@@ -18,6 +18,8 @@ The first version meant for someone else's Mac.
 - **Games nobody has worked on.** Two were tried straight from their files: Shantae (to its title screen) and Downwell (its first
   scene, walking about). The app says plainly when a game has not been tried. These two draw with OpenGL, so they get no
   resolution choice.
+- **Zelda has thicker grass**, at no cost that shows. People and creatures from further away is now a choice, not the default:
+  it made walks into new areas drop to 30 fps.
 - **Mario Odyssey's look is calmer.** It had turned skin orange in the opening and laid a grey haze over the Moon Kingdom.
 
 Known problems are on each game's page (`recipes/<game>/REPORT.md`) and in the README's table.
