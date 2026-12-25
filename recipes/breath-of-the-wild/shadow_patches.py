@@ -41,6 +41,11 @@ GRASS = {
     0x1498fa4: ('grass thinning, 1000 -> 500 (mov w11, #0x447a0000)', '4b8fa852', {'far': '4b7fa852'}),
     0x1499d6c: ('grass thinning, 1000 -> 500 (mov w16, #0x447a0000)', '508fa852', {'far': '507fa852'}),
     0x1499f48: ('grass thinning, 1000 -> 500 (mov w16, #0x447a0000)', '508fa852', {'far': '507fa852'}),
+    # two rows of six floats at 0x1728fc8, one for each kind of grass: the third is where it starts, the fifth where it ends
+    0x1728fd8: ('near grass ends at, 50.8 -> 90 m', '33334b42', {'far': '0000b442'}),
+    0x1728fdc: ('near grass fades out over, 20 -> 30 m', '0000a041', {'far': '0000f041'}),
+    0x1728ff0: ('far grass ends at, 120 -> 200 m', '0000f042', {'far': '00004843'}),
+    0x1728ff4: ('far grass fades out over, 24 -> 40 m', '0000c041', {'far': '00002042'}),
 }
 
 # Extra room in the pools, as in recipes/super-mario-odyssey/shadow_patches.py: three maps of 2 bytes a pixel

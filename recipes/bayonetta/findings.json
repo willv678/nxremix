@@ -13,7 +13,7 @@
   },
   "fps120": {
    "state": "possible",
-   "note": "Offered as testing. Fights, cutscenes, camera and Witch Time checked against 60; the opening of every chapter runs without errors. Open: whether the dodge window is as long as at 60, and a chapter played from start to finish."
+   "note": "Offered as testing. Fights, cutscenes, camera, dodging and Witch Time checked against 60; the opening of every chapter runs without errors. Open: a chapter played from start to finish."
   },
   "tonemap": {
    "state": "untried",
@@ -271,10 +271,10 @@
   {
    "id": "dodge-window",
    "area": "fps",
-   "status": "candidate",
-   "title": "Is the dodge window shorter at 120? Not settled",
-   "how": "Witch Time lasts 0.5, 1.0, 1.5 or 2.0 s, and which one depends on the timing of the dodge. Compare how often each comes up while dodging every 0.45 s.",
-   "evidence": "Chapters II and X, 50 s each: at 60, 10 of 14 lasted 1.5 s or more; at 120, 5 of 13. The lengths themselves are the same at both. Too few to tell from chance; the longer test was cut off."
+   "status": "confirmed",
+   "title": "The dodge window is not shorter at 120",
+   "how": "Witch Time lasts 0.5, 1.0, 1.5 or 2.0 s, and which one depends on the timing of the dodge. Dodging every 0.45 s in Chapters II and X, the share of long ones (about 1.5 s or more) was compared.",
+   "evidence": "At 60, 24 of 39 were long; at 120, 34 of 51. The lengths are the same at both. An earlier count of 27 pointed the other way by chance."
   },
   {
    "id": "controller-at-120",

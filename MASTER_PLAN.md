@@ -57,7 +57,7 @@ remastered game without help.* Until now it only worked on Will's Mac: paths, sa
   - Still to do for the steps above: the same count in more levels, menus and cutscenes, since only what runs there shows up; compare how long HUD fades and enemy timers last against 60 fps
   - Not covered: about 340 groups whose constant is also used for something else, 99 with no fitting stored value, and the whole-number countdowns (624)
 - [x] Witch Time lasts as long as at 60 fps. *Seen in Chapter II: 0.50-0.53, 1.50 and 2.00 s at 60; 0.51-0.52, 1.53-1.54 and 2.03-2.04 s at 120 (windowless runs, 117 to 120 fps). Hit pauses match too*
-- [ ] The dodge window (how late a dodge still counts) lasts as long as at 60 fps. First count: long Witch Times 10 of 14 at 60, 5 of 13 at 120, too few to tell. Next: 100 or more dodges at each
+- [x] The dodge window lasts as long as at 60 fps. *Seen: long Witch Times 24 of 39 at 60, 34 of 51 at 120*
 - [x] Camera turn speed and the camera reset button. *Seen in Chapter I: the same stick movements turn it 86, 86, 173 and 173 degrees at 60 and at 120; the reset snaps back as fast*
 - [ ] Button-hold and combo timing
 - [ ] Menus, loading screens, cutscenes (30 fps ones too), movies, sound in step
@@ -92,7 +92,7 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [x] The dip when a new area loads: it came from our longer view of people and creatures. That is now a choice; the default walk has 0 to 2 slow seconds in 32
 - [x] People, animals, enemies and items from 1.5 times as far (four saves on the Great Plateau; no town tried yet)
 - [x] Thicker grass in every field, at no cost
-- [ ] Grass that starts further out (another value, not found)
+- [x] Grass that reaches further: a little fuller in the middle distance, at no cost
 - [x] A long walk, the map, inventory and system menus with the recommended settings: 8.4 minutes of running on the Great Plateau, 8 of 504 seconds under 50 fps, no red line (no window)
 - [ ] A town and a shrine (Will's saves are all on the Great Plateau)
 - [x] Sharper sun shadows (896 to 4096)
@@ -174,3 +174,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Bayonetta draws at real 1440p and holds 120 fps there (60 at 4K). Done in the graphics layer, not in the game, so other games can use it. Mario goes from file to app as a stranger in 19 minutes |
 | 2026-12-25 | Zelda: thicker grass, our edge smoothing in place of the game's speckled one, and the slow walks explained (our longer view of creatures; now a choice). Bayonetta: smooth edges at no cost. Corner shading in Bayonetta and edge smoothing in Mario tried and dropped |
 | 2026-12-25 | Bayonetta at 120: enemies and hazards hit twice as often as at 60. Fixed, together with 411 other timers that count frames. One timer of the first version was corrected twice and ran at half speed; the search now proves where each step comes from |
+| 2026-12-25 | Zelda: grass reaches further (far 120 to 200 m, near 51 to 90 m), free. Bayonetta: the dodge window at 120 is as long as at 60 |
