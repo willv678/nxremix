@@ -44,7 +44,7 @@ bash app/mac/build.sh               # puts NXRemaster in Applications
 ```
 
 Then open NXRemaster and drop a game file on it, or a folder with the game, its update and its add-ons. The first time, a game
-is rebuilt for your Mac. That takes from a few minutes to about half an hour, and the Mac stays awake for it.
+is rebuilt for your Mac. A small game takes a few minutes, a big one like Super Mario Odyssey one to two hours. The Mac stays awake for it.
 
 Keep the `nxremix` folder: the app uses it.
 

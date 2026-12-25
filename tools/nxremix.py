@@ -1030,7 +1030,7 @@ def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build
     folder = Path(recipes or REPO / 'recipes') / slug
     cfg, _ = report.load(folder)
     print(f'\nA recipe for this game exists: no new one is made.\n' + '\n'.join(report.brief(folder)))
-    if not (Path(cfg['app']).expanduser() / 'Contents/Resources/dm').is_dir() or not Path(cfg['build']).expanduser().is_dir():
+    if not (Path(cfg['app']).expanduser() / 'Contents/Resources/dm').is_dir() or not (Path(cfg['build']).expanduser() / 'shader').is_dir():
         std = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
         host = std if std.is_file() else build / 'tools/dmhost'
         (folder / 'local.json').write_text(json.dumps({'app': str(app), 'build': str(build), 'work': str(work), 'host': str(host), 'nxnative': str(nxn)}, indent=1) + '\n')

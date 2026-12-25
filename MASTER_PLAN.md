@@ -25,16 +25,16 @@ or when it has taken two hours without a visible result. Then write down what is
 *Done when: on a Mac that has never seen this project, with only the README and their own game file, a person gets to a
 remastered game without help.* Until now it only worked on Will's Mac: paths, saves and nxnative branches were his.
 
-- [ ] One setup command (`nxremix.py setup`): says what is missing, gets it, fetches the right nxnative
-- [ ] Import knows the game first, uses the nxnative its recipe needs, and points the recipe at the new files
-- [ ] The first Play works without a hand-made save: the player's own save if there is one, else a new game
-- [ ] Proven in an empty home folder from a fresh clone: Pikmin, Mario, Bayonetta, Zelda, Three Houses
+- [x] One setup command (`nxremix.py setup`): says what is missing, gets it, fetches the right nxnative
+- [x] Import knows the game first, uses the nxnative its recipe needs, and points the recipe at the new files
+- [x] The first Play works without a hand-made save: the player's own save if there is one, else a new game
+- [ ] Proven in an empty home folder from a fresh clone. Done: Pikmin (new game at 1440p), Bayonetta (menu, 120 fps chosen). To do: Mario, Zelda, Three Houses
 - [ ] What each game is without Will's private texture folders is known, and the README says that and no more
-- [ ] The app shows what is missing on a new Mac, with a button, instead of six games that cannot start
-- [ ] The shelf shows only games the player has; the others sit under "Works with"
+- [x] The app shows what is missing on a new Mac, with a button, instead of six games that cannot start
+- [x] The shelf shows only games the player has; the empty shelf names the others
 - [ ] Every game: ten minutes of play with the recommended settings, no crash, at the promised frame rate
-- [ ] README for players first (what you get, what you need, three steps), developers after. Real pictures only
-- [ ] Version number, changelog, a way to report a problem that shares no game files
+- [x] README for players first (what you get, what you need, three steps), developers after. No pictures: ours may not be in git, and AI concepts are not results
+- [x] Version number, changelog, a way to report a problem that shares no game files
 - [ ] Release draft on GitHub. Publishing it is Will's button
 
 ## 1. Bayonetta
@@ -168,3 +168,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Bayonetta: Witch Time measured at 120, same length as at 60. Test runs can reach any chapter now (submenu, Chapter Select). They also check for a running game first; the check before this could not see one |
 | 2026-12-25 | Bayonetta at 120 lost most quick button taps in menus: found and fixed. Cutscenes run slow at 120 because the GPU cannot keep up; plan is to play them at 60 |
 | 2026-12-25 | Bayonetta switches between 120 and 60 by itself and keeps the right speed in both; a cutscene stays in step. "120 fps (testing)" is now a choice in the app, 60 is the default. The same fix lets any 120 fps game return to 120 after a heavy moment |
+| 2026-12-25 | Tried it as a stranger: an empty home folder, a fresh clone, a game file. Adding a game had never worked for anyone: six faults found and fixed. Pikmin and Bayonetta now go from file to game |
