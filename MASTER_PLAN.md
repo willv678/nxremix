@@ -32,7 +32,7 @@ remastered game without help.* Until now it only worked on Will's Mac: paths, sa
 - [x] What each game is without Will's private texture folders is known, and the README says that and no more
 - [x] The app shows what is missing on a new Mac, with a button, instead of six games that cannot start
 - [x] The shelf shows only games the player has; the empty shelf names the others
-- [ ] Every game: minutes of play with the recommended settings, no crash, at the promised frame rate. Done: Three Houses (monastery, 7 minutes, 59.9 fps, GPU 11.4 ms; windowless)
+- [ ] Every game: minutes of play with the recommended settings, no crash, at the promised frame rate. Done: Three Houses (monastery, 7 minutes, 59.9 fps, GPU 11.4 ms; windowless), Zelda (Great Plateau, 8 minutes, 58-60 fps, one stretch of 30 s at 46-49 with the GPU at 14.7-17 ms; windowless, where the GPU clocks lower: look again in a window), Mario (Moon Kingdom, 8 minutes, 60 fps, GPU 6.9 ms), Pikmin (Impact Site, 5 minutes of walking, frame rate not logged), Bayonetta (Chapter II's fight, 6 minutes at 1440p and 120 fps, GPU 6.3 ms; windowless). Left: a window for Zelda and Bayonetta, Mario's Cap Kingdom crash, Xenoblade is Will's own playthrough
 - [x] README for players first (what you get, what you need, three steps), developers after. No pictures: ours may not be in git, and AI concepts are not results
 - [x] Version number, changelog, a way to report a problem that shares no game files
 - [ ] Release draft on GitHub. Publishing it is Will's button
