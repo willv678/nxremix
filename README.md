@@ -18,7 +18,7 @@ see, how its light works, and in some games how many frames a second it runs at.
 |---|---|---|
 | **The Legend of Zelda: Breath of the Wild** (1.9.0) | 900p, 30 fps | 1440p, 60 fps. Much sharper sun shadows that reach twice as far; people, animals and items from 1.5 times as far. Known: a dip of a few seconds when a new area loads |
 | **Super Mario Odyssey** (1.0.0) | 900p, 60 fps | 1440p, 60 fps. Sharper shadows and surfaces, richer light and colour in two kingdoms. Known: a crash in Cap Kingdom |
-| **Fire Emblem: Three Houses** (1.2.0) | 30 fps | up to 60 fps. New lighting, corner shading, light shafts, sharper shadows, a longer view |
+| **Fire Emblem: Three Houses** (1.2.0) | 30 fps | 60 fps. New lighting, corner shading, light shafts, sharper shadows, a longer view. The redrawn textures in our pictures are made from the game's own, so they cannot be included |
 | **Xenoblade Chronicles** (Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away |
 | **Pikmin 1** | 30 fps | 1440p or 4K, still 30 fps. Real sun shadows and corner shading, which the game never had |
 | **Bayonetta** (early) | 720p, 60 fps | 1440p, 60 fps with sharper floors and walls. 120 fps at the right speed is there to test |
@@ -44,7 +44,7 @@ bash app/mac/build.sh               # puts NXRemaster in Applications
 ```
 
 Then open NXRemaster and drop a game file on it, or a folder with the game, its update and its add-ons. The first time, a game
-is rebuilt for your Mac. A small game takes a few minutes, a big one like Super Mario Odyssey one to two hours. The Mac stays awake for it.
+is rebuilt for your Mac. A small game takes a few minutes, a big one like Super Mario Odyssey about 20 (on an M2 Pro). The Mac stays awake for it.
 
 Keep the `nxremix` folder: the app uses it.
 

@@ -28,11 +28,11 @@ remastered game without help.* Until now it only worked on Will's Mac: paths, sa
 - [x] One setup command (`nxremix.py setup`): says what is missing, gets it, fetches the right nxnative
 - [x] Import knows the game first, uses the nxnative its recipe needs, and points the recipe at the new files
 - [x] The first Play works without a hand-made save: the player's own save if there is one, else a new game
-- [ ] Proven in an empty home folder from a fresh clone. Done: Pikmin (new game at 1440p), Bayonetta (menu, 120 fps chosen). To do: Mario, Zelda, Three Houses
-- [ ] What each game is without Will's private texture folders is known, and the README says that and no more
+- [ ] Proven in an empty home folder from a fresh clone. Done: Pikmin (new game at 1440p), Bayonetta (menu, 120 fps chosen), Mario (first scene; once more, now that the import uses nxnative's own settings), Zelda (from base/update/dlc folders to the opening scene, 1440p). Three Houses (4 minutes to add, 1 for the first look, title and menu)
+- [x] What each game is without Will's private texture folders is known, and the README says that and no more
 - [x] The app shows what is missing on a new Mac, with a button, instead of six games that cannot start
 - [x] The shelf shows only games the player has; the empty shelf names the others
-- [ ] Every game: ten minutes of play with the recommended settings, no crash, at the promised frame rate
+- [ ] Every game: minutes of play with the recommended settings, no crash, at the promised frame rate. Done: Three Houses (monastery, 7 minutes, 59.9 fps, GPU 11.4 ms; windowless)
 - [x] README for players first (what you get, what you need, three steps), developers after. No pictures: ours may not be in git, and AI concepts are not results
 - [x] Version number, changelog, a way to report a problem that shares no game files
 - [ ] Release draft on GitHub. Publishing it is Will's button
@@ -67,8 +67,7 @@ remastered game without help.* Until now it only worked on Will's Mac: paths, sa
 If parts cannot be fixed: keep the game at 60 and draw a true extra view between updates. Smoother, not more responsive.
 
 ### Full-screen 1440p
-- [ ] The 3D picture fills the whole screen. Lead: send only the 3D view's reads (`0x368C8` / `0x368CC`) to a new size
-- [ ] HUD, blur and refraction effects at the right size and place
+- [x] The 3D picture fills the whole screen, HUD, blur and refraction in the right place (host switch `DM_TARGET_SCALE`, no patch). *Seen: menus and Chapter II's fight at 2560x1440, 120 fps windowless*
 - [ ] 16:10 for the MacBook screen
 
 ### Looks

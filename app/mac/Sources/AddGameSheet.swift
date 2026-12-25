@@ -14,7 +14,7 @@ struct AddGameSheet: View {
         .foregroundStyle(.secondary)
       VStack(alignment: .leading, spacing: 12) {
         step(1, "The game is unpacked and checked.")
-        step(2, "It is rebuilt to run on your Mac. A small game takes a few minutes, a big one can take two hours.")
+        step(2, "It is rebuilt to run on your Mac. A small game takes a few minutes, a big one about 20, longer on a slower Mac.")
         step(3, "It appears on your shelf, ready to play. If a remaster for it exists, that is used.")
       }
       if let setup = model.setup, !setup.ready {

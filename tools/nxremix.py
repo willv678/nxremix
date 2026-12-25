@@ -48,7 +48,7 @@ status  what the binary holds now, the active shader set, the cache, and what `r
 revert  puts the stock binary back (byte for byte, from the kept copy) and switches the shader set
         to stock. --purge also deletes the built shader sets.
 """
-import argparse, hashlib, importlib.util, json, os, plistlib, re, shlex, shutil, signal, subprocess, sys, time
+import argparse, concurrent.futures, hashlib, importlib.util, json, os, plistlib, re, shlex, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -501,11 +501,16 @@ class Game:
         to_build = [key for key in sorted(texts) if not (done.get(key) == digests[key] and (lib / f'{key}_b.metallib').is_file())]
         total = len(to_build)
         if total:
-            for idx, key in enumerate(to_build, 1):
-                if progress_cb: progress_cb(f'Compiling Metal shader {idx}/{total}…', (idx - 1) / total)
-                self.build_shader(key, src / f'{key}_b.metal', lib)
-                done[key] = digests[key]; built += 1
-                write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
+            with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 4) - 2)) as pool:        # each is a process of its own
+                jobs = {pool.submit(self.build_shader, key, src / f'{key}_b.metal', lib): key for key in to_build}
+                try:
+                    for job in concurrent.futures.as_completed(jobs):
+                        job.result(); key = jobs[job]
+                        done[key] = digests[key]; built += 1
+                        write_atomic(stamp, (json.dumps(done, indent=1, sort_keys=True) + '\n').encode())
+                        if progress_cb: progress_cb(f'Preparing the new look: {built} of {total}…', built / total)
+                except BaseException:
+                    pool.shutdown(cancel_futures=True); raise
             if progress_cb: progress_cb(f'Compiled {total}/{total} Metal shaders — activating…', 1.0)
         elif progress_cb:
             progress_cb(f'Shaders `{name}` already cached ({len(texts)} ready)…', 1.0)

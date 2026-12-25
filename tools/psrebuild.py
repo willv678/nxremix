@@ -20,7 +20,7 @@ NXN = Path(os.environ.get('NXNATIVE', Path.home() / 'dev/nxnative'))
 sys.path[:0] = [str(NXN / 'dm/gfx/tools'), str(NXN / 'dm/tools')]
 import dmsh_chain, dmsh_fetch, dmsh_pch, dmsh_side, shader_lib   # noqa: E402
 
-GAME = '010055D009F78000'
+GAME = os.environ.get('DM_GAME', '010055D009F78000')
 METAL_DEPTH = ['-fbracket-depth=1024']   # dmsh_build.py METAL_DEPTH
 
 

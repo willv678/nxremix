@@ -303,23 +303,20 @@ def recommended_profile(g: nxremix.Game) -> dict:
     """Return normalized default settings favoring 1080p + MetalFX upscale for 60 FPS."""
     if player_app.spec(g):
         return normalize_prefs(g, {}, {})
-    st = g.status()
-    set_name = _pick_recommended_set(g)
+    set_name = _pick_recommended_set(g)                                     # from the recipe only, never from what this copy holds now
     groups = g.shadow_mod.GROUPS
     res_choices = _game_res_choices(g)
     sh_choices = _game_shadow_choices(g)
     stock_shadow = str(g.cfg['shadows']['stock'])
     default_res = '1080p' if '1080p' in res_choices else res_choices[0]
-    default_sh = str(st.get('shadows') or stock_shadow)
-    if default_sh not in sh_choices:
-        default_sh = stock_shadow if stock_shadow in sh_choices else sh_choices[0]
+    default_sh = stock_shadow if stock_shadow in sh_choices else sh_choices[0]
     raw = {
         'shaders': set_name,
         'res': default_res,
         'shadows': default_sh,
         'frame_gen': 'off',
         'clouds': False,
-        'grass_dist': ('grass' in groups) and (st.get('grass_dist') != 'stock'),
+        'grass_dist': 'grass' in groups,
         'upscale': g.cfg.get('backend', 'nvn') != 'vulkan',
         'fps': False,
         'audio': True,
@@ -631,7 +628,8 @@ def _shelf(g: nxremix.Game) -> dict:
     """What the home screen says about a game."""
     words = g.cfg.get('launcher') or {}
     p = played_path(g)
-    return {'tagline': words.get('tagline') or 'Runs natively on your Mac.', 'last_played': p.stat().st_mtime if p.is_file() else 0,
+    line = words.get('tagline') if g.cache.is_dir() or 'tagline_no_textures' not in words else words['tagline_no_textures']       # redrawn textures are not shipped: do not promise them
+    return {'tagline': line or 'Runs natively on your Mac.', 'last_played': p.stat().st_mtime if p.is_file() else 0,
             'save_note': 'Plays with your own save.' if player_app.spec(g) else 'Plays with its own copy of your save. Your real save is never changed.'}
 
 

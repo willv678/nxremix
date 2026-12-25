@@ -11,7 +11,6 @@ The first version meant for someone else's Mac.
 - **Six remasters:** Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.
 - **Bayonetta at 120 fps** at the right game speed, as a testing option: characters, camera, cutscenes, Witch Time and every
   button press were checked against 60 fps in two chapters.
-
 - **Bayonetta at 1440p**, up from 720p, still 120 fps on an M2 Pro. The game itself is not changed: the picture is drawn larger
   in the graphics layer.
 - **Games without a remaster can be sharper too.** The same larger picture is offered for most games you add (1.5x, 2x, 3x).
