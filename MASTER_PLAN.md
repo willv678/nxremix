@@ -119,7 +119,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [ ] One-button texture setup with a progress bar
 - [ ] Light and dark, window sizes from small to full screen
 - [x] Pikmin, Mario, Three Houses and Zelda start, show as playing and close from it, by keyboard
-- [ ] Xenoblade and Bayonetta launch from it with the chosen settings
+- [ ] Xenoblade and Bayonetta launch from it with the chosen settings. *Bayonetta seen: the app's Play code brings an older patch up to date and starts it at 1440p with 120 fps chosen, no errors. Its speed in a window is not measured: the screen was locked*
 - [ ] Will looks at it and says it is good
 
 ## 4. The other games
