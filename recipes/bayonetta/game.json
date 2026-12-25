@@ -35,7 +35,8 @@
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
   "sets": {
-   "stock": []
+   "stock": [],
+   "remastered": ["bay_edges"]
   }
  },
  "env": {
@@ -50,10 +51,10 @@
  },
  "pbr_cache": "pbr-cache",
  "launcher": {
-  "tagline": "Sharp at 1440p, twice the original in each direction, with cleaner floors and walls.",
+  "tagline": "Sharp at 1440p, twice the original in each direction, with smooth edges and cleaner floors and walls.",
   "fps120": "testing",
   "recommended": {
-   "res": "1440p"
+   "res": "1440p", "shaders": "remastered"
   }
  }
 }

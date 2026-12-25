@@ -75,6 +75,7 @@ If parts cannot be fixed: keep the game at 60 and draw a true extra view between
 - [x] Sharper shadows: nothing to sharpen where it was looked for. Chapter II's opening scene and first fight draw no shadow map, only the 3D picture and its depth; Bayonetta has no shadow on the ground there
 - [ ] Corner shading and contact shadows, carried over from Three Houses: the change that would show most, since the fight has none. The depth picture they need is there (2560x1440)
 - [ ] Colour: keep the game's own taste, fix only haze and banding
+- [x] Smooth edges at 1440p, still 120 fps. Corner shading tried and dropped: it puts dots on the glows and darkens a dark game
 - [ ] Bayonetta's own textures, then the enemies', then the world
 - [ ] Before/after check by Will
 

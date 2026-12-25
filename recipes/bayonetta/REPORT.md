@@ -10,9 +10,9 @@
 | Engine | PlatinumGames' engine |
 | Graphics | NVN |
 | Status | `draft` |
-| Shader sets | `stock` |
+| Shader sets | `stock`, `remastered` |
 
-1440p with the HUD at its right size, at 60 fps, or at 120 fps as a testing option. Colours, shadows and textures are still the original ones.
+1440p with smooth edges and the HUD at its right size, at 60 fps, or at 120 fps as a testing option. Colours, shadows and textures are still the original ones.
 
 - Host: no published commit. 120 fps and the larger picture need this branch. nxnative's own profile is for update 1.1: for the 1.0 this recipe is made on, import-nsp has it derive one and adds the values under `profile` here.
 
@@ -27,10 +27,12 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **done** | The host draws the game's 720p picture larger; no change to the game's code. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
+| `edge_aa` | **done** | Less shimmer on ropes, hair and railings |
 | `fps120` | **possible** | Offered as testing: fights, cutscenes, camera and Witch Time checked against 60 in two chapters. Some small timers are still uncorrected. |
 | `tonemap` | **untried** | 458 shaders are classified, but the scanner found no tone-curve composite. It needs a pass dump. |
+| `ao` | **blocked** | Tried in the last pass: it lands on the glows and smoke. It needs a place before those are drawn. |
 
-Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 
@@ -39,6 +41,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 - **This shortcut fails: halving the speed getters, the game clock step and the 1/60 constant together** (fps). `0xdb76c`, `0xdd48c`, `0xddc4c`, `0xdb8c8`, `0xc99ebc`. The patches were applied live and the timer still ran at 2.00x. The update loop itself has to be separated from drawing.
 - **Not needed: separating the update loop from drawing** (fps). `0xd9a58`, `0xd9ec4`. `cMain::update()`. Not changed: the master speed and gates give the right speed without it (speed-per-frame).
 - **The distance tables the finder lists are not draw distances** (culling). `0xd5c920`, `0xc9b8f0`, `0xc9b910`, `0xc9b830`. Read in the code: per-object game logic (ranges and timers), nothing about drawing.
+- **Corner shading from the scene depth in the same pass** (shaders). Same frame side by side: a dotted pattern on the blue floor glow and the pink halos, and a dark game made darker. It would have to go before the see-through things are drawn, which was not tried. Found by: scene_ao on 81ca8d54ad85d2e7 with NXR_DEPTH_FORWARD_Z and the host's DM_EXPOSE_SCENE_DEPTH (nxnative branch nxremaster-light). The pass comes after the glows and smoke, so the shading is laid over them too.
 
 ## Confirmed
 
@@ -54,6 +57,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultr
 - **A press must be seen by code that runs on every second frame** (input). `0xd7108`, `0x8a8084`, `0x104e8e8`. Before, menus lost presses at 120. After, 16 of 16 quick presses arrived, and holding a direction for half a second moves as far as at 60. Found by: The game reads the controller once a frame (0xd7108). Read it on the frames the gated subsystems run on, and on the others clear pressed, released and repeat in the four copies of the pads.
 - **120 fps where it fits, 60 where it does not, at the right speed in both** (fps). `0xf00364`, `0xf00360`, `0xd7108`. M2 Pro, 720p, no window. A 60 s fight in Chapter II: 118 to 121 fps, game time 1.00 to 1.02 of real time. Chapter II's opening scene: about 115 fps, 0.99 to 1.02, and still level with the 60 fps run after 44 s; at a fixed 120 it ran 3 to 6% slow. Witch Time 1.0, 1.5 and 2.0 s as at 60. Not checked: other chapters, bosses, vehicles, a real window, sound by ear. Found by: Everything follows the master speed: at 1.0 the patch does what the original does. The host writes the wanted speed at 0xf00364; the game takes it at the start of its own frame, because the picture is presented from another thread (0x1003, the game runs in 0x1001). A frame that comes late is followed by one full step. nxnative: dm/host/hle_fpslock.c, dm/gfx/nvn/nvn_fstep.h. Patch: fps_patches.py.
 - **The camera is a job of its own: run it on every second frame and show the half-way view in between** (fps). `0x1258`, `0x176c`, `0x12d4`, `0x3dec`. Chapter I's platform, the same stick movements at 60 and 120: turns of 86, 86, 173 and 173 degrees and a tilt of 23 in both (before: 173, 205, 363, 346 and 47). Top speed 167 to 186 degrees a second against 164 to 207. The reset button snaps back at 534 against 549. Fight and cutscene still at 118 to 120 fps, game time 1.00 to 1.01. No window: not judged by eye in motion. Found by: 0x1258 (camera in x0, called at 0x176c) turns by a fixed amount a frame, twice as fast at 120. Wrapped: on every second frame it runs with its own speed (+0x2d0) at 1.0, and the view shown is the mean of the last two eye and look-at points (+0x1b0, +0x1c0; the matrices come from vtable +0x28), then the last one. Three traps: run it on the frames where bit 0 of the level counter is set, or the camera at a level's start ends in another place; it copies the player's pad (player +0x965e0, at 0x3dec) on a frame where presses are already cleared, so they are collected and added back; when something else moved the camera since, that place is kept. Cutscene cameras (+0x2e0) run as before.
+- **Edge smoothing and light sharpening in the colour-table pass, before the HUD** (shaders). M2 Pro, 1440p, no window. Chapter II fight at 120 fps: GPU median about 6.2 ms with it, 6.4 without, in separate runs, so no cost that shows. Same frame side by side: softer steps on limbs, guns and railings, HUD untouched. At 4K the GPU takes about 9 to 11 ms: 60 fps, not 120. Seen in Chapter II's fight only. Found by: Pixel shader 81ca8d54ad85d2e7 is the last full-screen pass before the HUD: it reads the finished scene (fp_t_tcb_E) and applies a 256x1 colour table. aa_cas goes after that read. The game reads the scene with a nearest-pixel sampler, so the patch brings a linear one (own_sampler); the edge filter needs values between pixels.
 
 ## Candidates (not proven)
 

@@ -127,6 +127,14 @@ class TestUniversalPost(unittest.TestCase):
         self.assertLess(out_ac.index('nxr_cas_filter('), out_ac.index('nxr_edge_aa('))
         _metal_compile(self, out_ac)
 
+        # a game that reads its scene with a nearest-pixel sampler: the filters bring their own, the game's read stays
+        out_own, _ = patchers.apply(XCDE_ORDER_MSL, 'own_t', 'aa_cas', own_sampler=True)
+        self.assertEqual(out_own.count('constexpr sampler nxr_linear('), 1)
+        for call in ('nxr_cas_filter(', 'nxr_edge_aa('):
+            self.assertIn(f'= {call}spvDescriptorSet0.fp_t_tcb_8, nxr_linear, ', out_own)
+        self.assertIn('fp_t_tcb_8Smplr', out_own)
+        _metal_compile(self, out_own)
+
     def test_cas_and_universal_post_reject_missing_hooks(self):
         no_rgb = SAMPLE_MSL.replace(
             'float3 _60 = spvDescriptorSet0.fp_t_tcb_10.sample(spvDescriptorSet0.fp_t_tcb_10Smplr, in.m_uv).xyz;',

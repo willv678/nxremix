@@ -103,12 +103,15 @@ def edge_aa(msl, scene=None, defines=None, max_hooks=2, **_):
     return {'member': chosen, 'hooks': len(hooks)}
 
 
-def aa_cas(msl, scene=None, defines=None, max_hooks=2, **_):
+def aa_cas(msl, scene=None, defines=None, max_hooks=2, own_sampler=False, **_):
     """Hook CAS interior sharpening followed by FXAA 3.11 edge AA (crisp textures + smooth silhouettes).
 
     Because `nxr_edge_aa` returns `center_rgb` unchanged on low-contrast interior detail and isolated
     1-pixel stars, while returning a smooth tangent-marched sample from `tex` on jagged silhouettes,
     running `cas -> edge_aa` keeps textures sharp AND completely prevents amplified stair-steps.
+
+    own_sampler: for a game that reads its scene with a nearest-pixel sampler (Bayonetta); the edge filter works by
+    reading between pixels and does nothing through one.
     """
     chosen, hooks = _pick_rgb_hooks(msl, scene=scene, max_hooks=max_hooks, purpose='AA + CAS')
     tex, smp, _ = msl.texture(chosen)
@@ -119,6 +122,11 @@ def aa_cas(msl, scene=None, defines=None, max_hooks=2, **_):
     cas_defs.setdefault('NXR_CAS_MAX_BOOST', '0.14')
     msl.add_module('cas', patchers.module_text('cas.metal', cas_defs))
     msl.add_module('edge_aa', patchers.module_text('edge_aa.metal', aa_defs))
+    if own_sampler:
+        smp = 'nxr_linear'
+        msl.insert_after(msl.body_first, ['    constexpr sampler nxr_linear(coord::normalized, address::clamp_to_edge, filter::linear);'])
+        hooks = [(h, patchers.comps(h.type, h.swizzle, h.var, 'xyz')) for h in msl.samples(chosen)]   # the lines moved
+        hooks = [(h, c) for h, c in hooks if c]
     for s, c in hooks:
         msl.insert_after(s.line, [
             f'{s.ind}{c} = nxr_cas_filter({tex}, {smp}, {s.coord}, {c});',

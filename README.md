@@ -21,7 +21,7 @@ see, how its light works, and in some games how many frames a second it runs at.
 | **Fire Emblem: Three Houses** (1.2.0) | 30 fps | 60 fps. New lighting, corner shading, light shafts, sharper shadows, a longer view. The redrawn textures in our pictures are made from the game's own, so they cannot be included |
 | **Xenoblade Chronicles** (Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away |
 | **Pikmin 1** | 30 fps | 1440p or 4K, still 30 fps. Real sun shadows and corner shading, which the game never had |
-| **Bayonetta** (early) | 720p, 60 fps | 1440p, 60 fps with sharper floors and walls. 120 fps at the right speed is there to test |
+| **Bayonetta** (early) | 720p, 60 fps | 1440p, 60 fps with smooth edges and sharper floors and walls. 120 fps at the right speed is there to test |
 
 Measured on an M2 Pro. Each game's page says what was tested and what was not.
 

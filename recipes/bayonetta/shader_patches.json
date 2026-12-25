@@ -118,6 +118,30 @@
     "mean_confidence": null
    },
    "todo": "Applies to the bright pass only: pick it from this list with a pass dump (the first reduced-size pass after the scene)."
+  },
+  {
+   "id": "bay_edges",
+   "patcher": "aa_cas",
+   "select": {
+    "keys": [
+     "81ca8d54ad85d2e7"
+    ]
+   },
+   "params": {
+    "scene": "fp_t_tcb_E",
+    "own_sampler": true
+   },
+   "defines": {
+    "NXR_CAS_SHARPNESS": "0.20",
+    "NXR_CAS_MAX_BOOST": "0.14",
+    "NXR_CAS_MIN_DIM": "256u",
+    "NXR_AA_EDGE_THRESH": "0.075",
+    "NXR_AA_EDGE_MIN": "0.022",
+    "NXR_AA_SUBPIX": "0.5",
+    "NXR_AA_SEARCH_STEPS": "8",
+    "NXR_AA_STRENGTH": "1.0"
+   },
+   "note": "Smooth edges and light sharpening in the last full-screen pass before the HUD (the game's colour table)."
   }
  ]
 }
