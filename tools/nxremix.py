@@ -57,6 +57,7 @@ from core.res_scaler import patcher as res_patcher                     # noqa: E
 from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
 import report                                                          # noqa: E402
+import setup_mac                                                       # noqa: E402
 
 LOCAL_KEYS = ('app', 'build', 'work', 'host', 'nxnative')
 RES_CHOICES = ('1080p', '1152p', '1440p', '1800p', '4k')
@@ -694,13 +695,17 @@ class Game:
         d = self.guard(self.run_dir(name))
         if (d / 'pid').is_file() and alive(int((d / 'pid').read_text())): raise RemixError(f'run `{name}` is already running (nxremix.py stop)')
         seed = self.work / 'seed/save'
-        if not new_save and not seed.is_dir(): raise RemixError(f'no seed save at {seed}: make one first (tools/nxr.py seed), or pass --new-save')
         kept = self.guard(d.with_name(name + '.save'))
         if (d / 'save').is_dir() and (d / 'played').is_file():          # left by Play: kept whatever kind of run comes next
             part = self.guard(d.with_name(name + '.save.partial')); shutil.rmtree(part, ignore_errors=True)
             shutil.copytree(d / 'save', part, symlinks=True)
             shutil.rmtree(kept, ignore_errors=True); part.rename(kept)
         if keep_save and kept.is_dir(): seed = kept
+        elif keep_save and not seed.is_dir():                           # the first Play on this Mac: a copy of the player's own save, if there is one
+            own = REAL_DATA / self.title / 'save'
+            if own.is_dir() and any(own.iterdir()): seed = own
+            else: new_save = True
+        if not new_save and not seed.is_dir(): raise RemixError(f'no seed save at {seed}: make one first (tools/nxr.py seed), or pass --new-save')
         shutil.rmtree(d, ignore_errors=True)
         for sub in ('temp', 'album', 'system', 'shots'): (d / sub).mkdir(parents=True)
         if new_save: (d / 'save').mkdir()
@@ -1009,12 +1014,11 @@ def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build
     folder = Path(recipes or REPO / 'recipes') / slug
     cfg, _ = report.load(folder)
     print(f'\nA recipe for this game exists: no new one is made.\n' + '\n'.join(report.brief(folder)))
-    if not (Path(cfg['app']).expanduser() / 'Contents/Resources/dm').is_dir():
+    if not (Path(cfg['app']).expanduser() / 'Contents/Resources/dm').is_dir() or not Path(cfg['build']).expanduser().is_dir():
         std = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
         host = std if std.is_file() else build / 'tools/dmhost'
         (folder / 'local.json').write_text(json.dumps({'app': str(app), 'build': str(build), 'work': str(work), 'host': str(host), 'nxnative': str(nxn)}, indent=1) + '\n')
         print(f'  paths     this machine\'s, in {folder / "local.json"} (git ignores it)')
-        if (cfg.get('host_ref') or {}).get('commit'): print('  host      build dmhost from the branch above: the recipe needs its switches')
     elif Path(cfg['app']).expanduser() != app:
         print(f'  paths     the recipe still uses {cfg["app"]}, not the app just built ({app})')
     if cfg.get('build_id') and build_id and cfg['build_id'] != build_id:
@@ -1025,20 +1029,35 @@ def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build
     return 0
 
 
+def _built_title(app: Path, build: Path) -> str | None:
+    """The title ID of a game nxnative just built: from its profile, or the app's bundle ID."""
+    names = [p.name for p in (build / 'profile').glob('0*')]
+    try: names.append(plistlib.loads((app / 'Contents/Info.plist').read_bytes())['CFBundleIdentifier'].split('.')[-1].upper())
+    except (OSError, KeyError, plistlib.InvalidFileException): pass
+    return next((n for n in names if re.fullmatch(r'0[0-9A-F]{15}', n)), None)
+
+
 def cmd_import_nsp(a) -> int:
     src = Path(a.source).expanduser().resolve()
     if not src.exists():
         print(f'nxremix import-nsp: not found: {src}', file=sys.stderr); return 1
-    nxn = Path(a.nxnative).expanduser()
+    main_nxn = nxn = Path(a.nxnative).expanduser()
+    known_file = setup_mac.recipe_for(src, a.title_id)                    # which game it is, before building: its recipe may need another nxnative
+    if known_file:
+        a.slug = a.slug or known_file[0]
+        a.name = a.name or known_file[1]['name']
+        if nxn.is_dir():
+            try: nxn = setup_mac.host_tree(known_file[1], nxn, make=not a.dry_run)
+            except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative this game needs ({known_file[1]["host_ref"]["branch"]})', file=sys.stderr); return 1
     script = nxn / 'scripts/build_ipa_from_nsp.py'
-    venv_py = nxn / '.venv/bin/python'
+    venv_py = setup_mac.venv_python(main_nxn)
     py = str(venv_py) if venv_py.is_file() else sys.executable
     if not script.is_file() and not a.dry_run:
-        print(f'nxremix import-nsp: nxnative build script missing at {script}', file=sys.stderr); return 1
+        print(f'nxremix import-nsp: nxnative is not at {nxn}. Run: python3 tools/nxremix.py setup', file=sys.stderr); return 1
     slug = a.slug or nxremix_init.slugify(a.name or src.stem)
     work_dir = Path(a.work_dir).expanduser() if a.work_dir else Path.home() / 'games' / f'{slug}-nxnative'
     nsp_arg = src
-    if src.is_file() and src.suffix.lower() in ('.nsp', '.xci'):
+    if src.is_file() and src.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz'):
         nsp_dir = work_dir / 'nsp'
         nsp_arg = nsp_dir
         if not a.dry_run:
@@ -1046,9 +1065,9 @@ def cmd_import_nsp(a) -> int:
             link = nsp_dir / f'base{src.suffix.lower()}'
             if not link.exists():
                 link.symlink_to(src)
-    app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / f'{a.name or src.stem}.app'
+    app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
     cmd = [py, str(script), str(nsp_arg), '--platform', 'mac-app', '--provisional', '--keep-extracted',
-           '--progress', 'lines', '--work-dir', str(work_dir), '-o', str(app_out)]
+           '--progress', 'lines', '--work-dir', str(work_dir / 'build'), '-o', str(app_out)]
     if a.title_id: cmd += ['--title-id', a.title_id]
     if a.name: cmd += ['--app-name', a.name]
     if a.keys: cmd += ['-k', str(Path(a.keys).expanduser())]
@@ -1062,15 +1081,15 @@ def cmd_import_nsp(a) -> int:
         if known: print(f'         then use the recipe that exists for {named}: recipes/{known[0]}/')
         else: print(f'         then look the title ID up, and scaffold recipes/{slug}/ via nxremix_init.py new-game if no recipe has it')
         return 0
+    if shutil.which('caffeinate'): cmd = ['caffeinate', '-i', *cmd]        # a Mac that falls asleep stops the build
     rc = subprocess.run(cmd).returncode
     if rc != 0:
         return rc
-    builds = sorted(work_dir.glob('*_build'))
-    if not builds:
-        print(f'nxremix import-nsp: build finished but no *_build directory found in {work_dir}', file=sys.stderr); return 1
-    build_dir = builds[0]
-    title = a.title_id or build_dir.name.split('_')[0]
-    work = work_dir / f'{title}-work/nxremix'
+    build_dir = work_dir / 'build'                                       # beside the recipe's work folder, not around it: that one is written to
+    title = a.title_id or (known_file[1]['title_id'] if known_file else None) or _built_title(app_out, build_dir)
+    if not title or not (build_dir / 'shader').is_dir():
+        print(f'nxremix import-nsp: the build finished, but {build_dir} does not hold it', file=sys.stderr); return 1
+    work = work_dir / 'work'
     build_id = nxremix_init.main_build_id(app_out)
     known = report.lookup(title, nxnative=nxn)
     if known['exact']: return use_existing(known['exact'][0], app_out, build_dir, work, nxn, build_id)
@@ -1147,9 +1166,10 @@ def main(argv=None) -> int:
     au = sub('auto', cmd_auto)
     au.add_argument('--passdump', action='append', required=True, help='log.txt of a run that took a pass dump in a 3D scene (repeat for more scenes)')
     au.add_argument('--dry-run', action='store_true')
+    setup_mac.add_parser(sp)
     lk = sp.add_parser('lookup', help='what the recipes already know about a title ID, build ID, name or engine')
     lk.set_defaults(f=cmd_lookup)
-    lk.add_argument('query', nargs='+'); lk.add_argument('--nxnative', default='~/dev/nxnative')
+    lk.add_argument('query', nargs='+'); lk.add_argument('--nxnative', default=str(setup_mac.nxnative_dir()))
     imp = sp.add_parser('import-nsp', help='build an .nsp/.xci/.nup/dump via nxnative, then use the game\'s recipe or scaffold a draft one')
     imp.set_defaults(f=cmd_import_nsp)
     imp.add_argument('source', help='path to .nsp, .xci, .nup file, or dump/NSP directory')
@@ -1159,12 +1179,13 @@ def main(argv=None) -> int:
     imp.add_argument('--keys', help='path to prod.keys (not needed for .nup or dump folder)')
     imp.add_argument('--work-dir', help='nxnative build directory (default ~/games/<slug>-nxnative)')
     imp.add_argument('--app-out', help='installed .app output path (default /Applications/<name>.app)')
-    imp.add_argument('--nxnative', default='~/dev/nxnative')
+    imp.add_argument('--nxnative', default=str(setup_mac.nxnative_dir()))
     imp.add_argument('--allow-other-metal', action='store_true', help='build the shaders with this Mac\'s Metal compiler when nxnative was tested with another version: check the picture afterwards')
     imp.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(argv)
     if a.cmd == 'new-game': return a.f(a)
     if a.cmd == 'ui': return a.f(a)
+    if a.cmd == 'setup': return setup_mac.main(a)
     if a.cmd in ('import-nsp', 'lookup'): return a.f(a)
     try:
         g = Game(a.game, work=a.work, app=a.app, host=a.host, cache=a.cache, patches=getattr(a, 'patches', None))

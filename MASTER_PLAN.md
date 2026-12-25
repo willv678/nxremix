@@ -12,10 +12,30 @@ emulator. Each game teaches the next one through its recipe.
 3. It looks better at 1440p: light, shadows, draw distance, textures. 4K is not a goal.
 4. It is easy: no folders, no jargon, no setup steps.
 
-**Order of work:** 1 Bayonetta 120 fps → 2 Breath of the Wild setup → 3 the app → 4 Bayonetta 1440p and looks →
-5 Breath of the Wild looks → 6 the rest. When one item is stuck or waiting on a long build, take the next.
+**Order of work (changed 2026-12-25 for the 1.0 goal):** section 0 first. After that, only work a player would
+notice within ten minutes of play. When one item is stuck or waiting on a long build, take the next.
+
+**Before starting anything: is this stupid?** It is, when no player would notice it, when it helps one place in one game,
+or when it has taken two hours without a visible result. Then write down what is known and move on.
 
 ---
+
+## 0. Version 1.0: someone else can use it
+
+*Done when: on a Mac that has never seen this project, with only the README and their own game file, a person gets to a
+remastered game without help.* Until now it only worked on Will's Mac: paths, saves and nxnative branches were his.
+
+- [ ] One setup command (`nxremix.py setup`): says what is missing, gets it, fetches the right nxnative
+- [ ] Import knows the game first, uses the nxnative its recipe needs, and points the recipe at the new files
+- [ ] The first Play works without a hand-made save: the player's own save if there is one, else a new game
+- [ ] Proven in an empty home folder from a fresh clone: Pikmin, Mario, Bayonetta, Zelda, Three Houses
+- [ ] What each game is without Will's private texture folders is known, and the README says that and no more
+- [ ] The app shows what is missing on a new Mac, with a button, instead of six games that cannot start
+- [ ] The shelf shows only games the player has; the others sit under "Works with"
+- [ ] Every game: ten minutes of play with the recommended settings, no crash, at the promised frame rate
+- [ ] README for players first (what you get, what you need, three steps), developers after. Real pictures only
+- [ ] Version number, changelog, a way to report a problem that shares no game files
+- [ ] Release draft on GitHub. Publishing it is Will's button
 
 ## 1. Bayonetta
 

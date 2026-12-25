@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""What NXRemaster needs on a Mac: says what is missing, and gets it.
+
+  python3 tools/nxremix.py setup            check, then ask before each thing it installs
+  python3 tools/nxremix.py setup --check    only say what is missing (exit 1 when something is)
+
+It needs Xcode and Homebrew (you install those), and fetches the rest: Xcode's Metal Toolchain, three small tools from
+Homebrew, nxnative (the part that runs Switch games) beside this folder, and nxnative's Python packages in a folder of
+their own inside it. Nothing is installed for the whole system except the Homebrew tools and the Metal Toolchain.
+"""
+from __future__ import annotations
+
+import json
+import os
+import platform
+import re
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+NXN_REPO, NXN_BRANCH = 'https://github.com/willv678/nxnative.git', 'nxremaster-host'
+BREW = ('xcodegen', 'zstd', 'glslang')
+PACKAGES = ('lz4', 'capstone>=5,<6', 'fonttools', 'nsz', 'zbic', "backports.zstd; python_version < '3.14'")
+FREE_GB = 60
+
+
+def nxnative_dir() -> Path:
+    """$NXNATIVE, or nxnative beside this repository."""
+    return Path(os.environ.get('NXNATIVE') or REPO.parent / 'nxnative').expanduser()
+
+
+def venv_python(nxn: Path) -> Path: return nxn / '.venv/bin/python'
+
+
+def ok(cmd, **kw) -> bool:
+    try: return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw).returncode == 0
+    except OSError: return False
+
+
+def out(cmd) -> str:
+    try: return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+    except OSError: return ''
+
+
+def brew() -> str | None:
+    return shutil.which('brew') or next((p for p in ('/opt/homebrew/bin/brew',) if Path(p).is_file()), None)
+
+
+def python_for_venv() -> str | None:
+    """An arm64 Python 3.12 or newer: nxnative's tools need it."""
+    test = 'import sys, platform; sys.exit(0 if sys.version_info >= (3, 12) and platform.machine() == "arm64" else 1)'
+    names = [sys.executable, '/opt/homebrew/bin/python3', *(f'/opt/homebrew/bin/python3.{v}' for v in (14, 13, 12))]
+    return next((p for p in names if p and ok([p, '-c', test])), None)
+
+
+def checks(nxn: Path | None = None) -> list[dict]:
+    """[{id, name, ok, why, by_hand, fix}]: in the order to fix them. `fix` is a list of commands; `by_hand` says what only the player can do."""
+    nxn = nxn or nxnative_dir()
+    rows = []
+    def row(id, name, good, why='', by_hand='', fix=()): rows.append({'id': id, 'name': name, 'ok': bool(good), 'why': '' if good else why, 'by_hand': '' if good else by_hand, 'fix': [] if good else list(fix)})
+    row('mac', 'Apple silicon Mac', platform.machine() == 'arm64' or out(['sysctl', '-n', 'hw.optional.arm64']) == '1', 'The games run on the Mac\'s own chip, so an Intel Mac cannot run them.', 'There is no way around this one.')
+    major = int((platform.mac_ver()[0] or '0').split('.')[0])
+    row('macos', 'macOS 26 or later', major >= 26, f'This Mac has macOS {platform.mac_ver()[0]}.', 'Update macOS in System Settings.')
+    xcode = 'Xcode.app' in out(['xcode-select', '-p']) or ok(['xcodebuild', '-version'])
+    row('xcode', 'Xcode', xcode, 'Xcode builds the games\' graphics.', 'Install Xcode from the App Store, open it once, then run this again.')
+    row('metal', 'Metal Toolchain', xcode and ok(['xcrun', 'metal', '--version']), 'A part of Xcode that is a separate download.', '' if xcode else 'Install Xcode first.', [['xcodebuild', '-downloadComponent', 'MetalToolchain']] if xcode else [])
+    b = brew()
+    row('brew', 'Homebrew', b, 'It installs three small tools.', 'Install it from https://brew.sh, then run this again.')
+    lack = [t for t in BREW if not (shutil.which(t) or Path('/opt/homebrew/bin', t).is_file())]
+    row('tools', 'Build tools', not lack, f'Missing: {", ".join(lack)}.', '' if b else 'Install Homebrew first.', [[b, 'install', *lack]] if b else [])
+    py = python_for_venv()
+    row('python', 'Python 3.12 or later', py, 'The build tools need it.', '' if b else 'Install Homebrew first.', [[b, 'install', 'python']] if b else [])
+    have = (nxn / 'scripts/build_ipa_from_nsp.py').is_file()
+    row('nxnative', 'nxnative', have, 'The part that runs Switch games.', '', [['git', 'clone', '--branch', NXN_BRANCH, NXN_REPO, str(nxn)]])
+    vp = venv_python(nxn)
+    packs = vp.is_file() and ok([str(vp), '-c', 'import lz4, capstone, fontTools, nsz, zbic'])
+    row('packages', 'Python packages', packs, 'They read and check the game files.', '', [[py or 'python3', '-m', 'venv', str(nxn / '.venv')], [str(vp), '-m', 'pip', 'install', '-q', *PACKAGES]])
+    return rows
+
+
+def notes(nxn: Path) -> list[str]:
+    """Not needed to finish setup, good to know."""
+    said = []
+    home = nxn if nxn.exists() else nxn.parent if nxn.parent.exists() else Path.home()
+    free = shutil.disk_usage(home).free / 1e9
+    if free < FREE_GB: said.append(f'{free:.0f} GB free. Adding a game takes about twice its size plus 10 GB.')
+    if not (Path.home() / '.switch/prod.keys').is_file(): said.append('No ~/.switch/prod.keys. Game files from a Switch need the keys from your own console there (.nup files and dump folders do not).')
+    if (nxn / '.git').exists():
+        b = branch_of(nxn)
+        if b != NXN_BRANCH: said.append(f'nxnative is on the branch {b or "(none)"}; NXRemaster is made for {NXN_BRANCH}: git -C {nxn} switch {NXN_BRANCH}')
+    return said
+
+
+def branch_of(tree: Path) -> str:
+    """The branch a checkout or a worktree is on, '' when on none (read from git's own files, so nothing is started)."""
+    git = tree / '.git'
+    try:
+        if git.is_file(): git = (tree / git.read_text().split('gitdir:')[1].strip()).resolve()
+        head = (git / 'HEAD').read_text().strip()
+    except (OSError, IndexError): return ''
+    return head.removeprefix('ref: refs/heads/') if head.startswith('ref: ') else ''
+
+
+# ---- a recipe's own nxnative ------------------------------------------------------------------
+def host_tree(cfg: dict, nxn: Path, make: bool = True) -> Path:
+    """The nxnative checkout a recipe's games are built with. Most use the main one; a recipe that names another branch gets
+    that branch in a folder beside it, sharing the main one's Python packages."""
+    branch = (cfg.get('host_ref') or {}).get('branch') or NXN_BRANCH
+    own = Path(cfg.get('nxnative') or nxn).expanduser()
+    for tree in (nxn, own):
+        if (tree / 'scripts').is_dir() and branch_of(tree) == branch: return tree
+    tree = nxn.with_name(f'nxnative-{branch}')
+    if (tree / 'scripts').is_dir() or not make: return tree
+    subprocess.run(['git', '-C', str(nxn), 'fetch', '-q', NXN_REPO, f'{branch}:refs/remotes/nxremaster/{branch}'], check=True)
+    subprocess.run(['git', '-C', str(nxn), 'worktree', 'add', '--detach', str(tree), f'refs/remotes/nxremaster/{branch}'], check=True)
+    return tree
+
+
+# ---- which game a file is ----------------------------------------------------------------------
+def base_title(t: str) -> str:
+    """The base game's title ID for an update's (…800) or an add-on's (…001 and up, 0x1000 higher)."""
+    return f'{int(t, 16) & ~0x1fff:016X}'
+
+
+def titles_in(path: Path) -> list[str]:
+    """Title IDs a file (or the files of a folder) shows without keys: in its name, or in an NSP's ticket names."""
+    files = [path] if path.is_file() else [f for f in sorted(path.rglob('*')) if f.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz', '.nup')][:200]
+    seen = []
+    for f in files:
+        found = re.findall(r'(?<![0-9A-Fa-f])(0[0-9A-Fa-f]{15})(?![0-9A-Fa-f])', f.name)
+        if not found:
+            try:
+                with open(f, 'rb') as h:
+                    magic, n, size = struct.unpack('<4sII', h.read(12))
+                    if magic == b'PFS0' and n < 10000 and size < 1 << 22:
+                        h.seek(16 + 24 * n); found = re.findall(r'\b(0[0-9a-f]{15})[0-9a-f]{16}\.tik', h.read(size).decode('latin1'))
+            except (OSError, struct.error): pass
+        seen += [t.upper() for t in found]
+    return seen
+
+
+def recipe_for(path: Path, title: str | None = None, recipes: Path | None = None) -> tuple[str, dict] | None:
+    """(slug, game.json) of the recipe for a game file or folder, or None."""
+    ids = {t.upper() for t in ([title] if title else titles_in(path))}
+    ids |= {base_title(t) for t in ids if t.startswith('01')}
+    for gj in sorted((recipes or REPO / 'recipes').glob('*/game.json')):
+        c = json.loads(gj.read_text())
+        if c['title_id'].upper() in ids: return gj.parent.name, c
+    return None
+
+
+# ---- command -----------------------------------------------------------------------------------
+def main(a) -> int:
+    nxn = nxnative_dir()
+    if a.json:
+        rows = checks(nxn); print(json.dumps({'ready': all(r['ok'] for r in rows), 'checks': rows, 'notes': notes(nxn)})); return 0
+    tried = set()
+    while True:
+        rows = checks(nxn); bad = next((r for r in rows if not r['ok']), None)
+        if a.check or not bad:
+            for r in rows: print(f'{"ok     " if r["ok"] else "MISSING"} {r["name"]}' + (f'  {r["why"]} {r["by_hand"]}'.rstrip() if not r['ok'] else ''))
+            for n in notes(nxn): print(f'note    {n}')
+            if not bad: print('\nReady. Build the app:  bash app/mac/build.sh')
+            return 1 if bad else 0
+        print(f'\n{bad["name"]}: {bad["why"]}')
+        if bad['by_hand'] or not bad['fix']: print(f'  {bad["by_hand"]}'); return 1
+        if bad['id'] in tried: print('  Installing it did not work. The messages above say why.'); return 1
+        for c in bad['fix']: print('  ' + shlex.join(c))
+        if not a.yes and input('  Run this now? [Y/n] ').strip().lower() not in ('', 'y', 'yes'): return 1
+        tried.add(bad['id'])
+        for c in bad['fix']:
+            if subprocess.run(c).returncode: break
+
+
+def add_parser(sp):
+    s = sp.add_parser('setup', help='check what this Mac needs for NXRemaster, and install it', description=__doc__)
+    s.add_argument('--check', action='store_true', help='only say what is missing'); s.add_argument('--yes', action='store_true', help='do not ask before installing')
+    s.add_argument('--json', action='store_true', help='the checks as JSON, for the app'); s.set_defaults(setup=True)

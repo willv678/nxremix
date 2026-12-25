@@ -426,6 +426,16 @@ class Phase6(Case):
             g.run(keep_save=True); self.assertEqual(slot.read_text(), 'ten hours')   # ... and does not cost the player anything
         self.assertEqual((seed / 'slot').read_text(), 'seed')
 
+    def test_the_first_play_on_a_new_mac(self):
+        g = self.game(); slot = self.work / 'runs/nxremix/save/slot'; real = self.tmp / 'real'
+        with mock.patch.object(nxremix.subprocess, 'Popen', lambda cmd, **kw: argparse.Namespace(pid=4194001)), mock.patch.object(nxremix, 'REAL_DATA', real):
+            with self.assertRaises(nxremix.RemixError): g.run()                 # a test run wants its seed
+            g.run(keep_save=True); self.assertTrue(slot.parent.is_dir()); self.assertFalse(slot.exists())    # no save anywhere: a new game
+            own = real / g.title / 'save'; own.mkdir(parents=True); (own / 'slot').write_text('mine')
+            for f in ('played',): (self.work / 'runs/nxremix' / f).unlink()
+            g.run(name='other', keep_save=True)
+        self.assertEqual((self.work / 'runs/other/save/slot').read_text(), 'mine'); self.assertEqual((own / 'slot').read_text(), 'mine')
+
     def test_the_sets(self):
         s = CFG['shaders']['sets']
         self.assertEqual(s['phase6'], self.P6); self.assertEqual(s['phase6_1800p'], self.P6)
@@ -689,7 +699,7 @@ class CommandLine(Case):
 
         def run(cmd, **_):
             ran.append([str(c) for c in cmd])
-            (work / f'{title}_build/shader/cache/b-deadbeef1234').mkdir(parents=True, exist_ok=True)
+            (work / 'build/shader/cache/b-deadbeef1234').mkdir(parents=True, exist_ok=True); (work / 'build/profile' / title).mkdir(parents=True, exist_ok=True)
             (app / 'Contents/Resources/dm').mkdir(parents=True, exist_ok=True)
             (app / 'Contents/Resources/dm/main.fixups.tsv').write_text(f'# BUILD_ID\t{build_id}\n')
             return mock.Mock(returncode=0)
@@ -709,6 +719,8 @@ class CommandLine(Case):
         with mock.patch.object(nxremix, 'use_existing', side_effect=lambda *a: REAL_USE(*a, recipes=self.recipes_copy())):
             rc, out, ran = self._import(CFG['title_id'], CFG['build_id'])
         self.assertEqual((rc, len(ran)), (0, 1))                       # the build only: nothing is scaffolded
+        local = json.loads((self.recipes_copy() / GAME / 'local.json').read_text())
+        self.assertNotIn(Path(local['build']), Path(local['work']).parents)       # the guard refuses to write inside the build
         self.assertIn('no new one is made', out); self.assertIn('--shaders phase6_fast_1440p', out); self.assertNotIn('WARNING', out)
 
     def test_import_warns_about_another_build(self):
