@@ -75,6 +75,7 @@ class Scaffold(Case):
         self.assertEqual(g['shaders'], {'roles': 'shader_roles.json', 'patches': 'shader_patches.json', 'sets': {'stock': []}})
         self.assertEqual(g['shadows'], {'module': 'shadow_patches.py', 'group': 'shadow', 'stock': 1024, 'sizes': [1024]})
         self.assertTrue(g['draft']); self.assertEqual(g['app'], str(self.app))
+        self.assertEqual((g['target_scale']['Original'], g['launcher']['recommended']['res'] in g['target_scale']), (1, True))      # sharper before anything is patched
         self.assertTrue(g['host'].endswith(f'dm/host/gen/{TITLE}/dmhost'))
 
     def test_roles_and_patches_come_from_the_scanner(self):

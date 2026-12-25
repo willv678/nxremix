@@ -24,7 +24,7 @@ Try these first. They need the least per-game work and every later row looks bet
 
 | id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
 |---|---|---|---|---|---|
-| `native_res` | Crisp edges everywhere (1440p, 4K) | Render size, clamp, crop and memory pool sites | `res_profile.py` with `core/res_scaler`; `playbooks/viewport_2d_scaling.md` | Follows pixel count | Pass dump: the G-buffer has the new size. The picture fills the frame, HUD included |
+| `native_res` | Crisp edges everywhere (1440p, 4K) | First try the host switch `DM_TARGET_SCALE=2` (`game.json` `target_scale`): no patch, HUD stays right (Bayonetta). Only if that looks wrong: render size, clamp, crop and memory pool sites | `res_profile.py` with `core/res_scaler`; `playbooks/viewport_2d_scaling.md` | Follows pixel count | Pass dump: the G-buffer has the new size. The picture fills the frame, HUD included |
 | `aniso` | Sharp floors and walls at a low angle | Nothing | Host switch `DM_NVN_ANISO=16` | not measured | Compare a floor seen at a low angle |
 | `shaders_ahead` | No hitches in new areas | Nothing | nxnative builds every shader before the first start | none | No missing keys in `shader_missing.txt` |
 | `edge_aa` | Less shimmer on ropes, hair and railings | The composite shader before the UI | `aa_cas` patcher (`cas.metal`, `edge_aa.metal`) | not measured | Thin lines in motion, not only in stills |

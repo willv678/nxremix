@@ -30,6 +30,12 @@ class Files(unittest.TestCase):
         self.assertIsNone(setup_mac.recipe_for(self.nsp('unknown.nsp', 'a.nca')))
         (self.d / 'broken.nsp').write_bytes(b'x'); self.assertIsNone(setup_mac.recipe_for(self.d / 'broken.nsp'))
 
+    def test_files_sorted_into_folders(self):
+        for n in ('base/Game [01007EF00011E000].nsp', 'update/Game [01007EF00011E800].nsp', 'dlc/a/One [01007EF00011F001].nsp', 'other/Mario [0100000000010000].nsp', 'base/note.txt'):
+            f = self.d / n; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b'')
+        self.assertEqual([f.parent.name for f in setup_mac.packages_in(self.d, '01007EF00011E000')], ['base', 'a', 'update'])
+        self.assertEqual(len(setup_mac.packages_in(self.d)), 4)
+
     def test_a_folder_with_only_an_update_named(self):
         f = self.d / 'folder'; f.mkdir(); (f / 'Update [01007EF00011E800].nsp').write_bytes(b'')
         self.assertEqual(setup_mac.recipe_for(f)[0], 'breath-of-the-wild')

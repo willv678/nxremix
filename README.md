@@ -25,7 +25,7 @@ see, how its light works, and in some games how many frames a second it runs at.
 
 Measured on an M2 Pro. Each game's page says what was tested and what was not.
 
-Other games that nxnative can run may work too, without a remaster.
+Other games that nxnative can run may work too: no remaster, but often a sharper picture (1.5 to 3 times the original size).
 
 ## What you need
 

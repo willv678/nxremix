@@ -13,6 +13,8 @@ The first version meant for someone else's Mac.
   button press were checked against 60 fps in two chapters.
 
 - **Bayonetta at 1440p**, up from 720p, still 120 fps on an M2 Pro. The game itself is not changed: the picture is drawn larger
-  in the graphics layer, which can work for other games that have no remaster yet.
+  in the graphics layer.
+- **Games without a remaster can be sharper too.** The same larger picture is offered for most games you add (1.5x, 2x, 3x).
+  Tried with Mario Odyssey's untouched code at 4K; not yet with a game we have no recipe for.
 
 Known problems are on each game's page (`recipes/<game>/REPORT.md`) and in the README's table.

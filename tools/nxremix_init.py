@@ -154,6 +154,9 @@ def game_json(a, slug, chain, binary_rel, backend='nvn'):
         'env': env,
         'pbr_cache': 'pbr-cache',
     }
+    if backend == 'nvn':                                                   # the host can draw any NVN game larger (nxnative DM_TARGET_SCALE): sharper before anything is patched
+        out['target_scale'] = {'Original': 1, '1.5x': 1.5, '2x': 2, '3x': 3}
+        out['launcher'] = {**out.get('launcher', {}), 'recommended': {'res': '1.5x'}}
     if backend != 'nvn':
         out['backend'] = backend
     return out

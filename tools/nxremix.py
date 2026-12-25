@@ -1081,6 +1081,15 @@ def cmd_import_nsp(a) -> int:
             link = nsp_dir / f'base{src.suffix.lower()}'
             if not link.exists():
                 link.symlink_to(src)
+    elif src.is_dir():
+        files = setup_mac.packages_in(src, known_file[1]['title_id'] if known_file else None)
+        if any(f.parent != src for f in files):                            # sorted into base / update / dlc folders: nxnative reads one flat folder
+            nsp_arg = work_dir / 'nsp'
+            if not a.dry_run:
+                nsp_arg.mkdir(parents=True, exist_ok=True)
+                for old in nsp_arg.iterdir():
+                    if old.is_symlink(): old.unlink()
+                for f in files: (nsp_arg / f.name).symlink_to(f)
     app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
     cmd = [py, str(script), str(nsp_arg), '--platform', 'mac-app', '--provisional', '--keep-extracted',
            '--allow-other-metal',                                         # Apple's current Xcode is often newer than the one nxnative was tested with

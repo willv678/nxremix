@@ -144,6 +144,20 @@ def base_title(t: str) -> str:
     return f'{int(t, 16) & ~0x1fff:016X}'
 
 
+PACKAGES = ('.nsp', '.nsz', '.xci', '.xcz')
+
+
+def packages_in(folder: Path, title: str | None = None) -> list[Path]:
+    """The game files in a folder and the folders inside it; with a title ID, without those that name another game."""
+    out = {}
+    for f in sorted(folder.rglob('*')):
+        if f.suffix.lower() not in PACKAGES or f.name.startswith('.') or not f.is_file(): continue
+        ids = {base_title(t) for t in titles_in(f)}
+        if title and ids and title not in ids: continue
+        out.setdefault(f.name, f)
+    return list(out.values())
+
+
 def titles_in(path: Path) -> list[str]:
     """Title IDs a file (or the files of a folder) shows without keys: in its name, or in an NSP's ticket names."""
     files = [path] if path.is_file() else [f for f in sorted(path.rglob('*')) if f.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz', '.nup')][:200]
