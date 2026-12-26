@@ -1,0 +1,402 @@
+# DRAFT candidate sites from core/scanner/binary_probe.py. Not a patch: confirm each site before use.
+offset	kind	was	group	score	note
+0xbdb578	pair_lo	0xd280f008	res	0.95	1920x1080 packed in x8: low half
+0xbdb584	pair_hi	0xf2c08708	res	0.95	1920x1080 packed in x8: movk #H, lsl #32
+0xd081f4	pair_lo	0xd280f008	res	0.95	1920x1080 packed in x8: low half
+0xd081fc	pair_hi	0xf2c08708	res	0.95	1920x1080 packed in x8: movk #H, lsl #32
+0xd08210	pair_lo	0xd280a008	res	0.95	1280x720 packed in x8: low half
+0xd08214	pair_hi	0xf2c05a08	res	0.95	1280x720 packed in x8: movk #H, lsl #32
+0xd40d4c	pair_lo	0xd280f008	res	0.95	1920x1080 packed in x8: low half
+0xd40d50	pair_hi	0xf2c08708	res	0.95	1920x1080 packed in x8: movk #H, lsl #32
+0xd40d58	pair_lo	0xd280a008	res	0.95	1280x720 packed in x8: low half
+0xd40d5c	pair_hi	0xf2c05a08	res	0.95	1280x720 packed in x8: movk #H, lsl #32
+0xd4705c	pair_lo	0xd280a008	res	0.95	1280x720 packed in x8: low half
+0xd47068	pair_hi	0xf2c05a08	res	0.95	1280x720 packed in x8: movk #H, lsl #32
+0xedfe8c	pair_lo	0xd280f019	res	0.95	1920x1080 packed in x25: low half
+0xedfe90	pair_hi	0xf2c08719	res	0.95	1920x1080 packed in x25: movk #H, lsl #32
+0x1eba884	pair_lo	0xd280f00a	res	0.95	1920x1080 packed in x10: low half
+0x1eba890	pair_hi	0xf2c0870a	res	0.95	1920x1080 packed in x10: movk #H, lsl #32
+0x2880b30	pair_lo	0xd280a018	res	0.95	1280x720 packed in x24: low half
+0x2880b3c	pair_hi	0xf2c05a18	res	0.95	1280x720 packed in x24: movk #H, lsl #32
+0x2880e30	pair_lo	0xd280a008	res	0.95	1280x720 packed in x8: low half
+0x2880e34	pair_hi	0xf2c05a08	res	0.95	1280x720 packed in x8: movk #H, lsl #32
+0x2d0d27c	u32	0x780	res	0.9	1920x1080: width, height at +4
+0x2d0d280	u32	0x438	res	0.9	1920x1080: height, width at -4
+0x2d0d284	u32	0x780	res	0.9	1920x1080: width, height at +4
+0x2d0d288	u32	0x438	res	0.9	1920x1080: height, width at -4
+0x2d51358	u32	0x500	res	0.9	1280x720: width, height at +4
+0x2d5135c	u32	0x2d0	res	0.9	1280x720: height, width at -4
+0x2d51360	u32	0x640	res	0.9	1600x900: width, height at +4
+0x2d51364	u32	0x384	res	0.9	1600x900: height, width at -4
+0x2d51368	u32	0x780	res	0.9	1920x1080: width, height at +4
+0x2d5136c	u32	0x438	res	0.9	1920x1080: height, width at -4
+0x2d51370	u32	0xa00	res	0.9	2560x1440: width, height at +4
+0x2d51374	u32	0x5a0	res	0.9	2560x1440: height, width at -4
+0x2d51378	u32	0xf00	res	0.9	3840x2160: width, height at +4
+0x2d5137c	u32	0x870	res	0.9	3840x2160: height, width at -4
+0xb71b18	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0xb71b1c	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x2b434c0	mov32	0x5280a003	res	0.85	1280x720: mov w3,#1280; height 2 instruction(s) away
+0x2b434c8	mov32	0x52805a04	res	0.85	1280x720: mov w4,#720
+0x6fbc78	mov32	0x5280a00e	res	0.65	1280x720: mov w14,#1280; height 6 instruction(s) away
+0x6fbc90	mov32	0x52805a0d	res	0.65	1280x720: mov w13,#720
+0xd40788	size32	0x52a20008	pools	0.95	256 MB; 2 more size literal(s) within 64 instructions; 0x5c4 bytes from a render-size site
+0xd40794	size32	0x52a40008	pools	0.95	512 MB; 2 more size literal(s) within 64 instructions; 0x5b8 bytes from a render-size site
+0xd407ac	size32	0x52a10008	pools	0.95	128 MB; 2 more size literal(s) within 64 instructions; 0x5a0 bytes from a render-size site
+0xd46f0c	size32	0x52a0c017	pools	0.95	96 MB; 2 more size literal(s) within 64 instructions; 0x150 bytes from a render-size site
+0xd46f20	size32	0x52a0c017	pools	0.95	96 MB; 2 more size literal(s) within 64 instructions; 0x13c bytes from a render-size site
+0xd46f98	size32	0x52a08009	pools	0.95	64 MB; 2 more size literal(s) within 64 instructions; 0xc4 bytes from a render-size site
+0x21ee0	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x21f28	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x30664	size32	0x52aff01b	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x306b0	size32	0x52aff01b	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4acf8	size32	0x52b00008	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4ad24	size32	0x52b00008	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4ad58	size32	0x52b00008	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e1fc	size32	0x52b00002	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e280	size32	0x52b00002	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e2d0	size32	0x52b00002	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e38c	size32	0x52b00001	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e400	size32	0x52b00001	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e440	size32	0x52b00001	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e49c	size32	0x52b00002	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e4cc	size32	0x52b00001	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e54c	size32	0x52b00002	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e574	size32	0x52b00002	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e5a4	size32	0x52b00001	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e5c0	size32	0x52b00001	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4eaa0	size32	0x52b00002	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4eb8c	size32	0x52b00001	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x63b54	size32	0x52b01808	pools	0.9	2060 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x63bac	size32	0x52b01808	pools	0.9	2060 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x63c5c	size32	0x52b01808	pools	0.9	2060 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x735a4	size32	0x52b0000d	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x736a4	size32	0x52b00009	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd3280	size32	0x52aff010	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd32d4	size32	0x52aff010	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd3348	size32	0x52aff010	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd33a0	size32	0x52aff010	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd342c	size32	0x52aff010	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd3474	size32	0x52aff010	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd34e4	size32	0x52aff010	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd3548	size32	0x52aff010	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd35ec	size32	0x52aff010	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd3634	size32	0x52aff010	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xd36e4	size32	0x52aff010	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xe0718	size32	0x52aff008	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0xe07ac	size32	0x52aff008	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x104c3c	size32	0x52b0000a	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x104c64	size32	0x52b0000b	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x104c84	size32	0x52b0000a	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1053a8	size32	0x52b00008	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x105414	size32	0x52aff00b	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x153df0	size32	0x52b00009	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x153eb8	size32	0x52b00009	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1a48ec	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1a4958	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1aab64	size32	0x52aff816	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1aab6c	size32	0x52aff01a	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1b5610	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1b5668	size32	0x52aff817	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1b9af0	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1b9fb4	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x1ba09c	size32	0x52aa8009	pools	0.9	1344 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2015b8	size32	0x52b00008	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2015c8	size32	0x52b0000c	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2015cc	size32	0x52b0000e	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x208048	size32	0x52b00008	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x20805c	size32	0x52b0000b	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x208060	size32	0x52b0000d	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x21154c	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2115c8	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x241a70	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x241b18	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x246884	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x246904	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2495ec	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2496a8	size32	0x52b00008	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x24978c	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2589c4	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2589fc	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2955fc	size32	0x52aff004	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2956fc	size32	0x52aff004	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x295744	size32	0x52aff004	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x295770	size32	0x52aff004	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x295804	size32	0x52aff004	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x295830	size32	0x52aff004	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x295950	size32	0x52aff004	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2959f4	size32	0x52aff004	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x295dbc	size32	0x52aff004	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x295e20	size32	0x52aff004	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2a22d8	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2a2390	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2a5560	size32	0x52ac0009	pools	0.9	1536 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2b30e8	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2b310c	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2b3174	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2df8fc	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x2df960	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x319518	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3195b0	size32	0x52aff808	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x31964c	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x319cf4	size32	0x52b00008	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x319dd4	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x338dd4	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x338e74	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3455fc	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x345694	size32	0x52aff808	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x345788	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x381f04	size32	0x52ac0008	pools	0.9	1536 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x381fe4	size32	0x52b0000a	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x38b698	size32	0x52b0000a	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x38b6cc	size32	0x52ac0009	pools	0.9	1536 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x38be7c	size32	0x52ac0009	pools	0.9	1536 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3903bc	size32	0x52b0000b	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3903f4	size32	0x52b0000a	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3904d0	size32	0x52b00009	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x390504	size32	0x52b00009	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39053c	size32	0x52b00009	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39efac	size32	0x52b0000b	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39f080	size32	0x52b0000a	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39f128	size32	0x52b00009	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39fa54	size32	0x52b0000b	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39fa88	size32	0x52b0000a	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39fb68	size32	0x52b00009	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39fbf0	size32	0x52b00009	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x39fc68	size32	0x52b00009	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a69e4	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a69f0	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a75a4	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a75ac	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a778c	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a7794	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a7b5c	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a7b60	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a7d24	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a7d28	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a7e68	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a7e6c	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8280	size32	0x52aff002	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8290	size32	0x52b00007	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8328	size32	0x52aff002	pools	0.9	2040 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8330	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8380	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a838c	size32	0x52aff002	pools	0.9	2040 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8410	size32	0x52b00007	pools	0.9	2048 MB; 9 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8414	size32	0x52aff002	pools	0.9	2040 MB; 9 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a849c	size32	0x52aff002	pools	0.9	2040 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a84a4	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a84f8	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8504	size32	0x52aff002	pools	0.9	2040 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8580	size32	0x52b00007	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a858c	size32	0x52aff002	pools	0.9	2040 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8784	size32	0x52aff002	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a878c	size32	0x52b00007	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a87f8	size32	0x52b00007	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a87fc	size32	0x52aff002	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8914	size32	0x52b00007	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8918	size32	0x52aff002	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8978	size32	0x52ac0009	pools	0.9	1536 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8a30	size32	0x52aff002	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8a34	size32	0x52b00007	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8c40	size32	0x52aff002	pools	0.9	2040 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8c48	size32	0x52b00007	pools	0.9	2048 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8c84	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8c90	size32	0x52aff002	pools	0.9	2040 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8d00	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8d04	size32	0x52aff002	pools	0.9	2040 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8d48	size32	0x52b00007	pools	0.9	2048 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8d4c	size32	0x52aff002	pools	0.9	2040 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8e4c	size32	0x52aff002	pools	0.9	2040 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8e54	size32	0x52b00007	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8e94	size32	0x52ac0009	pools	0.9	1536 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8f30	size32	0x52aff002	pools	0.9	2040 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a8f38	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9024	size32	0x52b00007	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9028	size32	0x52aff002	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a91cc	size32	0x52b0000a	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9280	size32	0x52aff002	pools	0.9	2040 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9284	size32	0x52b00007	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9304	size32	0x52b00007	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9344	size32	0x52b00007	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9348	size32	0x52aff002	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9464	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9468	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a95ec	size32	0x52aff002	pools	0.9	2040 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a95f4	size32	0x52b00007	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9654	size32	0x52aff002	pools	0.9	2040 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9658	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a96d0	size32	0x52aff002	pools	0.9	2040 MB; 9 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a96d4	size32	0x52b00007	pools	0.9	2048 MB; 9 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9744	size32	0x52aff002	pools	0.9	2040 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9748	size32	0x52b00007	pools	0.9	2048 MB; 7 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a97a4	size32	0x52b00007	pools	0.9	2048 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a97a8	size32	0x52aff002	pools	0.9	2040 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9890	size32	0x52aff002	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a99b8	size32	0x52aff002	pools	0.9	2040 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a99c0	size32	0x52b00007	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9a10	size32	0x52aff002	pools	0.9	2040 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9a18	size32	0x52b00007	pools	0.9	2048 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9a5c	size32	0x52aff002	pools	0.9	2040 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9a64	size32	0x52b00007	pools	0.9	2048 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9aec	size32	0x52aff002	pools	0.9	2040 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9d74	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9d78	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9ed8	size32	0x52aff002	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3a9ee8	size32	0x52b00007	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c6e30	size32	0x52b00000	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c6ec0	size32	0x52b00000	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c6ef0	size32	0x52b00015	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c6f10	size32	0x52b00000	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c6ff8	size32	0x52b00000	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c7080	size32	0x52b00000	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c70d0	size32	0x52b00000	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c70f4	size32	0x52b00000	pools	0.9	2048 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c7120	size32	0x52b00000	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c718c	size32	0x52b00000	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c71e0	size32	0x52b00000	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c7268	size32	0x52b00000	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c76cc	size32	0x52b00000	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c7700	size32	0x52b00000	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c7728	size32	0x52b0001c	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c7748	size32	0x52b00000	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c781c	size32	0x52b00000	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c787c	size32	0x52b00000	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c78a4	size32	0x52b00000	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c78d0	size32	0x52b00000	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c7934	size32	0x52b00000	pools	0.9	2048 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c79a0	size32	0x52b00000	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3c7a00	size32	0x52b00000	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc360	size32	0x52b00009	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc37c	size32	0x52b00009	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc3a4	size32	0x52b00009	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc3f0	size32	0x52b00009	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc5a0	size32	0x52b00009	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc5e4	size32	0x52b00009	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc688	size32	0x52b00009	pools	0.9	2048 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc6a4	size32	0x52b00009	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3cc6f8	size32	0x52b00009	pools	0.9	2048 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d70a0	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7190	size32	0x52aff808	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d75ac	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7648	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7718	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7b54	size32	0x52aff80a	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7b6c	size32	0x52aff80a	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7b78	size32	0x52aff80a	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7c84	size32	0x52aff80a	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7cbc	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7df8	size32	0x52aff808	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7e04	size32	0x52aff80a	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7e10	size32	0x52aff80a	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7f20	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d7f70	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8664	size32	0x52b00014	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d86f0	size32	0x52aff808	pools	0.9	2044 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8724	size32	0x52aff808	pools	0.9	2044 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8758	size32	0x52aff808	pools	0.9	2044 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d882c	size32	0x52aff808	pools	0.9	2044 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8864	size32	0x52aff809	pools	0.9	2044 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d88ec	size32	0x52aff808	pools	0.9	2044 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d88f4	size32	0x52aff808	pools	0.9	2044 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8900	size32	0x52aff808	pools	0.9	2044 MB; 4 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8d5c	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8dd4	size32	0x52b00015	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8f84	size32	0x52aff808	pools	0.9	2044 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d8fa8	size32	0x52aff809	pools	0.9	2044 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d9050	size32	0x52aff809	pools	0.9	2044 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d905c	size32	0x52aff809	pools	0.9	2044 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d90e0	size32	0x52aff808	pools	0.9	2044 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d90e8	size32	0x52aff808	pools	0.9	2044 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d90f4	size32	0x52aff808	pools	0.9	2044 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x3d91b0	size32	0x52aff808	pools	0.9	2044 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4115c8	size32	0x52aff01b	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x42cf0c	size32	0x52ac000a	pools	0.9	1536 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x432a8c	size32	0x52ac0009	pools	0.9	1536 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4355c4	size32	0x52aff011	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x435688	size32	0x52aff011	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4360fc	size32	0x52aff011	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x436118	size32	0x52aff011	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x436a98	size32	0x52aff011	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x436aec	size32	0x52aff011	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x454954	size32	0x52aff009	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x454984	size32	0x52aff00a	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x454c04	size32	0x52ac000a	pools	0.9	1536 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x45a30c	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x45a338	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47b998	size32	0x52aff015	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47ba20	size32	0x52aff015	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47baac	size32	0x52aff015	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47bb38	size32	0x52aff015	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47c208	size32	0x52aff015	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47c2a0	size32	0x52aff015	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47c368	size32	0x52aff015	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47c434	size32	0x52aff015	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47e590	size32	0x52aff008	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47e634	size32	0x52aff008	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47eb98	size32	0x52aff008	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x47ebdc	size32	0x52aff017	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4c1004	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4c104c	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4d109c	size32	0x52aff808	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4d10a8	size32	0x52aff808	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4d10d4	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e072c	size32	0x52ac0009	pools	0.9	1536 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e22d8	size32	0x52b0200a	pools	0.9	2064 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e231c	size32	0x52b0200a	pools	0.9	2064 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4e5a40	size32	0x52ac000a	pools	0.9	1536 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4eb33c	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4eb3d8	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4ed4a4	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4ed4b0	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4f31dc	size32	0x52ac000a	pools	0.9	1536 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4f9e5c	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x4f9e70	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x502520	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x506578	size32	0x52aff00b	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x506964	size32	0x52aff00b	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x506ac8	size32	0x52aff016	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50adb8	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50adf0	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50ae10	size32	0x52aff80a	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50af3c	size32	0x52aff808	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50af54	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50af6c	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50c398	size32	0x52aff808	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50c3b4	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x50c3d0	size32	0x52aff809	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x51e2dc	size32	0x52b00008	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x51e32c	size32	0x52aff017	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5471f8	size32	0x52aff808	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5472ac	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x548ccc	size32	0x52aff81a	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x548d78	size32	0x52aff819	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x548e4c	size32	0x52aff81a	pools	0.9	2044 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x548f2c	size32	0x52aff819	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x549088	size32	0x52aff819	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x549174	size32	0x52aff819	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x56a370	size32	0x52aff00f	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5761ec	size32	0x52b02009	pools	0.9	2064 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5762b0	size32	0x52b02009	pools	0.9	2064 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5799b8	size32	0x52b0200d	pools	0.9	2064 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x579b14	size32	0x52b02009	pools	0.9	2064 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x59d71c	size32	0x52b00009	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x59df24	size32	0x52aff809	pools	0.9	2044 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5a1eec	size32	0x52aff00b	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5a1f34	size32	0x52aff00a	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5c8c48	size32	0x52ac0008	pools	0.9	1536 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5cb3d4	size32	0x52aff007	pools	0.9	2040 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5cb424	size32	0x52aff007	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5cb4e0	size32	0x52aff007	pools	0.9	2040 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5cb5a0	size32	0x52aff007	pools	0.9	2040 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5cb608	size32	0x52aff007	pools	0.9	2040 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5cb664	size32	0x52ac000c	pools	0.9	1536 MB; 6 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5cb6e0	size32	0x52aff007	pools	0.9	2040 MB; 5 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5d85fc	size32	0x52ac000c	pools	0.9	1536 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5d8978	size32	0x52ac000c	pools	0.9	1536 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5d8ce4	size32	0x52ac000c	pools	0.9	1536 MB; 2 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5d91a8	size32	0x52b0000b	pools	0.9	2048 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5d9268	size32	0x52ac000c	pools	0.9	1536 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5d9430	size32	0x52b0000b	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5d9440	size32	0x52b0000b	pools	0.9	2048 MB; 1 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code
+0x5d97d4	size32	0x52aff006	pools	0.9	2040 MB; 3 more size literal(s) within 64 instructions; large enough to hold the 256 + 512 + 128 + 96 + 96 + 64 MB pools next to the render-size code

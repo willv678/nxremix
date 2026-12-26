@@ -1,0 +1,112 @@
+{
+ "how_to_read": "Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.",
+ "status": "playable",
+ "engine": "Nintendo EPD (sead / agl / gsys)",
+ "game_version": "1.4.3",
+ "features": [
+  "res_unlock",
+  "shadows"
+ ],
+ "name": "The Legend of Zelda: Tears of the Kingdom",
+ "title_id": "0100F2C0115B6000",
+ "build_id": "277178b7dba1b6d4949a84778d4abc58",
+ "app": "/Applications/Tears of the Kingdom.app",
+ "work": "~/games/TOTK-nxnative/work",
+ "build": "~/games/TOTK-nxnative/0100F2C0115B6000_build",
+ "extract": "extract",
+ "chain": "e467dfaeb0f3",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-next",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/dmhost",
+ "binary": "main.patched.bin",
+ "res_profile": "res_profile.py",
+ "shadows": {
+  "module": "shadow_patches.py",
+  "group": "shadow",
+  "stock": 800,
+  "sizes": [
+   800,
+   2048,
+   4096
+  ]
+ },
+ "shaders": {
+  "roles": "shader_roles.json",
+  "patches": "shader_patches.json",
+  "sets": {
+   "stock": [],
+   "clear_air": []
+  },
+  "labels": {
+   "stock": "Original",
+   "clear_air": "Clear air"
+  }
+ },
+ "env": {
+  "DM_NVN_ANISO": "16"
+ },
+ "pbr_cache": "pbr-cache",
+ "launcher": {
+  "hdr": true,
+  "tagline": "60 fps at 1440p, twice the Switch's frame rate and two and a half times its pixels.",
+  "recommended": {
+   "res": "1440p",
+   "shaders": "clear_air",
+   "upscale": false,
+   "shadows": "2048"
+  }
+ },
+ "romfs_edits": [
+  {
+   "file": "Pack/Bootup.Nin_NX_NVN.pack.zs",
+   "member": "System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml",
+   "dic": "Pack/ZsDic.pack.zs",
+   "set": {
+    "ResolutionParam/Console_Main/BaseResolution/X": "{w}",
+    "ResolutionParam/Console_Main/BaseResolution/Y": "{h}",
+    "ResolutionParam/Console_Main/FinalImageResolution/X": "{w}",
+    "ResolutionParam/Console_Main/FinalImageResolution/Y": "{h}",
+    "ResolutionParam/Console_Main/ResolutionLevelPaletteType": "Console_1440"
+   }
+  },
+  {
+   "file": "System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs",
+   "dic": "Pack/ZsDic.pack.zs",
+   "sized": "{w}",
+   "set": {
+    "Heaps/DynamicTextureAllocatorMem/Size": "{dyn_tex_kb}",
+    "Heaps/Graphics/Size": "{gfx_heap_kb}"
+   }
+  },
+  {
+   "sets": [
+    "clear_air"
+   ],
+   "file": "Pack/EnvPalette.pack.zs",
+   "dic": "Pack/ZsDic.pack.zs",
+   "count": 30,
+   "where": "/(Prequel_MainField_(Bluesky|Cloudy)|ZonaiSky_|SphereIsland_|(Prequel_)?HyruleCastle_Noon|OpeningField_)",
+   "rules": {
+    "FogEnd": "x * 1.5",
+    "FogStart": "x + 0.12 * (FogEnd * 1.5 - x)",
+    "BgDifIntensity": "x * 1.06"
+   }
+  },
+  {
+   "sets": [
+    "clear_air"
+   ],
+   "file": "Pack/Bootup.Nin_NX_NVN.pack.zs",
+   "member": "System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml",
+   "dic": "Pack/ZsDic.pack.zs",
+   "set": {
+    "HdrComposeParam/SaturationTop": "1.22",
+    "HdrComposeParam/SaturationBottom": "1.02"
+   }
+  }
+ ],
+ "host_ref": {
+  "repo": "willv678/nxnative",
+  "branch": "nxremaster-next",
+  "note": "Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with."
+ }
+}

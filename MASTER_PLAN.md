@@ -161,6 +161,11 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
   - [x] The game keeps its graphics settings in data files, so much of the work can be numbers instead of code: `System/GameGraphics/ModuleInitializeParam` (BaseResolution, FinalImageResolution, DynamicResolution), `LightRigSettingList`, `Grass/ResGeneralSetting`, `System/GameCull/CullModuleParam`. `core/assets/byml.py` reads and edits them
   - [x] Downloaded and unpacked (17 GB). The game carries Nintendo's own Switch 2 values: `Pack/Bootup` > `ModelSceneExtensionParam` > `ResolutionParam/Console_Main_Ounce` = 2560x1440. Memory is `System/HeapSize/Product`. Corner shading, sun shadow filter, bloom, sky and lights are AAMP files in `Env/GameScene…genvb`, which `core/assets/aamp.py` reads and edits
 
+  - [x] **Runs from its recipe at 1440p and 60 fps** in two of Will's saves, GPU 11.6 ms. Shadows 2048. The look `clear_air`: fog further out, richer colour, all from the game's own settings
+  - [ ] A long walk: slow seconds, crashes, sky, caves, the Depths
+  - [ ] 16:10: the camera's shape and the HUD's size
+  - [ ] Edges, ground detail, better corner shading, grass and draw distance
+
 ## Rules that hold all night
 
 - Never save in a game; never touch the real saves. Tests run on copies.

@@ -77,4 +77,20 @@ class TestByml(unittest.TestCase):
         with self.assertRaises(byml.FormatError): byml.Zstd().open(raw)
 
 
+class RulesTest(unittest.TestCase):
+    def test_arithmetic_only(self):
+        self.assertEqual(byml.work_out('x + 0.5 * (End * 2 - x)', 10, {'End': 20}), 25)
+        self.assertEqual(byml.work_out('-x / 4', 8, {}), -2)
+        for bad in ('Other', 'x.real', '__import__("os")', '"a" * 9', 'x ** 9'):
+            with self.assertRaises(byml.FormatError): byml.work_out(bad, 1, {})
+
+    def test_rules_reach_every_matching_member(self):
+        class Plain:                                                     # files that are not packed
+            open = staticmethod(lambda d: d); close = staticmethod(lambda d, like: d)
+        raw = sarc({'Day/a': sample(), 'Day/b': sample(), 'Cave/a': sample()})
+        new, n = byml.edit_where(raw, '^Day/', {'Dist': 'x * 2', 'Wide': 'x + Dist', 'None': 'x'}, Plain)
+        got = {k: byml.Byml(d).values for k, d in byml.Sarc(new).files().items()}
+        self.assertEqual((n, got['Day/a']['Dist'][1], got['Day/b']['Wide'][1], got['Cave/a']['Dist'][1]), (2, 100.0, 50.5, 50.0))
+
+
 if __name__ == '__main__': unittest.main()

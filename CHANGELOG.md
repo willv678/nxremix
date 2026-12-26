@@ -8,7 +8,7 @@ The first version meant for someone else's Mac.
 - **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
 - **The app is a shelf.** Large covers, one Play button, settings in plain words, keyboard and controller.
-- **Six remasters:** Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.
+- **Seven remasters:** Tears of the Kingdom, Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.
 - **Bayonetta at 120 fps** at the right game speed, as a testing option: characters, camera, cutscenes, Witch Time and every
   button press were checked against 60 fps. 412 timers that count frames are corrected, so enemies no longer hit twice as often;
   the opening of every chapter was run at 120. Nobody has played it through at 120 yet.

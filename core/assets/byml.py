@@ -14,6 +14,9 @@ The output is for the user's own machine (a folder in DM_ROMFS_OVERLAY). Never p
 from __future__ import annotations
 
 import argparse
+import ast
+import operator
+import re
 import struct
 import sys
 from pathlib import Path
@@ -35,26 +38,31 @@ class Zstd:
     """Opens and writes `.zs` files. `dic` is the game's ZsDic.pack.zs, itself a plain zstd SARC of dictionaries"""
 
     def __init__(self, dic: bytes | None = None):
-        import zstandard
-        self.z, self.dicts = zstandard, {}
+        try: from compression import zstd as z                   # Python 3.14 and later
+        except ImportError: z = None
+        if not z:
+            try: import zstandard
+            except ImportError: raise RuntimeError('this needs Python 3.14, or the zstandard package: python3 -m pip install zstandard') from None
+        self.new, self.z, self.dicts = bool(z), z or zstandard, {}
         if dic:
             for data in Sarc(self.open(dic)).files().values():
-                d = zstandard.ZstdCompressionDict(data)
-                self.dicts[d.dict_id()] = d
+                d = self.z.ZstdDict(data) if self.new else self.z.ZstdCompressionDict(data)
+                self.dicts[d.dict_id if self.new else d.dict_id()] = d
 
     def dict_of(self, data: bytes):
-        want = self.z.get_frame_parameters(data).dict_id
+        want = self.z.get_frame_info(data).dictionary_id if self.new else self.z.get_frame_parameters(data).dict_id
         if want and want not in self.dicts: raise FormatError(f'this file needs zstd dictionary {want}: give the game\'s ZsDic.pack.zs with --dic')
         return self.dicts.get(want)
 
     def open(self, data: bytes) -> bytes:
         if data[:4] != ZSTD_MAGIC: return data
         d = self.dict_of(data)
-        return self.z.ZstdDecompressor(dict_data=d).decompressobj().decompress(data)
+        return self.z.ZstdDecompressor(zstd_dict=d).decompress(data) if self.new else self.z.ZstdDecompressor(dict_data=d).decompressobj().decompress(data)
 
     def close(self, data: bytes, like: bytes) -> bytes:
         """`data` packed the way `like` is: same dictionary, content size in the header; as it is when `like` was not packed"""
         if like[:4] != ZSTD_MAGIC: return data
+        if self.new: d = self.dict_of(like); return self.z.compress(data, level=16, zstd_dict=d and d.as_digested_dict)
         return self.z.ZstdCompressor(level=16, dict_data=self.dict_of(like), write_content_size=True).compress(data)
 
 
@@ -163,18 +171,50 @@ class Byml:
 
 
 def edit(raw: bytes, changes: dict[str, object], z: Zstd, member: str | None = None) -> bytes:
-    """The file `raw` (packed or not) with `changes` made in it, or in one member of the pack it is"""
+    """The file `raw` (packed or not) with `changes` made in it, or in one member of the pack it is. AAMP files too, their
+    names as CRC-32 of the words in the path"""
     plain = z.open(raw)
     if member:
         pack = Sarc(plain); inner = pack.files()[member]
         pack.put(member, edit(inner, changes, z))
         out = bytes(pack.data)
     else:
-        b = Byml(plain)
+        if plain[:4] == b'AAMP':
+            from core.assets import aamp
+            b = aamp.Aamp(plain); changes = {'/'.join(w if re.fullmatch('[0-9a-f]{8}', w) else f'{aamp.crc(w):08x}' for w in k.split('/')): v for k, v in changes.items()}
+        else: b = Byml(plain)
         for k, v in changes.items(): b.set(k, v)
         out = bytes(b.data)
     if len(out) != len(plain): raise FormatError('the file changed size')
     return z.close(out, raw)
+
+
+OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+
+def work_out(rule: str, x, names: dict):
+    """A number from a rule such as `x * 1.5` or `x + 0.1 * (FogEnd - x)`: x is the value as it is, a name is another
+    value of the same file (its path with _ for /). Arithmetic only"""
+    def go(n):
+        if isinstance(n, ast.Constant) and type(n.value) in (int, float): return n.value
+        if isinstance(n, ast.Name) and (n.id == 'x' or n.id in names): return x if n.id == 'x' else names[n.id]
+        if isinstance(n, ast.BinOp) and type(n.op) in OPS: return OPS[type(n.op)](go(n.left), go(n.right))
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub): return -go(n.operand)
+        raise FormatError(f'cannot work out the rule {rule!r}')
+    return go(ast.parse(rule, mode='eval').body)
+
+
+def edit_where(raw: bytes, where: str, rules: dict[str, str], z: Zstd) -> tuple[bytes, int]:
+    """The pack `raw` with `rules` ({path: rule}) applied in every BYML member whose name matches `where`, and how many. Every
+    rule sees the values as they were. A member without one of the values keeps what it has"""
+    plain = z.open(raw); pack = Sarc(plain); n = 0
+    for name, data in list(pack.files().items()):
+        if not re.search(where, name): continue
+        b = Byml(z.open(data)); was = {k: v for k, (_, v, _) in b.values.items() if type(v) in (int, float)}
+        new = {k: work_out(r, was[k], {p.replace('/', '_'): v for p, v in was.items()}) for k, r in rules.items() if k in was}
+        for k, v in new.items(): b.set(k, v)
+        pack.put(name, z.close(bytes(b.data), data)); n += bool(new)
+    return z.close(bytes(pack.data), raw), n
 
 
 def main(argv=None) -> int:

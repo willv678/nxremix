@@ -1,0 +1,119 @@
+{
+ "summary": "60 fps at 1440p with 2048 sun shadows and clear air in place of the grey-green haze. The sizes, memory and light are plain settings files in this game, so most of it is numbers instead of code.",
+ "ladder": {
+  "native_res": {
+   "state": "done",
+   "note": "2560x1440. 16:10 stretches the picture; see below."
+  },
+  "aniso": {
+   "state": "done"
+  },
+  "shaders_ahead": {
+   "state": "done"
+  },
+  "fps60": {
+   "state": "done",
+   "note": "The Switch runs at 30; nxnative's frame step."
+  },
+  "shadow_res": {
+   "state": "done",
+   "note": "800 to 2048 or 4096, four maps."
+  },
+  "tonemap": {
+   "state": "done",
+   "note": "The look `clear_air`: the game's own fog and colour settings, no shader."
+  },
+  "shadow_dist": {
+   "state": "untried"
+  },
+  "draw_dist": {
+   "state": "untried",
+   "note": "Component/LODParam and the grass code are the places to look."
+  },
+  "ao": {
+   "state": "possible",
+   "note": "The game's own is on and barely visible, even with a larger radius and more samples."
+  },
+  "edge_aa": {
+   "state": "possible"
+  },
+  "detail": {
+   "state": "possible"
+  },
+  "textures": {
+   "state": "possible"
+  },
+  "god_rays": {
+   "state": "untried"
+  },
+  "fps120": {
+   "state": "untried"
+  }
+ },
+ "findings": [
+  {
+   "id": "render-size",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "The world's size is in a settings file; the picture's size is in the code",
+   "offsets": [
+    "0xbdb578",
+    "0xd404d0",
+    "0xd40d4c",
+    "0xd081f4"
+   ],
+   "how": "Pack/Bootup.Nin_NX_NVN.pack.zs, member ModelSceneExtensionParam: ResolutionParam/Console_Main has BaseResolution 1600x900 and FinalImageResolution 1920x1080. Console_Main_Ounce, Nintendo's own Switch 2 values, says 2560x1440 with its own dynamic steps (Console_1440). The four places in the code were found by searching for 1920 and 1080 packed in one register and trying them one at a time.",
+   "evidence": "A pass dump shows the world, its light and the display at 2560x1440. 60 fps without a window, GPU 11 ms a frame, two saves (a tower room, the open field)."
+  },
+  {
+   "id": "heaps",
+   "area": "memory",
+   "status": "confirmed",
+   "title": "Every heap size is a line in one file, and the game takes all the memory there is",
+   "offsets": [
+    "0xca5ae4"
+   ],
+   "how": "System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs, in KiB: DynamicTextureAllocatorMem (render targets, 111 MB) inside Graphics (197 MB). main+0xca5ae4 sets the heap to all memory less 1.05 GB, so DM_APP_POOL_MB is enough.",
+   "evidence": "1440p with shadows at 4096 starts and runs without a red line."
+  },
+  {
+   "id": "sun-shadow-size",
+   "area": "shadows",
+   "status": "confirmed",
+   "title": "Sun shadow size is one entry of a table of nine",
+   "offsets": [
+    "0xb74508",
+    "0xb74548"
+   ],
+   "how": "A pass dump shows four 800x800 depth passes. A search for 800 led to main+0xb74508, which fills the shadow manager at +0x78 with 16-bit sizes. The one at 0xb7451c changes nothing outdoors.",
+   "evidence": "2048 and 4096 seen in the pass dump and in the field. GPU 10.9, 11.2 and 12.1 ms."
+  },
+  {
+   "id": "light-palettes",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The light of every hour and weather is a table",
+   "offsets": [],
+   "how": "Pack/EnvPalette.pack.zs holds 131 palettes: sun, fog, sky, clouds, bloom, exposure. Fields have eight times of day, for clear and for cloudy sky. Cloudy fog starts 20 m behind the camera, which greys even Link. The rules start the fog further out and end it 1.5 times as far. core/assets/byml.py edits them.",
+   "evidence": "Same view before and after, cloudy and clear: near colours lose the grey, distance keeps its haze. No GPU cost. The clear sky was seen by giving a cloudy hour its palette. Night, rain, caves and the Depths were not looked at."
+  },
+  {
+   "id": "light-files",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Corner shading, bloom, sky, lamps and shadow filter are AAMP files",
+   "offsets": [],
+   "how": "Env/GameScene.Nin_NX_NVN.genvb.zs. ssao_parameter is in postfx/d_frequentuse.bgsdw, the sun shadow filter in postfx/d_frequentuse.baglshpp. core/assets/aamp.py reads and edits them.",
+   "evidence": "Turning ssao_parameter off saves 0.4 ms and is hard to see in the tower room; radius 0.2 with 6 samples is hard to see too."
+  },
+  {
+   "id": "screen-16-10",
+   "area": "resolution",
+   "status": "candidate",
+   "title": "2560x1600 runs, but the picture is stretched",
+   "offsets": [],
+   "how": "All sizes set to 2560x1600. nxnative has no screen-shape stubs for this build.",
+   "evidence": "Fills the screen at 60 fps with everything 11 percent too tall, HUD and camera both. The camera shape and the HUD size have to be found."
+  }
+ ]
+}

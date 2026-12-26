@@ -56,6 +56,7 @@ sys.path.insert(0, str(REPO))
 from core.res_scaler import patcher as res_patcher                     # noqa: E402
 from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
+from core.res_scaler import tiers as res_tiers                          # noqa: E402
 import report                                                          # noqa: E402
 import setup_mac                                                       # noqa: E402
 
@@ -397,10 +398,16 @@ class Game:
     # ---- shaders ---------------------------------------------------------------------------
     def set_dir(self, name) -> Path: return self.cli / 'shaders' / name
 
+    def asset(self, name: str) -> Path:
+        """One of the app's big folders or files: in Resources (older apps link them there), else in its data bundle"""
+        bundle = {'romfs.img': 'GameData', 'msl': 'ShaderLibraries', 'pso': 'PipelineArchive', 'aoc': 'AddOnContent'}[name]
+        f = self.app / f'Contents/PlugIns/{bundle}.bundle/Contents/Resources' / name
+        return f if f.exists() and not (self.res / name).exists() else self.res / name
+
     def msl_dir(self, name=None) -> Path:
         """What DM_MSL_DIR points at for a set: the app's own libraries for `stock`."""
         name = name or self.state()['shaders']
-        return self.res / 'msl' if not self.sets.get(name) else self.set_dir(name) / 'msl'
+        return self.asset('msl') if not self.sets.get(name) else self.set_dir(name) / 'msl'
 
     def needs_hooks(self, name) -> list:
         """Patch ids of a set that only run on a host with nxnative's hook switches (the recipe marks them `needs_host`)."""
@@ -527,7 +534,7 @@ class Game:
         if vp: write_atomic(d / 'viewport.json', (json.dumps(vp) + '\n').encode())
         elif (d / 'viewport.json').exists(): (d / 'viewport.json').unlink()
         # The host reads each library from the folder first and the rest from the stock image beside it.
-        img, stock_img = d / 'msl' / f'b-{self.chain}.img', self.res / 'msl' / f'b-{self.chain}.img'
+        img, stock_img = d / 'msl' / f'b-{self.chain}.img', self.asset('msl') / f'b-{self.chain}.img'
         if not stock_img.exists():
             alt_img = self.build / 'shader/cache' / f'b-{self.chain}.img'
             if alt_img.exists(): stock_img = alt_img
@@ -575,20 +582,30 @@ class Game:
             if wants_hooks: problems.append(f'host {host} not found, and this setup needs its switches ({", ".join(hooks) or "DM_APP_POOL_MB / DM_TEX_OVERRIDE_DIR"})')
             else: host = self.app_host; notes.append(f'recipe host not found: using the app\'s own {host} (stock setup, the extra switches are ignored there)')
         env = {'DM_ROOT': d, 'DM_SAVE': d / 'save', 'DM_TEMP': d / 'temp', 'DM_ALBUM_DIR': d / 'album', 'DM_SYSTEM_DIR': d / 'system',
-               'DM_NVN_MISSING_KEYS': d / 'shader_missing.txt', 'DM_ROMFS': res / 'romfs.img', 'DM_MSL_DIR': msl, 'DM_FONT_DIR': res / 'dm/font',
-               'DM_NVN_SHMAP': res / 'dm/shader_map.tsv', 'DM_AOC_DIR': res / 'aoc', 'DM_PSO_BUNDLE': res / 'pso', 'DM_LANG': 'en-US',
+               'DM_NVN_MISSING_KEYS': d / 'shader_missing.txt', 'DM_ROMFS': self.asset('romfs.img'), 'DM_MSL_DIR': msl, 'DM_FONT_DIR': res / 'dm/font',
+               'DM_NVN_SHMAP': res / 'dm/shader_map.tsv', 'DM_AOC_DIR': self.asset('aoc'), 'DM_PSO_BUNDLE': self.asset('pso'), 'DM_LANG': 'en-US',
                # the pipelines this Mac had to build while playing: kept, so the next start builds them before the first frame.
                # In the run folder, as the host does by default, they were lost at every start. One place per look.
                'DM_PSO_USER': self.pipelines(shaders) / 'pso_user.tsv',
                'DM_CTL': d / 'ctl', 'DM_SAVE_SYNC': '0', 'DM_NVN_TSV': d / 'frames.tsv', 'DM_NVN_TSV_CALLS': '0'}
+        if (res / 'game_profile.tsv').is_file(): env['DM_GAME_PROFILE'] = res / 'game_profile.tsv'      # a host built for every game reads it
         env.update(self.cfg.get('env', {}))
         if self.cfg.get('backend') == 'vulkan' and b['res'] and tuple(b['res']) != tuple(self.profile.memory.base):
             env['DM_VK_RES'] = f'{b["res"][0]}x{b["res"][1]}'           # the window surface must match the patched targets
         overlays, edits = [], []
-        if b['res'] and self.cfg.get('romfs_edits'):                            # a text file of the game's, served with another number in it
-            overlays.append(d / 'overlay'); scale = res_patcher.gc_scale(b['res'][0])
-            edits = [{**e, 'to': e['to'].replace('{gc_scale}', str(scale))} for e in self.cfg['romfs_edits']]
-            notes.append('game files served changed: ' + ', '.join(f'{e["file"]} ({e["to"]})' for e in edits))
+        base = tuple(self.profile.memory.base)
+        wanted = [e for e in self.cfg.get('romfs_edits', []) if shaders in e.get('sets', [shaders])       # `sets`: part of a look
+                  and (b['res'] and tuple(b['res']) != base if '{w}' in json.dumps(e.get('set', '')) + e.get('sized', '') else b['res'] or 'to' not in e)]
+        if wanted:                                                               # a file of the game's, served with other numbers in it
+            overlays.append(d / 'overlay'); w, h = b['res'] or base
+            words = {'w': w, 'h': h, 'gc_scale': res_patcher.gc_scale(w)}
+            room = (getattr(self.shadow_mod, 'POOL_HEADROOM', {}) or {}).get(str(b['shadows']), {})       # for larger shadow maps
+            mem = self.profile.memory
+            for k, v in res_tiers.memory_plan(mem, w, h, allow_aspect=True).sizes.items():
+                words[f'{k}_kb'] = (v + room.get(k, 0) + sum(room.get(p, 0) for p in mem.containers.get(k, ()))) // 1024
+            fill = lambda v: re.sub(r'\{(\w+)\}', lambda m: str(words[m[1]]) if m[1] in words else m[0], v) if isinstance(v, str) else v
+            edits = [{**e, 'to': fill(e['to'])} if 'to' in e else {**e, 'set': {k: fill(v) for k, v in e['set'].items()}} if 'set' in e else e for e in wanted]
+            notes.append('game files served changed: ' + ', '.join(f'{e["file"]} ({e["to"] if "to" in e else f"{len(e.get("set") or e["rules"])} settings"})' for e in edits))
         tex = self.work / self.cfg['texture_overlay'] if self.cfg.get('texture_overlay') else None
         if tex and tex.is_dir(): overlays.append(tex); notes.append(f'remade textures: {tex} (move the folder away to see the original ones)')
         if self.set_env(shaders):
@@ -704,13 +721,32 @@ class Game:
             shutil.copy2(host, exe)
         return [str(exe), *cmd[1:]]
 
+    @staticmethod
+    def write_settings(e, read, out: Path) -> None:
+        """A settings file (BYML or AAMP, in a pack or not) with the recipe's values: {file, member, dic, set: {path: value}}, or
+        a pack with rules for many members: {file, where, dic, count, rules: {path: 'x * 1.5'}} (core/assets/byml.py `work_out`).
+        Two entries may name one file: the second starts from the first one's copy"""
+        from core.assets import byml
+        f = out / e['file']; f.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            z = byml.Zstd(read(e['dic']) if e.get('dic') else None); raw = f.read_bytes() if f.is_file() else read(e['file'])
+            if 'rules' in e:
+                new, n = byml.edit_where(raw, e['where'], e['rules'], z)
+                if n != e['count']: raise ValueError(f'the rules fit {n} members, not {e["count"]}: another version of the game?')
+            else: new = byml.edit(raw, e['set'], z, e.get('member'))
+            f.write_bytes(new)
+        except (KeyError, ValueError, RuntimeError) as x: raise RemixError(f'{e["file"]}: {x.args[0] if x.args else x}') from None
+
     def write_romfs_edits(self, edits, out: Path) -> None:
         """Copies of the game's own text files with the recipe's change in them, for DM_ROMFS_OVERLAY."""
         spec = importlib.util.spec_from_file_location('romfs_image', Path(self.cfg['nxnative']).expanduser() / 'dm/tools/romfs_image.py')
         tool = importlib.util.module_from_spec(spec); spec.loader.exec_module(tool)
-        img = (self.res / 'romfs.img').resolve(); index = tool.read_index(img)
+        img = self.asset('romfs.img').resolve(); index = tool.read_index(img)
+        def read(name):
+            with open(img, 'rb') as f: f.seek(index[name][1]); return f.read(index[name][2])
         for e in edits:
             if e['file'] not in index: raise RemixError(f'{e["file"]} is not in the game\'s files')
+            if 'to' not in e: self.write_settings(e, read, out); continue
             _, at, size = index[e['file']]
             with open(img, 'rb') as f: f.seek(at); text = f.read(size).decode()
             text, n = re.subn(e['find'], lambda _: e['to'], text)
