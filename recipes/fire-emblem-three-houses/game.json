@@ -423,6 +423,7 @@
    ]
   },
   "set_host": {
+   "stock": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
    "phase6h": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
    "phase6_fast": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
    "phase6_fast_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
@@ -539,6 +540,7 @@
   }
  },
  "launcher": {
+  "hdr": true,
   "tagline": "New lighting, redrawn walls, floors and characters, and a longer view.",
   "tagline_no_textures": "New lighting, light shafts, softer shadows and a longer view.",
   "recommended": {

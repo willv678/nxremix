@@ -24,7 +24,7 @@ The first version meant for someone else's Mac.
   it made walks into new areas drop to 30 fps.
 - **Zelda no longer drops to 30 fps when you stand still.** macOS was slowing the graphics chip down. Tested without a window so far.
 - **Xenoblade has a Colour setting.** Vibrant, the default, makes the fields greener and the sky bluer and leaves skin and menus alone. Original is one click away.
-- **HDR** as a setting in Zelda, Mario Odyssey, Bayonetta and Pikmin (Xenoblade had it), for HDR screens such as a MacBook Pro's. Off by default:
+- **HDR** as a setting in every game, for HDR screens such as a MacBook Pro's. Off by default:
   it runs at full speed, but nobody has judged the picture yet.
 - **One command checks a game.** `nxremix.py check` runs it for a minute without a window and says in plain words if it is fine.
 - **Mario Odyssey's look is calmer.** It had turned skin orange in the opening and laid a grey haze over the Moon Kingdom.

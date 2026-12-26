@@ -57,7 +57,7 @@ class LauncherTests(Case):
         self.assertEqual(kw['fps'], True)
         self.assertEqual(kw['mute'], False)
         self.assertEqual(kw['grass'], False)   # phase6_fast_1440p has no grass hook
-        self.assertEqual(kw['extra_env'], ['DM_PRESENT_UPSCALE=metalfx'])
+        self.assertEqual(kw['extra_env'], ['DM_PRESENT_UPSCALE=metalfx', 'DM_HDR=0'])
         plan = g.run_plan(**kw)
         self.assertEqual(plan['env']['DM_AUDIO'], '1')
         self.assertEqual(plan['env']['MTL_HUD_ENABLED'], '1')
@@ -181,6 +181,7 @@ class LauncherTests(Case):
             'fps': True,
             'audio': False,
             'grass': False,
+            'hdr': True,
         }
         doc = launcher.save_profile(g, '  Handheld Test  ', custom, active=True)
         self.assertEqual(doc['active'], 'Handheld Test')
