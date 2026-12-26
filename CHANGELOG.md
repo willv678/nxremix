@@ -10,8 +10,6 @@ The first version meant for someone else's Mac.
 - **The app is a shelf.** Large covers, one Play button, settings in plain words, keyboard and controller.
 - **Tears of the Kingdom:** 1440p at 60 fps, sharper sun shadows, grass and rocks with real depth, finer ground, and clear air
   where the Switch has a grey-green haze.
-- **HDR** for the bright parts of the picture only, a switch in each game that has it.
-- **`nxremix.py check`** starts a game without a window and says whether it runs, how fast, and whether your save was left alone.
 - **Seven remasters:** Tears of the Kingdom, Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.
 - **Bayonetta at 120 fps** at the right game speed, as a testing option: characters, camera, cutscenes, Witch Time and every
   button press were checked against 60 fps. 412 timers that count frames are corrected, so enemies no longer hit twice as often;
