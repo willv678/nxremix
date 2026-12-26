@@ -23,7 +23,8 @@ see, how its light works, and in some games how many frames a second it runs at.
 | **Pikmin 1** | 30 fps | 1440p or 4K, still 30 fps. Real sun shadows and corner shading, which the game never had |
 | **Bayonetta** (early) | 720p, 60 fps | 1440p, 60 fps with smooth edges and sharper floors and walls. 120 fps at the right speed is there to test |
 
-Measured on an M2 Pro. Each game's page says what was tested and what was not.
+Measured on an M2 Pro. Each game's page says what was tested and what was not. Every game also has an HDR switch for HDR screens, such as a
+MacBook Pro's: the sun, fire and magic glow. It is new, and off until you turn it on.
 
 Other games that nxnative can run may work too: no remaster, but often a sharper picture (1.5 to 3 times the original size).
 
@@ -56,8 +57,8 @@ NXRemaster stays in NXRemaster. The one exception is Xenoblade Chronicles, a fin
 ## When something is wrong
 
 Open an [issue](https://github.com/willv678/nxremix/issues/new/choose) with the game, your Mac and what happened. Never attach
-game files, keys or saves. `python3 tools/nxremix.py setup --check` and `python3 tools/nxremix.py status --game <game>` say
-a lot; add what they print.
+game files, keys or saves. `python3 tools/nxremix.py setup --check` and `python3 tools/nxremix.py check --game <game>` (it runs
+the game for a minute) say a lot; add what they print.
 
 ## More
 
