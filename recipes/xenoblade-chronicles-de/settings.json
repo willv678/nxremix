@@ -115,6 +115,26 @@
    "note": "Crisper edges and surfaces everywhere. Menus and text stay as they are."
   },
   {
+   "env": "DM_DLSS_VIBRANCE",
+   "label": "Colour",
+   "default": "0.6",
+   "options": [
+    [
+     "0",
+     "Original"
+    ],
+    [
+     "0.6",
+     "Vibrant"
+    ],
+    [
+     "1",
+     "Extra"
+    ]
+   ],
+   "note": "Vibrant makes dull colours richer: greener grass, bluer sky. Skin, menus and dark places hardly change."
+  },
+  {
    "env": "DM_NVN_TEXPACK",
    "label": "Character Textures",
    "default": "characters.nxtp",

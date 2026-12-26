@@ -258,6 +258,30 @@
    "title": "The picture is soft because it is upscaled and never sharpened",
    "how": "Photos of one townsperson with old textures, new textures, and `DM_DLSS_SHARPEN` at 0.5 and 0.85.",
    "evidence": "Light sharpening after MetalFX does more for the whole picture than larger textures. No measurable GPU cost, frames still on time. At 0.85 hard diagonal edges begin to show steps, so 0.6 is the default. A finer mip bias is no use: the game sets -2 itself."
+  },
+  {
+   "id": "vibrance",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Richer colours in the sharpening pass suit this game; recolouring the light does not",
+   "how": "`DM_DLSS_VIBRANCE` (host xc1-next): dull colours gain, strong ones and skin hardly, brightness stays, before the HUD is drawn. Event Theatre on the title screen replays story scenes identically, which gives exact before and after pairs.",
+   "evidence": "At 0.6 the grass goes from grey-green to green and the sky gets bluer. Looked at in the field by day and night, Colony 9, Tephra Cave, the Ether Mine, Satorl Marsh, a fight and two story scenes: dark places stay dark, faces keep their colour. 60 fps in fights with and without it. The setting `Extra` (1) was seen in the field and in Colony 9 only."
+  },
+  {
+   "id": "ray-tracing",
+   "area": "shaders",
+   "status": "dead_end",
+   "title": "Ray tracing: possible to add, not worth it here",
+   "how": "The host saved every triangle after the vertex shaders (`DM_NVN_VSDUMP_SCENE`), and a separate Metal program traced sun, sky and bounce light over one Colony 9 frame.",
+   "evidence": "Traced depth matches the game's. On an M2 Pro, which has no ray tracing hardware, at 768x432 and one ray a pixel: sun shadows 0.5 ms, corner shading 1.1 ms, bounce 3.9 ms, and 10 to 18 ms to build the scene. Replacing the game's light changed its colours and lost ground detail; keeping its colours left a difference that is hard to see. Never run live."
+  },
+  {
+   "id": "full-3d-size",
+   "area": "resolution",
+   "status": "candidate",
+   "title": "3D can be drawn at 2300x1296 instead of 1920x1080, for photos",
+   "how": "The high half of the size factor at `0x6f78b8`: 0.898 (`72a7ecc8`) works, and the five factors at `0xa0d67c` set to 1.3333 hold it. 1.0 (`72a7f008`) crashes while loading: `nvnTextureGetWidth` gets a null texture.",
+   "evidence": "Loads and draws Colony 9 correctly. Too slow for 60 fps play."
   }
  ]
 }

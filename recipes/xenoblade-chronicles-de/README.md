@@ -23,6 +23,7 @@ Open NXRemaster, click the game, choose, Play. It opens one finished app with yo
 | Shadows, Grass & Plants | as in the table above, or original |
 | Creature Distance | creatures appear from twice as far (300 m in most areas), or original |
 | Sharpness | crisper edges and surfaces everywhere; menus and text unchanged |
+| Colour | Vibrant makes dull colours richer (greener grass, bluer sky); skin, menus and dark places hardly change. Or original, or extra |
 | Character Textures | everyone's textures at two to four times the size, from a pack made of your own game (`make_app.py --textures`), or original |
 | HDR | the host's inverse tone map, for a screen with HDR; off unless chosen |
 | Display | fullscreen or window. Fullscreen matters on a 144 or 165 Hz monitor: nxnative switches it to 120 Hz only there |

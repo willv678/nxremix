@@ -79,7 +79,9 @@ If parts cannot be fixed: keep the game at 60 and draw a true extra view between
 - [ ] Bayonetta's own textures, then the enemies', then the world
 - [ ] Before/after check by Will
 
-## 2. Breath of the Wild (new)
+## 2. Breath of the Wild (stopped)
+
+It was the test for Tears of the Kingdom, which is the one Will wants to play. Open points below stay open; what was learned moves there.
 
 Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are no files for it yet.) nxnative already runs this game at 60 fps with a tested profile, so this is also the best test of
 "any game in, remaster out".
@@ -132,7 +134,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [ ] **Mario Odyssey**: the Cap Kingdom crash (needs Will's yes first); edge smoothing on the scene instead of the glow;
       120 fps by drawing between updates
 - [ ] **Three Houses**: try 120 fps; grass on battle maps; the sky; corner shading fix
-- [ ] **Xenoblade Chronicles**: finished and being played. Change nothing unless Will asks. Open: 60 fps check in 16:9
+- [x] **Xenoblade Chronicles**: finished and being played. Change nothing unless Will asks. A Colour setting (Vibrant by default) was added at his wish on 2026-12-26; fights hold 60 fps in 16:9 and 16:10. Ray tracing tried and dropped
 
 ## 5. For every game
 
@@ -146,8 +148,13 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 ## 6. Waiting on Will
 
 - Mario's Cap Kingdom crash fix: yes or no
-- Tears of the Kingdom: files, if wanted
+- Tears of the Kingdom: downloading since 2026-12-25 (1.4.3)
 - Taste checks: Bayonetta's look, the app, Pikmin's ground textures
+
+## Now (2026-12-26)
+
+- [ ] **Bayonetta: larger textures.** Bring the texture packs from the Xenoblade host to the main one, dump the game's own, enlarge, compare
+- [ ] **Tears of the Kingdom**: unpack, build, 1440p at 60 fps, measure the spare GPU time, then light, then ground
 
 ## Rules that hold all night
 
@@ -180,3 +187,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Bayonetta at 120: enemies and hazards hit twice as often as at 60. Fixed, together with 411 other timers that count frames. One timer of the first version was corrected twice and ran at half speed; the search now proves where each step comes from |
 | 2026-12-25 | Zelda: grass reaches further (far 120 to 200 m, near 51 to 90 m), free. Bayonetta: the dodge window at 120 is as long as at 60 |
 | 2026-12-25 | Zelda: ground and cliffs keep their detail up close (`detail_layers`, a patcher any game with layered ground can use). Tried and dropped: full-size sun light (stripes), a larger ground texture file (not needed) |
+| 2026-12-26 | Xenoblade: Colour setting in the app (old app kept as a backup). Ray tracing tried on one frame and dropped: too slow live, and it changes the game's look or hardly shows. Zelda: standing still no longer drops to 30 fps |
