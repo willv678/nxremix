@@ -10,6 +10,7 @@ Version 1.4.3 (`0100F2C0115B6000`). On the Switch the world is drawn at up to 90
 | Depth | flat grass | corner shading between blades, rocks and feet |
 | Ground up close | smeared | fine grain from the same texture |
 | Air | grey-green haze from behind the camera on | clear up close, haze in the distance |
+| Trees, plants, enemies | appear at 100 to 150 m | 160 to 240 m |
 
 GPU time is about 12.5 ms of the 16.7 ms a frame has.
 

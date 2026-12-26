@@ -217,6 +217,24 @@ def edit_where(raw: bytes, where: str, rules: dict[str, str], z: Zstd) -> tuple[
     return z.close(bytes(pack.data), raw), n
 
 
+def edit_rows(raw: bytes, most: dict[str, float], rules: dict[str, str], z: Zstd, names: dict[str, str] | None = None) -> tuple[bytes, int]:
+    """A table (a BYML list of records) with `rules` ({field: rule}) applied in every record that has all the fields of
+    `most` with a value no higher than given there and whose text fields fit `names` ({field: pattern}), and how many. In a
+    rule, a name is another field of the same record"""
+    b = Byml(z.open(raw)); rows: dict[str, dict] = {}; text: dict[str, dict] = {}; n = 0
+    for k, (_, v, _) in b.values.items():
+        row, _, field = k.partition('/')
+        if type(v) in (int, float): rows.setdefault(row, {})[field] = v
+        elif isinstance(v, str): text.setdefault(row, {})[field] = v
+    for row, was in rows.items():
+        if not all(k in was and was[k] <= v for k, v in most.items()): continue
+        if not all(re.search(v, text.get(row, {}).get(k, '')) for k, v in (names or {}).items()): continue
+        new = {k: work_out(r, was[k], was) for k, r in rules.items() if k in was}
+        for k, v in new.items(): b.set(f'{row}/{k}', v)
+        n += bool(new)
+    return z.close(bytes(b.data), raw), n
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('what', choices=('ls', 'show', 'set'))

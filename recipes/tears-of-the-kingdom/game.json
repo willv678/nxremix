@@ -112,6 +112,25 @@
     "HdrComposeParam/SaturationTop": "1.22",
     "HdrComposeParam/SaturationBottom": "1.02"
    }
+  },
+  {
+   "sets": [
+    "clear_air",
+    "remastered"
+   ],
+   "file": "RSDB/ActorInfo.Product.143.rstbl.byml.zs",
+   "dic": "Pack/ZsDic.pack.zs",
+   "count": 1855,
+   "most": {
+    "DisplayRadius": 250
+   },
+   "names": {
+    "__RowId": "^(Obj_(Tree|Plant|Grass|Bush|Rock|Stone|Flower)|Enemy_|Animal_|FldObj_|SkyObj_|MinusObj_|CaveEntrance_)"
+   },
+   "rules": {
+    "DisplayRadius": "x * 1.6",
+    "LoadRadius": "x + 0.6 * DisplayRadius"
+   }
   }
  ],
  "host_ref": {

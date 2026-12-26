@@ -725,14 +725,17 @@ class Game:
     def write_settings(e, read, out: Path) -> None:
         """A settings file (BYML or AAMP, in a pack or not) with the recipe's values: {file, member, dic, set: {path: value}}, or
         a pack with rules for many members: {file, where, dic, count, rules: {path: 'x * 1.5'}} (core/assets/byml.py `work_out`).
+        A table takes {file, dic, count, most: {field: highest value}, names: {field: pattern}, rules: {field: rule}}: every record up to those values
+        whose text fields fit the patterns.
         Two entries may name one file: the second starts from the first one's copy"""
         from core.assets import byml
         f = out / e['file']; f.parent.mkdir(parents=True, exist_ok=True)
         try:
             z = byml.Zstd(read(e['dic']) if e.get('dic') else None); raw = f.read_bytes() if f.is_file() else read(e['file'])
             if 'rules' in e:
-                new, n = byml.edit_where(raw, e['where'], e['rules'], z)
-                if n != e['count']: raise ValueError(f'the rules fit {n} members, not {e["count"]}: another version of the game?')
+                rows = 'most' in e
+                new, n = byml.edit_rows(raw, e['most'], e['rules'], z, e.get('names')) if rows else byml.edit_where(raw, e['where'], e['rules'], z)
+                if n != e['count']: raise ValueError(f'the rules fit {n} {"records" if rows else "members"}, not {e["count"]}: another version of the game?')
             else: new = byml.edit(raw, e['set'], z, e.get('member'))
             f.write_bytes(new)
         except (KeyError, ValueError, RuntimeError) as x: raise RemixError(f'{e["file"]}: {x.args[0] if x.args else x}') from None

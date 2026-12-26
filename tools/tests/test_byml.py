@@ -1,6 +1,7 @@
 """core/assets/byml.py on files made here: no game data."""
 import struct
 import unittest
+import unittest.mock
 
 from core.assets import byml
 
@@ -91,6 +92,19 @@ class RulesTest(unittest.TestCase):
         new, n = byml.edit_where(raw, '^Day/', {'Dist': 'x * 2', 'Wide': 'x + Dist', 'None': 'x'}, Plain)
         got = {k: byml.Byml(d).values for k, d in byml.Sarc(new).files().items()}
         self.assertEqual((n, got['Day/a']['Dist'][1], got['Day/b']['Wide'][1], got['Cave/a']['Dist'][1]), (2, 100.0, 50.5, 50.0))
+
+    def test_rules_for_the_records_of_a_table(self):
+        class Rows:                                                      # a list of records, as Byml reads one
+            made = None
+            def __init__(self, d):
+                self.data = d; Rows.made = self; self.new = {}
+                self.values = {f'{i}/{k}': (0, v, 0) for i, r in enumerate((('Tree', 100.0, 200.0), ('Tree', 900.0, 1000.0), ('Town', 100.0, 200.0)))
+                               for k, v in zip(('Name', 'Show', 'Load'), r)}
+            def set(self, k, v): self.new[k] = v
+        with unittest.mock.patch.object(byml, 'Byml', Rows):
+            _, n = byml.edit_rows(b'', {'Show': 250}, {'Show': 'x * 2', 'Load': 'x + Show'}, Plain(), {'Name': '^Tree'})
+            self.assertEqual((n, Rows.made.new), (1, {'0/Show': 200.0, '0/Load': 300.0}))
+            self.assertEqual(byml.edit_rows(b'', {'Show': 250}, {'Show': 'x * 2'}, Plain())[1], 2)
 
 
 if __name__ == '__main__': unittest.main()
