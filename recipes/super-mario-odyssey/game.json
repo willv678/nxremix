@@ -64,6 +64,7 @@
  },
  "pbr_cache": "pbr-cache",
  "launcher": {
+  "hdr": true,
   "tagline": "Richer colour, sharper shadows and a sharper picture.",
   "recommended": {
    "shaders": "remastered",

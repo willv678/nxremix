@@ -63,6 +63,7 @@
  ],
  "texture_overlay": "texture-overlay",
  "launcher": {
+  "hdr": true,
   "tagline": "Sun shadows, warmer light and a sharper picture.",
   "look_env": "DM_VK_LIGHT",
   "recommended": {

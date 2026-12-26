@@ -51,6 +51,7 @@
  },
  "pbr_cache": "pbr-cache",
  "launcher": {
+  "hdr": true,
   "tagline": "Sharp at 1440p, twice the original in each direction, with smooth edges and cleaner floors and walls.",
   "fps120": "testing",
   "recommended": {

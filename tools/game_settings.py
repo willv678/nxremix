@@ -44,6 +44,11 @@ def has_far(g) -> bool:
     return bool((g.cfg.get('launcher') or {}).get('far')) and 'draw' in g.shadow_mod.GROUPS
 
 
+def has_hdr(g) -> bool:
+    """The recipe's host can present for an HDR screen (game.json `launcher.hdr`): nxnative's DM_HDR."""
+    return bool((g.cfg.get('launcher') or {}).get('hdr'))
+
+
 def shadow_labels(sizes, stock) -> list[tuple[str, str]]:
     """Shadow map sizes, smallest first, named from the game's own size upwards."""
     up = sorted((int(s) for s in sizes if int(s) >= int(stock)))
@@ -57,6 +62,7 @@ def options(g, launcher) -> list[dict]:
     res = launcher._game_res_choices(g)
     if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res], 'Higher is sharper and works your Mac harder.'))
     if has_tall(g): out.append(_option('tall', 'Screen shape', (('off', '16:9'), ('on', '16:10 (MacBook)')), '16:10 fills a MacBook screen and shows more above and below.'))
+    if has_hdr(g): out.append(_switch('hdr', 'HDR', 'Sun, fire and magic glow on an HDR screen, such as a MacBook Pro\'s. Other screens show no difference.'))
     if launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps (testing)' if launcher.fps120_testing(g) else '120 fps')),
                                                      'Not every part of the game was checked at 120. It needs a 120 Hz screen.' if launcher.fps120_testing(g) else '120 needs a 120 Hz screen.'))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
@@ -79,7 +85,7 @@ def values(g, prefs: dict, launcher) -> dict[str, str]:
     onoff = lambda k: 'on' if prefs.get(k) else 'off'
     have = {'look': (f"light:{'on' if prefs.get('lighting', True) else 'off'}" if light_env(g) else prefs.get('shaders')), 'res': prefs.get('res'),
             'frame_rate': '120' if prefs.get('frame_gen') == 'native120' else '60', 'shadows': str(prefs.get('shadows')),
-            'tall': onoff('tall'), 'far': onoff('far'), 'grass_dist': onoff('grass_dist'), 'clouds': onoff('clouds'), 'upscale': onoff('upscale'), 'fps': onoff('fps'), 'audio': onoff('audio')}
+            'tall': onoff('tall'), 'hdr': onoff('hdr'), 'far': onoff('far'), 'grass_dist': onoff('grass_dist'), 'clouds': onoff('clouds'), 'upscale': onoff('upscale'), 'fps': onoff('fps'), 'audio': onoff('audio')}
     out = {}
     for o in options(g, launcher):
         ids = [c['id'] for c in o['choices']]

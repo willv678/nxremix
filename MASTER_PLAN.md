@@ -141,7 +141,9 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] A 120 fps guide from Bayonetta: `playbooks/fps120.md`
 - [ ] The gate tool as a shared part, not a Bayonetta script
 - [x] One command that runs a game's check: `nxremix.py check` (boots, frame rate, screenshot, red lines, real save untouched). Tried on Mario
-- [ ] HDR to the screen
+- [x] HDR to the screen: nxnative's own (BT.2446), brought to the main host and offered in the app for Zelda, Mario, Bayonetta and Pikmin. Zelda seen running with it in a window at 60 fps (headroom 16x on the MacBook)
+- [ ] Will looks at HDR on the MacBook screen and says if it is good (bright menus could be too bright)
+- [ ] Three Houses still has an older host without HDR
 - [ ] Clean old test runs (they use a lot of disk; list them for Will before deleting)
 - [ ] README and site show real results only
 
@@ -192,3 +194,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Zelda: ground and cliffs keep their detail up close (`detail_layers`, a patcher any game with layered ground can use). Tried and dropped: full-size sun light (stripes), a larger ground texture file (not needed) |
 | 2026-12-26 | Xenoblade: Colour setting in the app (old app kept as a backup). Ray tracing tried on one frame and dropped: too slow live, and it changes the game's look or hardly shows. Zelda: standing still no longer drops to 30 fps |
 | 2026-12-26 | Tears of the Kingdom, before its download was complete: host built, the game's screen size and pool found in the code, and a tool to edit its settings files |
+| 2026-12-26 | `nxremix.py check` says in one minute if a game is fine; all five pass. HDR switch in the app for four more games |
