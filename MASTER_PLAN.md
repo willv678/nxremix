@@ -155,6 +155,9 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 
 - [x] **Bayonetta: larger textures.** Tried on Chapter I and dropped: at the game's camera distance they look the same. The main host can use texture packs now
 - [ ] **Tears of the Kingdom**: unpack, build, 1440p at 60 fps, measure the spare GPU time, then light, then ground
+  - [x] The host: newest nxnative plus our texture packs, sharpening and screen shape (`nxremaster-next` on the fork)
+  - [x] Read the game's code from the update. Not tried in the game yet, main 1.4.3: docked and handheld size at `0xd081f4` / `0xd08210`; render-target pool from the setting `DynamicTextureAllocatorMem`, else 96 MB (`0xd46f0c`)
+  - [x] The game keeps its graphics settings in data files, so much of the work can be numbers instead of code: `System/GameGraphics/ModuleInitializeParam` (BaseResolution, FinalImageResolution, DynamicResolution), `LightRigSettingList`, `Grass/ResGeneralSetting`, `System/GameCull/CullModuleParam`. `core/assets/byml.py` reads and edits them
 
 ## Rules that hold all night
 
@@ -188,3 +191,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Zelda: grass reaches further (far 120 to 200 m, near 51 to 90 m), free. Bayonetta: the dodge window at 120 is as long as at 60 |
 | 2026-12-25 | Zelda: ground and cliffs keep their detail up close (`detail_layers`, a patcher any game with layered ground can use). Tried and dropped: full-size sun light (stripes), a larger ground texture file (not needed) |
 | 2026-12-26 | Xenoblade: Colour setting in the app (old app kept as a backup). Ray tracing tried on one frame and dropped: too slow live, and it changes the game's look or hardly shows. Zelda: standing still no longer drops to 30 fps |
+| 2026-12-26 | Tears of the Kingdom, before its download was complete: host built, the game's screen size and pool found in the code, and a tool to edit its settings files |

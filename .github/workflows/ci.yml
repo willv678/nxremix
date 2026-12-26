@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install offline test dependencies
-        run: python -m pip install numpy pillow pyyaml xxhash astc-encoder-py etcpak texture2ddecoder unicorn
+        run: python -m pip install numpy pillow pyyaml xxhash astc-encoder-py etcpak texture2ddecoder unicorn zstandard
       - name: Validate community recipes
         run: python tools/validate_recipes.py --strict
       - name: Run offline unit tests
@@ -35,6 +35,7 @@ jobs:
           python -m unittest discover -s tools/tests -p "test_xenoblade_app.py"
           python -m unittest discover -s tools/tests -p "test_player_app.py"
           python -m unittest discover -s tools/tests -p "test_texpack.py"
+          python -m unittest discover -s tools/tests -p "test_byml.py"
           python -m unittest discover -s tools/tests -p "test_monolith.py"
           python -m unittest discover -s tools/tests -p "test_remake_textures.py"
           python -m unittest discover -s tools/tests -p "test_upscale_anime_char.py"
