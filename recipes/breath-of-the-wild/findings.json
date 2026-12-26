@@ -49,7 +49,7 @@
   },
   "detail": {
    "state": "done",
-   "note": "Ground and cliffs. Not on rocks, ruins and trees, which have textures of their own."
+   "note": "Ground, cliffs, rocks and the tower. Not on trees, or on ruins whose shaders are of another kind."
   }
  },
  "findings": [
@@ -230,6 +230,15 @@
    "offsets": [],
    "how": "Real-ESRGAN at twice the size, in a rebuilt file. Inside TitleBG.pack the game runs out of memory (crash at 0x155dda8). As a loose Model/Terrain.Tex.sbfres in an overlay, with the pack's copy taken out and its size raised in ResourceSizeTable, the game reads it.",
    "evidence": "Bump layers at 1024 seen in the game: crisper small cracks, a smaller step than detail_layers gives, for a long preparation and more memory. Colour layers at 2048 were not tried in the game."
+  },
+  {
+   "id": "rock-grain",
+   "area": "textures",
+   "status": "confirmed",
+   "title": "Rocks, the tower and other plain solid objects share 34 shaders, and none of them draws Link",
+   "offsets": [],
+   "how": "Each G-buffer shader was given its own flat colour (70 of them, a throwaway shader set) and the colour target read back. The 34 that write the constant 0.0156863 to the first target's x are plain solid objects: a6ca40d3f19c4b34 draws the rocks, 96500c5f2a06cbb6 the tower. Link's shaders and the leaves do not write that constant. detail_layers with plain=true, only the finest grain (coarsest 3.5) so that carvings come back faintly.",
+   "evidence": "Before and after at 1440p: rock and the tower's surface have fine cracks where there were blocks; on the tower faint rings of its own carving can be seen up close. Three runs each in turns: 4 of 381 seconds under 50 fps with it, 3 of 381 without. The view at the tower's top costs about 1 ms more (25.4 to 26.5 ms of GPU) and runs at 30 fps either way. No window; Great Plateau only."
   }
  ]
 }

@@ -100,7 +100,9 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [ ] Corner shading, light shafts, distant haze that does not wash out
 - [ ] Smooth the square light blotches on the towers and cliffs (low-resolution bump maps)
 - [x] Ground and cliffs: fine grain up close, made from the game's own textures in the shader (about 0.3 ms). Great Plateau only so far
-- [ ] The same for rocks, ruins and tree bark, which have textures of their own
+- [x] The same for rocks and the tower
+- [ ] The same for tree bark and the ruins that use other shaders
+- [ ] The view at the top of the tower runs at 30 fps (25 ms of GPU), with or without our shaders
 - [ ] Look at the ground in snow, sand and lava
 - [x] Edge smoothing: ours takes the place of the game's own, which left speckles on faces
 - [ ] 120 fps: the game already steps by real time, so it may be possible in light areas

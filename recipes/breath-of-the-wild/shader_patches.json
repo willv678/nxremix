@@ -2691,6 +2691,53 @@
      71
     ]
    }
+  },
+  {
+   "id": "botw_rock",
+   "patcher": "detail_layers",
+   "select": {
+    "keys": [
+     "002badb8c301b1c4",
+     "137c5ac982c549d7",
+     "1b25bc7f9892db93",
+     "1d2a89cc0ab39ee8",
+     "3017413b20419504",
+     "38b5a84d14649e6e",
+     "3967eb89a2b5f63a",
+     "47b6a8b6dde00b2f",
+     "4b4816e066b7aee8",
+     "4db09b57539b0b9d",
+     "524d3cfe83f6183c",
+     "5a09cf9d13b7bac1",
+     "5c73081959ab87cd",
+     "64f7ece5f6c8ef42",
+     "66cc29bf21818099",
+     "6751637ee2a0efbb",
+     "7fa03f281b740752",
+     "81f5185492216a17",
+     "836a9d6742d59657",
+     "895f99cce4df2d4e",
+     "8c829cf8612e1e96",
+     "96500c5f2a06cbb6",
+     "97af5369e8c04939",
+     "a6ca40d3f19c4b34",
+     "a79002aae21e1038",
+     "ab191e97533902ad",
+     "abc27a01a8712532",
+     "be79456b87fbf23a",
+     "c6c101fcdf6c66e4",
+     "cfd510250abd2aca",
+     "dbaa8f2a8f8f33bc",
+     "dc8987b62192158c",
+     "e0d22ce85d842935",
+     "e6d40e6a5e5f70fd"
+    ]
+   },
+   "params": {
+    "plain": true,
+    "strength": 0.6,
+    "coarsest": 3.5
+   }
   }
  ]
 }

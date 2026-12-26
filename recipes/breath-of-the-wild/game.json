@@ -35,7 +35,7 @@
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
   "sets": {
-   "stock": [], "remastered": ["botw_edges", "botw_ground"]
+   "stock": [], "remastered": ["botw_edges", "botw_ground", "botw_rock"]
   }
  },
  "env": {
