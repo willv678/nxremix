@@ -99,7 +99,9 @@ Version 1.9.0 with its DLC. (Tears of the Kingdom was the first idea; there are 
 - [x] Longer shadow distance outdoors (120 to 240)
 - [ ] Corner shading, light shafts, distant haze that does not wash out
 - [ ] Smooth the square light blotches on the towers and cliffs (low-resolution bump maps)
-- [ ] Ground, rock and cliff textures
+- [x] Ground and cliffs: fine grain up close, made from the game's own textures in the shader (about 0.3 ms). Great Plateau only so far
+- [ ] The same for rocks, ruins and tree bark, which have textures of their own
+- [ ] Look at the ground in snow, sand and lava
 - [x] Edge smoothing: ours takes the place of the game's own, which left speckles on faces
 - [ ] 120 fps: the game already steps by real time, so it may be possible in light areas
 
@@ -175,3 +177,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-25 | Zelda: thicker grass, our edge smoothing in place of the game's speckled one, and the slow walks explained (our longer view of creatures; now a choice). Bayonetta: smooth edges at no cost. Corner shading in Bayonetta and edge smoothing in Mario tried and dropped |
 | 2026-12-25 | Bayonetta at 120: enemies and hazards hit twice as often as at 60. Fixed, together with 411 other timers that count frames. One timer of the first version was corrected twice and ran at half speed; the search now proves where each step comes from |
 | 2026-12-25 | Zelda: grass reaches further (far 120 to 200 m, near 51 to 90 m), free. Bayonetta: the dodge window at 120 is as long as at 60 |
+| 2026-12-25 | Zelda: ground and cliffs keep their detail up close (`detail_layers`, a patcher any game with layered ground can use). Tried and dropped: full-size sun light (stripes), a larger ground texture file (not needed) |

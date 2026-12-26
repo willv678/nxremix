@@ -21,6 +21,7 @@ jobs:
         run: |
           python -m unittest discover -s core/res_scaler/tests -t .
           python -m unittest discover -s core/scanner/tests -t .
+          python -m unittest core.tests.test_detail_layers
           python -m unittest discover -s tools/tests -p "test_nxremix.py"
           python -m unittest discover -s tools/tests -p "test_bayonetta_fps.py"
           python -m unittest discover -s tools/tests -p "test_launcher.py"

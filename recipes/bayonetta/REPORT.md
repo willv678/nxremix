@@ -32,7 +32,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `tonemap` | **untried** | 458 shaders are classified, but the scanner found no tone-curve composite. It needs a pass dump. |
 | `ao` | **blocked** | Tried in the last pass: it lands on the glows and smoke. It needs a place before those are drawn. |
 
-Not tried: `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_res`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 

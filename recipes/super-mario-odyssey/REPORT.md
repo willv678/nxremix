@@ -40,7 +40,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `textures` | **possible** | A drafted `env_pbr` patch exists; no textures were dumped yet. |
 | `char_light` | **blocked** | The scanner finds no ramp-lit character shader: nothing to hook yet. |
 
-Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_soft`, `contact_shadows`, `bounce`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `shadow_dist`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `temporal`, `shadow_soft`, `contact_shadows`, `bounce`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `shadow_dist`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 

@@ -46,6 +46,10 @@
   },
   "edge_aa": {
    "state": "done"
+  },
+  "detail": {
+   "state": "done",
+   "note": "Ground and cliffs. Not on rocks, ruins and trees, which have textures of their own."
   }
  },
  "findings": [
@@ -197,6 +201,35 @@
    "title": "The game's own edge smoothing puts speckles on faces; ours takes its place",
    "how": "Pixel shader bd7ffdd435c6c3bc runs once a frame between the tone map (f7ee6fe10b925543) and the HUD. It is the game's own edge filter: it samples the picture several times a pixel, so a filter on each sample is wrong. aa_cas with replace_at puts our result over its output colour.",
    "evidence": "Same view in two runs at 1440p: double outlines and dots in Link's eyes, ears and hair are gone, and ruins have firmer lines. GPU 12.6 to 12.9 ms standing still. The fixed walk, taken in turns: 57.3, 58.1 and 58.2 fps with it, 57.3, 58.4 and 58.4 without. The first walk with it builds about 120 pipelines and has a few slow seconds. A few single dark pixels in the hair remain. Great Plateau only."
+  },
+  {
+   "id": "light-half-size",
+   "area": "resolution",
+   "status": "dead_end",
+   "title": "Sun light and shadow are worked out at half the picture's size, and full size looks worse",
+   "offsets": [
+    "0xf843f0"
+   ],
+   "how": "The engine calls it PreShading and scales it back up itself. fmov s0, #0.5 at 0xf843f0 sets the size; 1.0 makes it full size. Its partner pictures (gsys::RenderBuffer, reduced) keep half size, which is probably why it breaks.",
+   "evidence": "1440p, two saves: GPU 1.5 to 3 ms more, dark stripes on surfaces seen at a flat angle, and the blocky patches of light on the towers did not change, so those come from the textures."
+  },
+  {
+   "id": "ground-layers",
+   "area": "textures",
+   "status": "confirmed",
+   "title": "All the ground in Hyrule is two array textures, and it can be sharpened in the shader",
+   "offsets": [],
+   "how": "MaterialAlb (1024x1024, 83 layers, BC1 sRGB) and MaterialCmb (512x512, 83 layers: bumps and shine) from Model/Terrain.Tex.sbfres in Pack/TitleBG.pack. One texel covers about 10 pixels at Link's feet. 192 G-buffer shaders read them, all in the same form, so detail_layers replaces that read. Paving, scattered stones and carved floors are left out (layers 13, 26, 41, 60, 71). The fine read names its level: with the game's anisotropic sampler it cost twice as much.",
+   "evidence": "Same views at 1440p, side by side: stones and cracks where there was a smear. GPU about 0.3 ms more. 127 s of wandering, three runs each in turns: 1 of 381 seconds under 50 fps with it, 2 of 381 without; two earlier runs with it had 0 and 4 of 127. Two 32 s walks at 59.7 and 59.9 fps, with an earlier and slower version. No red line. No window; Great Plateau only: snow, sand, lava and the skipped layers were not seen."
+  },
+  {
+   "id": "ground-files",
+   "area": "textures",
+   "status": "candidate",
+   "title": "The ground's texture file can be replaced by a larger one, but it is not needed",
+   "offsets": [],
+   "how": "Real-ESRGAN at twice the size, in a rebuilt file. Inside TitleBG.pack the game runs out of memory (crash at 0x155dda8). As a loose Model/Terrain.Tex.sbfres in an overlay, with the pack's copy taken out and its size raised in ResourceSizeTable, the game reads it.",
+   "evidence": "Bump layers at 1024 seen in the game: crisper small cracks, a smaller step than detail_layers gives, for a long preparation and more memory. Colour layers at 2048 were not tried in the game."
   }
  ]
 }

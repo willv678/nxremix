@@ -36,7 +36,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `hdr_out` | **possible** | The game has no HDR mode. nxnative's BT.2446 mode (Window menu) brightens the finished picture; off by default. |
 | `draw_dist` | **partial** | Grass and plants. Doubling the distance of model detail changed nothing visible. |
 
-Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `volumetric`, `shadow_lights`, `raytrace`, `shadow_dist`, `textures`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `volumetric`, `shadow_lights`, `raytrace`, `shadow_dist`, `textures`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 

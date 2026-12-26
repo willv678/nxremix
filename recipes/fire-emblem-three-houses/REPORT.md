@@ -54,7 +54,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `char_materials` | **possible** | `char_tag` and `char_nextgen` are written; not judged live. |
 | `portraits_ui` | **untried** | The texture tools export UI and portraits by class. |
 
-Not tried: `edge_aa`, `input_lag`, `ultrawide`, `volumetric`, `shadow_lights`, `shadow_dist`, `weather`, `models`, `effects`, `dof`, `movies`.
+Not tried: `edge_aa`, `input_lag`, `ultrawide`, `volumetric`, `shadow_lights`, `shadow_dist`, `detail`, `weather`, `models`, `effects`, `dof`, `movies`.
 
 ## Dead ends (do not repeat these)
 
