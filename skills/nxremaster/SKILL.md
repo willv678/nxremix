@@ -78,6 +78,7 @@ Follow the playbooks under `playbooks/`:
 5. Note: if Xcode updated and `metallib` is missing (`exit status 72`), run `xcodebuild -downloadComponent MetalToolchain`.
 
 ### 5. Deterministic Verification
+- One command says whether a game is fine (stays up, frame rate, red lines, screenshot, real save untouched): `python3 tools/nxremix.py check --game <slug> --env DM_KEYS=<buttons to the scene>`. Look at the screenshot yourself.
 - Run headless captures (`python3 tools/nxremix.py run --game <slug> --headless --mute --name verify_<tag>`).
 - Read "Taste" in `playbooks/remaster_ladder.md`. Compare every look change with a settled stock frame and say what got better; revert what did not.
 - Verify 0% UI breakage (`core/critic/compare.py`), clean character/world colors (no white blowout or black cutouts), stable FPS/memory, and zero fatal logs.

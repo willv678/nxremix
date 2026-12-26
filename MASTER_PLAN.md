@@ -140,7 +140,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 
 - [x] A 120 fps guide from Bayonetta: `playbooks/fps120.md`
 - [ ] The gate tool as a shared part, not a Bayonetta script
-- [ ] One command that runs a game's check: boots, frame rate, screenshot, no new red lines, saves untouched
+- [x] One command that runs a game's check: `nxremix.py check` (boots, frame rate, screenshot, red lines, real save untouched). Tried on Mario
 - [ ] HDR to the screen
 - [ ] Clean old test runs (they use a lot of disk; list them for Will before deleting)
 - [ ] README and site show real results only

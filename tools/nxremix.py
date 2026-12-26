@@ -87,6 +87,9 @@ def write_atomic(path: Path, data: bytes):
 
 
 def alive(pid: int) -> bool:
+    try:
+        if os.waitpid(pid, os.WNOHANG)[0] == pid: return False         # our own child, ended: until it is collected it looks alive
+    except (ChildProcessError, OSError): pass                          # not a child of this process
     try: os.kill(pid, 0); return True
     except OSError: return False
 
@@ -872,6 +875,19 @@ def cmd_stop(g, a) -> int:
     print(f'{a.name}: stopped' if g.stop(a.name) else f'{a.name}: not running'); return 0
 
 
+def cmd_check(g, a) -> int:
+    import check
+    try: r = check.run(g, REAL_DATA / g.title / 'save', alive, secs=a.secs, over=min(a.over, a.secs), target=a.target, name=a.name,
+                       extra_env=a.env, window=a.window, mute=True, new_save=a.new_save)
+    except RuntimeError as e: print(f'not checked: {e}', file=sys.stderr); return 2
+    if a.json: print(json.dumps(r, indent=1))
+    else:
+        for k, s in r['verdict']: print(f'{k:<5}{s}')
+        for n, l in r['red'][:8]: print(f'       {n:>5} x {l[:200]}')
+        print(f'log  {r["log"]}')
+    return 1 if any(k == 'bad' for k, _ in r['verdict']) else 0
+
+
 def cmd_ui(a) -> int:
     import launcher
     if a.install_app:
@@ -1210,6 +1226,11 @@ def main(argv=None) -> int:
     s = sub('revert', cmd_revert)
     s.add_argument('--binary', action='store_true'); s.add_argument('--shaders', action='store_true'); s.add_argument('--purge', action='store_true')
     s = sub('stop', cmd_stop); s.add_argument('--name', default='nxremix')
+    s = sub('check', cmd_check); s.description = 'Start the game for a minute from a copy of its test save and say whether it is fine: stays up, frame rate, errors, screenshot, real save untouched'
+    s.add_argument('--secs', type=float, default=60, help='how long to run'); s.add_argument('--over', type=float, default=20, help='measure the last this many seconds')
+    s.add_argument('--target', type=float, default=60, help='the frame rate it should hold'); s.add_argument('--window', action='store_true', help='in a window, as when playing (default: without one)')
+    s.add_argument('--env', action='append', default=[], help='KEY=VALUE for the host, e.g. DM_KEYS="20:A*6/4" to press buttons'); s.add_argument('--name', default='check')
+    s.add_argument('--new-save', action='store_true'); s.add_argument('--json', action='store_true')
     u = sp.add_parser('ui', help='open the desktop launcher UI (or --install-app for a macOS .app shortcut)')
     u.set_defaults(f=cmd_ui)
     u.add_argument('--game', default='fire-emblem-three-houses')

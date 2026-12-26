@@ -24,6 +24,7 @@ The first version meant for someone else's Mac.
   it made walks into new areas drop to 30 fps.
 - **Zelda no longer drops to 30 fps when you stand still.** macOS was slowing the graphics chip down. Tested without a window so far.
 - **Xenoblade has a Colour setting.** Vibrant, the default, makes the fields greener and the sky bluer and leaves skin and menus alone. Original is one click away.
+- **One command checks a game.** `nxremix.py check` runs it for a minute without a window and says in plain words if it is fine.
 - **Mario Odyssey's look is calmer.** It had turned skin orange in the opening and laid a grey haze over the Moon Kingdom.
 
 Known problems are on each game's page (`recipes/<game>/REPORT.md`) and in the README's table.
