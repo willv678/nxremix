@@ -164,7 +164,8 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
   - [x] **Runs from its recipe at 1440p and 60 fps** in two of Will's saves, GPU 11.6 ms. Shadows 2048. The look `clear_air`: fog further out, richer colour, all from the game's own settings
   - [x] A four-minute walk: no crash, 59.6 fps. macOS was lowering the GPU clock every 31 seconds; the player now holds it up
   - [x] Ground detail
-  - [ ] Sky, caves, the Depths, a real window
+  - [x] The Great Sky Island and the Depths: 59.6 fps, look right
+  - [ ] Caves, towns, a boss, a real window
   - [ ] 16:10: the camera's shape and the HUD's size
   - [ ] Better corner shading, grass and draw distance
 

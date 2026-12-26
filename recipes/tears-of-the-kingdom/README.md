@@ -20,4 +20,5 @@ python3 tools/nxremix.py check --game tears-of-the-kingdom --env "DM_KEYS=20:A*6
 The game must be built with this recipe's host (`game.json` `host_ref`): it is newer than the other recipes' host.
 
 What was found in the game and how is in [REPORT.md](REPORT.md). Tested so far: standing in a tower, and four minutes of
-running, climbing and menus in Hyrule Field at 59.6 fps, all without a window. Not yet: caves, the sky, the Depths, a window.
+running, climbing and menus in Hyrule Field at 59.6 fps, all without a window. A minute each on the Great Sky
+Island and in the Depths, both reached by the map, also hold 60 fps. Not yet: caves, towns, a boss, a window.
