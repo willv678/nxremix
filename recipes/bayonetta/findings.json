@@ -331,6 +331,15 @@
    "title": "Corner shading from the scene depth in the same pass",
    "how": "scene_ao on 81ca8d54ad85d2e7 with NXR_DEPTH_FORWARD_Z and the host's DM_EXPOSE_SCENE_DEPTH (nxnative branch nxremaster-light). The pass comes after the glows and smoke, so the shading is laid over them too.",
    "evidence": "Same frame side by side: a dotted pattern on the blue floor glow and the pink halos, and a dark game made darker. It would have to go before the see-through things are drawn, which was not tried."
+  },
+  {
+   "id": "textures-4x",
+   "area": "textures",
+   "status": "dead_end",
+   "title": "Enlarging the world's textures hardly shows",
+   "offsets": [],
+   "how": "The archives data00 to data13.cpk hold DAT files, and in them every texture is a BNTX with one picture; its level 0 gives the key the host's texture packs use (checked against 73 uploads of Chapter I). 138 of Chapter I's textures were made 4x (2x for 1024 wide ones) with Real-ESRGAN and drawn by the host (DM_NVN_TEXPACK).",
+   "evidence": "Same spot at 1440p, cut out at full size: floor tiles and paving look the same with 512 and 2048 wide pictures. The game lays a fine grain over its surfaces, and the camera stays some metres away. Not tried: faces in cutscenes, the menus' pictures."
   }
  ]
 }

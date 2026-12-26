@@ -76,7 +76,7 @@ If parts cannot be fixed: keep the game at 60 and draw a true extra view between
 - [ ] Corner shading and contact shadows, carried over from Three Houses: the change that would show most, since the fight has none. The depth picture they need is there (2560x1440)
 - [ ] Colour: keep the game's own taste, fix only haze and banding
 - [x] Smooth edges at 1440p, still 120 fps. Corner shading tried and dropped: it puts dots on the glows and darkens a dark game
-- [ ] Bayonetta's own textures, then the enemies', then the world
+- [x] World textures at 4x: tried, no difference to see, dropped
 - [ ] Before/after check by Will
 
 ## 2. Breath of the Wild (stopped)
@@ -153,7 +153,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 
 ## Now (2026-12-26)
 
-- [ ] **Bayonetta: larger textures.** Bring the texture packs from the Xenoblade host to the main one, dump the game's own, enlarge, compare
+- [x] **Bayonetta: larger textures.** Tried on Chapter I and dropped: at the game's camera distance they look the same. The main host can use texture packs now
 - [ ] **Tears of the Kingdom**: unpack, build, 1440p at 60 fps, measure the spare GPU time, then light, then ground
 
 ## Rules that hold all night
