@@ -121,12 +121,9 @@
    ],
    "file": "RSDB/ActorInfo.Product.143.rstbl.byml.zs",
    "dic": "Pack/ZsDic.pack.zs",
-   "count": 1855,
+   "count": 10860,
    "most": {
-    "DisplayRadius": 250
-   },
-   "names": {
-    "__RowId": "^(Obj_(Tree|Plant|Grass|Bush|Rock|Stone|Flower)|Enemy_|Animal_|FldObj_|SkyObj_|MinusObj_|CaveEntrance_)"
+    "DisplayRadius": 600
    },
    "rules": {
     "DisplayRadius": "x * 1.6",

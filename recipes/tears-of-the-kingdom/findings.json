@@ -179,16 +179,8 @@
    "area": "culling",
    "status": "confirmed",
    "title": "One table says how far away every actor appears",
-   "how": "RSDB/ActorInfo.Product.143.rstbl.byml.zs: DisplayRadius, LoadRadius (always 100 more) and CalcRadius for each of 15,376 actors. Trees appear at 150 m, plants at 100, enemies at 150. The recipe raises the first two by 60 percent for nature, creatures and ruins that appear within 250 m (1,855 records) and leaves CalcRadius, the distance where they act.",
-   "evidence": "1 to 2 percent more draws in four places, no cost that could be measured: the view over Lookout Landing 52.6 fps against 51.0 without, two runs each. Stills look the same; how it looks while walking was not judged."
-  },
-  {
-   "id": "actor-distance-all",
-   "area": "culling",
-   "status": "dead_end",
-   "title": "Every actor within 600 m made to appear 60 percent farther out is too much in a town",
-   "how": "The same table with 10,860 records. Leaving out only the town's own actors did not help: the cost is the ruins beyond it, from 500 to 800 m.",
-   "evidence": "The view over Lookout Landing went from 47 and 57 fps to 42 and 39, at 5,800 draws instead of 5,350 with the graphics chip at 14 ms in both. Four minutes of walking in the fields held 59.7 fps with no crash. Measured before the picture could shrink in heavy views; not tried again since."
+   "how": "RSDB/ActorInfo.Product.143.rstbl.byml.zs: DisplayRadius, LoadRadius (always 100 more) and CalcRadius for each of 15,376 actors. Trees appear at 150 m, plants at 100, enemies at 150. The recipe raises the first two by 60 percent for the 10,860 that appear within 600 m and leaves CalcRadius, the distance where they act. It needs DM_RENDER_SCALE_MIN: at a fixed size the view over Lookout Landing fell from 47 and 57 fps to 42 and 39.",
+   "evidence": "8 percent more draws in a meadow and over Lookout Landing, where it holds 59 fps with the picture at 90 percent (two runs, the town walk at 60). Four minutes of walking in the fields at 59.7 fps, before the picture could shrink. The sky and the Depths looked right and held 60 until the test walk died there. How it looks while walking was not judged."
   },
   {
    "id": "town-view",
