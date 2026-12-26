@@ -22,6 +22,7 @@ The first version meant for someone else's Mac.
 - **Zelda's ground and cliffs stay sharp up close**, with stones and cracks where there was a smear. It also has cleaner edges, and grass that is thicker and reaches further, all at almost no cost. The game's own edge smoothing left speckles on faces; ours
   takes its place. People and creatures from further away is now a choice, not the default:
   it made walks into new areas drop to 30 fps.
+- **Zelda no longer drops to 30 fps when you stand still.** macOS was slowing the graphics chip down. Tested without a window so far.
 - **Mario Odyssey's look is calmer.** It had turned skin orange in the opening and laid a grey haze over the Moon Kingdom.
 
 Known problems are on each game's page (`recipes/<game>/REPORT.md`) and in the README's table.

@@ -238,7 +238,16 @@
    "title": "Rocks, the tower and other plain solid objects share 34 shaders, and none of them draws Link",
    "offsets": [],
    "how": "Each G-buffer shader was given its own flat colour (70 of them, a throwaway shader set) and the colour target read back. The 34 that write the constant 0.0156863 to the first target's x are plain solid objects: a6ca40d3f19c4b34 draws the rocks, 96500c5f2a06cbb6 the tower. Link's shaders and the leaves do not write that constant. detail_layers with plain=true, only the finest grain (coarsest 3.5) so that carvings come back faintly.",
-   "evidence": "Before and after at 1440p: rock and the tower's surface have fine cracks where there were blocks; on the tower faint rings of its own carving can be seen up close. Three runs each in turns: 4 of 381 seconds under 50 fps with it, 3 of 381 without. The view at the tower's top costs about 1 ms more (25.4 to 26.5 ms of GPU) and runs at 30 fps either way. No window; Great Plateau only."
+   "evidence": "Before and after at 1440p: rock and the tower's surface have fine cracks where there were blocks; on the tower faint rings of its own carving can be seen up close. Three runs each in turns: 4 of 381 seconds under 50 fps with it, 3 of 381 without. The view at the tower's top costs about 1 ms more (25.4 to 26.5 ms of GPU); it ran at 30 fps either way until the host fix in `gpu-clock-idle`. No window; Great Plateau only."
+  },
+  {
+   "id": "gpu-clock-idle",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "Standing still could drop the game to 30 fps for good: macOS lowers the GPU clock",
+   "offsets": [],
+   "how": "About 27 s after the GPU was last fully busy, macOS moves it to its efficiency mode (IOReport, GPU Power Controller States: PERF to SE). The clock falls from its highest step to its lowest in 6 s, frames go from 10.5 to 26 ms, and the game settles at 30 fps. The host now reads that mode and, only when it has changed under a game that needs the speed, gives the GPU 350 ms of lowest-priority work (DM_GPU_AWAKE, on by default, nxremaster-host).",
+   "evidence": "Still views on the tower and in the field: with the fix no second under 50 fps in four runs; without it three of four runs fell to 30 fps. Measured without a window and with the screen locked, on an M2 Pro. A real window is not checked."
   }
  ]
 }
