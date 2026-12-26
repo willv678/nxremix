@@ -3820,6 +3820,41 @@
     "layers": 121
    },
    "note": "Every shader that writes three or more targets and reads two layered textures. The ground has 121 layers; other layered textures are left alone as the game runs."
+  },
+  {
+   "id": "totk_corners",
+   "patcher": "corner_light",
+   "select": {
+    "keys": [
+     "00bd5cf5e3cdac66",
+     "2337417158a6a0bb",
+     "33403743e6305824",
+     "4576dac6efcd627b",
+     "4cab2042bc8cfc83",
+     "5065296ca118b1a1",
+     "5bde136f3549e139",
+     "5fb977f06d1b5cbf",
+     "6c24abc8c8016299",
+     "6c9786f990974bf4",
+     "70a91d3c40230e1e",
+     "792a8a2f801783ac",
+     "7ca80adcd458d725",
+     "7dfc959e53af7366",
+     "812be50036fc852b",
+     "8d9e2bd73afb08bf",
+     "97e25ee5b171c506",
+     "a47a6d12557450ff",
+     "aa108798319b00e2",
+     "b66a3b2108ec9eb4",
+     "c23ef1f842fcfba5",
+     "c744ccf554f2b0b0",
+     "c7cbb2675dd78dea",
+     "d786063eb568fd82",
+     "f7641da0e57b0700",
+     "f803fb6629f227d6"
+    ]
+   },
+   "note": "Every final light pass of the game but one, which has its position from elsewhere. The settings are the ones in corner_light.metal."
   }
  ]
 }

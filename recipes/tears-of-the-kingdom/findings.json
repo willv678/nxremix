@@ -1,5 +1,5 @@
 {
- "summary": "60 fps at 1440p with 2048 sun shadows and clear air in place of the grey-green haze, and grain on ground that was a smear. The sizes, memory and light are plain settings files in this game, so most of it is numbers instead of code.",
+ "summary": "60 fps at 1440p with 2048 sun shadows, corner shading that gives grass and rocks depth, clear air in place of the grey-green haze, and grain on ground that was a smear. The sizes, memory and light are plain settings files in this game, so much of it is numbers instead of code.",
  "ladder": {
   "native_res": {
    "state": "done",
@@ -28,11 +28,11 @@
   },
   "draw_dist": {
    "state": "untried",
-   "note": "Component/LODParam and the grass code are the places to look."
+   "note": "Component/LODParam. For grass see the candidate below."
   },
   "ao": {
-   "state": "possible",
-   "note": "The game's own is on and barely visible, even with a larger radius and more samples."
+   "state": "done",
+   "note": "`corner_light` inside the final light passes: about 1 ms. The game's own stays on; it is barely visible."
   },
   "edge_aa": {
    "state": "untried",
@@ -143,6 +143,36 @@
    "offsets": [],
    "how": "GPU time rose from 11 to 15 ms every 31 seconds, standing still or walking, and at the Switch's own size too, so it is not the scene. nxnative's DM_GPU_KEEP=sustain holds the clock up; the player needs the commit that arms it up to 45 s after a win.",
    "evidence": "The same 225 seconds of walking: 56.9 fps with 27 slow seconds without it, 59.6 with 5 at the start with it. About 4 to 6 W more. Without a window, 30 W charger."
+  },
+  {
+   "id": "corner-light",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The final light passes hold all that corner shading needs",
+   "offsets": [],
+   "how": "The last lighting is 11 draws in one full-size pass, from a family of 27 shaders. Each gathers a full-size texture of distances (fp_t_tcb_10), turns it to metres with c4[16].x and c4[14].x, and gets the view ray in input 0, z and w. The patcher finds those lines by their form. Four directions are shared by each 2x2 block of pixels, so there are no dots and no second pass.",
+   "evidence": "Grass turns from a flat sheet into blades, in the field and on the sky island; rooms and the Depths change little and show no faults. GPU 11.4 to 12.4 ms in the field, 1.3 more in a room. 225 seconds of walking at 59.8 fps. Stills only: shimmer in motion was not judged."
+  },
+  {
+   "id": "shadow-mask",
+   "area": "shadows",
+   "status": "candidate",
+   "title": "Sun shadow is worked out at half size and spread by distance",
+   "offsets": [],
+   "how": "Pass 298702 of the dump writes light and shadow at 1280x720; the full-size passes gather it. ShadowPrePass/resolutionMode in postfx/d_frequentuse.baglshpp set to 0 leaves a 640x360 pass as it was.",
+   "evidence": "Shadow edges near the camera look clean at 1440p all the same, so this was left."
+  },
+  {
+   "id": "grass-reach",
+   "area": "culling",
+   "status": "candidate",
+   "title": "Two rows hold where crossed grass fades, but do not decide where grass is placed",
+   "offsets": [
+    "0x3a20b8c",
+    "0x3a20bcc"
+   ],
+   "how": "The code at main+0x9af2a8 turns 8, 15.51, 30.8, 50.8 and 14, 22.5, 96, 120 metres into fade rates. Names and densities of all grass are in Pack/Grass.pack.zs (DensityMin and DensityMax in ResVegeSet).",
+   "evidence": "90 and 120, 200 and 240 in place of the last two of each row: same picture and GPU time in the field."
   }
  ]
 }

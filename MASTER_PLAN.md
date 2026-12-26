@@ -167,7 +167,8 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
   - [x] The Great Sky Island and the Depths: 59.6 fps, look right
   - [ ] Caves, towns, a boss, a real window
   - [ ] 16:10: the camera's shape and the HUD's size
-  - [ ] Better corner shading, grass and draw distance
+  - [x] Corner shading of our own (`corner_light`): grass has depth now. 1 ms, 59.8 fps on the walk
+  - [ ] Grass and draw distance
 
 ## Rules that hold all night
 

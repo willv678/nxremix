@@ -10,9 +10,9 @@
 | Engine | Nintendo EPD (sead / agl / gsys) |
 | Graphics | NVN |
 | Status | `playable` |
-| Shader sets | `stock`, `clear_air` |
+| Shader sets | `stock`, `clear_air`, `remastered` |
 
-60 fps at 1440p with 2048 sun shadows and clear air in place of the grey-green haze, and grain on ground that was a smear. The sizes, memory and light are plain settings files in this game, so most of it is numbers instead of code.
+60 fps at 1440p with 2048 sun shadows, corner shading that gives grass and rocks depth, clear air in place of the grey-green haze, and grain on ground that was a smear. The sizes, memory and light are plain settings files in this game, so much of it is numbers instead of code.
 
 - Host: no published commit. Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with.
 
@@ -31,8 +31,8 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `fps60` | **done** | The Switch runs at 30; nxnative's frame step. |
 | `tonemap` | **done** | The look `clear_air`: the game's own fog and colour settings, no shader. |
 | `shadow_res` | **done** | 800 to 2048 or 4096, four maps. |
-| `ao` | **possible** | The game's own is on and barely visible, even with a larger radius and more samples. |
-| `draw_dist` | **untried** | Component/LODParam and the grass code are the places to look. |
+| `ao` | **done** | `corner_light` inside the final light passes: about 1 ms. The game's own stays on; it is barely visible. |
+| `draw_dist` | **untried** | Component/LODParam. For grass see the candidate below. |
 | `textures` | **possible** | Stone looks like stone up close |
 | `detail` | **done** | Ground only: `detail_layers` with 121 layers. Rocks and walls that are models are untouched. |
 
@@ -51,10 +51,13 @@ Not tried: `mip_bias`, `present_upscale`, `fps120`, `input_lag`, `ultrawide`, `t
 - **Corner shading, bloom, sky, lamps and shadow filter are AAMP files** (shaders). Turning ssao_parameter off saves 0.4 ms and is hard to see in the tower room; radius 0.2 with 6 samples is hard to see too. Found by: Env/GameScene.Nin_NX_NVN.genvb.zs. ssao_parameter is in postfx/d_frequentuse.bgsdw, the sun shadow filter in postfx/d_frequentuse.baglshpp. core/assets/aamp.py reads and edits them.
 - **The ground is one colour and one bump texture of 121 layers, as in Breath of the Wild** (textures). Stretched rock near the camera shows cracks where it was a smear. GPU 11.0 to 11.4 ms in one walk. Found by: A pass dump shows 1024x1024 and 512x512 arrays of 121. 153 shaders write three or more targets and read two layered textures; `detail_layers` fits them unchanged.
 - **macOS lowers the GPU clock about 35 seconds into steady play** (fps). The same 225 seconds of walking: 56.9 fps with 27 slow seconds without it, 59.6 with 5 at the start with it. About 4 to 6 W more. Without a window, 30 W charger. Found by: GPU time rose from 11 to 15 ms every 31 seconds, standing still or walking, and at the Switch's own size too, so it is not the scene. nxnative's DM_GPU_KEEP=sustain holds the clock up; the player needs the commit that arms it up to 45 s after a win.
+- **The final light passes hold all that corner shading needs** (shaders). Grass turns from a flat sheet into blades, in the field and on the sky island; rooms and the Depths change little and show no faults. GPU 11.4 to 12.4 ms in the field, 1.3 more in a room. 225 seconds of walking at 59.8 fps. Stills only: shimmer in motion was not judged. Found by: The last lighting is 11 draws in one full-size pass, from a family of 27 shaders. Each gathers a full-size texture of distances (fp_t_tcb_10), turns it to metres with c4[16].x and c4[14].x, and gets the view ray in input 0, z and w. The patcher finds those lines by their form. Four directions are shared by each 2x2 block of pixels, so there are no dots and no second pass.
 
 ## Candidates (not proven)
 
 - **2560x1600 runs, but the picture is stretched** (resolution). Fills the screen at 60 fps with everything 11 percent too tall, HUD and camera both. The camera shape and the HUD size have to be found. Found by: All sizes set to 2560x1600. nxnative has no screen-shape stubs for this build.
+- **Sun shadow is worked out at half size and spread by distance** (shadows). Shadow edges near the camera look clean at 1440p all the same, so this was left. Found by: Pass 298702 of the dump writes light and shadow at 1280x720; the full-size passes gather it. ShadowPrePass/resolutionMode in postfx/d_frequentuse.baglshpp set to 0 leaves a 640x360 pass as it was.
+- **Two rows hold where crossed grass fades, but do not decide where grass is placed** (culling). `0x3a20b8c`, `0x3a20bcc`. 90 and 120, 200 and 240 in place of the last two of each row: same picture and GPU time in the field. Found by: The code at main+0x9af2a8 turns 8, 15.51, 30.8, 50.8 and 14, 22.5, 96, 120 metres into fade rates. Names and densities of all grass are in Pack/Grass.pack.zs (DensityMin and DensityMax in ResVegeSet).
 
 ## Binary sites this recipe patches
 

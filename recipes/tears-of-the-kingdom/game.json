@@ -36,11 +36,16 @@
    "stock": [],
    "clear_air": [
     "totk_ground"
+   ],
+   "remastered": [
+    "totk_ground",
+    "totk_corners"
    ]
   },
   "labels": {
    "stock": "Original",
-   "clear_air": "Clear air"
+   "clear_air": "Clear air",
+   "remastered": "Remastered"
   }
  },
  "env": {
@@ -53,7 +58,7 @@
   "tagline": "60 fps at 1440p, twice the Switch's frame rate and two and a half times its pixels.",
   "recommended": {
    "res": "1440p",
-   "shaders": "clear_air",
+   "shaders": "remastered",
    "upscale": false,
    "shadows": "2048"
   }
@@ -82,7 +87,8 @@
   },
   {
    "sets": [
-    "clear_air"
+    "clear_air",
+    "remastered"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -96,7 +102,8 @@
   },
   {
    "sets": [
-    "clear_air"
+    "clear_air",
+    "remastered"
    ],
    "file": "Pack/Bootup.Nin_NX_NVN.pack.zs",
    "member": "System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml",
