@@ -36,6 +36,7 @@ jobs:
           python -m unittest discover -s tools/tests -p "test_player_app.py"
           python -m unittest discover -s tools/tests -p "test_texpack.py"
           python -m unittest discover -s tools/tests -p "test_byml.py"
+          python -m unittest discover -s tools/tests -p "test_aamp.py"
           python -m unittest discover -s tools/tests -p "test_check.py"
           python -m unittest discover -s tools/tests -p "test_monolith.py"
           python -m unittest discover -s tools/tests -p "test_remake_textures.py"

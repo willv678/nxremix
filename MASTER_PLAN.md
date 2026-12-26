@@ -150,16 +150,16 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 ## 6. Waiting on Will
 
 - Mario's Cap Kingdom crash fix: yes or no
-- Tears of the Kingdom: downloading since 2026-12-25 (1.4.3)
 - Taste checks: Bayonetta's look, the app, Pikmin's ground textures
 
 ## Now (2026-12-26)
 
 - [x] **Bayonetta: larger textures.** Tried on Chapter I and dropped: at the game's camera distance they look the same. The main host can use texture packs now
-- [ ] **Tears of the Kingdom**: unpack, build, 1440p at 60 fps, measure the spare GPU time, then light, then ground
+- [ ] **Tears of the Kingdom** (1.4.3): build, 1440p at 60 fps, measure the spare GPU time, then light, then ground
   - [x] The host: newest nxnative plus our texture packs, sharpening and screen shape (`nxremaster-next` on the fork)
   - [x] Read the game's code from the update. Not tried in the game yet, main 1.4.3: docked and handheld size at `0xd081f4` / `0xd08210`; render-target pool from the setting `DynamicTextureAllocatorMem`, else 96 MB (`0xd46f0c`)
   - [x] The game keeps its graphics settings in data files, so much of the work can be numbers instead of code: `System/GameGraphics/ModuleInitializeParam` (BaseResolution, FinalImageResolution, DynamicResolution), `LightRigSettingList`, `Grass/ResGeneralSetting`, `System/GameCull/CullModuleParam`. `core/assets/byml.py` reads and edits them
+  - [x] Downloaded and unpacked (17 GB). The game carries Nintendo's own Switch 2 values: `Pack/Bootup` > `ModelSceneExtensionParam` > `ResolutionParam/Console_Main_Ounce` = 2560x1440. Memory is `System/HeapSize/Product`. Corner shading, sun shadow filter, bloom, sky and lights are AAMP files in `Env/GameScene…genvb`, which `core/assets/aamp.py` reads and edits
 
 ## Rules that hold all night
 
