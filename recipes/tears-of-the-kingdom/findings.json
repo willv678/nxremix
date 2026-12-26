@@ -1,5 +1,5 @@
 {
- "summary": "60 fps at 1440p with 2048 sun shadows and clear air in place of the grey-green haze. The sizes, memory and light are plain settings files in this game, so most of it is numbers instead of code.",
+ "summary": "60 fps at 1440p with 2048 sun shadows and clear air in place of the grey-green haze, and grain on ground that was a smear. The sizes, memory and light are plain settings files in this game, so most of it is numbers instead of code.",
  "ladder": {
   "native_res": {
    "state": "done",
@@ -35,10 +35,12 @@
    "note": "The game's own is on and barely visible, even with a larger radius and more samples."
   },
   "edge_aa": {
-   "state": "possible"
+   "state": "untried",
+   "note": "Our filter in the game's place gained nothing at 1440p (see the dead ends). Smoothing over time was not tried."
   },
   "detail": {
-   "state": "possible"
+   "state": "done",
+   "note": "Ground only: `detail_layers` with 121 layers. Rocks and walls that are models are untouched."
   },
   "textures": {
    "state": "possible"
@@ -114,6 +116,33 @@
    "offsets": [],
    "how": "All sizes set to 2560x1600. nxnative has no screen-shape stubs for this build.",
    "evidence": "Fills the screen at 60 fps with everything 11 percent too tall, HUD and camera both. The camera shape and the HUD size have to be found."
+  },
+  {
+   "id": "ground-grain",
+   "area": "textures",
+   "status": "confirmed",
+   "title": "The ground is one colour and one bump texture of 121 layers, as in Breath of the Wild",
+   "offsets": [],
+   "how": "A pass dump shows 1024x1024 and 512x512 arrays of 121. 153 shaders write three or more targets and read two layered textures; `detail_layers` fits them unchanged.",
+   "evidence": "Stretched rock near the camera shows cracks where it was a smear. GPU 11.0 to 11.4 ms in one walk."
+  },
+  {
+   "id": "edges",
+   "area": "shaders",
+   "status": "dead_end",
+   "title": "Replacing the game's edge smoothing gains nothing",
+   "offsets": [],
+   "how": "22a61cb1ec732aef is the game's own filter, the last pass before the HUD. `aa_cas` fits with replace_at in.m_27.xy.",
+   "evidence": "Three crops at ten times: no smoother, and the sharpening made one bright edge harsher."
+  },
+  {
+   "id": "gpu-clock",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "macOS lowers the GPU clock about 35 seconds into steady play",
+   "offsets": [],
+   "how": "GPU time rose from 11 to 15 ms every 31 seconds, standing still or walking, and at the Switch's own size too, so it is not the scene. nxnative's DM_GPU_KEEP=sustain holds the clock up; the player needs the commit that arms it up to 45 s after a win.",
+   "evidence": "The same 225 seconds of walking: 56.9 fps with 27 slow seconds without it, 59.6 with 5 at the start with it. About 4 to 6 W more. Without a window, 30 W charger."
   }
  ]
 }

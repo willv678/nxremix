@@ -17,7 +17,7 @@ see, how its light works, and in some games how many frames a second it runs at.
 | Game | On the Switch | With NXRemaster |
 |---|---|---|
 | **The Legend of Zelda: Breath of the Wild** (1.9.0) | 900p, 30 fps | 1440p, 60 fps. Cleaner edges and faces; much sharper sun shadows that reach twice as far; thicker grass. As a choice, people, animals and items from 1.5 times as far. Known: a dip of a few seconds when a new area loads |
-| **The Legend of Zelda: Tears of the Kingdom** (1.4.3, new) | up to 900p, 30 fps | 1440p, 60 fps. Sharper sun shadows, and clear air where the Switch puts a grey-green haze. Tried in two places so far, not on a long walk |
+| **The Legend of Zelda: Tears of the Kingdom** (1.4.3, new) | up to 900p, 30 fps | 1440p, 60 fps. Sharper sun shadows, and clear air where the Switch puts a grey-green haze. Sharper ground. Tried on a four-minute walk, not in caves or the sky yet |
 | **Super Mario Odyssey** (1.0.0) | 900p, 60 fps | 1440p, 60 fps. Sharper shadows and surfaces, richer light and colour in two kingdoms. Known: a crash in Cap Kingdom |
 | **Fire Emblem: Three Houses** (1.2.0) | 30 fps | 60 fps. New lighting, corner shading, light shafts, sharper shadows, a longer view. The redrawn textures in our pictures are made from the game's own, so they cannot be included |
 | **Xenoblade Chronicles** (Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away |

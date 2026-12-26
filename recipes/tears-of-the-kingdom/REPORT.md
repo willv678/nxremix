@@ -12,7 +12,7 @@
 | Status | `playable` |
 | Shader sets | `stock`, `clear_air` |
 
-60 fps at 1440p with 2048 sun shadows and clear air in place of the grey-green haze. The sizes, memory and light are plain settings files in this game, so most of it is numbers instead of code.
+60 fps at 1440p with 2048 sun shadows and clear air in place of the grey-green haze, and grain on ground that was a smear. The sizes, memory and light are plain settings files in this game, so most of it is numbers instead of code.
 
 - Host: no published commit. Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with.
 
@@ -27,16 +27,20 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **done** | 2560x1440. 16:10 stretches the picture; see below. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `edge_aa` | **possible** | Less shimmer on ropes, hair and railings |
+| `edge_aa` | **untried** | Our filter in the game's place gained nothing at 1440p (see the dead ends). Smoothing over time was not tried. |
 | `fps60` | **done** | The Switch runs at 30; nxnative's frame step. |
 | `tonemap` | **done** | The look `clear_air`: the game's own fog and colour settings, no shader. |
 | `shadow_res` | **done** | 800 to 2048 or 4096, four maps. |
 | `ao` | **possible** | The game's own is on and barely visible, even with a larger radius and more samples. |
 | `draw_dist` | **untried** | Component/LODParam and the grass code are the places to look. |
 | `textures` | **possible** | Stone looks like stone up close |
-| `detail` | **possible** | Ground and rock keep fine grain up close instead of turning to mush |
+| `detail` | **done** | Ground only: `detail_layers` with 121 layers. Rocks and walls that are models are untouched. |
 
 Not tried: `mip_bias`, `present_upscale`, `fps120`, `input_lag`, `ultrawide`, `temporal`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `shadow_dist`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+
+## Dead ends (do not repeat these)
+
+- **Replacing the game's edge smoothing gains nothing** (shaders). Three crops at ten times: no smoother, and the sharpening made one bright edge harsher. Found by: 22a61cb1ec732aef is the game's own filter, the last pass before the HUD. `aa_cas` fits with replace_at in.m_27.xy.
 
 ## Confirmed
 
@@ -45,6 +49,8 @@ Not tried: `mip_bias`, `present_upscale`, `fps120`, `input_lag`, `ultrawide`, `t
 - **Sun shadow size is one entry of a table of nine** (shadows). `0xb74508`, `0xb74548`. 2048 and 4096 seen in the pass dump and in the field. GPU 10.9, 11.2 and 12.1 ms. Found by: A pass dump shows four 800x800 depth passes. A search for 800 led to main+0xb74508, which fills the shadow manager at +0x78 with 16-bit sizes. The one at 0xb7451c changes nothing outdoors.
 - **The light of every hour and weather is a table** (shaders). Same view before and after, cloudy and clear: near colours lose the grey, distance keeps its haze. No GPU cost. The clear sky was seen by giving a cloudy hour its palette. Night, rain, caves and the Depths were not looked at. Found by: Pack/EnvPalette.pack.zs holds 131 palettes: sun, fog, sky, clouds, bloom, exposure. Fields have eight times of day, for clear and for cloudy sky. Cloudy fog starts 20 m behind the camera, which greys even Link. The rules start the fog further out and end it 1.5 times as far. core/assets/byml.py edits them.
 - **Corner shading, bloom, sky, lamps and shadow filter are AAMP files** (shaders). Turning ssao_parameter off saves 0.4 ms and is hard to see in the tower room; radius 0.2 with 6 samples is hard to see too. Found by: Env/GameScene.Nin_NX_NVN.genvb.zs. ssao_parameter is in postfx/d_frequentuse.bgsdw, the sun shadow filter in postfx/d_frequentuse.baglshpp. core/assets/aamp.py reads and edits them.
+- **The ground is one colour and one bump texture of 121 layers, as in Breath of the Wild** (textures). Stretched rock near the camera shows cracks where it was a smear. GPU 11.0 to 11.4 ms in one walk. Found by: A pass dump shows 1024x1024 and 512x512 arrays of 121. 153 shaders write three or more targets and read two layered textures; `detail_layers` fits them unchanged.
+- **macOS lowers the GPU clock about 35 seconds into steady play** (fps). The same 225 seconds of walking: 56.9 fps with 27 slow seconds without it, 59.6 with 5 at the start with it. About 4 to 6 W more. Without a window, 30 W charger. Found by: GPU time rose from 11 to 15 ms every 31 seconds, standing still or walking, and at the Switch's own size too, so it is not the scene. nxnative's DM_GPU_KEEP=sustain holds the clock up; the player needs the commit that arms it up to 45 s after a win.
 
 ## Candidates (not proven)
 

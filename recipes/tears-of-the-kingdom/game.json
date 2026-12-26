@@ -34,7 +34,9 @@
   "patches": "shader_patches.json",
   "sets": {
    "stock": [],
-   "clear_air": []
+   "clear_air": [
+    "totk_ground"
+   ]
   },
   "labels": {
    "stock": "Original",
@@ -42,7 +44,8 @@
   }
  },
  "env": {
-  "DM_NVN_ANISO": "16"
+  "DM_NVN_ANISO": "16",
+  "DM_GPU_KEEP": "sustain"
  },
  "pbr_cache": "pbr-cache",
  "launcher": {

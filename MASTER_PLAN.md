@@ -162,9 +162,11 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
   - [x] Downloaded and unpacked (17 GB). The game carries Nintendo's own Switch 2 values: `Pack/Bootup` > `ModelSceneExtensionParam` > `ResolutionParam/Console_Main_Ounce` = 2560x1440. Memory is `System/HeapSize/Product`. Corner shading, sun shadow filter, bloom, sky and lights are AAMP files in `Env/GameScene…genvb`, which `core/assets/aamp.py` reads and edits
 
   - [x] **Runs from its recipe at 1440p and 60 fps** in two of Will's saves, GPU 11.6 ms. Shadows 2048. The look `clear_air`: fog further out, richer colour, all from the game's own settings
-  - [ ] A long walk: slow seconds, crashes, sky, caves, the Depths
+  - [x] A four-minute walk: no crash, 59.6 fps. macOS was lowering the GPU clock every 31 seconds; the player now holds it up
+  - [x] Ground detail
+  - [ ] Sky, caves, the Depths, a real window
   - [ ] 16:10: the camera's shape and the HUD's size
-  - [ ] Edges, ground detail, better corner shading, grass and draw distance
+  - [ ] Better corner shading, grass and draw distance
 
 ## Rules that hold all night
 
