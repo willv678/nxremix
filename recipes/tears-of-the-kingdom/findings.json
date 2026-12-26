@@ -186,17 +186,17 @@
    "id": "actor-distance-all",
    "area": "culling",
    "status": "dead_end",
-   "title": "Every actor within 600 m made to appear 60 percent farther out is too much for the processor in a town",
+   "title": "Every actor within 600 m made to appear 60 percent farther out is too much in a town",
    "how": "The same table with 10,860 records. Leaving out only the town's own actors did not help: the cost is the ruins beyond it, from 500 to 800 m.",
-   "evidence": "The view over Lookout Landing went from 47 and 57 fps to 42 and 39, at 5,800 draws instead of 5,350 with the graphics chip at 14 ms in both. Four minutes of walking in the fields held 59.7 fps with no crash."
+   "evidence": "The view over Lookout Landing went from 47 and 57 fps to 42 and 39, at 5,800 draws instead of 5,350 with the graphics chip at 14 ms in both. Four minutes of walking in the fields held 59.7 fps with no crash. Measured before the picture could shrink in heavy views; not tried again since."
   },
   {
    "id": "town-view",
    "area": "fps",
-   "status": "candidate",
-   "title": "The view over Lookout Landing is just over the processor's budget",
-   "how": "5,300 draws. The frame needs 17.6 ms or more of the 16.7 there are, about 8.5 of them in the host's draw submission. The game then falls back to 30 for a while.",
-   "evidence": "46 to 57 fps standing at the tower door in five runs; 60 once walking through the town. Cheaper draw submission in the host would fix it."
+   "status": "confirmed",
+   "title": "A view a little too heavy for the graphics chip fell to 30; the picture now shrinks a little there instead",
+   "how": "DM_RENDER_SCALE_MIN=0.8 in the recipe (the nxremaster-next host): the world is drawn at 90 or 80 percent while the graphics chip does not fit 60 fps, and at full 1440p again when it does. The HUD stays sharp. With the original shaders, 1.5 ms cheaper, the same view held 58 to 60, which showed that it is not the processor. The game's own dynamic resolution did not react to a step at any threshold.",
+   "evidence": "Standing at the tower door over Lookout Landing, 5,400 draws: 51 to 53 fps at 14.4 ms before; 60 at 12.7 ms with 90 percent, which cannot be told from full size in a crop. Two runs with it had about two seconds at 30 on arrival, then 60 through the town."
   }
  ]
 }

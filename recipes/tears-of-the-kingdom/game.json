@@ -50,7 +50,8 @@
  },
  "env": {
   "DM_NVN_ANISO": "16",
-  "DM_GPU_KEEP": "sustain"
+  "DM_GPU_KEEP": "sustain",
+  "DM_RENDER_SCALE_MIN": "0.8"
  },
  "pbr_cache": "pbr-cache",
  "launcher": {

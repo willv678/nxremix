@@ -8,7 +8,7 @@ The first version meant for someone else's Mac.
 - **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
 - **The app is a shelf.** Large covers, one Play button, settings in plain words, keyboard and controller.
-- **Tears of the Kingdom:** 1440p at 60 fps in the open (the busiest view over Lookout Landing drops below), trees and enemies that appear farther out, sharper sun shadows, grass and rocks with real depth, finer ground, and clear air
+- **Tears of the Kingdom:** 1440p at 60 fps (the world is drawn a little smaller for a moment where a view is too heavy), trees and enemies that appear farther out, sharper sun shadows, grass and rocks with real depth, finer ground, and clear air
   where the Switch has a grey-green haze.
 - **Seven remasters:** Tears of the Kingdom, Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.
 - **Bayonetta at 120 fps** at the right game speed, as a testing option: characters, camera, cutscenes, Witch Time and every
