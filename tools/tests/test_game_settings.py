@@ -41,7 +41,7 @@ class GameSettings(Case):
         g.cfg['launcher'] = {'hdr': True}; rec = launcher.recommended_profile(g)
         self.assertIn('DM_HDR=0', launcher.build_run_kwargs(g, rec)['extra_env'])
         want = launcher.normalize_prefs(g, game_settings.prefs(g, {'hdr': 'on'}, rec, launcher), rec)
-        self.assertIn('DM_HDR=1', launcher.build_run_kwargs(g, want)['extra_env'])
+        self.assertIn('DM_HDR=1', launcher.build_run_kwargs(g, want)['extra_env']); self.assertIn('DM_HDR_GLOW=3', launcher.build_run_kwargs(g, want)['extra_env'])
         self.assertEqual(game_settings.values(g, want, launcher)['hdr'], 'on')
 
     def test_sizes_the_host_makes(self):

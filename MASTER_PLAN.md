@@ -142,7 +142,8 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [ ] The gate tool as a shared part, not a Bayonetta script
 - [x] One command that runs a game's check: `nxremix.py check` (boots, frame rate, screenshot, red lines, real save untouched). Tried on Mario
 - [x] HDR to the screen: nxnative's own (BT.2446), brought to the main host and offered in the app for every game (Three Houses on its own host). Zelda seen running with it in a window at 60 fps (headroom 16x on the MacBook)
-- [ ] Will looks at HDR on the MacBook screen and says if it is good (bright menus could be too bright)
+- [x] A gentler curve of our own (`DM_HDR_GLOW`): the picture stays, bright parts go up to 3x. nxnative's lifts everything 2 to 4 times
+- [ ] Will looks at HDR on the MacBook screen and says if it is good
 - [ ] Clean old test runs (they use a lot of disk; list them for Will before deleting)
 - [ ] README and site show real results only
 
