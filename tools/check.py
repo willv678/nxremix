@@ -40,6 +40,17 @@ def speed(rows: dict, last_s: float) -> dict | None:
             'gpu_ms': round(statistics.median(gpu), 1) if gpu else None}
 
 
+def speed_from_log(log: str, last_s: float) -> dict | None:
+    """The same from the log, for Vulkan and OpenGL games: the host writes `frame N: X fps, GPU time Y ms` once in 60 frames there"""
+    m = re.findall(r'frame \d+: ([\d.]+) fps, GPU time ([\d.]+) ms', log)
+    keep, t = [], 0.0
+    for fps, gpu in reversed(m):
+        if t >= last_s or float(fps) <= 0: break
+        keep.append((float(fps), float(gpu))); t += 60 / float(fps)
+    if not keep: return None
+    return {'fps': round(60 * len(keep) / t, 1), 'seconds': [round(f) for f, _ in reversed(keep)], 'gpu_ms': round(statistics.median(g for _, g in keep), 1)}
+
+
 def red_lines(log: str) -> list[tuple[int, str]]:
     """The host's [RED] lines with how often each came. Numbers are left out of the comparison: the same fault at two addresses is one"""
     n, text = collections.Counter(), {}
@@ -58,12 +69,10 @@ def folder_mark(d: Path) -> str:
 
 
 def blank(png: Path) -> bool | None:
-    """A picture of one colour. None when it cannot be read here"""
-    try:
-        from PIL import Image
-        with Image.open(png) as im: lo, hi = im.convert('L').resize((64, 36)).getextrema()
-    except (ImportError, OSError): return None
-    return hi - lo < 8
+    """A picture of one colour, told by its size: such a PNG packs to almost nothing. None when it is not a PNG"""
+    b = png.read_bytes()
+    if b[:8] != b'\x89PNG\r\n\x1a\n': return None
+    return len(b) * 400 < int.from_bytes(b[16:20], 'big') * int.from_bytes(b[20:24], 'big')
 
 
 def verdict(r: dict, target: float) -> list[tuple[str, str]]:
@@ -81,7 +90,7 @@ def verdict(r: dict, target: float) -> list[tuple[str, str]]:
     else: out.append(('ok', 'No red lines'))
     if not r['shot']: out.append(('look' if s else 'bad', 'No screenshot came back'))
     elif r['blank']: out.append(('bad', f'The screenshot is blank: {r["shot"]}'))
-    else: out.append(('ok', f'Screenshot: {r["shot"]}' + (' (not looked at: Pillow is not installed)' if r['blank'] is None else '')))
+    else: out.append(('ok', f'Screenshot: {r["shot"]}'))
     out.append(('ok', 'The real save was not touched') if r['save_same'] else ('bad', 'The real save changed during the check'))
     return out
 
@@ -99,7 +108,7 @@ def run(g, real_save: Path, alive, secs=60, over=20, target=60.0, name='check', 
     try:
         while time.time() - t0 < secs and alive(pid): time.sleep(0.5)
         up = alive(pid); ran = time.time() - t0
-        rows = frame_times(d / 'frames.tsv')
+        rows, so_far = frame_times(d / 'frames.tsv'), (d / 'log.txt').read_text(errors='replace')
         if up:                                                          # after the numbers: a screenshot costs a frame
             with open(d / 'ctl', 'a') as f: f.write(f'shot {d}/shots/check.png\n')
             for _ in range(20):
@@ -107,7 +116,7 @@ def run(g, real_save: Path, alive, secs=60, over=20, target=60.0, name='check', 
                 time.sleep(0.25)
     finally: g.stop(name)
     log = (d / 'log.txt').read_text(errors='replace'); shot = d / 'shots/check.png'
-    r = {'ran_s': ran, 'stayed_up': up, 'speed': speed(rows, over), 'red': red_lines(log), 'shot': str(shot) if shot.is_file() else None,
+    r = {'ran_s': ran, 'stayed_up': up, 'speed': speed(rows, over) or speed_from_log(so_far, over), 'red': red_lines(log), 'shot': str(shot) if shot.is_file() else None,
          'blank': blank(shot) if shot.is_file() else None, 'save_same': folder_mark(real_save) == before,
          'tail': ' / '.join(log.strip().splitlines()[-2:])[-400:], 'log': str(d / 'log.txt')}
     r['verdict'] = verdict(r, target)

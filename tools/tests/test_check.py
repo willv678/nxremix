@@ -30,6 +30,21 @@ class TestCheck(unittest.TestCase):
     def test_no_frames(self):
         self.assertIsNone(check.speed(check.frame_times(Path('/nowhere/frames.tsv')), 10))
 
+    def test_speed_from_a_vulkan_log(self):
+        s = check.speed_from_log('[vk] frame 60: 20.0 fps, GPU time 30.00 ms a frame\n' + '[vk] frame 120: 60.0 fps, GPU time 12.50 ms a frame\n' * 12, 10)
+        self.assertEqual((s['fps'], s['gpu_ms'], len(s['seconds'])), (60.0, 12.5, 10))
+        self.assertIsNone(check.speed_from_log('no frames', 10))
+
+    def test_blank_picture(self):
+        import os, struct, zlib
+        def png(rows):
+            c = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
+            return b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', 640, 360, 8, 0, 0, 0, 0)) + c(b'IDAT', zlib.compress(b''.join(b'\0' + r for r in rows))) + c(b'IEND', b'')
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'a.png'
+            f.write_bytes(png([bytes(640)] * 360)); self.assertTrue(check.blank(f))
+            f.write_bytes(png([os.urandom(640) for _ in range(360)])); self.assertFalse(check.blank(f))
+
     def test_red_lines_are_grouped(self):
         r = check.red_lines('[dm] fine\n[dm] [RED] fault at 0x12\n[dm] [RED] fault at 0x99\n[RED] other\n')
         self.assertEqual([c for c, _ in r], [2, 1]); self.assertIn('0x12', r[0][1])
