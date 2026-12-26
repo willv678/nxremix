@@ -155,7 +155,8 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 ## Now (2026-12-26)
 
 - [x] **Bayonetta: larger textures.** Tried on Chapter I and dropped: at the game's camera distance they look the same. The main host can use texture packs now
-- [ ] **Tears of the Kingdom** (1.4.3): build, 1440p at 60 fps, measure the spare GPU time, then light, then ground
+- [x] **Tears of the Kingdom** (1.4.3): in the app at 1440p and 60 fps, with the Remastered look, everything 60 percent farther out, and a picture that shrinks a little in views that are too heavy
+- [ ] **Tears of the Kingdom**, next: a real window, HDR on the MacBook's screen, contact shadows, real 16:10, shimmer and draw distance judged in motion, towns beyond Lookout Landing, a boss, rain, a cutscene
   - [x] The host: newest nxnative plus our texture packs, sharpening and screen shape (`nxremaster-next` on the fork)
   - [x] Read the game's code from the update. Not tried in the game yet, main 1.4.3: docked and handheld size at `0xd081f4` / `0xd08210`; render-target pool from the setting `DynamicTextureAllocatorMem`, else 96 MB (`0xd46f0c`)
   - [x] The game keeps its graphics settings in data files, so much of the work can be numbers instead of code: `System/GameGraphics/ModuleInitializeParam` (BaseResolution, FinalImageResolution, DynamicResolution), `LightRigSettingList`, `Grass/ResGeneralSetting`, `System/GameCull/CullModuleParam`. `core/assets/byml.py` reads and edits them
@@ -204,3 +205,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-26 | Xenoblade: Colour setting in the app (old app kept as a backup). Ray tracing tried on one frame and dropped: too slow live, and it changes the game's look or hardly shows. Zelda: standing still no longer drops to 30 fps |
 | 2026-12-26 | Tears of the Kingdom, before its download was complete: host built, the game's screen size and pool found in the code, and a tool to edit its settings files |
 | 2026-12-26 | `nxremix.py check` says in one minute if a game is fine; all five pass. HDR switch in the app for every game |
+| 2026-12-26 | Tears of the Kingdom: corner shading in the light passes; one table holds every actor's distance, now 60 percent farther. The view over Lookout Landing fell to 30: the graphics chip was 1.5 ms over, so the host now shrinks the world to 90 or 80 percent there (`DM_RENDER_SCALE_MIN`, any game with a render-scale stub) and it holds 59 to 60 |
