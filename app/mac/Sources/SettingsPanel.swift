@@ -1,103 +1,71 @@
-import AppKit
 import SwiftUI
 
-/// A game's settings. A change is saved at once and used the next time the game starts.
+/// A game's settings, in place of the shelf. A change is saved at once and used the next time the game starts.
 struct SettingsPanel: View {
   let game: GameEntry
   @ObservedObject var model: AppModel
-  @State private var showAdvanced = false
+  let wide: Bool
 
-  private var main: [GameOption] { game.mainOptions }
-  private var advanced: [GameOption] { game.options.filter(\.advanced) }
+  private var half: Int { wide ? (game.options.count + 1) / 2 : game.options.count }
+  private var isRecommended: Bool { game.recommended.allSatisfy { model.current(game)[$0.key] == $0.value } }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack {
-        Text(game.displayTitle).font(.title3.weight(.semibold)).lineLimit(2)
-        Spacer()
-        Button { model.showSettings = false } label: { Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 28, height: 28) }
-          .buttonStyle(.plain)
-          .background(.quaternary, in: Circle())
-          .accessibilityLabel("Close settings")
-      }
-      .padding([.horizontal, .top], 20)
-      .padding(.bottom, 12)
-
-      ScrollViewReader { scroller in
-        ScrollView {
-          VStack(alignment: .leading, spacing: 6) {
-            if game.modeOption == nil {
-              HStack(spacing: 8) {
-                preset("Recommended", game.recommended)
-                preset("Original", game.original)
-              }
-              .padding(.horizontal, 10)
-              .padding(.bottom, 8)
-            }
-            if game.isRunning {
-              Label("Changes apply the next time you start the game.", systemImage: "info.circle")
-                .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 10)
-            }
-            ForEach(Array(main.enumerated()), id: \.element.id) { i, option in
-              row(option)
-                .background(i == model.focusedRow ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 10))
-                .id(i)
-            }
-            if !advanced.isEmpty {
-              DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
-                ForEach(advanced) { row($0).padding(.horizontal, -10) }
-              }
-              .padding(10)
-            }
-            Text(game.saveNote).font(.callout).foregroundStyle(.secondary).padding(10)
+    ScrollViewReader { scroller in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          HStack(alignment: .top, spacing: 16) {
+            card(0..<half)
+            if half < game.options.count { card(half..<game.options.count) }
           }
-          .padding(.horizontal, 10)
-          .padding(.bottom, 14)
+          HStack {
+            Text(game.isRunning ? "Changes apply the next time you start the game." : game.saveNote)
+              .font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            Button("Use Recommended") { model.set(game.recommended, for: game) }.disabled(isRecommended)
+          }
         }
-        .onChange(of: model.focusedRow) { _, i in withAnimation { scroller.scrollTo(i, anchor: .center) } }
+        .padding(.horizontal, HomeView.margin)
+        .padding(.vertical, 20)
       }
+      .onChange(of: model.focusedRow) { _, i in withAnimation { scroller.scrollTo(i, anchor: .center) } }
     }
-    .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 18))
-    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.separator.opacity(0.5)))
-    .shadow(color: .black.opacity(0.3), radius: 24, y: 8)
   }
 
-  private func preset(_ name: String, _ choices: [String: String]) -> some View {
-    let on = choices.allSatisfy { model.current(game)[$0.key] == $0.value }
-    return Button { model.set(choices, for: game) } label: {
-      Label(name, systemImage: on ? "checkmark.circle.fill" : "circle").frame(maxWidth: .infinity)
+  private func card(_ range: Range<Int>) -> some View {
+    VStack(spacing: 0) {
+      ForEach(range, id: \.self) { i in
+        if i > range.lowerBound { Divider().padding(.leading, 16) }
+        row(game.options[i]).background(i == model.focusedRow ? Color.white.opacity(0.1) : .clear).id(i)
+      }
     }
-    .controlSize(.large)
-    .buttonStyle(.bordered)
-    .tint(on ? .accentColor : nil)
+    .background(Color.white.opacity(0.06))
+    .clipShape(RoundedRectangle(cornerRadius: 12))
+    .frame(maxWidth: .infinity)
   }
 
   private func row(_ option: GameOption) -> some View {
-    let selection = Binding(get: { model.value(option, of: game) }, set: { model.set(option, to: $0, for: game) })
-    let picker = Picker(option.label, selection: selection) {
-      ForEach(option.choices) { Text(label(option, $0)).tag($0.id) }
-    }
-    .labelsHidden()
-    // Short lists are buttons side by side; long ones, or long words, are a menu
-    let wide = option.choices.count > 3 || option.choices.map(\.label.count).reduce(0, +) > 34
-    return VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text(option.label).font(.body.weight(.medium))
-        Spacer()
-        if wide { picker.pickerStyle(.menu).fixedSize() }
+    HStack(spacing: 16) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(option.label)
+        if !option.note.isEmpty { Text(option.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
       }
-      if !wide { picker.pickerStyle(.segmented).controlSize(.large) }
-      if !option.note.isEmpty {
-        Text(option.note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      }
+      Spacer(minLength: 0)
+      control(option)
     }
-    .padding(10)
+    .padding(.horizontal, 16)
+    .padding(.vertical, 8)
+    .frame(minHeight: 52)
   }
 
-  /// Marks the resolution that fits this screen.
-  private func label(_ option: GameOption, _ choice: GameOption.Choice) -> String {
-    guard let screen = NSScreen.main, option.label == "Resolution" else { return choice.label }
-    let lines = choice.label == "4K" ? 2160 : Int(choice.label.replacingOccurrences(of: "p", with: "")) ?? 0
-    return lines == Int(screen.frame.height * screen.backingScaleFactor) ? "\(choice.label) · your screen" : choice.label
+  @ViewBuilder private func control(_ option: GameOption) -> some View {
+    if let on = option.onChoice, let off = option.choices.first(where: { $0.id != on })?.id {
+      Toggle(option.label, isOn: Binding(get: { model.value(option, of: game) == on }, set: { model.set(option, to: $0 ? on : off, for: game) }))
+        .toggleStyle(.switch).labelsHidden()
+    } else {
+      Picker(option.label, selection: Binding(get: { model.value(option, of: game) }, set: { model.set(option, to: $0, for: game) })) {
+        ForEach(option.choices) { Text($0.label).tag($0.id) }
+      }
+      .pickerStyle(.menu).labelsHidden().fixedSize()
+    }
   }
 }

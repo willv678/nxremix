@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The home screen: every game as a cover, and one bar with the chosen game's mode, settings and Play.
+/// The home screen: the chosen game large on top, and below it every game, or the chosen one's settings.
 struct HomeView: View {
   @ObservedObject var model: AppModel
   @State private var showingAddGame = false
@@ -10,33 +10,28 @@ struct HomeView: View {
   @State private var dropTargeted = false
   @FocusState private var keysHere: Bool
 
+  static let margin: CGFloat = 36
+  static let ground = Color(red: 0.065, green: 0.07, blue: 0.085)
+  private static let gap: CGFloat = 16
+
   var body: some View {
     GeometryReader { geo in
       ZStack {
-        Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
-        VStack(spacing: 0) {
-          if let game = model.focused { stage(game, compact: geo.size.width < 900) }
-          status
-          if model.games.isEmpty {
-            emptyState.frame(maxWidth: .infinity, maxHeight: .infinity)
-          } else {
-            library(geo.size)
+        Self.ground.ignoresSafeArea()
+        if let game = model.focused {
+          let shelf = Shelf(size: geo.size, count: model.games.count + 1)
+          VStack(spacing: 0) {
+            stage(game, height: model.showSettings ? max(200, geo.size.height * 0.34) : geo.size.height - shelf.height)
+            if model.showSettings {
+              SettingsPanel(game: game, model: model, wide: geo.size.width >= 900).transition(.opacity)
+            } else {
+              library(shelf).transition(.opacity)
+            }
           }
+        } else {
+          emptyState.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        if model.showSettings, let game = model.focused {
-          Color.black.opacity(0.35)
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture { model.showSettings = false }
-            .transition(.opacity)
-          HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            SettingsPanel(game: game, model: model)
-              .frame(width: min(400, geo.size.width - 40))
-              .padding(14)
-          }
-          .transition(.move(edge: .trailing).combined(with: .opacity))
-        }
+        status.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 18)
         if dropTargeted { dropHint }
       }
       .frame(width: geo.size.width, height: geo.size.height)
@@ -73,104 +68,93 @@ struct HomeView: View {
 
   // MARK: - Parts
 
-  private static let margin: CGFloat = 28
-  private static let gap: CGFloat = 20
+  /// How large the covers are and how much room two rows of them take (one, when all fit in it).
+  private struct Shelf {
+    let cover: CGFloat, columns: Int, height: CGFloat
 
-  /// The chosen game: its name, its mode, settings and Play.
-  private func stage(_ game: GameEntry, compact: Bool) -> some View {
-    HStack(alignment: .center, spacing: 24) {
-      GameArt(game: game, size: compact ? 132 : 168)
+    init(size: CGSize, count: Int) {
+      let room = size.width - 2 * HomeView.margin, wanted = min(220, max(116, size.height * 0.2))
+      columns = max(3, Int((room + HomeView.gap) / (wanted + HomeView.gap)))
+      let fill = (room - CGFloat(columns - 1) * HomeView.gap) / CGFloat(columns)
+      cover = count >= columns ? min(fill, wanted * 1.15) : wanted
+      let rows = CGFloat(min(2, (count + columns - 1) / columns))
+      height = min(size.height - 230, rows * cover + (rows - 1) * HomeView.gap + 24 + 32)
+    }
+  }
+
+  /// The chosen game: its picture, its name, Play, its mode and settings.
+  private func stage(_ game: GameEntry, height: CGFloat) -> some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Spacer(minLength: 0)
       VStack(alignment: .leading, spacing: 4) {
         if game.isRunning {
           Label("Playing now", systemImage: "circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
         } else if game.isDraft {
-          Text("Not remastered yet").font(.callout).foregroundStyle(.secondary)
+          Text("Not remastered yet").font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.75))
         } else if game.isEarly {
-          Text("Early version").font(.callout).foregroundStyle(.secondary)
+          Text("Early version").font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.75))
         }
-        Text(game.displayTitle).font(.system(size: compact ? 24 : 32, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
-        HStack(spacing: 12) { actions(game) }.padding(.top, 12)
+        VStack(alignment: .leading, spacing: 0) {
+          if let series = game.titleParts.series { Text(series).font(.system(size: height > 330 ? 18 : 15, weight: .semibold)) }
+          Text(game.titleParts.name).font(.system(size: height > 330 ? 42 : 32, weight: .bold)).lineLimit(2)
+        }
+        .shadow(color: .black.opacity(0.6), radius: 8)
       }
-      Spacer(minLength: 0)
+      HStack(spacing: 10) { actions(game) }
     }
     .padding(.horizontal, Self.margin)
-    .padding(.top, 14)
-    .padding(.bottom, 20)
-    .overlay(alignment: .bottom) { Divider() }
+    .padding(.bottom, 22)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(height: height)
+    .background { HeroArt(game: game).ignoresSafeArea(edges: .top) }
+    .foregroundStyle(.white)
   }
 
-  /// Adding a game, and short messages. Takes no room when there is nothing to say.
+  /// Adding a game, and short messages, over the bottom of the window.
   @ViewBuilder private var status: some View {
-    if model.isBusy && model.busySlug == nil {
+    let adding = model.isBusy && model.busySlug == nil
+    if adding || model.toastMessage != nil {
       HStack(spacing: 12) {
-        if let fraction = model.busyProgress {
-          ProgressView(value: min(1, max(0, fraction))).frame(width: 180)
-        } else {
-          ProgressView().controlSize(.small)
+        if adding {
+          if let fraction = model.busyProgress { ProgressView(value: min(1, max(0, fraction))).frame(width: 180) } else { ProgressView().controlSize(.small) }
         }
-        Text(model.busyText ?? "Working…").lineLimit(1)
-        Spacer()
+        Text(adding ? model.busyText ?? "Working…" : model.toastMessage ?? "").font(.callout)
       }
-      .font(.callout).padding(.horizontal, Self.margin).padding(.vertical, 10)
-    } else if let toast = model.toastMessage {
-      Text(toast).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Self.margin).padding(.vertical, 10)
+      .padding(.horizontal, 18).padding(.vertical, 10)
+      .background(.regularMaterial, in: Capsule())
+      .shadow(color: .black.opacity(0.4), radius: 12, y: 4)
+      .transition(.opacity)
     }
   }
 
-  /// Two rows of covers in sight, never larger than their art looks good at.
-  private func library(_ size: CGSize) -> some View {
-    let room = size.width - 2 * Self.margin
-    let wanted = min(300, max(130, (size.height - 250) / 2 - 60))
-    let columns = max(3, Int((room + Self.gap) / (wanted + Self.gap)))
-    let cover = min(wanted * 1.12, (room - CGFloat(columns - 1) * Self.gap) / CGFloat(columns))
-    let grid = CGFloat(columns) * (cover + Self.gap) - Self.gap
-    return ScrollViewReader { scroller in
+  private func library(_ shelf: Shelf) -> some View {
+    ScrollViewReader { scroller in
       ScrollView {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(cover), spacing: Self.gap, alignment: .top), count: columns), alignment: .leading, spacing: 18) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(shelf.cover), spacing: Self.gap), count: shelf.columns), alignment: .leading, spacing: Self.gap) {
           ForEach(model.games) { game in
-            CoverTile(game: game, size: cover, focused: game.slug == model.focused?.slug)
+            CoverTile(game: game, size: shelf.cover, focused: game.slug == model.focused?.slug)
               .id(game.slug)
               .onTapGesture(count: 2) { model.focusedSlug = game.slug; model.play(game) }
               .simultaneousGesture(TapGesture().onEnded { model.focusedSlug = game.slug })
               .contextMenu { menu(game) }
+              .help(game.displayTitle)
               .accessibilityElement()
               .accessibilityLabel(game.displayTitle)
               .accessibilityAddTraits(game.slug == model.focused?.slug ? [.isButton, .isSelected] : .isButton)
               .accessibilityAction { model.focusedSlug = game.slug }
           }
-          AddTile(size: cover) { showingAddGame = true }.disabled(model.isBusy)
+          AddTile(size: shelf.cover) { showingAddGame = true }.disabled(model.isBusy)
         }
-        .frame(width: grid, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Self.margin)
-        .padding(.vertical, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 32)
       }
-      .onAppear { model.columns = columns }
-      .onChange(of: columns) { _, n in model.columns = n }
+      .scrollBounceBehavior(.basedOnSize)
+      .onAppear { model.columns = shelf.columns }
+      .onChange(of: shelf.columns) { _, n in model.columns = n }
       .onChange(of: model.focusedSlug) { _, slug in withAnimation(.easeOut(duration: 0.2)) { scroller.scrollTo(slug) } }
     }
-  }
-
-  private func playBar(_ game: GameEntry) -> some View {
-    HStack(spacing: 14) {
-      GameArt(game: game, size: 52)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(game.displayTitle).font(.headline).lineLimit(2)
-        if game.isRunning {
-          Text("Playing now").font(.callout).foregroundStyle(.green)
-        } else if game.isEarly {
-          Text("Early version").font(.callout).foregroundStyle(.secondary)
-        }
-      }
-      .layoutPriority(1)
-      Spacer(minLength: 12)
-      actions(game)
-    }
-    .padding(.horizontal, Self.margin)
-    .padding(.vertical, 14)
-    .background(.bar)
-    .overlay(alignment: .top) { Divider() }
   }
 
   @ViewBuilder private func actions(_ game: GameEntry) -> some View {
@@ -200,14 +184,8 @@ struct HomeView: View {
           .disabled(model.isBusy)
       }
       if let mode = game.modeOption {
-        Picker("Mode", selection: Binding(get: { model.value(mode, of: game) }, set: { model.set(mode, to: $0, for: game) })) {
-          ForEach(mode.choices) { Text($0.label).tag($0.id) }
-        }
-        .pickerStyle(.segmented)
-        .controlSize(.large)
-        .labelsHidden()
-        .fixedSize()
-        .help(game.isRunning ? "Applies the next time you start the game." : "Quality looks best, Performance is smoothest.")
+        ModePicker(mode: mode, selected: model.value(mode, of: game)) { model.set(mode, to: $0, for: game) }
+          .help(game.isRunning ? "Applies the next time you start the game." : "Quality looks best, Performance is smoothest.")
       }
       if game.isDraft {
         Button { model.copyPrompt(for: game) } label: { Label("Remaster with AI", systemImage: "sparkles") }
@@ -215,10 +193,9 @@ struct HomeView: View {
           .fixedSize()
           .help("Copies instructions for Claude Code, Codex or another AI that can work on this Mac.")
       }
-      Button { model.openSettings() } label: { Image(systemName: "slider.horizontal.3") }
+      Button { if model.showSettings { model.showSettings = false } else { model.openSettings() } } label: { Text(model.showSettings ? "Done" : "Settings") }
         .buttonStyle(BigButton(prominent: false))
-        .help("Settings")
-        .accessibilityLabel("Settings")
+        .fixedSize()
     }
   }
 
@@ -335,6 +312,59 @@ enum GameFiles {
   }
 }
 
+/// A picture of the game itself, fading into the window; its cover, out of focus, when there is none yet.
+struct HeroArt: View {
+  let game: GameEntry
+
+  var body: some View {
+    GeometryReader { geo in
+      ZStack {
+        if let picture = IconCache.hero(for: game) {
+          Image(nsImage: picture).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+            .frame(width: geo.size.width, height: geo.size.height).clipped()
+        } else if let cover = IconCache.image(for: game) {
+          Image(nsImage: cover).resizable().aspectRatio(contentMode: .fill)
+            .frame(width: geo.size.width, height: geo.size.height).blur(radius: 50, opaque: true).clipped()
+        }
+        LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.3), .init(color: .clear, location: 0.45), .init(color: HomeView.ground, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [HomeView.ground.opacity(0.7), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.6, y: 0.5))
+      }
+    }
+    .id(game.slug)
+    .transition(.opacity)
+  }
+}
+
+/// Quality, Normal, Performance.
+struct ModePicker: View {
+  let mode: GameOption
+  let selected: String
+  let choose: (String) -> Void
+
+  var body: some View {
+    HStack(spacing: 2) {
+      ForEach(mode.choices) { choice in
+        let on = choice.id == selected
+        Button { choose(choice.id) } label: {
+          Text(choice.label)
+            .font(.body.weight(on ? .semibold : .regular))
+            .foregroundStyle(.white.opacity(on ? 1 : 0.7))
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .background(.white.opacity(on ? 0.22 : 0), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+      }
+    }
+    .padding(3)
+    .background(.black.opacity(0.45), in: Capsule())
+    .fixedSize()
+  }
+}
+
 struct CoverTile: View {
   let game: GameEntry
   let size: CGFloat
@@ -342,27 +372,18 @@ struct CoverTile: View {
   @State private var hovered = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      GameArt(game: game, size: size)
-        .overlay(alignment: .topTrailing) {
-          if game.isRunning {
-            Image(systemName: "play.circle.fill").font(.system(size: 24)).foregroundStyle(.white, .green).padding(8)
-          } else if game.blocker != nil {
-            Image(systemName: "exclamationmark.circle.fill").font(.system(size: 24)).foregroundStyle(.white, .orange).padding(8)
-          }
+    GameArt(game: game, size: size)
+      .overlay(alignment: .topTrailing) {
+        if game.isRunning {
+          Image(systemName: "play.circle.fill").font(.system(size: 22)).foregroundStyle(.white, .green).padding(8)
+        } else if game.blocker != nil {
+          Image(systemName: "exclamationmark.circle.fill").font(.system(size: 22)).foregroundStyle(.white, .orange).padding(8)
         }
-        .brightness(hovered && !focused ? 0.05 : 0)
-        .padding(4)
-        .overlay { RoundedRectangle(cornerRadius: GameArt.radius(size) + 4).strokeBorder(focused ? Color.accentColor : .clear, lineWidth: 2.5) }
-        .padding(-4)
-      Text(game.shortTitle)
-        .font(.callout.weight(focused ? .semibold : .regular))
-        .foregroundStyle(focused ? .primary : .secondary)
-        .lineLimit(1)
-    }
-    .frame(width: size, alignment: .leading)
-    .contentShape(Rectangle())
-    .onHover { hovered = $0 }
+      }
+      .brightness(hovered && !focused ? 0.06 : 0)
+      .overlay { RoundedRectangle(cornerRadius: GameArt.radius(size) + 5).strokeBorder(.white.opacity(focused ? 1 : 0), lineWidth: 2).padding(-5) }
+      .contentShape(Rectangle())
+      .onHover { hovered = $0 }
   }
 }
 
@@ -378,7 +399,7 @@ struct AddTile: View {
       }
       .foregroundStyle(.secondary)
       .frame(width: size, height: size)
-      .overlay { RoundedRectangle(cornerRadius: GameArt.radius(size)).strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])) }
+      .overlay { RoundedRectangle(cornerRadius: GameArt.radius(size)).fill(.white.opacity(0.06)) }
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -412,11 +433,11 @@ struct BigButton: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .font(.title3.weight(.semibold))
-      .padding(.horizontal, 16)
+      .font(.body.weight(.semibold))
+      .padding(.horizontal, 18)
       .frame(height: 40)
-      .foregroundStyle(prominent ? Color.white : Color.primary)
-      .background(prominent ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.regularMaterial), in: Capsule())
+      .foregroundStyle(prominent ? Color.black : Color.white)
+      .background(prominent ? Color.white : Color.black.opacity(0.45), in: Capsule())
       .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
   }
 }

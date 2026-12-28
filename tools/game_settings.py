@@ -63,24 +63,24 @@ def shadow_labels(sizes, stock) -> list[tuple[str, str]]:
 def options(g, launcher) -> list[dict]:
     out, groups = [], g.shadow_mod.GROUPS
     look = looks(g, launcher)
-    if look: out.append(_option('look', 'Look', look, 'Original is the game as it came. Switching the first time can take a minute.' if not light_env(g) else 'Remastered adds sun shadows and warmer light.'))
+    if look: out.append(_option('look', 'Look', look, 'The first start after a change takes a minute.' if not light_env(g) else 'Remastered adds sun shadows and warmer light.'))
     res = launcher._game_res_choices(g)
-    if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res], 'Higher is sharper and works your Mac harder.'))
-    if has_tall(g): out.append(_option('tall', 'Screen shape', (('off', '16:9'), ('on', '16:10 (MacBook)')), '16:10 fills a MacBook screen and shows more above and below.'))
-    if has_hdr(g): out.append(_switch('hdr', 'HDR', 'Sun, fire and magic glow on an HDR screen, such as a MacBook Pro\'s. The rest of the picture stays as it is.'))
+    if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res], 'Higher is sharper, lower is faster.'))
+    if has_tall(g): out.append(_option('tall', 'Screen shape', (('off', '16:9'), ('on', '16:10 (MacBook)')), '16:10 fills a MacBook screen.'))
+    if has_hdr(g): out.append(_switch('hdr', 'HDR', 'Sun, fire and magic glow on an HDR screen.'))
     if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('30', '30 fps')), '30 leaves time for a sharper picture.'))
     elif launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps (testing)' if launcher.fps120_testing(g) else '120 fps')),
-                                                     'Not every part of the game was checked at 120. It needs a 120 Hz screen.' if launcher.fps120_testing(g) else '120 needs a 120 Hz screen.'))
+                                                     '120 needs a 120 Hz screen and is still being tested.' if launcher.fps120_testing(g) else '120 needs a 120 Hz screen.'))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
     if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
-    if has_far(g): out.append(_option('far', 'People and creatures', (('off', 'Original'), ('on', 'Far')), 'Far shows them, and items, from half as far again, but walking into new areas can drop to 30 fps.'))
+    if has_far(g): out.append(_option('far', 'People and creatures', (('off', 'Original'), ('on', 'Far')), 'Far can drop to 30 fps in new areas.'))
     if 'grass' in groups:                                                   # a recipe whose patch makes grass thicker, not farther, says so
         thick = (g.cfg.get('launcher') or {}).get('grass') == 'thicker'
         out.append(_option('grass_dist', 'Grass' if thick else 'Grass and plants', (('off', 'Original'), ('on', 'Thicker' if thick else 'Far')),
-                           'Thicker keeps more blades in every field.' if thick else 'Far shows them from further away.'))
+                           ''))
     if 'clouds' in groups: out.append(_option('clouds', 'Clouds', (('off', 'Original'), ('on', 'Sharper'))))
     if g.cfg.get('backend', 'nvn') == 'nvn':
-        out.append(_switch('upscale', 'Smart upscaling', 'Makes the picture crisper when the resolution is below your screen\'s.', True))
+        out.append(_switch('upscale', 'Smart upscaling', 'Crisper below your screen\'s resolution.', True))
     out.append(_switch('fps', 'Show frame rate', advanced=True))
     out.append(_option('audio', 'Sound', (('on', 'On'), ('off', 'Muted')), advanced=True))
     return out

@@ -7,7 +7,8 @@ The first version meant for someone else's Mac.
 - **Setup in one command.** `nxremix.py setup` says what is missing, asks, and gets it. The app shows the same list.
 - **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
-- **The app is a launcher.** The chosen game on top with its mode and Play, your games below. Keyboard and controller work.
+- **The app is a launcher.** A picture of the chosen game with Play and its mode on top, your games below, settings in the same window.
+  Keyboard and controller work.
 - **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold;
   Bayonetta is the first (4K, 1440p, and 120 fps for testing). The single settings are still there, under Advanced.
 - **Your own AI can remaster a game.** Remaster with AI copies instructions that point it at the skill, the playbooks and the recipes.

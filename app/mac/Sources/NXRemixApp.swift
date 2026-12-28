@@ -12,10 +12,11 @@ struct NXRemixApp: App {
   var body: some Scene {
     Window("NXRemaster", id: "home") {
       HomeView(model: model)
-        .frame(minWidth: 760, minHeight: 540)
+        .frame(minWidth: 800, minHeight: 560)
+        .preferredColorScheme(.dark)
         .onAppear { if controller == nil { controller = ControllerInput(model: model) } }
     }
-    .defaultSize(width: 1120, height: 720)
+    .defaultSize(width: 1180, height: 760)
     .windowStyle(.hiddenTitleBar)
     .commands {
       CommandGroup(after: .toolbar) {
@@ -34,8 +35,8 @@ enum Snapshot {
           let data = FileManager.default.contents(atPath: state),
           let games = try? JSONDecoder().decode(DumpState.self, from: data).games else { return }
     NSApplication.shared.setActivationPolicy(.prohibited)
-    for (name, size) in [("small", CGSize(width: 760, height: 540)), ("normal", CGSize(width: 1120, height: 720)), ("full", CGSize(width: 2560, height: 1440))] {
-      for dark in [true, false] {
+    for (name, size) in [("small", CGSize(width: 800, height: 560)), ("normal", CGSize(width: 1180, height: 760)), ("full", CGSize(width: 2560, height: 1440))] {
+      for dark in [true] {
         for settings in [false, true] {
           let model = AppModel()
           model.show(games)

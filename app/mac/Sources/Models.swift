@@ -32,6 +32,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
   let app: String
   let appFound: Bool
   let iconPath: String?
+  let heroPath: String?
   let runningPid: Int?
   let tagline: String
   let saveNote: String
@@ -55,9 +56,6 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
     guard let modes, modes.count > 1 else { return nil }
     return GameOption(id: "mode", label: "Mode", note: "", advanced: false, choices: modes.map { .init(id: $0.id, label: $0.label) })
   }
-  /// The settings in sight, in the order the panel shows them.
-  var mainOptions: [GameOption] { (modeOption.map { [$0] } ?? []) + options.filter { !$0.advanced } }
-
   /// The title without the console's name.
   var displayTitle: String {
     title
@@ -66,8 +64,11 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
       .trimmingCharacters(in: .whitespaces)
   }
 
-  /// For under a cover: without a series name that would push the rest out of sight.
-  var shortTitle: String { displayTitle.replacingOccurrences(of: "The Legend of Zelda: ", with: "") }
+  /// "Fire Emblem: Three Houses" is a series and a name; most titles are only a name.
+  var titleParts: (series: String?, name: String) {
+    guard let colon = displayTitle.range(of: ": ") else { return (nil, displayTitle) }
+    return (String(displayTitle[..<colon.lowerBound]), String(displayTitle[colon.upperBound...]))
+  }
 
   /// What stops this game from starting, in plain words; nil when it is ready.
   var blocker: String? {
@@ -82,6 +83,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
     case recipeStatus = "recipe_status"
     case appFound = "app_found"
     case iconPath = "icon_path"
+    case heroPath = "hero_path"
     case runningPid = "running_pid"
     case saveNote = "save_note"
     case lastPlayed = "last_played"
@@ -107,6 +109,9 @@ struct GameOption: Codable, Identifiable, Equatable, Sendable {
   let note: String
   let advanced: Bool
   let choices: [Choice]
+
+  /// The choice that means On, for a setting that is only on or off.
+  var onChoice: String? { choices.count == 2 ? choices.first { $0.label == "On" }?.id : nil }
 }
 
 struct GameStatus: Codable, Equatable, Sendable {

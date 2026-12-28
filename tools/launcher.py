@@ -637,12 +637,18 @@ def mark_played(g: nxremix.Game) -> None:
     target.touch()
 
 
+def hero_path(g: nxremix.Game) -> str | None:
+    """A picture of this game running on this Mac, for the top of the launcher. Never part of a recipe."""
+    p = g.work / 'hero.jpg'
+    return str(p) if p.is_file() else None
+
+
 def _shelf(g: nxremix.Game) -> dict:
     """What the home screen says about a game."""
     words = g.cfg.get('launcher') or {}
     p = played_path(g)
     line = words.get('tagline') if g.cache.is_dir() or 'tagline_no_textures' not in words else words['tagline_no_textures']       # redrawn textures are not shipped: do not promise them
-    return {'tagline': line or ('Not tried by us yet. It may run well, partly or not at all.' if g.cfg.get('draft') else 'Runs natively on your Mac.'), 'last_played': p.stat().st_mtime if p.is_file() else 0,
+    return {'hero_path': hero_path(g), 'tagline': line or ('Not tried by us yet. It may run well, partly or not at all.' if g.cfg.get('draft') else 'Runs natively on your Mac.'), 'last_played': p.stat().st_mtime if p.is_file() else 0,
             'save_note': 'Plays with your own save.' if player_app.spec(g) else 'Plays with its own copy of your save. Your real save is never changed.'}
 
 

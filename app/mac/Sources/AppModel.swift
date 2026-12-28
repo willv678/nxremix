@@ -7,6 +7,15 @@ import Foundation
 enum IconCache {
   private static var cache: [String: NSImage] = [:]
 
+  /// A picture of the game running on this Mac, if there is one.
+  static func hero(for game: GameEntry) -> NSImage? {
+    guard let path = game.heroPath else { return nil }
+    if let hit = cache[path] { return hit }
+    let image = NSImage(contentsOfFile: path)
+    cache[path] = image
+    return image
+  }
+
   static func image(for game: GameEntry) -> NSImage? {
     let key = game.slug + "|" + (game.iconPath ?? "") + "|" + game.app
     if let hit = cache[key] {
@@ -61,8 +70,8 @@ final class AppModel: ObservableObject {
   @Published private(set) var games: [GameEntry] = []
   @Published var focusedSlug: String?
   @Published var showSettings = false
-  /// The settings row that keys and the controller act on.
-  @Published var focusedRow = 0
+  /// The settings row that keys and the controller act on; none until one of them is used.
+  @Published var focusedRow = -1
   /// How many covers fit side by side: what up and down move by.
   var columns = 1
   /// Choices made here that the next refresh has not confirmed yet.
@@ -214,7 +223,7 @@ final class AppModel: ObservableObject {
       return
     }
     if showSettings {
-      let rows = game.mainOptions
+      let rows = game.options
       switch m {
       case .back, .settings: showSettings = false
       case .up: focusedRow = max(0, focusedRow - 1)
@@ -225,7 +234,7 @@ final class AppModel: ObservableObject {
         let at = ids.firstIndex(of: value(option, of: game)) ?? 0
         let to = m == .left ? max(0, at - 1) : m == .right ? min(ids.count - 1, at + 1) : (at + 1) % ids.count
         if to != at { set(option, to: ids[to], for: game) }
-      case .nextMode, .previousMode: break
+      case .nextMode, .previousMode: stepMode(m, game)
       }
       return
     }
@@ -239,16 +248,19 @@ final class AppModel: ObservableObject {
       if at + columns < games.count { focusedSlug = games[at + columns].slug }
       else if at / columns < (games.count - 1) / columns { focusedSlug = games[games.count - 1].slug }   // the last row is shorter
     case .settings: openSettings()
-    case .nextMode, .previousMode:
-      guard let mode = game.modeOption else { return }
-      let ids = mode.choices.map(\.id), now = ids.firstIndex(of: value(mode, of: game)) ?? ids.firstIndex(of: "normal") ?? 0
-      set(mode, to: ids[min(ids.count - 1, max(0, now + (m == .nextMode ? 1 : -1)))], for: game)
+    case .nextMode, .previousMode: stepMode(m, game)
     case .back: break
     }
   }
 
+  private func stepMode(_ m: Move, _ game: GameEntry) {
+    guard let mode = game.modeOption else { return }
+    let ids = mode.choices.map(\.id), now = ids.firstIndex(of: value(mode, of: game)) ?? ids.firstIndex(of: "normal") ?? 0
+    set(mode, to: ids[min(ids.count - 1, max(0, now + (m == .nextMode ? 1 : -1)))], for: game)
+  }
+
   func openSettings() {
-    focusedRow = 0
+    focusedRow = -1
     showSettings = true
   }
 
