@@ -36,6 +36,7 @@
   "set_passes": {
    "remastered": [
     "soft_light",
+    "far_light",
     "air_light"
    ]
   },

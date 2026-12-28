@@ -36,6 +36,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `bounce` | **done** | `soft_light`: one bounce from what is on the screen. |
 | `god_rays` | **done** | `air_light`, an added pass: beams through the game's own sun shadow map. Off in rain, under cloud and with nothing to cast a shadow. |
 | `volumetric` | **done** | The same pass: 20 looks along each view ray through the four shadow layers, to 160 m. |
+| `far_view` | **done** | `far_light`, an added pass: from 200 m on, up to 45 percent of the haze goes, all of it from 2 km. The game mixes haze in while it lights, so far surfaces are lit again from their own colour and normal. Red gloom keeps its glow. |
 | `draw_dist` | **untried** | Component/LODParam. For grass see the candidate below. |
 | `textures` | **possible** | Stone looks like stone up close |
 | `detail` | **done** | Ground only: `detail_layers` with 121 layers. Rocks and walls that are models are untouched. |

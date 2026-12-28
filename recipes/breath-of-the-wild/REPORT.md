@@ -37,7 +37,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `textures` | **possible** | Bump maps first: they make square blotches in the sun. |
 | `detail` | **done** | Ground, cliffs, rocks and the tower. Not on trees, or on ruins whose shaders are of another kind. |
 
-Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 

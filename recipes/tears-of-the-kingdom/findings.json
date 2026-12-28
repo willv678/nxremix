@@ -57,6 +57,10 @@
    "state": "done",
    "note": "The same pass: 20 looks along each view ray through the four shadow layers, to 160 m."
   },
+  "far_view": {
+   "state": "done",
+   "note": "`far_light`, an added pass: from 200 m on, up to 45 percent of the haze goes, all of it from 2 km. The game mixes haze in while it lights, so far surfaces are lit again from their own colour and normal. Red gloom keeps its glow."
+  },
   "bounce": {
    "state": "done",
    "note": "`soft_light`: one bounce from what is on the screen."

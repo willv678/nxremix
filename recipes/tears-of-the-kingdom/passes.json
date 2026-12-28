@@ -89,6 +89,35 @@
    ]
   },
   {
+   "id": "far_light",
+   "module": "far_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "far_kept",
+     "kernel": "fl_keep",
+     "size": 2,
+     "format": "rg11b10f",
+     "in": [
+      "target"
+     ]
+    },
+    {
+     "name": "far_add",
+     "fragment": "fl_add",
+     "onto": "target",
+     "in": [
+      "distance",
+      "colour",
+      "normals",
+      "far_kept",
+      "camera",
+      "sun"
+     ]
+    }
+   ]
+  },
+  {
    "id": "air_light",
    "module": "air_light.metal",
    "before": "34070de6ced34219",

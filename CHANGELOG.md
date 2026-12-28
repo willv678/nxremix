@@ -27,6 +27,8 @@ The first version meant for someone else's Mac.
 - **Sunlight you can see in Tears of the Kingdom.** Real beams through trees and towers: each one follows the game's own sun shadows, so leaves cut it
   and it is gone in rain, under cloud and at night. Grass, corners and rooms have soft shade, and light bounces from bright surfaces.
 - **The sky keeps its clouds.** Our contrast had burnt out bright evening skies and turned floating islands near the sun into white shapes.
+- **You can see far in Tears of the Kingdom.** Hyrule Castle, Death Mountain and the islands in the sky have their own colours and shape again
+  instead of one flat blue. Some haze stays, and everything near you is as it was.
 - **For recipes: passes of your own inside a game's frame** (`docs/added_passes.md`). The two effects above are the first, and work for any game whose
   distances, shadow map and camera a recipe names.
 - **Tears of the Kingdom has real shadows by day.** The pale veil over daylight is gone and colours are fuller, for a hundredth of a frame.

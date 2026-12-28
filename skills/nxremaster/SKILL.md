@@ -68,7 +68,7 @@ Clouds, wind and weather differ between runs. Do not take credit for a cloud tha
 4. **Haze and contrast.** Look for fog and colour settings in the game's own files before writing a shader. Then `clear_tone` in the
    tone curve pass: it costs next to nothing and shows in every picture. Give it the scene so it leaves dark places alone.
 5. **Light as passes of our own** (`docs/added_passes.md`): `air_light`, beams of sunlight through the game's own shadow map, and `soft_light`, shade
-   in corners with light that bounces. This is the change people see at once. The code is done; a new game needs its inputs named in `passes.json`:
+   in corners with light that bounces; `far_light` brings what is far away out of the haze. This is the change people see at once. The code is done; a new game needs its inputs named in `passes.json`:
    the distances, the normals and colours, the sun's shadow map, the camera block and the sun block, and the two draws they run before.
    The guide says how to find each one in a pass dump and how to prove it with the `SHOW` settings before judging any picture.
    Then look at one save from rain through sunset into a rainy night. Beams at night or in rain mean the sun block is read wrong.
