@@ -14,7 +14,7 @@
  "options": [
   {
    "env": "DM_PRESENT_SHAPE",
-   "label": "Screen Shape",
+   "label": "Screen shape",
    "default": "auto",
    "options": [
     [
@@ -63,7 +63,7 @@
   },
   {
    "env": "NXR_GRASS",
-   "label": "Grass & Plants",
+   "label": "Grass and plants",
    "default": "far",
    "options": [
     [
@@ -78,7 +78,7 @@
   },
   {
    "env": "NXR_POP",
-   "label": "Creature Distance",
+   "label": "Creatures",
    "default": "far",
    "options": [
     [
@@ -112,7 +112,7 @@
   },
   {
    "env": "DM_DLSS_VIBRANCE",
-   "label": "Colour",
+   "label": "Color",
    "default": "0.6",
    "options": [
     [
@@ -131,7 +131,7 @@
   },
   {
    "env": "DM_NVN_TEXPACK",
-   "label": "Character Textures",
+   "label": "Character textures",
    "default": "characters.nxtp",
    "options": [
     [
@@ -176,7 +176,7 @@
   },
   {
    "env": "DM_METAL_HUD",
-   "label": "Performance HUD",
+   "label": "Show frame rate",
    "default": "0",
    "options": [
     [

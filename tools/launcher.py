@@ -583,7 +583,7 @@ def _apply_and_maybe_launch(
 
     if launch_after:
         if running_pid(g):
-            raise nxremix.RemixError('Game is already running (use Stop first).')
+            raise nxremix.RemixError('The game is already running.')
         _notify_progress(progress_cb, f'Starting {display_title(g)}…')
         pid = g.run(name='nxremix', keep_save=True, **build_run_kwargs(g, clean_want))
         mark_played(g)
@@ -603,7 +603,7 @@ def _apply_and_maybe_launch(
 def _play_app(g: nxremix.Game, want: dict, prof_name: str | None, launch_after: bool) -> dict:
     """The same for a game that is one finished app (tools/player_app.py): save its choices and open it."""
     if running_pid(g):
-        raise nxremix.RemixError('The game is running: quit it first.')
+        raise nxremix.RemixError('The game is running. Close it first.')
     clean = normalize_prefs(g, want, {})
     updated = None
     if isinstance(prof_name, str) and prof_name.strip() and prof_name.strip() not in (*builtin_profiles(g), 'Current'):
@@ -692,8 +692,8 @@ def _player_state(g: nxremix.Game) -> dict:
         'running_pid': running_pid(g), 'active_profile': active, 'profiles': profiles,
         'curated_choices': [], 'dev_choices': [], 'res_choices': [], 'shadow_choices': [],
         'has_clouds': False, 'has_grass_dist': False, 'has_grass': False, 'has_upscale': False, 'has_fps120': False,
-        'options': [{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
-                     'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)],
+        'options': game_settings.grouped([{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
+                     'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)]),
         'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'modes': game_settings.with_custom(g, player_app.modes(g), cur), 'recommended': have_rec, 'original': player_app.original_look(g),
         'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
     }
@@ -711,59 +711,77 @@ def _choice_dicts(g: nxremix.Game, include_dev: bool) -> list[dict]:
     ]
 
 
+def _game_state(slug: str) -> dict:
+    """One game for dump_state_json."""
+    me = sys.modules[__name__]
+    g = nxremix.Game(slug)
+    if player_app.spec(g):
+        return _player_state(g)
+    st = g.status()
+    active_name, profiles = load_profiles(g)
+    found = game_settings.modes(g, me)
+    app_path = g.app.expanduser() if getattr(g, 'app', None) else Path(str(g.cfg.get('app', ''))).expanduser()
+    return {
+        'slug': slug,
+        'title': display_title(g),
+        'raw_name': g.cfg.get('name') or slug,
+        'title_id': g.cfg.get('title_id') or '',
+        'engine': g.cfg.get('engine') or '',
+        'recipe_status': g.cfg.get('status') or ('draft' if g.cfg.get('draft') else 'playable'),
+        'app': str(app_path),
+        'app_found': bool(st.get('app_found')) if 'app_found' in st else app_path.exists(),
+        'icon_path': app_icon_path(g),
+        'work': str(g.work),
+        'running_pid': running_pid(g),
+        'active_profile': active_name,
+        'profiles': profiles,
+        'curated_choices': _choice_dicts(g, include_dev=False),
+        'dev_choices': _choice_dicts(g, include_dev=True),
+        'res_choices': _game_res_choices(g),
+        'shadow_choices': _game_shadow_choices(g),
+        'has_clouds': 'clouds' in g.shadow_mod.GROUPS,
+        'has_grass_dist': 'grass' in g.shadow_mod.GROUPS,
+        'has_grass': any(g.set_has_grass(s) for s in g.sets),
+        'has_upscale': g.cfg.get('backend', 'nvn') == 'nvn',
+        'has_fps120': has_fps120(g),
+        'options': game_settings.grouped(game_settings.folded(game_settings.options(g, me), found)), 'modes': game_settings.with_custom(g, found, game_settings.values(g, profiles[active_name], me)), 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
+        'recommended': game_settings.values(g, profiles['Recommended'], me), 'original': game_settings.original(g, me),
+        'status': {
+            'res': _own_res(g, st),
+            'shadows': str(st.get('shadows') or ''),
+            'clouds': st.get('clouds'),
+            'grass_dist': st.get('grass_dist'),
+            'shaders': st.get('shaders'),
+            'shaders_built': st.get('shaders_built', 0),
+            'cache_overrides': st.get('cache', {}).get('files', {}).get('albedo', 0),
+            'host_found': bool(st.get('host_found')),
+            'clone_made': bool(st.get('clone_made')),
+            'problems': [] if (st.get('outdated') or {}).get('binary') else list(st.get('problems', [])),     # an older recipe's copy: Play makes it again
+        },
+    }
+
+
+def _broken_state(slug: str, error: Exception) -> dict:
+    """A game whose state could not be read: still on the shelf, with the reason."""
+    try: cfg = json.loads((REPO / 'recipes' / slug / 'game.json').read_text())
+    except (OSError, ValueError): cfg = {}
+    app = Path(str(cfg.get('app') or '/')).expanduser()
+    return {'slug': slug, 'title': cfg.get('name') or slug, 'recipe_status': cfg.get('status') or 'draft', 'app': str(app), 'app_found': bool(cfg.get('app')) and app.exists(),
+            'icon_path': None, 'hero_path': None, 'running_pid': None, 'tagline': '', 'save_note': '', 'last_played': 0,
+            'options': [], 'modes': [], 'values': {}, 'recommended': {}, 'original': {}, 'status': {'host_found': True, 'problems': [str(error) or type(error).__name__]}}
+
+
 def dump_state_json(game_filter: str | None = None) -> dict:
     """Return full JSON-serializable state for discovered games and their launcher settings."""
     slugs = discover_games()
     if game_filter is not None:
         slugs = [s for s in slugs if s == game_filter]
-    entries, me = [], sys.modules[__name__]
+    entries = []
     for slug in slugs:
-        g = nxremix.Game(slug)
-        if player_app.spec(g):
-            entries.append(_player_state(g))
-            continue
-        st = g.status()
-        active_name, profiles = load_profiles(g)
-        found = game_settings.modes(g, me)
-        app_path = g.app.expanduser() if getattr(g, 'app', None) else Path(str(g.cfg.get('app', ''))).expanduser()
-        entries.append({
-            'slug': slug,
-            'title': display_title(g),
-            'raw_name': g.cfg.get('name') or slug,
-            'title_id': g.cfg.get('title_id') or '',
-            'engine': g.cfg.get('engine') or '',
-            'recipe_status': g.cfg.get('status') or ('draft' if g.cfg.get('draft') else 'playable'),
-            'app': str(app_path),
-            'app_found': bool(st.get('app_found')) if 'app_found' in st else app_path.exists(),
-            'icon_path': app_icon_path(g),
-            'work': str(g.work),
-            'running_pid': running_pid(g),
-            'active_profile': active_name,
-            'profiles': profiles,
-            'curated_choices': _choice_dicts(g, include_dev=False),
-            'dev_choices': _choice_dicts(g, include_dev=True),
-            'res_choices': _game_res_choices(g),
-            'shadow_choices': _game_shadow_choices(g),
-            'has_clouds': 'clouds' in g.shadow_mod.GROUPS,
-            'has_grass_dist': 'grass' in g.shadow_mod.GROUPS,
-            'has_grass': any(g.set_has_grass(s) for s in g.sets),
-            'has_upscale': g.cfg.get('backend', 'nvn') == 'nvn',
-            'has_fps120': has_fps120(g),
-            'options': game_settings.folded(game_settings.options(g, me), found), 'modes': game_settings.with_custom(g, found, game_settings.values(g, profiles[active_name], me)), 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
-            'recommended': game_settings.values(g, profiles['Recommended'], me), 'original': game_settings.original(g, me),
-            'status': {
-                'res': _own_res(g, st),
-                'shadows': str(st.get('shadows') or ''),
-                'clouds': st.get('clouds'),
-                'grass_dist': st.get('grass_dist'),
-                'shaders': st.get('shaders'),
-                'shaders_built': st.get('shaders_built', 0),
-                'cache_overrides': st.get('cache', {}).get('files', {}).get('albedo', 0),
-                'host_found': bool(st.get('host_found')),
-                'clone_made': bool(st.get('clone_made')),
-                'problems': [] if (st.get('outdated') or {}).get('binary') else list(st.get('problems', [])),     # an older recipe's copy: Play makes it again
-            },
-        })
+        try: entries.append(_game_state(slug))
+        except Exception as e:                                               # one broken recipe or game must not hide the others
+            print(f'{slug}: {type(e).__name__}: {e}', file=sys.stderr)
+            entries.append(_broken_state(slug, e))
     return {'repo': str(REPO), 'games': entries}
 
 

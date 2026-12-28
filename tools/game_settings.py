@@ -165,6 +165,15 @@ def _read_custom(g) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
+DISPLAY = {'tall', 'hdr', 'fps', 'audio', 'DM_PRESENT_SHAPE', 'DM_FULLSCREEN', 'DM_HDR', 'DM_METAL_HUD', 'DM_AUDIO_MUTE'}
+
+
+def grouped(opts: list[dict]) -> list[dict]:
+    """The options as the app shows them: how the game looks, then how it is shown and heard."""
+    out = [{**o, 'group': 'Display and sound' if o['id'] in DISPLAY else 'Graphics'} for o in opts]
+    return sorted(out, key=lambda o: o['group'] != 'Graphics')
+
+
 def folded(opts: list[dict], found: list[dict]) -> list[dict]:
     """The options with everything the modes decide under Advanced; the look stays in sight."""
     keys = {k for m in found for k in m['values']} - {'look'}

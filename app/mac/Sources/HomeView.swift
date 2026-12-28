@@ -5,10 +5,10 @@ import UniformTypeIdentifiers
 /// The home screen: the chosen game large on top, and below it every game, or the chosen one's settings.
 struct HomeView: View {
   @ObservedObject var model: AppModel
-  @State private var showingAddGame = false
   @State private var showingDetails = false
   @State private var dropTargeted = false
   @FocusState private var keysHere: Bool
+  @Environment(\.accessibilityReduceMotion) private var still
 
   static let margin: CGFloat = 36
   static let ground = Color(red: 0.065, green: 0.07, blue: 0.085)
@@ -31,14 +31,16 @@ struct HomeView: View {
         } else {
           emptyState.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        topBar.frame(maxHeight: .infinity, alignment: .top)
         status.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 18)
         if dropTargeted { dropHint }
       }
       .frame(width: geo.size.width, height: geo.size.height)
     }
-    .animation(.spring(response: 0.34, dampingFraction: 0.86), value: model.showSettings)
-    .animation(.easeOut(duration: 0.15), value: model.focusedSlug)
+    .animation(still ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: model.showSettings)
+    .animation(.easeOut(duration: 0.18), value: model.focusedSlug)
+    .animation(.easeOut(duration: 0.18), value: model.toastMessage)
+    .toolbar { bar }
+    .toolbarBackground(.hidden, for: .windowToolbar)
     .focusable()
     .focusEffectDisabled()
     .focused($keysHere)
@@ -48,23 +50,24 @@ struct HomeView: View {
     .onKeyPress(.downArrow) { model.move(.down); return .handled }
     .onKeyPress(.return) { model.move(.confirm); return .handled }
     .onKeyPress(.space) { model.move(.settings); return .handled }
-    .onKeyPress(.tab) { cycleMode(); return .handled }
     .onExitCommand { model.move(.back) }
     .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: drop)
-    .sheet(isPresented: $showingAddGame) { AddGameSheet(model: model) }
-    .alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+    .sheet(isPresented: $model.showingAddGame, onDismiss: { keysHere = true }) { AddGameSheet(model: model) }
+    .alert(model.errorTitle, isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
       Button("OK") { model.errorMessage = nil }.keyboardShortcut(.defaultAction)
     } message: {
-      Text(model.errorMessage ?? "")
+      Text(model.errorDetail)
     }
     .confirmationDialog("Close \(model.focused?.displayTitle ?? "the game")?", isPresented: $model.confirmingClose, titleVisibility: .visible) {
-      Button("Close Game", role: .destructive) { if let game = model.focused { model.close(game) } }.keyboardShortcut(.defaultAction)
+      Button("Close Game", role: .destructive) { if let game = model.focused { model.close(game) } }
       Button("Keep Playing", role: .cancel) {}
     } message: {
-      Text("Anything since your last save in the game is lost.")
+      Text("You lose anything since your last save in the game.")
     }
     .onAppear { model.start(); keysHere = true }
     .onDisappear { model.stopPolling() }
+    .onChange(of: model.showSettings) { keysHere = true }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.becameActive() }
   }
 
   // MARK: - Parts
@@ -96,8 +99,8 @@ struct HomeView: View {
           Text("Early version").font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.75))
         }
         VStack(alignment: .leading, spacing: 0) {
-          if let series = game.titleParts.series { Text(series).font(.system(size: height > 330 ? 18 : 15, weight: .semibold)) }
-          Text(game.titleParts.name).font(.system(size: height > 330 ? 42 : 32, weight: .bold)).lineLimit(2)
+          if let series = game.titleParts.series { Text(series).font(.system(size: height > 600 ? 22 : height > 330 ? 18 : 15, weight: .semibold)).lineLimit(1) }
+          Text(game.titleParts.name).font(.system(size: height > 600 ? 56 : height > 330 ? 42 : 32, weight: .bold)).lineLimit(height > 330 ? 2 : 1).minimumScaleFactor(0.6)
         }
         .shadow(color: .black.opacity(0.6), radius: 8)
       }
@@ -113,31 +116,36 @@ struct HomeView: View {
 
   private static let logo = Bundle.main.url(forResource: "AppIcon", withExtension: "icns").flatMap { NSImage(contentsOf: $0) }
 
-  /// The app's name, adding a game, and what is rarely needed.
-  private var topBar: some View {
-    HStack(spacing: 8) {
-      if let logo = Self.logo { Image(nsImage: logo).resizable().interpolation(.high).frame(width: 28, height: 28).accessibilityHidden(true) }
-      Text("NXRemaster").font(.system(size: 15, weight: .semibold)).shadow(color: .black.opacity(0.5), radius: 4)
-      Spacer()
-      Button { showingAddGame = true } label: { Label("Add Game", systemImage: "plus") }
-        .buttonStyle(BarButton())
-        .disabled(model.isBusy)
-      Menu {
-        if let game = model.focused {
-          menu(game)
-          Divider()
-        }
-        Button("Set Up This Mac…") { model.openSetup() }
-        Button("Refresh") { Task { await model.refresh() } }
-      } label: { Image(systemName: "ellipsis").frame(width: 30, height: 30).contentShape(Circle()) }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-        .background(.black.opacity(0.45), in: Circle())
-        .fixedSize()
-        .accessibilityLabel("More")
+  /// The app's name, adding a game, and what is rarely needed, beside the window's own buttons.
+  @ToolbarContentBuilder private var bar: some ToolbarContent {
+    if #available(macOS 26, *) {
+      ToolbarItem(placement: .navigation) { name }.sharedBackgroundVisibility(.hidden)
+      ToolbarSpacer(.flexible, placement: .primaryAction)
+    } else {
+      ToolbarItem(placement: .navigation) { name }
+      ToolbarItem(placement: .primaryAction) { Spacer() }
     }
-    .foregroundStyle(.white)
-    .padding(.horizontal, Self.margin)
-    .padding(.top, 8)
+    ToolbarItem(placement: .primaryAction) {
+      Button { model.showingAddGame = true } label: { Label("Add Game", systemImage: "plus").labelStyle(.titleAndIcon) }
+        .disabled(model.isBusy)
+        .help("Add a game")
+    }
+    if let game = model.focused {
+      ToolbarItem(placement: .primaryAction) {
+        Menu { menu(game) } label: { Label("More", systemImage: "ellipsis") }
+          .menuIndicator(.hidden)
+          .help("More for \(game.displayTitle)")
+      }
+    }
+  }
+
+  private var name: some View {
+    HStack(spacing: 8) {
+      if let logo = Self.logo { Image(nsImage: logo).resizable().interpolation(.high).frame(width: 26, height: 26).accessibilityHidden(true) }
+      Text("NXRemaster").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.5), radius: 4)
+    }
+    .fixedSize()
+    .padding(.leading, 4)
   }
 
   /// Adding a game, and short messages, over the bottom of the window.
@@ -162,16 +170,16 @@ struct HomeView: View {
       ScrollView {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(shelf.cover), spacing: Self.gap), count: shelf.columns), alignment: .leading, spacing: Self.gap) {
           ForEach(model.games) { game in
-            CoverTile(game: game, size: shelf.cover, focused: game.slug == model.focused?.slug)
+            Button {
+              model.focusedSlug = game.slug
+              if NSApplication.shared.currentEvent?.clickCount == 2 { if game.isRunning { model.returnToGame(game) } else { model.play(game) } }
+            } label: { CoverTile(game: game, size: shelf.cover, focused: game.slug == model.focused?.slug) }
+              .buttonStyle(.plain)
               .id(game.slug)
-              .onTapGesture(count: 2) { model.focusedSlug = game.slug; model.play(game) }
-              .simultaneousGesture(TapGesture().onEnded { model.focusedSlug = game.slug })
               .contextMenu { menu(game) }
               .help(game.displayTitle)
-              .accessibilityElement()
               .accessibilityLabel(game.displayTitle)
-              .accessibilityAddTraits(game.slug == model.focused?.slug ? [.isButton, .isSelected] : .isButton)
-              .accessibilityAction { model.focusedSlug = game.slug }
+              .accessibilityAddTraits(game.slug == model.focused?.slug ? .isSelected : [])
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -192,10 +200,11 @@ struct HomeView: View {
     } else if let blocker = game.blocker {
       Label(blocker, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).lineLimit(2)
       if !game.appFound {
-        Button("Add Its Files…") { showingAddGame = true }.controlSize(.large)
+        Button("Add Its Files…") { model.showingAddGame = true }.buttonStyle(BigButton(prominent: true)).fixedSize()
       } else {
-        Button("Details") { showingDetails = true }
-          .controlSize(.large)
+        Button("Show Why") { showingDetails = true }
+          .buttonStyle(BigButton(prominent: false))
+          .fixedSize()
           .popover(isPresented: $showingDetails) {
             Text(game.status.problems.joined(separator: "\n\n").isEmpty ? "The program that runs this game was not found." : game.status.problems.joined(separator: "\n\n"))
               .textSelection(.enabled)
@@ -205,7 +214,8 @@ struct HomeView: View {
       }
     } else {
       if game.isRunning {
-        Button { model.confirmingClose = true } label: { Text("Close") }.buttonStyle(BigButton(prominent: false)).fixedSize()
+        Button { model.returnToGame(game) } label: { Text("Back to Game") }.buttonStyle(BigButton(prominent: true)).fixedSize()
+        Button { model.confirmingClose = true } label: { Text("Close Game") }.buttonStyle(BigButton(prominent: false)).fixedSize()
       } else {
         Button { model.play(game) } label: { Label("Play", systemImage: "play.fill").frame(minWidth: 84) }
           .buttonStyle(BigButton(prominent: true))
@@ -214,7 +224,7 @@ struct HomeView: View {
       }
       if let mode = model.modeOption(game) {
         ModePicker(mode: mode, selected: model.value(mode, of: game), detail: { model.modeDetail($0, of: game) }) { model.set(mode, to: $0, for: game) }
-          .help(game.isRunning ? "Applies the next time you start the game." : "Quality looks best, Performance is smoothest.")
+          .help(game.isRunning ? "Applies next time you play." : "Resolution and frames per second.")
       }
       if game.isDraft {
         Button { model.copyPrompt(for: game) } label: { Label("Remaster with AI", systemImage: "sparkles") }
@@ -226,12 +236,6 @@ struct HomeView: View {
         .buttonStyle(BigButton(prominent: false))
         .fixedSize()
     }
-  }
-
-  private func cycleMode() {
-    guard !model.showSettings, let game = model.focused, let mode = model.modeOption(game) else { return }
-    let ids = mode.choices.map(\.id), at = ids.firstIndex(of: model.value(mode, of: game)) ?? -1
-    model.set(mode, to: ids[(at + 1) % ids.count], for: game)
   }
 
   private var progress: some View {
@@ -248,10 +252,11 @@ struct HomeView: View {
   }
 
   @ViewBuilder private func menu(_ game: GameEntry) -> some View {
-    Button(game.isDraft ? "Copy AI Instructions to Remaster" : "Copy AI Instructions to Improve") { model.copyPrompt(for: game) }
-    Button("Edit Textures…") { model.openStudio(for: game) }
     Button("Change Picture…") { model.choosePicture(for: game) }
-    Button("Show Working Files") { model.openWorkFolder(for: game) }
+    Button("Edit Textures…") { model.openStudio(for: game) }
+    Button("Copy AI Instructions") { model.copyPrompt(for: game) }
+    Divider()
+    Button("Show Work Folder") { model.openWorkFolder(for: game) }
     if game.appFound {
       Button("Show Game in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: game.app)]) }
     }
@@ -267,11 +272,11 @@ struct HomeView: View {
         if let setup = model.setup, !setup.ready {
           SetupSteps(setup: setup, model: model)
         } else {
-          Text("Drop a game you own here, or choose its files.").foregroundStyle(.secondary)
-          Button("Add Game…") { showingAddGame = true }.buttonStyle(BigButton(prominent: true))
+          Text("Drop a game here to add it.").foregroundStyle(.secondary)
+          Button("Add Game…") { model.showingAddGame = true }.buttonStyle(BigButton(prominent: true))
         }
         if !model.others.isEmpty {
-          Text("Remasters so far: \(model.others.joined(separator: ", ")). Other games may run too, as they are.")
+          Text("Remasters so far: \(model.others.joined(separator: ", ")).")
             .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 560).padding(.top, 14)
         }
       }
@@ -306,7 +311,7 @@ struct SetupSteps: View {
 
   var body: some View {
     VStack(spacing: 14) {
-      Text("A few things are needed before you can add a game.").foregroundStyle(.secondary)
+      Text("Your Mac needs these first.").foregroundStyle(.secondary)
       VStack(alignment: .leading, spacing: 10) {
         ForEach(setup.missing) { item in
           HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -323,7 +328,7 @@ struct SetupSteps: View {
         Button("Set Up…") { model.openSetup() }.buttonStyle(BigButton(prominent: true))
         Button("Check Again") { Task { await model.checkSetup() } }.buttonStyle(BigButton(prominent: false))
       }
-      Text("Set Up opens Terminal and asks before it installs anything.").font(.callout).foregroundStyle(.secondary)
+      Text("Opens Terminal and asks before installing.").font(.callout).foregroundStyle(.secondary)
     }
   }
 }
@@ -331,7 +336,7 @@ struct SetupSteps: View {
 /// Which files can be a game.
 enum GameFiles {
   static let extensions = ["nsp", "nsz", "xci", "xcz", "nup"]
-  static let refusal = "That is not a game file. Use an .nsp, .xci or .nup file, or a folder that holds them."
+  static let refusal = "That is not a game file.\n\nUse an .nsp, .xci or .nup file, or a folder with them."
 
   static func accepts(_ url: URL) -> Bool {
     var folder: ObjCBool = false
@@ -353,6 +358,7 @@ struct HeroArt: View {
         } else if let cover = IconCache.image(for: game) {
           Image(nsImage: cover).resizable().aspectRatio(contentMode: .fill)
             .frame(width: geo.size.width, height: geo.size.height).blur(radius: 50, opaque: true).clipped()
+          Color.black.opacity(0.3)
         }
         LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.3), .init(color: .clear, location: 0.45), .init(color: HomeView.ground, location: 1)],
                        startPoint: .top, endPoint: .bottom)
@@ -370,6 +376,7 @@ struct ModePicker: View {
   let selected: String
   let detail: (String) -> String   // "4K@30"
   let choose: (String) -> Void
+  @State private var hovered: String?
 
   var body: some View {
     HStack(spacing: 2) {
@@ -383,15 +390,16 @@ struct ModePicker: View {
           }
             .padding(.horizontal, 14)
             .frame(height: 34)
-            .background(.white.opacity(on ? 0.22 : 0), in: Capsule())
+            .background(.white.opacity(on ? 0.24 : hovered == choice.id ? 0.1 : 0), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 ? choice.id : hovered == choice.id ? nil : hovered }
         .accessibilityAddTraits(on ? .isSelected : [])
       }
     }
     .padding(3)
-    .background(.black.opacity(0.45), in: Capsule())
+    .background { Pill() }
     .fixedSize()
   }
 }
@@ -401,6 +409,7 @@ struct CoverTile: View {
   let size: CGFloat
   let focused: Bool
   @State private var hovered = false
+  @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
     GameArt(game: game, size: size)
@@ -411,7 +420,9 @@ struct CoverTile: View {
           Image(systemName: "exclamationmark.circle.fill").font(.system(size: 22)).foregroundStyle(.white, .orange).padding(8)
         }
       }
-      .brightness(hovered && !focused ? 0.06 : 0)
+      .brightness(hovered && !focused ? 0.05 : 0)
+      .scaleEffect(hovered && !focused && !still ? 1.03 : 1)
+      .animation(.easeOut(duration: 0.12), value: hovered)
       .overlay { RoundedRectangle(cornerRadius: GameArt.radius(size) + 5).strokeBorder(.white.opacity(focused ? 1 : 0), lineWidth: 2).padding(-5) }
       .contentShape(Rectangle())
       .onHover { hovered = $0 }
@@ -439,30 +450,36 @@ struct GameArt: View {
   }
 }
 
-struct BarButton: ButtonStyle {
-  @Environment(\.isEnabled) private var enabled
+/// What a button lies on, so it shows on bright and on black pictures alike.
+struct Pill: View {
+  var lit = false
 
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.callout.weight(.medium))
-      .padding(.horizontal, 12)
-      .frame(height: 30)
-      .background(.black.opacity(0.45), in: Capsule())
-      .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+  var body: some View {
+    Capsule().fill(.black.opacity(0.45)).overlay { Capsule().fill(.white.opacity(lit ? 0.24 : 0.14)) }
   }
 }
 
 struct BigButton: ButtonStyle {
   let prominent: Bool
-  @Environment(\.isEnabled) private var enabled
 
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.body.weight(.semibold))
-      .padding(.horizontal, 18)
-      .frame(height: 40)
-      .foregroundStyle(prominent ? Color.black : Color.white)
-      .background(prominent ? Color.white : Color.black.opacity(0.45), in: Capsule())
-      .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
+  func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, prominent: prominent) }
+
+  private struct Face: View {
+    let configuration: ButtonStyleConfiguration
+    let prominent: Bool
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered = false
+
+    var body: some View {
+      configuration.label
+        .font(.body.weight(.semibold))
+        .padding(.horizontal, 18)
+        .frame(height: 40)
+        .foregroundStyle(prominent ? Color.black : Color.white)
+        .background { if prominent { Capsule().fill(.white.opacity(hovered ? 0.88 : 1)) } else { Pill(lit: hovered) } }
+        .contentShape(Capsule())
+        .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
+        .onHover { hovered = $0 }
+    }
   }
 }

@@ -50,17 +50,17 @@ enum LauncherBridgeError: LocalizedError {
   var errorDescription: String? {
     switch self {
     case .pythonNotFound:
-      return "Could not find Python 3 at /opt/homebrew/bin/python3, /usr/local/bin/python3, or /usr/bin/python3."
+      return "Python 3 is missing.\n\nChoose Set Up This Mac in the NXRemaster menu."
     case .launcherScriptMissing(let path):
-      return "Could not find NXRemaster launcher script at \(path)."
+      return "NXRemaster's files were moved or deleted.\n\nThis one is missing: \(path)"
     case .invalidJSONPayload:
-      return "Failed to encode action payload for launcher.py."
+      return "That did not work. Try again."
     case .processFailed(let code, let detail):
       let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
       if clean.contains("Metal Toolchain") || (clean.contains("metallib") && clean.contains("exit status 72")) {
-        return "Shader rebuild requires Xcode's Metal Toolchain.\n\nRun in Terminal:\nxcodebuild -downloadComponent MetalToolchain\n\nDetails:\n\(clean)"
+        return "A part of Xcode is missing.\n\nPaste this into Terminal, then try again:\nxcodebuild -downloadComponent MetalToolchain"
       }
-      return clean.isEmpty ? "launcher.py exited with status \(code)." : clean
+      return clean.isEmpty ? "That did not work (error \(code))." : clean
     }
   }
 }
@@ -93,6 +93,11 @@ final class AppModel: ObservableObject {
   @Published var toastMessage: String?
   @Published var errorMessage: String?
   @Published var confirmingClose = false
+  @Published var showingAddGame = false
+
+  /// A drawn or tested screen: nothing is read from this Mac, saved or started.
+  var dry = false
+  private(set) var asked: [String] = []   // what a dry one would have done
 
   let repoPath: String
   private var isRefreshing = false
@@ -155,16 +160,20 @@ final class AppModel: ObservableObject {
   // MARK: - Lifecycle & Polling
 
   func start() {
-    guard pollTask == nil else { return }
+    guard pollTask == nil, !dry else { return }
     Task { await checkSetup() }
     pollTask = Task { [weak self] in
       while !Task.isCancelled {
         guard let self else { break }
         if !self.isBusy { await self.refresh() }
-        try? await Task.sleep(for: .seconds(2))
+        // Each look costs half a second of one processor core, which a game being played can use better.
+        try? await Task.sleep(for: .seconds(NSApplication.shared.isActive ? 2 : 15))
       }
     }
   }
+
+  /// Coming back to the app: show at once what changed meanwhile.
+  func becameActive() { if pollTask != nil, !isBusy { Task { await refresh() } } }
 
   func stopPolling() {
     pollTask?.cancel()
@@ -185,7 +194,6 @@ final class AppModel: ObservableObject {
   }
 
   func checkSetup() async {
-    if ProcessInfo.processInfo.environment["NXR_SETUP"] != nil { return }   // a drawn screen, not this Mac
     guard let data = try? await Self.runLauncher(repo: repoPath, arguments: ["tools/nxremix.py", "setup", "--json"]) else { return }
     setup = try? JSONDecoder().decode(SetupState.self, from: data)
   }
@@ -212,6 +220,14 @@ final class AppModel: ObservableObject {
   }
 
   // MARK: - Moving around
+
+  /// A short message is the title itself; a longer one has its first line there and the rest below.
+  var errorTitle: String { errorMessage?.components(separatedBy: "\n").first.flatMap { $0.count <= 90 ? $0 : nil } ?? "That did not work" }
+  var errorDetail: String {
+    guard let errorMessage else { return "" }
+    let lines = errorMessage.components(separatedBy: "\n")
+    return lines[0].count <= 90 ? lines.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) : errorMessage
+  }
 
   enum Move { case left, right, up, down, confirm, settings, back, nextMode, previousMode }
 
@@ -244,7 +260,7 @@ final class AppModel: ObservableObject {
     switch m {
     case .left: focusedSlug = games[max(0, at - 1)].slug
     case .right: focusedSlug = games[min(games.count - 1, at + 1)].slug
-    case .confirm: if game.isRunning { confirmingClose = true } else { play(game) }
+    case .confirm: if game.isRunning { returnToGame(game) } else { play(game) }
     case .up: if at >= columns { focusedSlug = games[at - columns].slug }
     case .down:
       if at + columns < games.count { focusedSlug = games[at + columns].slug }
@@ -329,14 +345,18 @@ final class AppModel: ObservableObject {
     }
   }
 
-  private func save() async {
+  @discardableResult
+  private func save() async -> Bool {
+    var saved = true
     for (slug, choices) in pending {
       if await perform(["op": "set_options", "game": slug, "options": choices], text: nil, slug: nil) == nil {
         pending[slug] = nil   // show what is really saved
+        saved = false
       } else if pending[slug] == choices {
         pending[slug] = nil
       }
     }
+    return saved
   }
 
   // MARK: - Actions
@@ -350,9 +370,20 @@ final class AppModel: ObservableObject {
     showSettings = false
     saveTask?.cancel()
     Task {
-      await save()
+      guard await save() else { return }
       await perform(["op": "start", "game": game.slug], text: "Starting \(game.displayTitle)…", slug: game.slug)
     }
+  }
+
+  /// Brings the running game's window to the front.
+  func returnToGame(_ game: GameEntry) {
+    guard let pid = game.runningPid.map(pid_t.init),
+          let app = NSWorkspace.shared.runningApplications.first(where: { $0.processIdentifier == pid || getpgid($0.processIdentifier) == pid }) else {
+      toast("\(game.displayTitle) is still opening.")
+      return
+    }
+    NSApplication.shared.yieldActivation(to: app)
+    app.activate()
   }
 
   func close(_ game: GameEntry) {
@@ -360,7 +391,7 @@ final class AppModel: ObservableObject {
   }
 
   func importGame(source: URL) {
-    guard !isBusy else { return }
+    guard !isBusy else { toast("One at a time. Add this game when the other is done."); return }
     Task {
       let before = Set(games.map(\.slug))
       guard await perform(["op": "import_game", "source": source.path], text: "Adding \(source.lastPathComponent)…", slug: nil) != nil else { return }
@@ -381,7 +412,7 @@ final class AppModel: ObservableObject {
       guard let text = await perform(["op": "ai_prompt", "game": game.slug], text: nil, slug: nil)?.text else { return }
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(text, forType: .string)
-      toast("Copied. Paste it into Claude Code, Codex or another AI that can work on this Mac.")
+      toast("Copied. Paste it into your AI, such as Claude Code or Codex.")
     }
   }
 
@@ -399,6 +430,10 @@ final class AppModel: ObservableObject {
 
   @discardableResult
   private func perform(_ payload: [String: Any], text: String?, slug: String?) async -> ActionResult? {
+    if dry {
+      asked.append("\(payload["op"] ?? "") \(payload["game"] ?? "")")
+      return ActionResult(ok: true, message: nil, error: nil, url: nil, text: nil)
+    }
     guard let json = try? JSONSerialization.data(withJSONObject: payload), let argument = String(data: json, encoding: .utf8) else {
       errorMessage = LauncherBridgeError.invalidJSONPayload.localizedDescription
       return nil

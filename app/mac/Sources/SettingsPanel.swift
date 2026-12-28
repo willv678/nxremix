@@ -6,7 +6,14 @@ struct SettingsPanel: View {
   @ObservedObject var model: AppModel
   let wide: Bool
 
-  private var half: Int { wide ? (game.options.count + 1) / 2 : game.options.count }
+  /// The rows under each heading, by their place in the list keys move through.
+  private var groups: [(title: String, rows: Range<Int>)] {
+    var out: [(title: String, rows: Range<Int>)] = []
+    for (i, option) in game.options.enumerated() {
+      if let last = out.last, last.title == option.group ?? "" { out[out.count - 1].rows = last.rows.lowerBound..<i + 1 } else { out.append((option.group ?? "", i..<i + 1)) }
+    }
+    return out
+  }
   private var defaults: [String: String] { model.defaults(game) }
   private var isDefault: Bool { defaults.allSatisfy { model.current(game)[$0.key] == $0.value } }
 
@@ -14,20 +21,27 @@ struct SettingsPanel: View {
     ScrollViewReader { scroller in
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
-          HStack(alignment: .top, spacing: 16) {
-            card(0..<half)
-            if half < game.options.count { card(half..<game.options.count) }
+          (wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))) {
+            ForEach(groups, id: \.title) { group in
+              VStack(alignment: .leading, spacing: 8) {
+                Text(group.title).font(.headline).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+                card(group.rows)
+              }
+            }
           }
           HStack {
             Text(game.isRunning ? "Changes apply next time you play." : game.saveNote)
               .font(.callout).foregroundStyle(.secondary)
             Spacer()
-            Button("Reset to Default") { model.set(defaults, for: game) }.disabled(isDefault)
+            Button("Reset to Default") { model.set(defaults, for: game) }.controlSize(.large).disabled(isDefault)
           }
         }
+        .frame(maxWidth: 1200)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, HomeView.margin)
         .padding(.vertical, 20)
       }
+      .scrollBounceBehavior(.basedOnSize)
       .onChange(of: model.focusedRow) { _, i in withAnimation { scroller.scrollTo(i, anchor: .center) } }
     }
   }

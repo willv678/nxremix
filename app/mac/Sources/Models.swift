@@ -109,6 +109,7 @@ struct GameOption: Codable, Identifiable, Equatable, Sendable {
   let label: String
   let note: String
   let advanced: Bool
+  var group: String? = nil   // the heading it is listed under
   let choices: [Choice]
 
   /// The choice that means On, for a setting that is only on or off.

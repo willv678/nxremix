@@ -2,48 +2,70 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Adding a game: choose its files, then watch the steps at the bottom of the home screen.
+/// Adding a game: drop it or choose it, then watch the steps at the bottom of the home screen.
 struct AddGameSheet: View {
   @ObservedObject var model: AppModel
   @Environment(\.dismiss) private var dismiss
+  @State private var targeted = false
+
+  private var needsSetup: Bool { model.setup?.ready == false }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      Text("Add a game").font(.title.weight(.bold))
-      Text("Choose a game you own: an .nsp, .xci or .nup file, or a folder with the game, its update and its add-ons.")
-        .foregroundStyle(.secondary)
-      VStack(alignment: .leading, spacing: 12) {
-        step(1, "NXRemaster makes it run on your Mac. This takes a few minutes, or about 20 for a big game.")
-        step(2, "If there is already a remaster for it, you get that.")
-        step(3, "If not, it plays as it came, and your own AI can remaster it: press Remaster with AI.")
-      }
-      if let setup = model.setup, !setup.ready {
-        VStack(alignment: .leading, spacing: 8) {
-          Label("This Mac still needs: \(setup.missing.map(\.name).joined(separator: ", ")).", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-          HStack { Button("Set Up…") { model.openSetup() }; Button("Check Again") { Task { await model.checkSetup() } } }
+    VStack(alignment: .leading, spacing: 16) {
+      Text("Add Game").font(.title2.weight(.bold))
+      if needsSetup, let setup = model.setup {
+        notice("Your Mac needs these first: \(setup.missing.map(\.name).joined(separator: ", ")).") {
+          Button("Set Up…") { model.openSetup() }
+          Button("Check Again") { Task { await model.checkSetup() } }
         }
-      } else if model.setup?.keys == false {
-        VStack(alignment: .leading, spacing: 8) {
-          Text(".nsp and .xci files are locked. They need the key file (prod.keys) from your own Switch, once.").fixedSize(horizontal: false, vertical: true)
-          Button("Choose Key File…", action: chooseKeys)
+      } else {
+        dropArea
+        if model.setup?.keys == false {
+          notice("Game files are locked. Add prod.keys from your own Switch once to open them.") { Button("Choose prod.keys…", action: chooseKeys) }
         }
+        Text("Takes 5 to 20 minutes. If there is no remaster for a game yet, it still plays, and your own AI can make one.")
+          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
         Spacer()
-        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-        Button("Choose Files…", action: choose).keyboardShortcut(.defaultAction).disabled(model.isBusy || model.setup?.ready == false)
+        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).controlSize(.large)
       }
-      .controlSize(.large)
     }
-    .padding(26)
-    .frame(width: 480)
+    .padding(24)
+    .frame(width: 460)
   }
 
-  private func step(_ number: Int, _ text: String) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 12) {
-      Text("\(number)").font(.headline).foregroundStyle(Color.accentColor)
-      Text(text).fixedSize(horizontal: false, vertical: true)
+  private var dropArea: some View {
+    VStack(spacing: 10) {
+      Image(systemName: "square.and.arrow.down").font(.system(size: 30)).foregroundStyle(.secondary)
+      Text("Drop a game here").font(.headline)
+      Button("Choose File…", action: choose).keyboardShortcut(.defaultAction).controlSize(.large).disabled(model.isBusy)
+      Text("NSP, XCI or NUP, or a folder with the game, its update and DLC").font(.caption).foregroundStyle(.secondary)
     }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 24)
+    .background(targeted ? Color.accentColor.opacity(0.15) : .white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(targeted ? Color.accentColor : .white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])) }
+    .dropDestination(for: URL.self) { urls, _ in
+      guard let url = urls.first else { return false }
+      add(url)
+      return true
+    } isTargeted: { targeted = $0 }
+  }
+
+  private func notice(_ text: String, @ViewBuilder buttons: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Label(text, systemImage: "exclamationmark.triangle.fill").symbolRenderingMode(.multicolor).fixedSize(horizontal: false, vertical: true)
+      HStack { buttons() }
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+  }
+
+  private func add(_ url: URL) {
+    dismiss()
+    if GameFiles.accepts(url) { model.importGame(source: url) } else { model.errorMessage = GameFiles.refusal }
   }
 
   private func chooseKeys() {
@@ -56,11 +78,10 @@ struct AddGameSheet: View {
 
   private func choose() {
     let panel = NSOpenPanel()
-    panel.message = "Choose a game file, or the folder that holds it"
+    panel.message = "Choose a game file, or the folder it is in"
     panel.canChooseDirectories = true
     panel.allowedContentTypes = [.folder] + GameFiles.extensions.compactMap { UTType(filenameExtension: $0) }
     guard panel.runModal() == .OK, let url = panel.url else { return }
-    dismiss()
-    model.importGame(source: url)
+    add(url)
   }
 }

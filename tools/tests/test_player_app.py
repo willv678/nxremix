@@ -54,7 +54,7 @@ class PlayerApp(unittest.TestCase):
             (Path(t) / 'Contents/Info.plist').write_text(''); (dm / 'main.words.tsv').write_bytes((self.g.dir / 'patches.tsv').read_bytes())
             have = [{'env': o['env']} for o in player_app.options(self.g)]
             (dm / 'launcher.json').write_text(json.dumps({'settings': have})); self.assertEqual(player_app.problems(self.g), [])
-            (dm / 'launcher.json').write_text(json.dumps({'settings': have[1:]})); self.assertIn('Screen Shape', player_app.problems(self.g)[0])
+            (dm / 'launcher.json').write_text(json.dumps({'settings': have[1:]})); self.assertIn('Screen shape', player_app.problems(self.g)[0])
 
     def test_the_original_app_blocks_a_start(self):
         exe = f'{self.g.app}/Contents/MacOS/dmhost /x'

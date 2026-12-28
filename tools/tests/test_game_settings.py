@@ -1,7 +1,10 @@
 """tools/game_settings.py: one plain list of settings for a sandbox game, and back to launcher preferences."""
+import contextlib
+import io
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(REPO / 'tools'), str(REPO)]
@@ -80,6 +83,19 @@ class GameSettings(Case):
         active, have = launcher.load_profiles(g)
         last = game_settings.with_custom(g, found, game_settings.values(g, have[active], launcher))[-1]
         self.assertEqual((last['id'], last['base'], last['values']['res'], last['values']['shadows']), ('custom', 'normal', '1440p', '4096'))
+
+    def test_settings_come_in_two_groups(self):
+        got = [(o['id'], o['group']) for o in game_settings.grouped(game_settings.options(self.game(), launcher))]
+        self.assertEqual([k for k, _ in got][-2:], ['fps', 'audio']); self.assertEqual({t for k, t in got if k in ('look', 'res', 'shadows', 'upscale')}, {'Graphics'})
+        self.assertEqual([t for _, t in got], sorted((t for _, t in got), key=lambda t: t != 'Graphics'))
+
+    def test_a_broken_game_does_not_hide_the_others(self):
+        def state(slug):
+            if slug == 'bad': raise ValueError('the reason')
+            return {'slug': slug}
+        with mock.patch.object(launcher, '_game_state', state), mock.patch.object(launcher, 'discover_games', lambda: ['a', 'bad', 'b']), contextlib.redirect_stderr(io.StringIO()):
+            games = launcher.dump_state_json()['games']
+        self.assertEqual([g['slug'] for g in games], ['a', 'bad', 'b']); self.assertEqual(games[1]['status']['problems'], ['the reason'])
 
     def test_ai_prompt_names_the_skill_and_the_game(self):
         g = self.game(); text = launcher.ai_prompt(g)
