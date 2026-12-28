@@ -2,6 +2,7 @@
 import struct
 import sys
 import tempfile
+import subprocess
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -55,6 +56,29 @@ class Trees(unittest.TestCase):
         with mock.patch.object(setup_mac.subprocess, 'run', side_effect=lambda c, **k: ran.append(c)):
             tree = setup_mac.host_tree({'host_ref': {'branch': 'special'}, 'nxnative': '/nowhere'}, self.nxn)
         self.assertEqual(tree, self.nxn.with_name('nxnative-special')); self.assertIn('worktree', ran[1])
+
+
+class OldPython(unittest.TestCase):
+    """A new Mac's own Python is 3.9. The first command of the README and the launcher have to start on it."""
+    def run_old(self, code):
+        old = '/usr/bin/python3'
+        if not Path(old).is_file(): self.skipTest('no system Python')
+        r = subprocess.run([old, '-c', 'import sys; sys.exit(sys.version_info >= (3, 12))'])
+        if r.returncode: self.skipTest('the system Python is not old')
+        return subprocess.run([old, '-c', 'import sys; sys.path.insert(0, "tools"); import setup_mac; setup_mac.python_for_venv = lambda: None; ' + code],
+                              cwd=setup_mac.REPO, capture_output=True, text=True)
+
+    def test_setup_says_what_is_missing(self):
+        r = self.run_old('sys.exit(setup_mac.on_old_python("x", ["setup", "--check"]))')
+        self.assertIn('Python 3.12 or later', r.stdout, r.stderr[-600:])
+
+    def test_other_commands_name_setup(self):
+        r = self.run_old('sys.exit(setup_mac.on_old_python("x", ["status"]))')
+        self.assertEqual(r.returncode, 1); self.assertIn('nxremix.py setup', r.stderr)
+
+    def test_the_launcher_starts(self):
+        r = self.run_old('import launcher')
+        self.assertEqual(r.returncode, 0, r.stderr[-600:])
 
 
 if __name__ == '__main__':

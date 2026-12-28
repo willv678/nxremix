@@ -12,12 +12,26 @@ NXRemaster is not an emulator and not an upscaler. [nxnative](https://github.com
 directly on Apple silicon. NXRemaster changes the game itself: how large it draws, how sharp its shadows are, how far you can
 see, how its light works, and in some games how many frames a second it runs at. No made-up frames, so nothing feels slower.
 
+## Why not an emulator?
+
+An emulator is made to play the game as it was. Use one if that is what you want: it runs far more games than this does.
+
+NXRemaster is for a few games, done properly:
+
+- **The game itself is changed, not the finished picture.** Tears of the Kingdom draws trees and enemies 60 percent farther out, has sun shadows of
+  2048 instead of 800, and has no grey veil over daylight. A filter on top cannot do that.
+- **Nothing to tune.** Quality, Normal and Performance are measured for each game. Press Play.
+- **Change your mind while playing.** In Tears of the Kingdom, resolution and frame rate change from the next frame, up to 4K and up to 120 fps.
+- **Less stutter.** The game's shaders are built before you start, not while you walk into a new area.
+- **It grows.** Each remaster is a small open recipe. Your own AI can read them all and use what worked in one game on the next: see
+  [Add a game, or make one better](#add-a-game-or-make-one-better).
+
 ## The games
 
 | Game | On the Switch | With NXRemaster |
 |---|---|---|
 | **The Legend of Zelda: Breath of the Wild** (1.9.0) | 900p, 30 fps | 1440p, 60 fps. Cleaner edges and faces; much sharper sun shadows that reach twice as far; thicker grass. As a choice, people, animals and items from 1.5 times as far. Known: a dip of a few seconds when a new area loads |
-| **The Legend of Zelda: Tears of the Kingdom** (1.4.3, new) | up to 900p, 30 fps | 1440p, 60 fps. Sharper sun shadows, and clear air where the Switch puts a grey-green haze. Sharper ground, and grass and rocks with real depth. Tried on a four-minute walk, and in the sky and the Depths |
+| **The Legend of Zelda: Tears of the Kingdom** (1.4.3, new) | up to 900p, 30 fps | 1440p, 60 fps. Up to 4K, or up to 120 fps, changed while you play. Sharper sun shadows, real contrast and clear air where the Switch puts a grey haze. Sharper ground, and grass and rocks with real depth. Tried on a four-minute walk, and in the sky and the Depths |
 | **Super Mario Odyssey** (1.0.0) | 900p, 60 fps | 1440p, 60 fps. Sharper shadows and surfaces, richer light and colour in two kingdoms. Known: a crash in Cap Kingdom |
 | **Fire Emblem: Three Houses** (1.2.0) | 30 fps | 60 fps. New lighting, corner shading, light shafts, sharper shadows, a longer view. The redrawn textures in our pictures are made from the game's own, so they cannot be included |
 | **Xenoblade Chronicles** (Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away |
@@ -49,6 +63,14 @@ Then open NXRemaster and drop a game file on it, or a folder with the game, its 
 is rebuilt for your Mac. A small game takes a few minutes, a big one like Super Mario Odyssey about 20 (on an M2 Pro). The Mac stays awake for it.
 
 Keep the `nxremix` folder: the app uses it.
+
+## Add a game, or make one better
+
+Pick a game in the app and choose **Remaster with AI**. It copies instructions for Claude Code, Codex or another AI that can work on your Mac. The AI
+gets the method, everything the finished games taught us, and a tool that plays the same scene before and after a change, so you
+can both see whether it was worth it. You can also open this folder in Claude Code and ask.
+
+What it makes is yours. If it is good, [share the recipe](CONTRIBUTING.md): it holds no game files.
 
 ## Your saves
 

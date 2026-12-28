@@ -33,6 +33,7 @@ in the same sense as the first recipe.
 
 Hook-up in tools/nxremix.py (three lines): see docs/v1_platform_handoff.md.
 """
+from __future__ import annotations
 import argparse, json, re, shutil, sys
 from pathlib import Path
 

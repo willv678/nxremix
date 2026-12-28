@@ -48,10 +48,14 @@ status  what the binary holds now, the active shader set, the cache, and what `r
 revert  puts the stock binary back (byte for byte, from the kept copy) and switches the shader set
         to stock. --purge also deletes the built shader sets.
 """
+from __future__ import annotations
 import argparse, concurrent.futures, hashlib, importlib.util, json, os, plistlib, re, shlex, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+if sys.version_info < (3, 12) and __name__ == '__main__':              # a new Mac has 3.9: only `setup` runs on that, and it gets a newer one
+    sys.path.insert(0, str(REPO / 'tools')); import setup_mac
+    sys.exit(setup_mac.on_old_python(str(Path(__file__).resolve()), sys.argv[1:]))
 sys.path.insert(0, str(REPO))
 from core.res_scaler import patcher as res_patcher                     # noqa: E402
 from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
@@ -647,7 +651,7 @@ class Game:
                 words[f'{k}_kb'] = (v + room.get(k, 0) + sum(room.get(p, 0) for p in mem.containers.get(k, ()))) // 1024
             fill = lambda v: re.sub(r'\{(\w+)\}', lambda m: str(words[m[1]]) if m[1] in words else m[0], v) if isinstance(v, str) else v
             edits = [{**e, 'to': fill(e['to'])} if 'to' in e else {**e, 'set': {k: fill(v) for k, v in e['set'].items()}} if 'set' in e else e for e in wanted]
-            notes.append('game files served changed: ' + ', '.join(f'{e["file"]} ({e["to"] if "to" in e else f"{len(e.get("set") or e["rules"])} settings"})' for e in edits))
+            notes.append('game files served changed: ' + ', '.join('{} ({})'.format(e['file'], e['to'] if 'to' in e else f'{len(e.get("set") or e["rules"])} settings') for e in edits))
         tex = self.work / self.cfg['texture_overlay'] if self.cfg.get('texture_overlay') else None
         if tex and tex.is_dir(): overlays.append(tex); notes.append(f'remade textures: {tex} (move the folder away to see the original ones)')
         if self.set_env(shaders):
@@ -981,6 +985,11 @@ def cmd_check(g, a) -> int:
         for n, l in r['red'][:8]: print(f'       {n:>5} x {l[:200]}')
         print(f'log  {r["log"]}')
     return 1 if any(k == 'bad' for k, _ in r['verdict']) else 0
+
+
+def cmd_compare(g, a) -> int:
+    import compare
+    return compare.main(g, a, alive)
 
 
 def cmd_ui(a) -> int:
@@ -1326,6 +1335,8 @@ def main(argv=None) -> int:
     s.add_argument('--target', type=float, default=60, help='the frame rate it should hold'); s.add_argument('--window', action='store_true', help='in a window, as when playing (default: without one)')
     s.add_argument('--env', action='append', default=[], help='KEY=VALUE for the host, e.g. DM_KEYS="20:A*6/4" to press buttons'); s.add_argument('--name', default='check')
     s.add_argument('--new-save', action='store_true'); s.add_argument('--json', action='store_true')
+    import compare
+    compare.add_args(sub('compare', cmd_compare))
     u = sp.add_parser('ui', help='open the desktop launcher UI (or --install-app for a macOS .app shortcut)')
     u.set_defaults(f=cmd_ui)
     u.add_argument('--game', default='fire-emblem-three-houses')

@@ -46,6 +46,22 @@ python3 tools/nxremix.py import-pack --game fire-emblem-three-houses --pack ~/ga
 python3 tools/validate_recipes.py --strict
 ```
 
+## Settings while playing, and more than 60 fps
+
+These need support in the nxnative a recipe is built with (`host_ref` in its `game.json`). In `launcher`:
+
+- `"panel": true`: the settings panel in the game (Command-comma, or both sticks pressed). Needs nxnative's `DM_PANEL`.
+- `"live_res": true`: the game starts with room for 4K and draws its 3D views at a share of it, so the resolution changes while it runs.
+  Needs the render-scale stub (nxnative's log says `render scale`). Check 1080p and 4K in one run with `DM_CTL` `scale 0.5` and `scale 1`.
+- `"fps120": "free"`: up to 120 fps where nxnative steps the game by real time.
+- `needs_cut` and `profile_set`, at the top level of `game.json`: a rewriter rule the recipe relies on, and profile keys it sets. A game built
+  before that rule is rewritten once, at the next Play.
+
+## Is a change worth it?
+
+`nxremix.py compare` plays one route with two looks and gives pictures, a page with a slider, and the cost beside the noise. The workflow around
+it is in [skills/nxremaster/SKILL.md](../skills/nxremaster/SKILL.md). Claude Code finds that skill by itself in this folder.
+
 ## Remastering Any Game: What's Automatic vs Recipe-Driven
 1. **Shared across games** (what to try, in order: [playbooks/remaster_ladder.md](../playbooks/remaster_ladder.md)): resolution & ultrawide-aspect scaling framework (`core/res_scaler/`), MetalFX upscaling, anisotropic filtering, AgX tonemapping, GTAO/SSGI, screen-space volumetric god rays (`god_rays.metal`), SSR (`ssr.metal`), PCSS shadows, automated Real-ESRGAN diffuse upscaling, Sobel/Depth-Anything PBR synthesis, and QA gating.
 2. **Per-game recipe (community PRs):** confirmed ExeFS binary offsets (internal/dynamic res, ultrawide aspect ratios, shadow maps, draw/cull distance, memory pools), camera uniform tables, and low-confidence shader role overrides.

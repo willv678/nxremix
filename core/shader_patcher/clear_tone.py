@@ -15,7 +15,8 @@ def clear_tone(msl, scene=None, defines=None, **_):
     t = msl.texture(scene)[0] if scene else None
     msl.add_module('clear_tone', patchers.module_text('clear_tone.metal', defines or {}))
     c0 = _color0_field(msl.text())
-    msl.insert_before_return([f'    out.{c0}.xyz = nxr_clear_tone(out.{c0}.xyz, {f'nxr_ct_meter({t})' if t else '1.0'});'])
+    meter = f'nxr_ct_meter({t})' if t else '1.0'
+    msl.insert_before_return([f'    out.{c0}.xyz = nxr_clear_tone(out.{c0}.xyz, {meter});'])
     return {'hooks': 1}
 
 

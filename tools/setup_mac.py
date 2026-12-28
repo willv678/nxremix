@@ -11,6 +11,7 @@ their own inside it. Nothing is installed for the whole system except the Homebr
 from __future__ import annotations
 
 import json
+import argparse
 import os
 import platform
 import re
@@ -206,6 +207,16 @@ def main(a) -> int:
         tried.add(bad['id'])
         for c in bad['fix']:
             if subprocess.run(c).returncode: break
+
+
+def on_old_python(script: str, argv: list[str]) -> int:
+    """nxremix.py was started by a Python it cannot run on: go on with a newer one, or, before there is one, run setup itself."""
+    add_brew_to_path(); py = python_for_venv()
+    if py: os.execv(py, [py, script, *argv])
+    if argv[:1] != ['setup']:
+        print('This needs Python 3.12 or later. Run this first, it gets it for you: python3 tools/nxremix.py setup', file=sys.stderr); return 1
+    ap = argparse.ArgumentParser(prog='nxremix.py'); add_parser(ap.add_subparsers())
+    return main(ap.parse_args(argv))
 
 
 def add_parser(sp):

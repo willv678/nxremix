@@ -21,6 +21,7 @@ Site kinds
   movk64_f32  the float in the high half of xD (movk ..., lsl #48) arg: (rd, 'w' | 'h')
   fixed       one replacement word, the same at every resolution     arg: the word
 """
+from __future__ import annotations
 import struct
 from dataclasses import dataclass, field, replace
 from pathlib import Path

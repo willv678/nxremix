@@ -5,6 +5,7 @@ sizes Track 1 ran live). Render-target memory grows with the pixel count and eve
 pools (models, textures, buffers) does not, so a tier between the two gets the same share of the
 measured growth as it has of the extra pixels, rounded up.
 """
+from __future__ import annotations
 from dataclasses import dataclass
 
 MB = 1 << 20
