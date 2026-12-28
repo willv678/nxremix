@@ -206,3 +206,19 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-26 | Tears of the Kingdom, before its download was complete: host built, the game's screen size and pool found in the code, and a tool to edit its settings files |
 | 2026-12-26 | `nxremix.py check` says in one minute if a game is fine; all five pass. HDR switch in the app for every game |
 | 2026-12-26 | Tears of the Kingdom: corner shading in the light passes; one table holds every actor's distance, now 60 percent farther. The view over Lookout Landing fell to 30: the graphics chip was 1.5 ms over, so the host now shrinks the world to 90 or 80 percent there (`DM_RENDER_SCALE_MIN`, any game with a render-scale stub) and it holds 59 to 60 |
+
+## Log: 27 December 2026, evening (modes and the new launcher)
+
+- [x] Launcher: the chosen game on top, two rows of games below, Quality / Normal / Performance, Remaster with AI. Seen in drawn
+  screens only; not clicked through yet.
+- [ ] Modes per game, each measured in a busy place first. Bayonetta has all three (4K at 60, 1440p at 60, 120 for testing), from earlier
+  runs without a window. Next: Tears of the Kingdom, then Breath of the Wild, Mario, Three Houses, Xenoblade, Pikmin.
+- [ ] Tears of the Kingdom at 80 fps (even on a 120 Hz MacBook: 3 of its 1/240 s steps). The game steps by 60 / fps with a whole-number
+  fps; only the frame step stub limits it to 60, 30 and 20. With the stub's number changed to 80 or 120 on a copy, Link runs
+  the same way to about the same place at about the same game time as at 60. Not proof: the graphics chip was shared, and the 80 run was at
+  80 for about half its frames. Next: again with the chip free, then jumping, gliding, fights, physics (Ultrahand), menus, cutscenes; then a proper stub
+  with ticks of 1/240 s in the host.
+- [ ] Tears of the Kingdom, tower launch: 30 to 40 fps for about 5 s while textures load, then held at 30 for 7 s although 60 would fit.
+- [ ] "Highest" shadows in Tears of the Kingdom may cost 60 fps in dense grass. Measure with the chip free.
+- [ ] Remaster with AI: try the whole way with a fresh AI on a game without a recipe.
+- Before measuring: look at the graphics chip's use with no game running. A video in Chrome took two thirds of it this evening.
