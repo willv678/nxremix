@@ -52,7 +52,7 @@ enum Clicks {
     click(466, buttons); expect("a click on Settings opens them", model.showSettings)
     let sets = model.asked.count
     click(1100, 380); expect("a click on the first switch changes it", model.asked.count > sets)
-    click(456, 268); expect("a click on Done closes them", !model.showSettings)
+    click(118, 26); expect("a click on Back closes them", !model.showSettings)
     click(80, buttons); expect("a click on Play plays (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(first.slug)")
     click(300, row, count: 2); expect("a double click on a cover plays it (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(second.slug)")
     return good

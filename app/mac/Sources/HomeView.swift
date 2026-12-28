@@ -118,17 +118,22 @@ struct HomeView: View {
 
   /// The app's name, adding a game, and what is rarely needed, beside the window's own buttons.
   @ToolbarContentBuilder private var bar: some ToolbarContent {
-    if #available(macOS 26, *) {
+    if model.showSettings {   // the way out is where every Mac app has it, and the only thing there
+      ToolbarItem(placement: .navigation) {
+        Button { model.showSettings = false } label: { Label("Back", systemImage: "chevron.left").labelStyle(.titleAndIcon) }.help("Back to your games (Esc)")
+      }
+    } else if #available(macOS 26, *) {
       ToolbarItem(placement: .navigation) { name }.sharedBackgroundVisibility(.hidden)
-      ToolbarSpacer(.flexible, placement: .primaryAction)
     } else {
       ToolbarItem(placement: .navigation) { name }
-      ToolbarItem(placement: .primaryAction) { Spacer() }
     }
-    ToolbarItem(placement: .primaryAction) {
-      Button { model.showingAddGame = true } label: { Label("Add Game", systemImage: "plus").labelStyle(.titleAndIcon) }
-        .disabled(model.isBusy)
-        .help("Add a game")
+    if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) } else { ToolbarItem(placement: .primaryAction) { Spacer() } }
+    if !model.showSettings {
+      ToolbarItem(placement: .primaryAction) {
+        Button { model.showingAddGame = true } label: { Label("Add Game", systemImage: "plus").labelStyle(.titleAndIcon) }
+          .disabled(model.isBusy)
+          .help("Add a game")
+      }
     }
     if let game = model.focused {
       ToolbarItem(placement: .primaryAction) {
@@ -232,9 +237,11 @@ struct HomeView: View {
           .fixedSize()
           .help("Copies instructions for Claude Code, Codex or another AI that can work on this Mac.")
       }
-      Button { if model.showSettings { model.showSettings = false } else { model.openSettings() } } label: { Text(model.showSettings ? "Done" : "Settings") }
-        .buttonStyle(BigButton(prominent: false))
-        .fixedSize()
+      if !model.showSettings {
+        Button("Settings") { model.openSettings() }
+          .buttonStyle(BigButton(prominent: false))
+          .fixedSize()
+      }
     }
   }
 
