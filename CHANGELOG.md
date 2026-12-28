@@ -50,8 +50,7 @@ The first version meant for someone else's Mac.
   scene, walking about). The app says plainly when a game has not been tried. These two draw with OpenGL, so they get no
   resolution choice.
 - **Zelda's ground and cliffs stay sharp up close**, with stones and cracks where there was a smear. It also has cleaner edges, and grass that is thicker and reaches further, all at almost no cost. The game's own edge smoothing left speckles on faces; ours
-  takes its place. People and creatures from further away is now a choice, not the default:
-  it made walks into new areas drop to 30 fps.
+  takes its place. People, animals and items appear from 1.5 times as far. That used to drop walks into new areas to 30 fps; it no longer does.
 - **Zelda no longer drops to 30 fps when you stand still.** macOS was slowing the graphics chip down. Tested without a window so far.
 - **Xenoblade has a Colour setting.** Vibrant, the default, makes the fields greener and the sky bluer and leaves skin and menus alone. Original is one click away.
 - **HDR** as a setting in every game, for HDR screens such as a MacBook Pro's: the sun, fire and magic glow, the rest stays as it is. Off by default:

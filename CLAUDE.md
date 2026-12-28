@@ -42,14 +42,16 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | `tools/nxr.py` | Drives a run: buttons, screenshots, waits |
 | `app/mac/` | The SwiftUI app. Build and install: `bash app/mac/build.sh` |
 
-## Where the games stand (2026-12-22)
+## Where the games stand (2026-12-28)
 
 | Recipe | Works | Open |
 |---|---|---|
 | `fire-emblem-three-houses` | The full stack. Applied: 1152p + MetalFX, 2048 shadows, `phase6_fast_1440p` | 33 to 45 fps at 1800p; battle-map grass; five generated materials nobody has judged |
 | `super-mario-odyssey` | 4K, 4096 shadows, colour grade, 60 fps | Ambient occlusion runs but is hard to notice and too slow at 4K; edge smoothing hooks the wrong texture; textures, pop-in |
 | `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
-| `bayonetta` | Stock 720p at 60 fps | Very early. 1440p fills only a quarter of the frame |
+| `breath-of-the-wild` | 4K at 60, 1440p at about 100 fps, both changed while playing, 16:10, longer view. New nxnative (`nxremaster-next`) | Shrines, cutscenes and physics above 60; a look at it in a real window |
+| `tears-of-the-kingdom` | 1800p at 60, up to 120 fps lower, both changed while playing; day tone, ground, grass, longer view. The one Will plays | Light shafts, a stutter after a tower launch, a look in a real window above 60 |
+| `bayonetta` | 1440p and 4K at 60, 1440p at 120 as a testing option | Nobody has played it through at 120 |
 | `xenoblade-chronicles-de` | Switch 2 Edition at 1440p60, 16:9 and 16:10, with bigger shadow maps and longer grass and plant range. One finished app that NXRemaster opens with the player's own save (`player` in `game.json`, `tools/player_app.py`); shape and resolution are settings | Textures, pop-in of props, HDR. The colour grade only fits the older app |
 
 NXRemaster shows a before/after slider for a game whose `<work>/compare/compare.json` lists

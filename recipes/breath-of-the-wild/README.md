@@ -6,7 +6,7 @@ Version 1.9.0 with its DLC (`01007EF00011E000`). On the Switch the world is draw
 |---|---|---|
 | Frame rate | 30 | 60, or up to 120 at the game's own speed |
 | World size | 1600x900, lower when busy | up to 3840x2160, or 3840x2400 on a 16:10 screen, changed while you play |
-| People, animals, enemies, items | the game's own distance | the same; 1.5 times as far as a choice |
+| People, animals, enemies, items | the game's own distance | 1.5 times as far |
 | Edges | the game's own smoothing, with speckles on faces | ours in its place |
 | Grass | thinned with distance | thinned half as much |
 | Sun shadows | 3 maps of 896 | 3 maps of 4096, reaching twice as far |
@@ -21,7 +21,7 @@ A minute of running, with a fight: 4K holds 60 the whole way; 1440p averages 102
 Not checked above 60 yet: shrines, cutscenes, puzzles with physics, and how even it looks in a real window.
 
 ```zsh
-python3 tools/nxremix.py apply --game breath-of-the-wild --res 4k --shadows 4096 --grass-dist far --shaders remastered
+python3 tools/nxremix.py apply --game breath-of-the-wild --res 4k --shadows 4096 --draw-dist far --shaders remastered
 python3 tools/nxremix.py run --game breath-of-the-wild
 ```
 

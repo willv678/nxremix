@@ -160,10 +160,10 @@
    "id": "area-load-dip",
    "area": "fps",
    "status": "confirmed",
-   "title": "Walking into new areas: smooth with the original actor distance, long 30 fps stretches with `far`",
+   "title": "Walking into new areas dipped to 30 fps on the old host, and no longer does",
    "offsets": [],
    "how": "One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.",
-   "evidence": "Fixed 32 second walk on the Great Plateau, 1440p, no window, M2 Pro. Seconds under 50 fps: 0 to 2 of 32 with the actor distance as it came (8 runs: 57.3 to 58.9 fps, six of them 0), 2 to 4 at x1.25 (3 runs), 9 at x1.5 (2 runs: 51.6 fps). The GPU time is the same (13.4 ms); the CPU's 95th percentile goes from 25 to 30 ms. So `far` is a choice and not the default. 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open."
+   "evidence": "Now (2026-12-28, nxremaster-next, the wait behind the hand-over): four walks of a minute from three saves on the Great Plateau with `far`: 60 fps in every second of the three at 1800p and 4K, 98 or more at 1440p without a cap. Hyrule Field on horseback was not tried. So `far` is the default. Before: Fixed 32 second walk on the Great Plateau, 1440p, no window, M2 Pro. Seconds under 50 fps: 0 to 2 of 32 with the actor distance as it came (8 runs: 57.3 to 58.9 fps, six of them 0), 2 to 4 at x1.25 (3 runs), 9 at x1.5 (2 runs: 51.6 fps). The GPU time is the same (13.4 ms); the CPU's 95th percentile goes from 25 to 30 ms. 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open."
   },
   {
    "id": "blocky-tower-light",
