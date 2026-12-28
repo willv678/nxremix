@@ -24,6 +24,8 @@ The first version meant for someone else's Mac.
   and a 16:10 picture fills a MacBook's screen up to 3840x2400.
 - **Tears of the Kingdom's sizes are real now.** The game drew its world at 80 percent of the chosen size all the time, so 1440p was 1152p.
   That step is off: 1440p is 1440p, and still 60 fps.
+- **Sunlight you can see in Tears of the Kingdom.** When the sun is low, shafts of light fall between trees, towers and islands. About a millisecond
+  a frame while the sun is in view.
 - **Tears of the Kingdom has real shadows by day.** The pale veil over daylight is gone and colours are fuller, for a hundredth of a frame.
   Nights and caves look as before.
 - **Setup starts on a new Mac.** The first command failed on the Python that macOS comes with. Now it runs there and gets a newer one.

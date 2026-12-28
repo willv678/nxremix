@@ -3856,6 +3856,56 @@
    },
    "note": "Every final light pass of the game but one, which has its position from elsewhere. The settings are the ones in corner_light.metal."
   },
-  {"id": "totk_tone", "patcher": "clear_tone", "params": {"scene": "fp_t_tcb_8"}, "select": {"keys": ["0ac9a54938974396", "1be4aa63efe6b6cf", "4261518268d4731a", "c126a2c39d6f1d0b"]}, "note": "The game's tone curve: bloom added, 1 - exp(-1.44 x), 0 to 1. It runs before edge smoothing, upscaling and the HUD. The first key is the one seen in play; the others are its forms with a colour table or a mask."}
+  {
+   "id": "totk_rays",
+   "patcher": "sun_rays",
+   "select": {
+    "keys": [
+     "00bd5cf5e3cdac66",
+     "2337417158a6a0bb",
+     "33403743e6305824",
+     "4576dac6efcd627b",
+     "4cab2042bc8cfc83",
+     "5065296ca118b1a1",
+     "5bde136f3549e139",
+     "5fb977f06d1b5cbf",
+     "6c24abc8c8016299",
+     "6c9786f990974bf4",
+     "70a91d3c40230e1e",
+     "792a8a2f801783ac",
+     "7ca80adcd458d725",
+     "7dfc959e53af7366",
+     "812be50036fc852b",
+     "8d9e2bd73afb08bf",
+     "97e25ee5b171c506",
+     "a47a6d12557450ff",
+     "aa108798319b00e2",
+     "b66a3b2108ec9eb4",
+     "c23ef1f842fcfba5",
+     "c744ccf554f2b0b0",
+     "c7cbb2675dd78dea",
+     "d786063eb568fd82",
+     "f7641da0e57b0700",
+     "f803fb6629f227d6"
+    ]
+   },
+   "note": "The same passes as `totk_corners`. The settings are the ones in sun_rays.metal."
+  },
+  {
+   "id": "totk_tone",
+   "patcher": "clear_tone",
+   "params": {
+    "scene": "fp_t_tcb_8"
+   },
+   "select": {
+    "keys": [
+     "0ac9a54938974396",
+     "1be4aa63efe6b6cf",
+     "4261518268d4731a",
+     "c126a2c39d6f1d0b"
+    ]
+   },
+   "note": "The game's tone curve: bloom added, 1 - exp(-1.44 x), 0 to 1. It runs before edge smoothing, upscaling and the HUD. The first key is the one seen in play; the others are its forms with a colour table or a mask."
+  }
  ]
 }

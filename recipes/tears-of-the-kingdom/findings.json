@@ -46,7 +46,8 @@
    "state": "possible"
   },
   "god_rays": {
-   "state": "untried"
+   "state": "done",
+   "note": "`sun_rays` in the final light passes: about 1 ms with the sun in view, nothing in the Depths."
   },
   "fps120": {
    "state": "done",
@@ -78,7 +79,7 @@
     "0x2db62c"
    ],
    "how": "frames.tsv showed the GPU idle for 2.7 ms between frames while the main thread sat in one nvnSyncWait. nxnative's rewriter stub moves that wait behind the wake of the thread that submits; the next frame still starts only after it.",
-   "evidence": "The callback behind the game's wait must stay before the wake: it writes the view and shadow block of the frame going out. The first version ran it after, and about 46 of 4,000 blocks a frame were two frames old (0 now). Thick grass, M2 Pro, no window, no cap: 1080p 102 fps, 1440p 80, 1800p 62, 4K 48. Six seconds of walking end at the same map position and game clock at 60 and at 114 fps. Not tried above 60 yet: bosses, Ultrahand, cutscenes, a real window."
+   "evidence": "The callback behind the game's wait must stay before the wake: it writes the view and shadow block of the frame going out. The first version ran it after, and about 46 of 4,000 blocks a frame were two frames old (0 now). Seen on screen as whole frames without terrain and haze: 6 of 108 at Lookout Landing with the first version, 0 of 216 now. Thick grass, M2 Pro, no window, no cap: 1080p 102 fps, 1440p 80, 1800p 62, 4K 48. Six seconds of walking end at the same map position and game clock at 60 and at 114 fps. Not tried above 60 yet: bosses, Ultrahand, cutscenes, a real window."
   },
   {
    "id": "heaps",
@@ -165,6 +166,15 @@
    "offsets": [],
    "how": "The last lighting is 11 draws in one full-size pass, from a family of 27 shaders. Each gathers a full-size texture of distances (fp_t_tcb_10), turns it to metres with c4[16].x and c4[14].x, and gets the view ray in input 0, z and w. The patcher finds those lines by their form. Four directions are shared by each 2x2 block of pixels, so there are no dots and no second pass.",
    "evidence": "Grass turns from a flat sheet into blades, in the field and on the sky island; rooms and the Depths change little and show no faults. GPU 11.4 to 12.4 ms in the field, 1.3 more in a room. 225 seconds of walking at 59.8 fps. Stills only: shimmer in motion was not judged."
+  },
+  {
+   "id": "sun-rays",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Shafts of sunlight fit in the final light passes, which know the sun",
+   "offsets": [],
+   "how": "The passes have the distances, the view ray, the sun's way (c9[4], its sign in c13[2].w) and colour (c9[5]). A pixel looks along the line to the sun and counts the open sky on it: 14 reads of four pixels, shared in each 2x2 block. The screen is lit in tiles, and tiles in full shadow use shaders that never read the sun; its buffer is bound there all the same. Leaving those out showed as rectangles.",
+   "evidence": "Lookout Landing from 4:35 to 5:45 PM, the sky island at noon, the Depths. 1440p: 15.1 to 16.0 ms with the sun in view, no change in the Depths. A shaft begins where a quarter of the way is open sky: without that it was a pale veil. A cloudy night looks as before; a clear one with a moon was not seen. Stills only."
   },
   {
    "id": "shadow-mask",
