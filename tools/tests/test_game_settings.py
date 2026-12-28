@@ -45,6 +45,26 @@ class GameSettings(Case):
         self.assertIn('DM_HDR=1', launcher.build_run_kwargs(g, want)['extra_env']); self.assertIn('DM_HDR_GLOW=3', launcher.build_run_kwargs(g, want)['extra_env'])
         self.assertEqual(game_settings.values(g, want, launcher)['hdr'], 'on')
 
+    def test_modes_set_only_what_they_differ_in(self):
+        g = self.game(); self.assertEqual(game_settings.modes(g, launcher), [])
+        g.cfg['launcher'] = {'fps30': True, 'modes': {'quality': {'res': '4k', 'frame_rate': '30'}, 'performance': {'res': '9000p', 'audio': 'off'}}}
+        found = game_settings.modes(g, launcher)
+        self.assertEqual([m['label'] for m in found], ['Quality', 'Normal'])          # Performance changes nothing the game offers: no button for it
+        self.assertEqual((found[0]['values']['res'], found[0]['values']['frame_rate']), ('4k', '30')); self.assertNotIn('audio', found[0]['values'])
+        rec = launcher.recommended_profile(g)
+        want = launcher.normalize_prefs(g, game_settings.prefs(g, found[0]['values'], rec, launcher), rec)
+        self.assertIn('DM_FPS_TARGET=30', launcher.build_run_kwargs(g, want)['extra_env'])
+        self.assertIn('DM_FPS_TARGET=60', launcher.build_run_kwargs(g, rec)['extra_env'])
+        back = game_settings.prefs(g, found[1]['values'], want, launcher)
+        self.assertEqual({k: v for k, v in back.items() if k != 'grass'}, {k: v for k, v in rec.items() if k != 'grass'})
+        shown = [o['id'] for o in game_settings.folded(game_settings.options(g, launcher), found) if not o['advanced']]
+        self.assertNotIn('res', shown); self.assertNotIn('frame_rate', shown)
+
+    def test_ai_prompt_names_the_skill_and_the_game(self):
+        g = self.game(); text = launcher.ai_prompt(g)
+        self.assertIn('skills/nxremaster/SKILL.md', text); self.assertIn(f'recipes/{g.name}', text)
+        self.assertTrue((REPO / 'skills/nxremaster/SKILL.md').is_file())
+
     def test_sizes_the_host_makes(self):
         g = self.game()
         g.cfg['target_scale'] = {'720p': 1, '1080p': 1.5, '1440p': 2}

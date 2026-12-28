@@ -53,6 +53,7 @@
  "launcher": {
   "hdr": true,
   "tagline": "Sharp at 1440p, twice the original in each direction, with smooth edges and cleaner floors and walls.",
+  "modes": {"quality": {"res": "4k"}, "performance": {"frame_rate": "120"}},
   "fps120": "testing",
   "recommended": {
    "res": "1440p", "shaders": "remastered"

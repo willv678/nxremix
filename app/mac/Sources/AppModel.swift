@@ -1,6 +1,5 @@
 import AppKit
 import Combine
-import CoreImage
 import Foundation
 
 /// Caches game icon images on the main actor so grid scrolling stays smooth.
@@ -28,22 +27,6 @@ enum IconCache {
       cache[key] = resolved
     }
     return resolved
-  }
-
-  private static var soft: [String: NSImage] = [:]
-
-  /// The art as a small, strongly blurred picture for the background: drawn once, so it costs nothing while moving around.
-  static func backdrop(for game: GameEntry) -> NSImage? {
-    if let hit = soft[game.slug] { return hit }
-    guard let art = image(for: game), let cg = art.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-    let source = CIImage(cgImage: cg), scale = 256 / max(1, source.extent.width)
-    let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-    let area = small.extent.insetBy(dx: 16, dy: 16)   // without the icon's rounded, see-through corners
-    let blurred = small.cropped(to: area).clampedToExtent().applyingGaussianBlur(sigma: 16).cropped(to: area)
-    guard let out = CIContext().createCGImage(blurred, from: area) else { return nil }
-    let result = NSImage(cgImage: out, size: area.size)
-    soft[game.slug] = result
-    return result
   }
 }
 
@@ -80,6 +63,8 @@ final class AppModel: ObservableObject {
   @Published var showSettings = false
   /// The settings row that keys and the controller act on.
   @Published var focusedRow = 0
+  /// How many covers fit side by side: what up and down move by.
+  var columns = 1
   /// Choices made here that the next refresh has not confirmed yet.
   @Published private var pending: [String: [String: String]] = [:]
 
@@ -217,7 +202,7 @@ final class AppModel: ObservableObject {
 
   // MARK: - Moving around
 
-  enum Move { case left, right, up, down, confirm, settings, back }
+  enum Move { case left, right, up, down, confirm, settings, back, nextMode, previousMode }
 
   func move(_ m: Move) {
     // A controller answers the two dialogs as well: confirm is their main button.
@@ -229,7 +214,7 @@ final class AppModel: ObservableObject {
       return
     }
     if showSettings {
-      let rows = game.options.filter { !$0.advanced }
+      let rows = game.mainOptions
       switch m {
       case .back, .settings: showSettings = false
       case .up: focusedRow = max(0, focusedRow - 1)
@@ -240,6 +225,7 @@ final class AppModel: ObservableObject {
         let at = ids.firstIndex(of: value(option, of: game)) ?? 0
         let to = m == .left ? max(0, at - 1) : m == .right ? min(ids.count - 1, at + 1) : (at + 1) % ids.count
         if to != at { set(option, to: ids[to], for: game) }
+      case .nextMode, .previousMode: break
       }
       return
     }
@@ -248,8 +234,16 @@ final class AppModel: ObservableObject {
     case .left: focusedSlug = games[max(0, at - 1)].slug
     case .right: focusedSlug = games[min(games.count - 1, at + 1)].slug
     case .confirm: if game.isRunning { confirmingClose = true } else { play(game) }
-    case .settings, .up: openSettings()
-    case .down, .back: break
+    case .up: if at >= columns { focusedSlug = games[at - columns].slug }
+    case .down:
+      if at + columns < games.count { focusedSlug = games[at + columns].slug }
+      else if at / columns < (games.count - 1) / columns { focusedSlug = games[games.count - 1].slug }   // the last row is shorter
+    case .settings: openSettings()
+    case .nextMode, .previousMode:
+      guard let mode = game.modeOption else { return }
+      let ids = mode.choices.map(\.id), now = ids.firstIndex(of: value(mode, of: game)) ?? ids.firstIndex(of: "normal") ?? 0
+      set(mode, to: ids[min(ids.count - 1, max(0, now + (m == .nextMode ? 1 : -1)))], for: game)
+    case .back: break
     }
   }
 
@@ -261,6 +255,14 @@ final class AppModel: ObservableObject {
   // MARK: - Settings
 
   func value(_ option: GameOption, of game: GameEntry) -> String {
+    if option.id == "mode" {   // the mode whose settings are all in place, or none after a change by hand
+      let now = current(game)
+      return game.modes?.first { $0.values.allSatisfy { now[$0.key] == $0.value } }?.id ?? ""
+    }
+    return storedValue(option, of: game)
+  }
+
+  private func storedValue(_ option: GameOption, of game: GameEntry) -> String {
     pending[game.slug]?[option.id] ?? game.values[option.id] ?? option.choices.first?.id ?? ""
   }
 
@@ -268,7 +270,9 @@ final class AppModel: ObservableObject {
     game.values.merging(pending[game.slug] ?? [:]) { _, new in new }
   }
 
-  func set(_ option: GameOption, to choice: String, for game: GameEntry) { set([option.id: choice], for: game) }
+  func set(_ option: GameOption, to choice: String, for game: GameEntry) {
+    if option.id == "mode" { set(game.modes?.first { $0.id == choice }?.values ?? [:], for: game) } else { set([option.id: choice], for: game) }
+  }
 
   /// Shows the choice at once and saves it a moment later, so several quick changes are one save.
   func set(_ choices: [String: String], for game: GameEntry) {
@@ -325,6 +329,15 @@ final class AppModel: ObservableObject {
       guard let result = await perform(["op": "open_studio", "game": game.slug, "open_browser": false], text: nil, slug: nil),
             let url = result.url.flatMap(URL.init(string:)) else { return }
       NSWorkspace.shared.open(url)
+    }
+  }
+
+  func copyPrompt(for game: GameEntry) {
+    Task {
+      guard let text = await perform(["op": "ai_prompt", "game": game.slug], text: nil, slug: nil)?.text else { return }
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+      toast("Copied. Paste it into Claude Code, Codex or another AI that can work on this Mac.")
     }
   }
 

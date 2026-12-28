@@ -39,6 +39,15 @@ def original_look(g) -> dict[str, str]:
     return {o['env']: next((v for v, t in o['options'] if t == 'Original'), o['default']) for o in options(g)}
 
 
+def modes(g) -> list[dict]:
+    """The recipe's modes (settings.json `modes`: {"quality": {env: value}, ...}); Normal is the defaults."""
+    import game_settings
+    own = json.loads((g.dir / spec(g)['settings']).read_text()).get('modes') or {}
+    keys = {k for v in own.values() for k in v}
+    base = {k: v for k, v in normalize(g, {}).items() if k in keys}
+    return game_settings.distinct({'normal': base, **{m: {**base, **v} for m, v in own.items()}})
+
+
 def read_choices(g) -> dict[str, str]:
     """What the next start uses: the app's saved choices."""
     r = subprocess.run(['defaults', 'export', spec(g)['bundle_id'], '-'], capture_output=True)

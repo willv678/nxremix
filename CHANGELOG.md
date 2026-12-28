@@ -7,7 +7,10 @@ The first version meant for someone else's Mac.
 - **Setup in one command.** `nxremix.py setup` says what is missing, asks, and gets it. The app shows the same list.
 - **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
-- **The app is a shelf.** Large covers, one Play button, settings in plain words, keyboard and controller.
+- **The app is a launcher.** The chosen game on top with its mode and Play, your games below. Keyboard and controller work.
+- **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold;
+  Bayonetta is the first (4K, 1440p, and 120 fps for testing). The single settings are still there, under Advanced.
+- **Your own AI can remaster a game.** Remaster with AI copies instructions that point it at the skill, the playbooks and the recipes.
 - **Tears of the Kingdom:** 1440p at 60 fps (the world is drawn a little smaller for a moment where a view is too heavy), trees, buildings and enemies that appear 60 percent farther out, sharper sun shadows, grass and rocks with real depth, finer ground, and clear air
   where the Switch has a grey-green haze.
 - **Seven remasters:** Tears of the Kingdom, Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.

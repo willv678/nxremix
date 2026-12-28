@@ -30,6 +30,8 @@ final class ControllerInput {
     press("down", pad.dpad.down.isPressed || y < -0.6, .down)
     press("a", pad.buttonA.isPressed, .confirm)
     press("b", pad.buttonB.isPressed, .back)
+    press("r", pad.rightShoulder.isPressed, .nextMode)
+    press("l", pad.leftShoulder.isPressed, .previousMode)
     press("y", pad.buttonY.isPressed || pad.buttonMenu.isPressed, .settings)
   }
 

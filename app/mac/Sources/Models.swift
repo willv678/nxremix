@@ -37,6 +37,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
   let saveNote: String
   let lastPlayed: Double
   let options: [GameOption]
+  let modes: [GameMode]?
   let values: [String: String]
   let recommended: [String: String]
   let original: [String: String]
@@ -45,7 +46,17 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
   var id: String { slug }
   var isRunning: Bool { runningPid != nil }
   var isEarly: Bool { ["draft", "experimental"].contains(recipeStatus?.lowercased() ?? "") }
+  /// Runs as it came: no one has made a remaster for it yet.
+  var isDraft: Bool { recipeStatus?.lowercased() == "draft" && !options.contains { $0.id == "look" } }
   var isSwitch2: Bool { title.localizedCaseInsensitiveContains("Switch 2") }
+
+  /// The modes as one setting, so keys, the controller and the settings panel treat it like any other.
+  var modeOption: GameOption? {
+    guard let modes, modes.count > 1 else { return nil }
+    return GameOption(id: "mode", label: "Mode", note: "", advanced: false, choices: modes.map { .init(id: $0.id, label: $0.label) })
+  }
+  /// The settings in sight, in the order the panel shows them.
+  var mainOptions: [GameOption] { (modeOption.map { [$0] } ?? []) + options.filter { !$0.advanced } }
 
   /// The title without the console's name.
   var displayTitle: String {
@@ -54,6 +65,9 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
       .replacingOccurrences(of: " – Nintendo Switch 2 Edition", with: "")
       .trimmingCharacters(in: .whitespaces)
   }
+
+  /// For under a cover: without a series name that would push the rest out of sight.
+  var shortTitle: String { displayTitle.replacingOccurrences(of: "The Legend of Zelda: ", with: "") }
 
   /// What stops this game from starting, in plain words; nil when it is ready.
   var blocker: String? {
@@ -64,7 +78,7 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case slug, title, app, status, options, values, recommended, original, tagline
+    case slug, title, app, status, options, modes, values, recommended, original, tagline
     case recipeStatus = "recipe_status"
     case appFound = "app_found"
     case iconPath = "icon_path"
@@ -72,6 +86,13 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
     case saveNote = "save_note"
     case lastPlayed = "last_played"
   }
+}
+
+/// Quality, Normal or Performance: one choice that sets several settings (tools/game_settings.py `modes`).
+struct GameMode: Codable, Identifiable, Equatable, Sendable {
+  let id: String
+  let label: String
+  let values: [String: String]
 }
 
 /// One setting with its choices.
@@ -104,4 +125,5 @@ struct ActionResult: Codable, Sendable {
   let message: String?
   let error: String?
   let url: String?
+  let text: String?
 }

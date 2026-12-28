@@ -77,6 +77,16 @@ Follow the playbooks under `playbooks/`:
 4. **Hooked lighting passes**: wire applicable `core/shaders/*.metal` modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `env_pcss`, `env_pbr_sample`, `char_npr_upgrade`, `sun_post`, `post_light`, `shell_grass`) into `shader_patches.json` and `game.json` `shaders.sets`.
 5. Note: if Xcode updated and `metallib` is missing (`exit status 72`), run `xcodebuild -downloadComponent MetalToolchain`.
 
+### 4b. Set the Modes
+Players pick Quality, Normal or Performance, not shadow sizes. Normal is `launcher.recommended` in `game.json`; the others say only what differs:
+```json
+"launcher": {"modes": {"quality": {"res": "4k", "frame_rate": "30"}, "performance": {"res": "1080p", "frame_rate": "120"}}}
+```
+- **Quality**: the best picture the Mac holds steadily; 30 fps is fine (`"fps30": true`, only when the host steps this game's time).
+- **Normal**: 60 fps with the full look.
+- **Performance**: smoother than Normal (120, or 80 on a 120 Hz MacBook) at the right game speed.
+- Measure each mode in a busy place before adding it. Leave out one that does not hold, or does not differ: the app hides it.
+
 ### 5. Deterministic Verification
 - One command says whether a game is fine (stays up, frame rate, red lines, screenshot, real save untouched): `python3 tools/nxremix.py check --game <slug> --env DM_KEYS=<buttons to the scene>`. Look at the screenshot yourself.
 - Run headless captures (`python3 tools/nxremix.py run --game <slug> --headless --mute --name verify_<tag>`).

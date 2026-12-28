@@ -53,7 +53,7 @@ CURATED_PROFILES: tuple[tuple[str, str], ...] = (
 )
 SHADOW_CHOICES = ('4096', '2048', '1024')
 APP_NAME = 'NXRemaster.app'
-_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting', 'tall', 'far', 'hdr')
+_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting', 'tall', 'far', 'hdr', 'cap30')
 _UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
 _TRAILING_VERSION_RE = re.compile(r'\s+\d+(?:\.\d+)+$')
 
@@ -236,7 +236,7 @@ def normalize_prefs(g: nxremix.Game, raw: dict, fallback: dict) -> dict:
         out['frame_gen'] = fg
     for k in _BOOL_PREF_KEYS:
         v = raw.get(k)
-        if isinstance(v, bool) and (k != 'lighting' or game_settings.light_env(g)) and (k != 'tall' or game_settings.has_tall(g)) and (k != 'far' or game_settings.has_far(g)) and (k != 'hdr' or game_settings.has_hdr(g)):
+        if isinstance(v, bool) and (k != 'lighting' or game_settings.light_env(g)) and (k != 'tall' or game_settings.has_tall(g)) and (k != 'far' or game_settings.has_far(g)) and (k != 'hdr' or game_settings.has_hdr(g)) and (k != 'cap30' or game_settings.has_30(g)):
             out[k] = v
     return out
 
@@ -321,6 +321,7 @@ def recommended_profile(g: nxremix.Game) -> dict:
         **({'lighting': True} if game_settings.light_env(g) else {}),
         **({'tall': False} if game_settings.has_tall(g) else {}),
         **({'hdr': False} if game_settings.has_hdr(g) else {}),
+        **({'cap30': False} if game_settings.has_30(g) else {}),
         **({'far': False} if game_settings.has_far(g) else {}),
     }
     raw.update((g.cfg.get('launcher') or {}).get('recommended') or {})
@@ -363,8 +364,7 @@ def load_profiles(g: nxremix.Game) -> tuple[str, dict[str, dict]]:
         if isinstance(name, str) and name.strip() and isinstance(val, dict):
             profiles[name.strip()] = normalize_prefs(g, val, rec)
 
-    if player_app.spec(g):
-        profiles.update(fixed)
+    profiles.update(fixed)                                                  # an older saved copy never hides what the recipe recommends now
     active = raw_doc.get('active')
     if not isinstance(active, str) or active not in profiles:
         active = 'Recommended'
@@ -449,6 +449,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     look_env = game_settings.light_env(g)
     if look_env and not want.get('lighting', True):
         extra_env.append(f'{look_env}=0')
+    if game_settings.has_30(g): extra_env.append(f"DM_FPS_TARGET={30 if want.get('cap30') else 60}")
     if game_settings.has_hdr(g):
         # the picture as it is, with only its bright parts brighter; nxnative's own curve lifts everything, menus included.
         # Also with HDR off: control-command-H turns it on while the game runs
@@ -615,6 +616,16 @@ def _play_app(g: nxremix.Game, want: dict, prof_name: str | None, launch_after: 
     return {'ok': True, 'pid': pid, 'message': f'{display_title(g)} is starting.', 'profiles': updated}
 
 
+def ai_prompt(g: nxremix.Game) -> str:
+    """What a player gives their own AI to remaster this game, or make its remaster better. The skill holds the how."""
+    what = 'Remaster' if g.cfg.get('status') == 'draft' and not game_settings.looks(g, sys.modules[__name__]) else 'Improve the remaster of'
+    return (f'{what} {display_title(g)} with NXRemaster, on this Mac.\n\n'
+            f'Work in {REPO}. Read skills/nxremaster/SKILL.md first and follow it; the game is recipes/{g.name}.\n'
+            'Never change my real saves or the installed game, and never put game files in git.\n'
+            'Test every change in the running game, keep only what looks or runs better, and tell me in plain words what changed.\n'
+            'Finish with the modes (Quality, Normal, Performance) this game can really hold.\n')
+
+
 def played_path(g: nxremix.Game) -> Path:
     return g.work / 'launcher_played'
 
@@ -666,7 +677,7 @@ def _player_state(g: nxremix.Game) -> dict:
         'has_clouds': False, 'has_grass_dist': False, 'has_grass': False, 'has_upscale': False, 'has_fps120': False,
         'options': [{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
                      'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)],
-        'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'recommended': have_rec, 'original': player_app.original_look(g),
+        'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'modes': player_app.modes(g), 'recommended': have_rec, 'original': player_app.original_look(g),
         'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
     }
 
@@ -696,6 +707,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             continue
         st = g.status()
         active_name, profiles = load_profiles(g)
+        found = game_settings.modes(g, me)
         app_path = g.app.expanduser() if getattr(g, 'app', None) else Path(str(g.cfg.get('app', ''))).expanduser()
         entries.append({
             'slug': slug,
@@ -720,7 +732,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'has_grass': any(g.set_has_grass(s) for s in g.sets),
             'has_upscale': g.cfg.get('backend', 'nvn') == 'nvn',
             'has_fps120': has_fps120(g),
-            'options': game_settings.options(g, me), 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
+            'options': game_settings.folded(game_settings.options(g, me), found), 'modes': found, 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
             'recommended': game_settings.values(g, profiles['Recommended'], me), 'original': game_settings.original(g, me),
             'status': {
                 'res': _own_res(g, st),
@@ -896,6 +908,8 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
             raise nxremix.RemixError(f'work folder does not exist yet: {g.work}')
         subprocess.Popen(['open', str(g.work)])
         return {'ok': True, 'message': f'Opened {g.work}'}
+    if op == 'ai_prompt':
+        return {'ok': True, 'text': ai_prompt(g)}
     if op == 'open_studio':
         if not _studio_listening():
             subprocess.Popen(

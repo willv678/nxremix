@@ -13,9 +13,9 @@ struct AddGameSheet: View {
       Text("Choose a game you own: an .nsp, .xci or .nup file, or a folder with the game, its update and its add-ons.")
         .foregroundStyle(.secondary)
       VStack(alignment: .leading, spacing: 12) {
-        step(1, "The game is unpacked and checked.")
-        step(2, "It is rebuilt to run on your Mac. A small game takes a few minutes, a big one about 20, longer on a slower Mac.")
-        step(3, "It appears on your shelf, ready to play. If a remaster for it exists, that is used.")
+        step(1, "NXRemaster makes it run on your Mac. This takes a few minutes, or about 20 for a big game.")
+        step(2, "If there is already a remaster for it, you get that.")
+        step(3, "If not, it plays as it came, and your own AI can remaster it: press Remaster with AI.")
       }
       if let setup = model.setup, !setup.ready {
         VStack(alignment: .leading, spacing: 8) {
@@ -28,7 +28,6 @@ struct AddGameSheet: View {
           Button("Choose Key File…", action: chooseKeys)
         }
       }
-      Text("Your files stay on this Mac and are not changed.").font(.callout).foregroundStyle(.secondary)
       HStack {
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

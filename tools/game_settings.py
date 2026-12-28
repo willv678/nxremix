@@ -44,6 +44,11 @@ def has_far(g) -> bool:
     return bool((g.cfg.get('launcher') or {}).get('far')) and 'draw' in g.shadow_mod.GROUPS
 
 
+def has_30(g) -> bool:
+    """The host steps this game's time, so it can run at 30 as well as 60 (game.json `launcher.fps30`): DM_FPS_TARGET."""
+    return bool((g.cfg.get('launcher') or {}).get('fps30'))
+
+
 def has_hdr(g) -> bool:
     """The recipe's host can present for an HDR screen (game.json `launcher.hdr`): nxnative's DM_HDR."""
     return bool((g.cfg.get('launcher') or {}).get('hdr'))
@@ -63,7 +68,8 @@ def options(g, launcher) -> list[dict]:
     if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res], 'Higher is sharper and works your Mac harder.'))
     if has_tall(g): out.append(_option('tall', 'Screen shape', (('off', '16:9'), ('on', '16:10 (MacBook)')), '16:10 fills a MacBook screen and shows more above and below.'))
     if has_hdr(g): out.append(_switch('hdr', 'HDR', 'Sun, fire and magic glow on an HDR screen, such as a MacBook Pro\'s. The rest of the picture stays as it is.'))
-    if launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps (testing)' if launcher.fps120_testing(g) else '120 fps')),
+    if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('30', '30 fps')), '30 leaves time for a sharper picture.'))
+    elif launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps (testing)' if launcher.fps120_testing(g) else '120 fps')),
                                                      'Not every part of the game was checked at 120. It needs a 120 Hz screen.' if launcher.fps120_testing(g) else '120 needs a 120 Hz screen.'))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
     if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
@@ -84,7 +90,7 @@ def values(g, prefs: dict, launcher) -> dict[str, str]:
     """The choice of every option, from launcher preferences."""
     onoff = lambda k: 'on' if prefs.get(k) else 'off'
     have = {'look': (f"light:{'on' if prefs.get('lighting', True) else 'off'}" if light_env(g) else prefs.get('shaders')), 'res': prefs.get('res'),
-            'frame_rate': '120' if prefs.get('frame_gen') == 'native120' else '60', 'shadows': str(prefs.get('shadows')),
+            'frame_rate': '30' if prefs.get('cap30') else '120' if prefs.get('frame_gen') == 'native120' else '60', 'shadows': str(prefs.get('shadows')),
             'tall': onoff('tall'), 'hdr': onoff('hdr'), 'far': onoff('far'), 'grass_dist': onoff('grass_dist'), 'clouds': onoff('clouds'), 'upscale': onoff('upscale'), 'fps': onoff('fps'), 'audio': onoff('audio')}
     out = {}
     for o in options(g, launcher):
@@ -101,10 +107,37 @@ def prefs(g, chosen: dict, base: dict, launcher) -> dict:
         if v not in offered.get(k, ()): continue
         if k == 'look' and light_env(g): out['lighting'] = v == 'light:on'
         elif k == 'look': out['shaders'] = v; out['grass'] = g.set_has_grass(v)
+        elif k == 'frame_rate' and has_30(g): out['cap30'] = v == '30'
         elif k == 'frame_rate': out['frame_gen'] = 'native120' if v == '120' else 'off'
         elif k in ('res', 'shadows'): out[k] = v
         else: out[k] = v == 'on'
     return out
+
+
+MODES = (('quality', 'Quality'), ('normal', 'Normal'), ('performance', 'Performance'))
+MODE_KEYS = ('look', 'res', 'shadows', 'frame_rate', 'far', 'grass_dist', 'clouds', 'upscale')      # what a mode decides; HDR, sound and screen shape stay the player's
+
+
+def modes(g, launcher) -> list[dict]:
+    """The three modes a player picks from, as choices of `options`. Normal is the recommended profile; the recipe says how the
+    others differ from it (game.json `launcher.modes`: {"quality": {...}, "performance": {...}}). A mode the recipe does not name,
+    or that would be the same as another, is left out: a button that changes nothing is a lie."""
+    offered = {o['id']: {c['id'] for c in o['choices']} for o in options(g, launcher)}
+    base = {k: v for k, v in values(g, launcher.recommended_profile(g), launcher).items() if k in MODE_KEYS}
+    own = (g.cfg.get('launcher') or {}).get('modes') or {}
+    return distinct({'normal': base, **{m: {**base, **{k: v for k, v in own[m].items() if k in base and v in offered[k]}} for m in ('quality', 'performance') if m in own}})
+
+
+def distinct(found: dict[str, dict]) -> list[dict]:
+    """The modes in order, without one that equals Normal; none at all when only Normal is left."""
+    out = [{'id': i, 'label': t, 'values': found[i]} for i, t in MODES if i in found and (i == 'normal' or found[i] != found['normal'])]
+    return out if len(out) > 1 else []
+
+
+def folded(opts: list[dict], found: list[dict]) -> list[dict]:
+    """The options with everything the modes decide under Advanced; the look stays in sight."""
+    keys = {k for m in found for k in m['values']} - {'look'}
+    return [{**o, 'advanced': o['advanced'] or o['id'] in keys} for o in opts]
 
 
 def original(g, launcher) -> dict[str, str]:

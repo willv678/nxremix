@@ -7,13 +7,13 @@ struct SettingsPanel: View {
   @ObservedObject var model: AppModel
   @State private var showAdvanced = false
 
-  private var main: [GameOption] { game.options.filter { !$0.advanced } }
+  private var main: [GameOption] { game.mainOptions }
   private var advanced: [GameOption] { game.options.filter(\.advanced) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Text("Settings").font(.title2.weight(.bold))
+        Text(game.displayTitle).font(.title3.weight(.semibold)).lineLimit(2)
         Spacer()
         Button { model.showSettings = false } label: { Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 28, height: 28) }
           .buttonStyle(.plain)
@@ -26,12 +26,14 @@ struct SettingsPanel: View {
       ScrollViewReader { scroller in
         ScrollView {
           VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-              preset("Recommended", game.recommended)
-              preset("Original", game.original)
+            if game.modeOption == nil {
+              HStack(spacing: 8) {
+                preset("Recommended", game.recommended)
+                preset("Original", game.original)
+              }
+              .padding(.horizontal, 10)
+              .padding(.bottom, 8)
             }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 8)
             if game.isRunning {
               Label("Changes apply the next time you start the game.", systemImage: "info.circle")
                 .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 10)
