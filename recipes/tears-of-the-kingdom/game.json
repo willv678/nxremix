@@ -155,7 +155,7 @@
   "branch": "nxremaster-next",
   "note": "Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with."
  },
- "needs_cut": "wait for the last frame behind the hand-over",
+ "needs_cut": "wait for the last frame behind the hand-over [function match]",
  "profile_set": {
   "fps_max": "120"
  }

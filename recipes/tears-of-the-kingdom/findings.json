@@ -78,7 +78,7 @@
     "0x2db62c"
    ],
    "how": "frames.tsv showed the GPU idle for 2.7 ms between frames while the main thread sat in one nvnSyncWait. nxnative's rewriter stub moves that wait behind the wake of the thread that submits; the next frame still starts only after it.",
-   "evidence": "Thick grass, M2 Pro, no window, no cap: 1080p 102 fps, 1440p 80, 1800p 62, 4K 48. Six seconds of walking end at the same map position and game clock at 60 and at 114 fps. Not tried above 60 yet: bosses, Ultrahand, cutscenes, a real window."
+   "evidence": "The callback behind the game's wait must stay before the wake: it writes the view and shadow block of the frame going out. The first version ran it after, and about 46 of 4,000 blocks a frame were two frames old (0 now). Thick grass, M2 Pro, no window, no cap: 1080p 102 fps, 1440p 80, 1800p 62, 4K 48. Six seconds of walking end at the same map position and game clock at 60 and at 114 fps. Not tried above 60 yet: bosses, Ultrahand, cutscenes, a real window."
   },
   {
    "id": "heaps",
