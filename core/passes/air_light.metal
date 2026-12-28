@@ -10,6 +10,9 @@ using namespace metal;
 #ifndef NXR_AL_BRIGHT
 #define NXR_AL_BRIGHT 1.15     // how bright lit air can get, in the brightness of the game's haze
 #endif
+#ifndef NXR_AL_COVER
+#define NXR_AL_COVER 0.6       // the most a beam hides of what is behind it: a dark trunk stays dark
+#endif
 #ifndef NXR_AL_AIR
 #define NXR_AL_AIR 45.0        // metres of air until most of a beam is seen
 #endif
@@ -20,22 +23,45 @@ using namespace metal;
 #define NXR_AL_FAR 160.0       // how far the beams are followed, in metres
 #endif
 #ifndef NXR_AL_STEPS
-#define NXR_AL_STEPS 20
+#define NXR_AL_STEPS 14
 #endif
 #ifndef NXR_AL_SHOW
 #define NXR_AL_SHOW 0
 #endif
+// Where the game keeps its camera (rows of four numbers in the watched block); these are Tears of the Kingdom's
+#ifndef NXR_CAM_RANGE
+#define NXR_CAM_RANGE 14       // x near, y far: what the distances 0 and 1 mean, in metres
+#endif
+#ifndef NXR_CAM_VIEW
+#define NXR_CAM_VIEW 17        // x and y: half the view's width and height at distance 1
+#endif
+#ifndef NXR_CAM_SHADOW
+#define NXR_CAM_SHADOW 42      // four rows for each of four shadow layers: a view position to its place in the layer
+#endif
+#ifndef NXR_CAM_ENDS
+#define NXR_CAM_ENDS 58        // where each layer ends, in metres
+#endif
+// The same for its sun, rows of the watched piece
+#ifndef NXR_SUN_WAY
+#define NXR_SUN_WAY 0          // xyz the way sunlight travels, in view space; w its strength in clear weather
+#endif
+#ifndef NXR_SUN_LIGHT
+#define NXR_SUN_LIGHT 1        // its colour in this weather
+#endif
+#ifndef NXR_SUN_HAZE
+#define NXR_SUN_HAZE 26        // the colour of the haze
+#endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
-struct al_cam { float4 r[59]; };       // the game's camera block: 14 near and far, 17 half the view's width and height at depth 1, 42.. a view position to each shadow layer, 58 where each layer ends
-struct al_sun { float4 way, light, r6[25]; };  // the way sunlight (or moonlight) travels, in view space, and its full strength; its colour in this weather; last the colour of the haze
+struct al_cam { float4 r[64]; };
+struct al_sun { float4 r[64]; };
 
-static inline float al_dist(float d, constant al_cam& c) { return d * (c.r[14].y - c.r[14].x) + c.r[14].x; }
-static inline float3 al_ray(float2 uv, constant al_cam& c) { return float3((uv * 2.0 - 1.0) * float2(c.r[17].x, -c.r[17].y), -1.0); }   // times the distance: a view position
+static inline float al_dist(float d, constant al_cam& c) { return d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x; }
+static inline float3 al_ray(float2 uv, constant al_cam& c) { return float3((uv * 2.0 - 1.0) * float2(c.r[NXR_CAM_VIEW].x, -c.r[NXR_CAM_VIEW].y), -1.0); }   // times the distance: a view position
 
 constexpr sampler al_cmp(coord::normalized, address::clamp_to_edge, filter::linear, compare_func::less_equal);
 static inline float al_lit(float3 at, float t, depth2d_array<float> shadow, constant al_cam& c)
 {
-    float4 v = float4(at, 1.0); int k = t < c.r[58].x ? 0 : t < c.r[58].y ? 1 : t < c.r[58].z ? 2 : 3, m = 42 + 4 * k;
+    float4 v = float4(at, 1.0); int k = t < c.r[NXR_CAM_ENDS].x ? 0 : t < c.r[NXR_CAM_ENDS].y ? 1 : t < c.r[NXR_CAM_ENDS].z ? 2 : 3, m = NXR_CAM_SHADOW + 4 * k;
     float3 u = float3(dot(c.r[m], v), dot(c.r[m + 1], v), dot(c.r[m + 2], v)) / dot(c.r[m + 3], v);
     return all(u.xy == saturate(u.xy)) ? shadow.sample_compare(al_cmp, u.xy, k, u.z, level(0)) : 1.0;
 }
@@ -102,7 +128,7 @@ kernel void al_smooth(texture2d<float, access::write> out [[texture(0)]], textur
 fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0)]], texture2d<float> depth [[texture(1)]],
                        constant nst_params& p [[buffer(0)]], constant al_cam& c [[buffer(1)]], constant al_sun& s [[buffer(2)]])
 {
-    float most = max(s.light.x, max(s.light.y, s.light.z)), clear = smoothstep(0.65, 0.92, most / max(s.way.w, 1e-3));      // under cloud and in rain the sun's colour is weaker than the sun
+    float most = max(s.r[NXR_SUN_LIGHT].x, max(s.r[NXR_SUN_LIGHT].y, s.r[NXR_SUN_LIGHT].z)), clear = smoothstep(0.65, 0.92, most / max(s.r[NXR_SUN_WAY].w, 1e-3));      // under cloud and in rain the sun's colour is weaker than the sun
     if (clear < 0.01) return float4(0.0, 0.0, 0.0, 1.0);
     constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest);
     float2 uv = pos.xy * p.out_size.zw; float dist = al_dist(depth.sample(near, uv).x, c);
@@ -112,13 +138,13 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
         float w = (h.x * h.y + 0.001) / (0.02 + abs(min(a.z, 300.0) - min(dist, 300.0)) / min(dist, 300.0)); v += a.xy * w; all += w;
     }
     v /= all;
-    float3 l = -normalize(s.way.xyz), look = normalize(al_ray(uv, c)); float mu = dot(look, l);
+    float3 l = -normalize(s.r[NXR_SUN_WAY].xyz), look = normalize(al_ray(uv, c)); float mu = dot(look, l);
     float phase = 0.45 + 0.55 * pow(saturate(0.5 + 0.5 * mu), 4.0);
 #if NXR_AL_SHOW == 1
     return float4(float3(0.4 + 1.5 * (v.x - v.y)), 0.0);
 #endif
-    float3 haze = s.r6[24].xyz, hue = mix(haze, s.light.xyz / max(most, 1e-3) * max(haze.x, max(haze.y, haze.z)), float(NXR_AL_SUN));                    // as bright as the game's own haze: dim by moonlight
-    float up = 1.0 - exp(-float(NXR_AL_STRENGTH) * 2.0 * clear * phase * v.x), down = float(NXR_AL_SHADE) * clear * phase * v.y;
+    float3 haze = s.r[NXR_SUN_HAZE].xyz, hue = mix(haze, s.r[NXR_SUN_LIGHT].xyz / max(most, 1e-3) * max(haze.x, max(haze.y, haze.z)), float(NXR_AL_SUN));                    // as bright as the game's own haze: dim by moonlight
+    float up = float(NXR_AL_COVER) * (1.0 - exp(-float(NXR_AL_STRENGTH) * 2.0 / float(NXR_AL_COVER) * clear * phase * v.x)), down = float(NXR_AL_SHADE) * clear * phase * v.y;
     // Toward the light's colour, never past it. The sky is brighter than the haze already: a beam may not dim it
     bool sky = dist >= 24870.0; float cover = sky ? 0.35 : 1.0; if (sky) down *= 0.5;
     return float4(hue * float(NXR_AL_BRIGHT) * up, (1.0 - up * cover) * exp(-down));

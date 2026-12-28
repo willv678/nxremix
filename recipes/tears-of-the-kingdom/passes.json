@@ -47,13 +47,22 @@
    "before": "23d54406e7d3b34c",
    "steps": [
     {
+     "name": "soft_small",
+     "kernel": "sl_small",
+     "size": 2,
+     "in": [
+      "distance",
+      "normals",
+      "camera"
+     ]
+    },
+    {
      "name": "soft_gather",
      "kernel": "sl_gather",
      "size": 2,
      "in": [
       "target",
-      "distance",
-      "normals",
+      "soft_small",
       "camera"
      ]
     },
@@ -62,9 +71,7 @@
      "kernel": "sl_smooth",
      "in": [
       "soft_gather",
-      "distance",
-      "normals",
-      "camera"
+      "soft_small"
      ]
     },
     {
@@ -73,6 +80,7 @@
      "onto": "target",
      "in": [
       "soft_smooth",
+      "soft_small",
       "distance",
       "colour",
       "camera"
@@ -105,7 +113,7 @@
     {
      "name": "air_march",
      "kernel": "al_march",
-     "size": 2,
+     "size": 3,
      "in": [
       "distance",
       "sun_shadow",

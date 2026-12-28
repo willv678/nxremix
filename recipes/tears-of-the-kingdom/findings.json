@@ -32,7 +32,7 @@
   },
   "ao": {
    "state": "done",
-   "note": "`corner_light` inside the final light passes: about 1 ms. The game's own stays on; it is barely visible."
+   "note": "`soft_light`, an added pass at half size. The game's own stays on; it is barely visible."
   },
   "edge_aa": {
    "state": "untried",
@@ -47,11 +47,19 @@
   },
   "god_rays": {
    "state": "done",
-   "note": "`sun_rays` in the final light passes: about 1 ms with the sun in view, nothing in the Depths."
+   "note": "`air_light`, an added pass: beams through the game's own sun shadow map. Off in rain, under cloud and with nothing to cast a shadow."
   },
   "fps120": {
    "state": "done",
    "note": "Up to 120: what the resolution allows, at the game's own speed. See `hand-over`."
+  },
+  "volumetric": {
+   "state": "done",
+   "note": "The same pass: 20 looks along each view ray through the four shadow layers, to 160 m."
+  },
+  "bounce": {
+   "state": "done",
+   "note": "`soft_light`: one bounce from what is on the screen."
   }
  },
  "findings": [
@@ -170,11 +178,38 @@
   {
    "id": "sun-rays",
    "area": "shaders",
-   "status": "confirmed",
-   "title": "Shafts of sunlight fit in the final light passes, which know the sun",
+   "status": "dead_end",
+   "title": "Shafts drawn from the open sky on the screen show where there is no sun",
    "offsets": [],
-   "how": "The passes have the distances, the view ray, the sun's way (c9[4], its sign in c13[2].w) and colour (c9[5]). A pixel looks along the line to the sun and counts the open sky on it: 14 reads of four pixels, shared in each 2x2 block. The screen is lit in tiles, and tiles in full shadow use shaders that never read the sun; its buffer is bound there all the same. Leaving those out showed as rectangles.",
-   "evidence": "Lookout Landing from 4:35 to 5:45 PM, the sky island at noon, the Depths. 1440p: 15.1 to 16.0 ms with the sun in view, no change in the Depths. A shaft begins where a quarter of the way is open sky: without that it was a pale veil. A cloudy night looks as before; a clear one with a moon was not seen. Stills only."
+   "how": "In the final light passes a pixel looks along the line to the sun and counts the open sky on it. The sky on the screen says nothing about whether the sun shines: clouds, rain and night look the same to it.",
+   "evidence": "Will's play test: shafts at night, in rain and under cloud, and floating islands near the sun turned into white shapes. It passed our own check because only clear evenings were looked at. `air-light` replaced it."
+  },
+  {
+   "id": "air-light",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The sun's shadow map, the camera and the sun are all bound in one frame: real beams",
+   "offsets": [],
+   "how": "Camera block = fragment uniform slot 1: row 14 near and far (1, 25000), row 17 half the view at depth 1, rows 42 to 57 a view position to each of four shadow layers, row 58 where each ends (8.7, 31, 120, 450 m). Sun block = slot 6: row 4 the way sunlight travels (view space, w its full strength), row 5 its colour in this weather, row 30 the haze's colour. The shadow map is slot 0 of the game's own small beam pass 3231347c1ef88f06, the full distances slot 1 of 23d54406e7d3b34c, the finished picture with sky slot 0 of 34070de6ced34219. The weather shows in row 5: its largest channel over row 4.w is 0.9 to 1 with the sun out and 0.57 in rain and under cloud; row 5.w is not the weather.",
+   "evidence": "One save from 3 PM rain to a rainy 9 PM, and other saves at night, indoors, in rain and on a clear afternoon: beams from 4:50 to 7:45 PM through trees, none in rain or in the rainy night, no veil over open land. With `soft_light` 2.0 ms on an M2 Pro at 1440p in thick grass: 16.4 ms in all against 16.5 to 16.9 for the two effects they replace, 60 fps over 80 seconds with no slow frame. Four pictures 0.1 s apart show no shimmer while standing."
+  },
+  {
+   "id": "soft-light",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Shade and bounced light belong on the lit picture, before haze and clouds are drawn",
+   "offsets": [],
+   "how": "The light passes write to the scene target; 23d54406e7d3b34c is the first draw after them. Their slot 0 is the surface colour, slot 1 the normal: x and y as sizes, their signs in the two lowest bits of z. The game's own occlusion textures (slots 16 and 18) feed the steps of its toon shading, so changing them moves edges instead of shading.",
+   "evidence": "Grass in rain goes from one flat green to blades with depth. Rooms change little. Replaces `corner_light`."
+  },
+  {
+   "id": "sky-kept",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "A contrast curve burnt out the evening sky",
+   "offsets": [],
+   "how": "`clear_tone` raised bright parts and each channel was cut at 1. Now the brightest channel keeps 96 percent of the distance to white the game gave it.",
+   "evidence": "The same sky at 5 PM: 0.1 percent of it at full red in the original, 56 percent before, 0 now. Clouds and floating islands are drawn again."
   },
   {
    "id": "shadow-mask",
