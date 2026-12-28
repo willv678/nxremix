@@ -14,12 +14,14 @@ The first version meant for someone else's Mac.
 - **A first screen that shows where games go:** empty places, and the first one adds a game.
 - **Lighter while you play.** The launcher looks for changes every 15 seconds instead of every 2 when it is not in front.
 - **One broken game no longer hides the others.** It stays on the shelf and says why.
-- **Modes at a glance.** Each mode shows its resolution and frame rate, such as 4K@60.
+- **Modes at a glance.** Each mode shows its resolution and frame rate, such as 1440p@60.
 - **Change resolution and frame rate while you play,** first in Tears of the Kingdom. Command-comma, or both sticks pressed, opens a small
   panel: 1080p to 4K, and 30, 60 or up to 120 fps, all from the next frame. What you pick is kept for next time.
-- **Tears of the Kingdom at 4K and 60 fps, or up to 120 fps** at lower resolutions, at the game's own speed. The game used to leave the
-  graphics chip idle for a sixth of every frame; now it does not. On an M2 Pro: 4K 58 to 60 fps, 1440p about 95, 1080p about 115.
+- **Tears of the Kingdom up to 120 fps,** at the game's own speed. The game used to leave the graphics chip idle for a sixth of every
+  frame; now it does not. On an M2 Pro in thick grass: 1080p about 100 fps, 1440p 80, 1800p 62, 4K 48.
   A game you added before is updated the first time you press Play, once, in about a minute.
+- **Tears of the Kingdom's sizes are real now.** The game drew its world at 80 percent of the chosen size all the time, so 1440p was 1152p.
+  That step is off: 1440p is 1440p, and still 60 fps.
 - **Your shelf, your order.** Drag a cover to another place. A larger library gets more rows and a search field.
 - **A clear way out of the settings.** Back is at the top left, where every Mac app has it.
 - **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It is remembered, and Reset to Default goes back.

@@ -65,7 +65,19 @@
     "0xd081f4"
    ],
    "how": "Pack/Bootup.Nin_NX_NVN.pack.zs, member ModelSceneExtensionParam: ResolutionParam/Console_Main has BaseResolution 1600x900 and FinalImageResolution 1920x1080. Console_Main_Ounce, Nintendo's own Switch 2 values, says 2560x1440 with its own dynamic steps (Console_1440). The four places in the code were found by searching for 1920 and 1080 packed in one register and trying them one at a time.",
-   "evidence": "A pass dump shows the world, its light and the display at 2560x1440. 60 fps without a window, GPU 11 ms a frame, two saves (a tower room, the open field)."
+   "evidence": "A pass dump shows the world at the chosen size. The Console_1440 steps have no thresholds in 1.4.3, so the game stays on its second one, 80 percent, all the time (58 while it loads): the recipe sets all five to 1. Until 28 December 2026 it did not, and its 1440p was 2048x1152."
+  },
+  {
+   "id": "hand-over",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "The main loop waits for the GPU before it submits the next frame",
+   "offsets": [
+    "0x2db998",
+    "0x2db62c"
+   ],
+   "how": "frames.tsv showed the GPU idle for 2.7 ms between frames while the main thread sat in one nvnSyncWait. nxnative's rewriter stub moves that wait behind the wake of the thread that submits; the next frame still starts only after it.",
+   "evidence": "Thick grass, M2 Pro, no window, no cap: 1080p 102 fps, 1440p 80, 1800p 62, 4K 48. Six seconds of walking end at the same map position and game clock at 60 and at 114 fps. Not tried above 60 yet: bosses, Ultrahand, cutscenes, a real window."
   },
   {
    "id": "heaps",

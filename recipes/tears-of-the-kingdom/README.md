@@ -4,8 +4,8 @@ Version 1.4.3 (`0100F2C0115B6000`). On the Switch the world is drawn at up to 90
 
 | | Switch | Here (M2 Pro) |
 |---|---|---|
-| Frame rate | 30 | 60 (nxnative's frame step) |
-| World size | 1600x900, lower when busy | 2560x1440 |
+| Frame rate | 30 | 60, or up to 120 |
+| World size | 1600x900, lower when busy | 1080p to 4K, changed while playing |
 | Sun shadows | 4 maps of 800 | 4 maps of 2048 (4096 as a choice) |
 | Depth | flat grass | corner shading between blades, rocks and feet |
 | Ground up close | smeared | fine grain from the same texture |
@@ -13,7 +13,7 @@ Version 1.4.3 (`0100F2C0115B6000`). On the Switch the world is drawn at up to 90
 | Trees, plants, enemies, buildings | trees and enemies appear at 150 m | at 240 m, everything else 60 percent farther too |
 | Busy views | - | the world is drawn at 80 to 90 percent for as long as 1440p would drop below 60 fps |
 
-GPU time is about 12.5 ms of the 16.7 ms a frame has.
+In thick grass on an M2 Pro, without a cap: 1080p 102 fps, 1440p 80, 1800p 62, 4K 48 (28 December 2026, no window).
 
 ```zsh
 python3 tools/nxremix.py apply --game tears-of-the-kingdom --res 1440p --shadows 2048 --shaders remastered
