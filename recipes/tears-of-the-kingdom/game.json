@@ -55,6 +55,8 @@
  },
  "pbr_cache": "pbr-cache",
  "launcher": {
+  "fps30": true,
+  "modes": {"quality": {"res": "4k", "frame_rate": "30"}},
   "hdr": true,
   "tagline": "60 fps at 1440p, twice the Switch's frame rate and two and a half times its pixels.",
   "recommended": {
