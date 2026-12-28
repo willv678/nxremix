@@ -8,6 +8,7 @@ Version 1.4.3 (`0100F2C0115B6000`). On the Switch the world is drawn at up to 90
 | World size | 1600x900, lower when busy | 1080p to 4K, changed while playing |
 | Sun shadows | 4 maps of 800 | 4 maps of 2048 (4096 as a choice) |
 | Depth | flat grass | corner shading between blades, rocks and feet |
+| Contrast by day | pale, with a grey veil | real shadows and fuller colour; nights and caves are not changed |
 | Ground up close | smeared | fine grain from the same texture |
 | Air | grey-green haze from behind the camera on | clear up close, haze in the distance |
 | Trees, plants, enemies, buildings | trees and enemies appear at 150 m | at 240 m, everything else 60 percent farther too |

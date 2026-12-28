@@ -22,6 +22,8 @@ The first version meant for someone else's Mac.
   A game you added before is updated the first time you press Play, once, in about a minute.
 - **Tears of the Kingdom's sizes are real now.** The game drew its world at 80 percent of the chosen size all the time, so 1440p was 1152p.
   That step is off: 1440p is 1440p, and still 60 fps.
+- **Tears of the Kingdom has real shadows by day.** The pale veil over daylight is gone and colours are fuller, for a hundredth of a frame.
+  Nights and caves look as before.
 - **Your shelf, your order.** Drag a cover to another place. A larger library gets more rows and a search field.
 - **A clear way out of the settings.** Back is at the top left, where every Mac app has it.
 - **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It is remembered, and Reset to Default goes back.

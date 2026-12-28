@@ -568,6 +568,7 @@ from . import epd_grade as _epd_grade  # noqa: E402,F401  (registers epd_agx, ep
 from . import universal_post as _universal_post  # noqa: E402,F401  (registers cas_sharpen, universal_post, god_rays_fx, ssr_fx)
 from . import detail_layers as _detail_layers  # noqa: E402,F401  (registers detail_layers)
 from . import corner_light as _corner_light  # noqa: E402,F401  (registers corner_light)
+from . import clear_tone as _clear_tone  # noqa: E402,F401  (registers clear_tone)
 
 
 def apply(text, patch_id, patcher, **params):

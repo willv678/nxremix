@@ -3855,6 +3855,7 @@
     ]
    },
    "note": "Every final light pass of the game but one, which has its position from elsewhere. The settings are the ones in corner_light.metal."
-  }
+  },
+  {"id": "totk_tone", "patcher": "clear_tone", "params": {"scene": "fp_t_tcb_8"}, "select": {"keys": ["0ac9a54938974396", "1be4aa63efe6b6cf", "4261518268d4731a", "c126a2c39d6f1d0b"]}, "note": "The game's tone curve: bloom added, 1 - exp(-1.44 x), 0 to 1. It runs before edge smoothing, upscaling and the HUD. The first key is the one seen in play; the others are its forms with a colour table or a mask."}
  ]
 }

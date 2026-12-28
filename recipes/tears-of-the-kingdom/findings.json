@@ -21,7 +21,7 @@
   },
   "tonemap": {
    "state": "done",
-   "note": "The look `clear_air`: the game's own fog and colour settings, no shader."
+   "note": "The look `clear_air`: the game's own fog and colour settings, no shader. `clear_tone` adds contrast and colour by day in the game's own curve pass: 0.15 ms."
   },
   "shadow_dist": {
    "state": "untried"
@@ -49,7 +49,8 @@
    "state": "untried"
   },
   "fps120": {
-   "state": "untried"
+   "state": "done",
+   "note": "Up to 120: what the resolution allows, at the game's own speed. See `hand-over`."
   }
  },
  "findings": [
@@ -201,6 +202,24 @@
    "title": "A view a little too heavy for the graphics chip fell to 30; the picture now shrinks a little there instead",
    "how": "DM_RENDER_SCALE_MIN=0.8 in the recipe (the nxremaster-next host): the world is drawn at 90 or 80 percent while the graphics chip does not fit 60 fps, and at full 1440p again when it does. The HUD stays sharp. With the original shaders, 1.5 ms cheaper, the same view held 58 to 60, which showed that it is not the processor. The game's own dynamic resolution did not react to a step at any threshold.",
    "evidence": "Standing at the tower door over Lookout Landing, 5,400 draws: 51 to 53 fps at 14.4 ms before; 60 at 12.7 ms with 90 percent, which cannot be told from full size in a crop. Two runs with it had about two seconds at 30 on arrival, then 60 through the town."
+  },
+  {
+   "id": "day-tone",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Contrast by day belongs in the game's tone curve pass, and has to know when it is dark",
+   "offsets": [],
+   "how": "0ac9a54938974396 adds the bloom and applies 1 - exp(-1.44 x) with colour kept, before edge smoothing, the game's upscale (ac58fc18eda5f387) and the HUD. 1be4aa63efe6b6cf, 4261518268d4731a and c126a2c39d6f1d0b are its forms with a colour table or a mask; they were not seen in play. `clear_tone` changes what it writes. The bloom picture cannot serve as a light meter: it is black in ordinary scenes, because the game blooms only what is very bright. 16 fixed places of the scene do, four a pixel, shared in each 2x2 block.",
+   "evidence": "The first version made night and underground light too dark to play in. The meter reads 0.20 to 0.44 there and 0.54 to 0.75 by day, evening and cloud, the same in every pixel. Dark scenes look as before. 13.0 to 13.2 ms a frame at 1440p; with 15 reads in every pixel it was 13.7."
+  },
+  {
+   "id": "traced-light",
+   "area": "shaders",
+   "status": "dead_end",
+   "title": "Sun shadows and bounced light traced on the screen do not pay in grass",
+   "offsets": [],
+   "how": "In the final light passes, which hold distance, normal, colour, and the sun's direction (c9[4]) and colour (c9[5]): 12 steps toward the sun, sky light by how much sky is seen, one bounce of sunlight.",
+   "evidence": "1.5 to 2 ms at 1440p. Each blade shades the next, so the bright meadow turns dull olive; weak enough to avoid that, it cannot be told from `corner_light`. Three settings, five views, two places."
   }
  ]
 }
