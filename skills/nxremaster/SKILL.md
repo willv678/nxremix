@@ -85,6 +85,7 @@ Players pick Quality, Normal or Performance, not shadow sizes. Normal is `launch
 - **Quality**: the best picture the Mac holds steadily; 30 fps is fine (`"fps30": true`, only when the host steps this game's time).
 - **Normal**: 60 fps with the full look.
 - **Performance**: smoother than Normal (120, or 80 on a 120 Hz MacBook) at the right game speed.
+- `"panel": true` gives the player the settings panel while the game runs (Command-comma or both sticks pressed), when the recipe's host has nxnative's `DM_PANEL`.
 - Measure each mode in a busy place before adding it. Leave out one that does not hold, or does not differ: the app hides it.
 
 ### 5. Deterministic Verification

@@ -34,6 +34,7 @@ sys.path.insert(0, str(REPO / 'tools'))
 import nxremix  # noqa: E402
 import player_app  # noqa: E402
 import game_settings  # noqa: E402
+import panel  # noqa: E402
 import setup_mac  # noqa: E402
 
 PRIORITY_SETS = (
@@ -456,9 +457,10 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
         extra_env.extend([f"DM_HDR={1 if want.get('hdr') else 0}", 'DM_HDR_GLOW=3'])
     if want.get('tall') and game_settings.has_tall(g):
         extra_env.extend(['DM_SCREEN_ASPECT=1.6', f'DM_SCREEN_WIDTH={max(1920, nxremix.parse_resolution(want["res"])[0])}'])
+    if panel.offered(g): extra_env.extend(panel.env(g, want, sys.modules[__name__]))
     return {
         'window': True,
-        'fps': bool(want.get('fps')),
+        'fps': bool(want.get('fps')) and not panel.offered(g),              # the panel's host has its own small counter
         'mute': not bool(want.get('audio', True)),
         'grass': bool(want.get('grass')) and g.set_has_grass(shaders),
         'extra_env': extra_env,
@@ -587,6 +589,7 @@ def _apply_and_maybe_launch(
         _notify_progress(progress_cb, f'Starting {display_title(g)}…')
         pid = g.run(name='nxremix', keep_save=True, **build_run_kwargs(g, clean_want))
         mark_played(g)
+        if panel.offered(g): panel.start_watch(g, pid)
         return {
             'ok': True,
             'pid': pid,

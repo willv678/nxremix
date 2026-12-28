@@ -15,6 +15,9 @@ The first version meant for someone else's Mac.
 - **Lighter while you play.** The launcher looks for changes every 15 seconds instead of every 2 when it is not in front.
 - **One broken game no longer hides the others.** It stays on the shelf and says why.
 - **Modes at a glance.** Each mode shows its resolution and frame rate, such as 4K@30.
+- **Settings without leaving the game,** first in Tears of the Kingdom. Command-comma, or both sticks pressed, opens a small panel: 30 or 60 fps,
+  HDR and a frame rate counter change at once; another mode restarts the game for you.
+- **A clear way out of the settings.** Back is at the top left, where every Mac app has it.
 - **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It is remembered, and Reset to Default goes back.
 - **A picture for every game.** Checking a new game saves a screenshot from it for the top of the launcher. It stays on your Mac.
 - Fixed: Tears of the Kingdom at its original resolution stopped the launcher from listing any game.
