@@ -1,0 +1,67 @@
+"""Added passes: a recipe's passes.json becomes the host's step file, and mistakes are named before a game starts."""
+import copy
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from core import added_passes as ap
+
+REPO = Path(__file__).resolve().parents[2]
+K1, K2 = '1' * 16, '2' * 16
+DOC = {'watch': {'scene': {'texture': 0, 'keys': [K2]}, 'distance': {'texture': 1, 'keys': [K1]}, 'sun_shadow': {'texture': 0, 'keys': [K1]},
+                 'camera': {'block': 1, 'offset': 0, 'bytes': 944, 'keys_of': 'light'}, 'sun': {'block': 6, 'offset': 64, 'bytes': 32, 'keys': [K1, K2]},
+                 'unused': {'texture': 9, 'keys': [K1]}},
+       'passes': [{'id': 'air_light', 'module': 'air_light.metal', 'before': K2, 'defines': {'NXR_AL_STRENGTH': 0.3}, 'steps': [
+           {'name': 'march', 'kernel': 'al_march', 'size': 2, 'in': ['distance', 'sun_shadow', 'camera', 'sun']},
+           {'name': 'smooth', 'kernel': 'al_smooth', 'in': ['march', 'prev:smooth']},
+           {'name': 'beams', 'fragment': 'al_add', 'onto': 'scene', 'in': ['smooth', 'distance']}]}]}
+PATCHES = [{'id': 'light', 'select': {'keys': [K1, K2]}}]
+
+
+class AddedPasses(unittest.TestCase):
+    def test_step_file(self):
+        text, files = ap.steps_file(DOC, ['air_light'], PATCHES)
+        lines = [l for l in text.splitlines() if not l.startswith('#')]
+        self.assertIn(f'watch camera cb {K1},{K2} 1 0 944', lines)
+        self.assertIn(f'watch distance tex {K1} 1', lines)
+        self.assertNotIn('unused', text)
+        self.assertEqual(lines[-3:], [f'step march before {K2} air_light.metal al_march size 2 fmt rgba16f in distance sun_shadow camera sun',
+                                      f'step smooth before {K2} air_light.metal al_smooth size 1 fmt rgba16f in march prev:smooth',
+                                      f'draw beams before {K2} air_light.metal al_add onto scene in smooth distance'])
+        self.assertTrue(files['air_light.metal'].startswith('#define NXR_AL_STRENGTH 0.3\n'))
+
+    def test_mistakes_are_named(self):
+        def bad(change, words):
+            doc = copy.deepcopy(DOC); change(doc)
+            with self.assertRaisesRegex(ap.PassError, words): ap.steps_file(doc, ['air_light'], PATCHES)
+        p = lambda d: d['passes'][0]
+        bad(lambda d: p(d)['steps'][0]['in'].append('beams'), 'neither a watch nor an earlier step')
+        bad(lambda d: p(d)['steps'][0].update(kernel='nothing'), 'no kernel function')
+        bad(lambda d: p(d)['steps'][2].update(onto='camera'), 'no texture watch')
+        bad(lambda d: p(d)['steps'][2]['in'].append('scene'), 'reads the texture it draws onto')
+        bad(lambda d: p(d)['defines'].update(NXR_TYPO=1), 'no setting NXR_TYPO')
+        bad(lambda d: d['watch']['sun'].update(bytes=20), 'steps of 16')
+        bad(lambda d: d['watch']['camera'].update(keys_of='gone'), 'no patch')
+        bad(lambda d: p(d).update(before='x'), '16 hex digits')
+        with self.assertRaisesRegex(ap.PassError, 'has no pass'): ap.steps_file(DOC, ['other'], PATCHES)
+
+    def test_recipes(self):
+        for f in REPO.glob('recipes/*/passes.json'):
+            cfg = json.loads((f.parent / 'game.json').read_text())['shaders']; patches = json.loads((f.parent / cfg['patches']).read_text())['patches']
+            for look, ids in cfg['set_passes'].items():
+                with self.subTest(recipe=f.parent.name, look=look): self.assertTrue(ap.steps_file(ap.load(f), ids, patches)[0])
+
+    @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
+    def test_modules_compile(self):
+        with tempfile.TemporaryDirectory() as d:
+            for f in sorted(ap.MODULES.glob('*.metal')):
+                r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', '-c', str(f), '-o', f'{d}/x.air'], capture_output=True, text=True)
+                if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler here')
+                with self.subTest(module=f.name): self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,48 @@
+# Added passes
+
+A shader patch changes one pass of a game and sees only what that pass has bound. Some effects need more: the finished sky, the distances and the
+sun's shadow map at once, a blur of their own, half the picture's size, or the frame before. For those, a recipe can add passes of its own.
+
+The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc`) watches the shaders a recipe names, remembers what they have bound in this frame,
+and runs our steps right before a draw the recipe names. Nothing in the game's code changes. When a scene does not draw one of the watched passes
+(a menu, a cave without sun), the steps that need it are left out and the game's own picture stays.
+
+## Files
+
+| File | What |
+|---|---|
+| `core/passes/<name>.metal` | One effect. Kernels and one last fragment function, settings as `#ifndef NXR_…`. Works for every game that has the inputs. |
+| `recipes/<game>/passes.json` | Where this game keeps the inputs, and where the effect goes. |
+| `game.json` `shaders.passes`, `shaders.set_passes` | The file's name, and which look has which effects. |
+
+`tools/nxremix.py apply` checks all of it (`core/added_passes.py`) and writes the host's file beside the look's shaders.
+
+## passes.json
+
+```json
+{"watch": {"distance": {"texture": 1, "keys": ["<fragment shader>"]},
+           "camera": {"block": 1, "offset": 0, "bytes": 944, "keys_of": "<patch id>"}},
+ "passes": [{"id": "air_light", "module": "air_light.metal", "before": "<fragment shader>", "defines": {},
+             "steps": [{"name": "air_march", "kernel": "al_march", "size": 2, "in": ["distance", "sun_shadow", "camera", "sun"]},
+                       {"name": "air_beams", "fragment": "al_add", "onto": "scene", "in": ["air_march", "distance", "camera", "sun"]}]}]}
+```
+
+- `watch`: a texture slot, or a piece of a number block (offset and bytes in steps of 16, at most 1024), of the fragment shaders in `keys`.
+  `keys_of` takes the list of a patch in `shader_patches.json`. Slots are the ones in the pass dump (`tex reg`, `cb reg`).
+- `before`: the steps run once a frame, before the first draw that uses this shader.
+- `size`: 2 is half the width and height of the first texture input. `format`: `rgba16f`, `r16f`, `rg16f`, `r8`, `rg11b10f`, `r32f`.
+- `in`: watches, earlier steps, `prev:<step>` (that step's result of the frame before), or `target` (what the game is drawing to at that point).
+- `onto`: a texture watch or `target`. The result is `colour.rgb + target.rgb * colour.a`; with `"mix": "mul"` it is `target.rgb * colour.rgb`.
+
+A kernel gets its output as `texture(0)`, its texture inputs from `texture(1)`, `nst_params` as `buffer(0)` and the number blocks from `buffer(1)`.
+A fragment gets its textures from `texture(0)`.
+
+## Finding the inputs in a new game
+
+1. Dump one frame's passes with `passdump 1` and its pictures with `texdump` through `DM_CTL`, and its number blocks with `DM_NVN_CBDUMP=<dir>`.
+2. Distances: a full-size `R32Float` texture that the light pass reads. The scene: the 16-bit or `RG11B10` target that later passes read for bloom.
+   The sun's shadow map: a square layered depth texture. Find the pass that reads all three kinds of light last.
+3. The camera block: look for near and far, half the view's width at depth 1, and one 4x4 matrix for each shadow layer.
+4. Check it by eye with the effect's `NXR_…_SHOW` setting before mixing anything into the picture. In a right set-up open air is evenly lit and
+   beams start at the edges of things. Dark sky with a bright ground means that up and down are swapped.
+5. Look at the same spot in sun, rain and at night. An effect that only looks right at noon is not done.

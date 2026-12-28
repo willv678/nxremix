@@ -29,6 +29,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / 'tools'))
+from core import added_passes  # noqa: E402
 import report  # noqa: E402
 
 HASH16 = re.compile(r'^[0-9a-f]{16}$')
@@ -198,6 +199,16 @@ def validate_recipe(recipe_dir: Path, strict: bool = False) -> dict:
                     errors.append(f'shaders.sets.{sname} references unknown patch id(s): {", ".join(missing)}')
         else:
             errors.append('shaders.sets must be an object')
+        if shaders.get('passes') or shaders.get('set_passes'):                        # effects with passes of their own
+            try:
+                doc = added_passes.load(recipe_dir / str(shaders.get('passes')))
+                patch_file = recipe_dir / str(shaders.get('patches'))
+                patches = json.loads(patch_file.read_text()).get('patches', []) if patch_file.is_file() else []
+                for sname, ids in (shaders.get('set_passes') or {}).items():
+                    if sname not in (sets or {}): errors.append(f'shaders.set_passes names the look `{sname}`, which is not in shaders.sets')
+                    added_passes.steps_file(doc, ids, patches)
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                errors.append(f'added passes: {e}')
     elif shaders is not None:
         errors.append('shaders must be an object')
 

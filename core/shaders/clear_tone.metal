@@ -11,6 +11,9 @@
 #ifndef NXR_CT_WARM
 #define NXR_CT_WARM 0.02       // warm lights and cool shadows
 #endif
+#ifndef NXR_CT_ROOM
+#define NXR_CT_ROOM 0.96       // how much of the game's own distance to white bright parts keep: clouds and bright skies stay drawn
+#endif
 #ifndef NXR_CT_DARK
 #define NXR_CT_DARK float2(0.42, 0.60)    // meter readings of a dark place (no grade) and of daylight (all of it)
 #endif
@@ -42,6 +45,9 @@ static inline float3 nxr_clear_tone(float3 lin, float meter)
     float sat = max3(c.x, c.y, c.z) - min3(c.x, c.y, c.z);
     c = to + (c - to) * (1.0 + day * NXR_CT_COLOUR * (1.0 - saturate(sat * 1.6)));
     c *= 1.0 + day * NXR_CT_WARM * float3(1.0, 0.2, -1.0) * (2.0 * to - 0.9);
+    // The curve and the colour push bright parts up, and what passes 1 loses its drawing: the brightest channel comes no nearer to white than the game had it
+    float top = max3(c.x, c.y, c.z), game = sqrt(saturate(max3(lin.x, lin.y, lin.z))), most = 1.0 - NXR_CT_ROOM * (1.0 - game);
+    c *= min(1.0, max(most, 1e-4) / max(top, 1e-4));
     c = saturate(c);
 #ifdef NXR_CT_SHOW
     return meter * meter;

@@ -50,5 +50,13 @@ class ClearTone(unittest.TestCase):
         self.assertTrue(all(abs(curve(y, 0.0) - y) < 1e-9 for y in ys), 'a dark place is not graded')
 
 
+    def test_bright_parts_keep_their_drawing(self):
+        """The limit of the shader's last lines: the brightest channel keeps most of the distance to white the game gave it."""
+        text = SHADER.read_text(); room = float(re.search(r'#define NXR_CT_ROOM ([\d.]+)', text)[1])
+        self.assertIn('most = 1.0 - NXR_CT_ROOM * (1.0 - game)', text)
+        sky = [min(curve(y) * 1.12, 1 - room * (1 - y)) for y in (0.90, 0.93, 0.96)]      # 1.12: what the colour adds to a warm sky's red
+        self.assertTrue(sky[0] < sky[1] < sky[2] < 0.97, sky)
+
+
 if __name__ == '__main__':
     unittest.main()

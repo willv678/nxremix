@@ -1,0 +1,137 @@
+{
+ "how_to_read": "Effects of ours that run as passes of their own inside a frame (docs/added_passes.md). `watch` names what the game's own draws have bound: a texture slot or a piece of a number block, by fragment shader.",
+ "watch": {
+  "camera": {
+   "block": 1,
+   "offset": 0,
+   "bytes": 944,
+   "keys_of": "totk_corners"
+  },
+  "sun": {
+   "block": 6,
+   "offset": 64,
+   "bytes": 432,
+   "keys_of": "totk_corners"
+  },
+  "distance": {
+   "texture": 1,
+   "keys": [
+    "23d54406e7d3b34c"
+   ]
+  },
+  "sun_shadow": {
+   "texture": 0,
+   "keys": [
+    "3231347c1ef88f06"
+   ]
+  },
+  "scene": {
+   "texture": 0,
+   "keys": [
+    "34070de6ced34219"
+   ]
+  },
+  "normals": {
+   "texture": 1,
+   "keys_of": "totk_corners"
+  },
+  "colour": {
+   "texture": 0,
+   "keys_of": "totk_corners"
+  }
+ },
+ "passes": [
+  {
+   "id": "soft_light",
+   "module": "soft_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "soft_gather",
+     "kernel": "sl_gather",
+     "size": 2,
+     "in": [
+      "target",
+      "distance",
+      "normals",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_smooth",
+     "kernel": "sl_smooth",
+     "in": [
+      "soft_gather",
+      "distance",
+      "normals",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_add",
+     "fragment": "sl_add",
+     "onto": "target",
+     "in": [
+      "soft_smooth",
+      "distance",
+      "colour",
+      "camera"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "air_light",
+   "module": "air_light.metal",
+   "before": "34070de6ced34219",
+   "steps": [
+    {
+     "name": "air_usual",
+     "kernel": "al_usual",
+     "size": 8,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "camera"
+     ]
+    },
+    {
+     "name": "air_around",
+     "kernel": "al_around",
+     "in": [
+      "air_usual"
+     ]
+    },
+    {
+     "name": "air_march",
+     "kernel": "al_march",
+     "size": 2,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "air_around",
+      "camera"
+     ]
+    },
+    {
+     "name": "air_smooth",
+     "kernel": "al_smooth",
+     "in": [
+      "air_march"
+     ]
+    },
+    {
+     "name": "air_beams",
+     "fragment": "al_add",
+     "onto": "scene",
+     "in": [
+      "air_smooth",
+      "distance",
+      "camera",
+      "sun"
+     ]
+    }
+   ]
+  }
+ ]
+}

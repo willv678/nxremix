@@ -60,6 +60,7 @@ sys.path.insert(0, str(REPO))
 from core.res_scaler import patcher as res_patcher                     # noqa: E402
 from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
+from core import added_passes                                          # noqa: E402
 from core.res_scaler import tiers as res_tiers                          # noqa: E402
 import report                                                          # noqa: E402
 import setup_mac                                                       # noqa: E402
@@ -135,6 +136,7 @@ class Game:
         self.shadow_table = self.shadow_mod.GROUPS[c['shadows']['group']]
         self.sets = c['shaders']['sets']
         self.patches = json.loads((self.dir / c['shaders']['patches']).read_text())
+        self.passes = added_passes.load(self.dir / c['shaders']['passes']) if c['shaders'].get('passes') else None    # effects with passes of their own
         self.patches_file = None    # apply --patches: another file with the same shape (a Studio preset)
         if patches: self.use_patches(patches)
         # hooks a test (or another build path) can replace
@@ -196,7 +198,18 @@ class Game:
         """The same for a look: its patches, and the shader code they put in."""
         h = hashlib.sha256(json.dumps([self.patch_by_id(i) for i in self.sets.get(name, [])], sort_keys=True).encode())
         for f in [*sorted((REPO / 'core/shaders').glob('*.metal')), *sorted((REPO / 'core/shader_patcher').glob('*.py'))]: h.update(f.name.encode() + f.read_bytes())
+        if self.set_passes(name): h.update(repr(self.passes_files(name)).encode())
         return h.hexdigest()[:16]
+
+    def set_passes(self, name) -> list:
+        """The added passes of a look (game.json `shaders.set_passes`, core/added_passes.py)."""
+        return self.cfg['shaders'].get('set_passes', {}).get(name, []) if self.passes else []
+
+    def passes_files(self, name) -> dict:
+        """{file name: text}: what the host needs for a look's added passes. Our own code and shader keys, nothing of the game's."""
+        try: steps, files = added_passes.steps_file(self.passes, self.set_passes(name), self.patches['patches'])
+        except added_passes.PassError as e: raise RemixError(f'{self.name}/passes.json: {e}')
+        return {'steps.txt': steps, **files}
 
     def outdated(self) -> dict[str, bool]:
         """What was made by another version of the recipe: {'binary', 'shaders'}. `apply` makes both again."""
@@ -573,6 +586,10 @@ class Game:
             from core.shader_patcher.half_kernel import kernel_text
             write_atomic(d / 'half_kernel.metal', kernel_text(half.get('defines')).encode())
         else: (d / 'half_kernel.metal').unlink(missing_ok=True)
+        shutil.rmtree(d / 'passes', ignore_errors=True)
+        if self.set_passes(name):
+            (d / 'passes').mkdir()
+            for f, text in self.passes_files(name).items(): write_atomic(d / 'passes' / f, text.encode())
         vp = next((p['params']['viewport'] for p in self.patches_for_viewport()['patches'] if p['id'] in ids and 'viewport' in p.get('params', {})), None)
         if vp: write_atomic(d / 'viewport.json', (json.dumps(vp) + '\n').encode())
         elif (d / 'viewport.json').exists(): (d / 'viewport.json').unlink()
@@ -657,6 +674,9 @@ class Game:
         if self.set_env(shaders):
             env.update(self.set_env(shaders))
             notes.append(f'shader set `{shaders}` adds ' + ' '.join(f'{k}={v}' for k, v in self.set_env(shaders).items()) + ' (game.json shaders.set_env)')
+        if self.set_passes(shaders):
+            f = self.set_dir(shaders) / 'passes/steps.txt'; env['DM_NVN_STEPS'] = f
+            if not f.is_file(): problems.append(f'shader set `{shaders}` has added passes that are not built: apply it again')
         for k, v in self.cfg['shaders'].get('set_env', {}).get(shaders, {}).items():
             f = Path(str(v).replace('{recipe}', str(self.dir)))
             if '{recipe}' in str(v) and not f.is_file(): problems.append(f'shader set `{shaders}`: {k} names {f}, which is not there')

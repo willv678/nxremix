@@ -32,6 +32,13 @@
  "shaders": {
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
+  "passes": "passes.json",
+  "set_passes": {
+   "remastered": [
+    "soft_light",
+    "air_light"
+   ]
+  },
   "sets": {
    "stock": [],
    "clear_air": [
@@ -39,8 +46,6 @@
    ],
    "remastered": [
     "totk_ground",
-    "totk_corners",
-    "totk_rays",
     "totk_tone"
    ]
   },
