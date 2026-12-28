@@ -229,3 +229,18 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - Mario Odyssey, 4K: 46 fps on the Moon, so no Quality mode; the game has no 30 fps setting. 1080p holds 60 at 7 ms, but Normal may too.
 - Pikmin 1 and Three Houses: only the title screen and the opening movie were reached. Not measured.
 - Xenoblade: not measured.
+
+## Log: night of 28 December 2026
+
+- [x] Tears of the Kingdom hands a frame over before it waits for the last one: 1440p 64 to 81 fps. Up to 120 fps at the right speed; resolution and
+  frame rate change while playing. Real speeds, no cap, thick grass: 4K 48, 1800p 62, 1440p 80, 1080p 102.
+- [x] It drew at 80 percent of every chosen size. Fixed, and the older numbers corrected.
+- [x] Contrast and colour by day (`clear_tone`), 0.15 ms. Nights and caves unchanged: seen with borrowed light settings in the field, not in a real cave.
+- [x] Traced sun shadows and bounced light: built, tried with three settings, dropped. Dull grass for 2 ms.
+- [x] Water looked at up close: its reflections and ripples are fine. Left alone.
+- [x] Launcher: covers can be dragged, larger libraries get rows and a search field. Drawn screens and click tests only.
+- [x] A new Mac's own Python could not start the first command of the README. Fixed, and checked by CI on a Mac.
+- [x] `nxremix.py compare`; the skill rewritten around it; Claude Code finds it in the repo.
+- [ ] Breath of the Wild on the newer nxnative, for resolution and frame rate while playing. Being built beside the present copy.
+- [ ] In a real window on the 120 Hz screen: the panel, 61 to 119 fps, HDR with the new contrast. The screen was locked.
+- The Mac slept twice around 04:35 because it got hot with its screen off ("Dark Wake Thermal Emergency"). Long builds: `taskpolicy -b`, and wake the Mac first.

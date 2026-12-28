@@ -45,10 +45,15 @@ jobs:
           python -m unittest discover -s tools/tests -p "test_monolith.py"
           python -m unittest discover -s tools/tests -p "test_remake_textures.py"
           python -m unittest discover -s tools/tests -p "test_upscale_anime_char.py"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.9"
-      - name: The first command and the launcher start on the Python of a new Mac
+
+  new-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The first command and the launcher start on macOS's own Python
         run: |
-          python tools/nxremix.py setup --check | grep "Python 3.12 or later"
-          python tools/launcher.py --dump-state > /dev/null
+          /usr/bin/python3 --version
+          /usr/bin/python3 tools/nxremix.py setup --check > said.txt || true
+          grep "Apple silicon Mac" said.txt
+          /usr/bin/python3 tools/launcher.py --dump-state > /dev/null
+          /usr/bin/python3 -m unittest discover -s tools/tests -p "test_setup_mac.py"
