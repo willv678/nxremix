@@ -7,7 +7,7 @@ the size to agl for both views.
 Seen live (Great Plateau, 1440p, M2 Pro): GPU 11.0 ms a frame at 896, 11.1 at 2048 and 11.8 at 4096.
 Offsets and words only: no game code or data here.
 """
-SIZE = 32659460
+SIZE = 32660504
 
 SHADOW = {
     0x124ef04: ('docked sun shadow map size (movk x8, #size, lsl #48)', '0870e0f2', {'2048': '0800e1f2', '4096': '0800e2f2'}),

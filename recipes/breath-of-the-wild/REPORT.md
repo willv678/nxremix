@@ -12,9 +12,9 @@
 | Status | `playable` |
 | Shader sets | `stock`, `remastered` |
 
-60 fps at 1440p with 4096 sun shadows, on nxnative's own 60 fps frame step. It dips for a few seconds when a new area loads. The look itself (light, bump maps, grass) is still the game's.
+4K at 60 fps or 1440p at about 100, with 4096 sun shadows, changed while you play. The look itself (light, bump maps, grass) is still the game's.
 
-- Host: no published commit. The host NXRemaster's recipes run on: DM_APP_POOL_MB, and DM_SCREEN_WIDTH for 16:10.
+- Host: no published commit. Newer than the other recipes' host: up to 120 fps, the panel in the game, DM_SCREEN_WIDTH for 16:10, and the shader chain this game was built with.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -48,7 +48,9 @@ Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_
 - **The picture's size and the world's size are set in one function** (resolution). `0x1266074`, `0x12660bc`, `0x12660c8`, `0x1266918`. Both at 2560x1440: 60 fps in a window on an M2 Pro, GPU 11 ms a frame on the Great Plateau tower and 14 ms in tall grass. 3200x1800 and 3840x2160 draw correctly but hold 30 fps in the grass. Found by: Searched the code for 1920 and 1600 as integers and as floats. main+0x1266074 (docked or handheld) stores the output size at +0x1210 and the world's base width at +0x1214 (1600, or 1280 handheld). The world view is that width x the dynamic scale (0.8 to 1.0) / output.
 - **Four fixed heap sizes hold the render targets** (memory). `0x1261704`, `0xc61b14`, `0xc617c0`, `0x71c`. With all four raised and DM_APP_POOL_MB set, 1080p to 4K start and play without a red line. Found by: The game crashed in agl (main+0xed7128, null texture memory) when the 115 MB render-target pool ran out. Growing only that pool made a later heap fail (main+0x153da84), because the root heap (0xc617c0) is a constant of its own beside nn::os::SetMemoryHeapSize (0x71c).
 - **Sun shadow map size is a four-entry table** (shadows). `0x124ef04`, `0x124ef08`, `0x124f264`. A pass dump shows 2048 and 4096. GPU 11.0, 11.1 and 11.8 ms a frame. Found by: Three 896x896 maps in a pass dump. A probe on agl's setSize (main+0xfbd604) led to main+0x124f264, which reads the size from the shadow manager's table {480, 720, 720, 896}.
-- **16:10 comes from the host** (resolution). `0x1f1dbb4`, `0x1f1db6c`. 2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames. Found by: nxnative has screen-shape stubs for this build (DM_SCREEN_ASPECT). DM_SCREEN_WIDTH makes them follow a wider output.
+- **16:10 comes from the host** (resolution). `0x1f1dbb4`, `0x1f1db6c`. 2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames. Later nxnative dropped the feature for every game; the branch nxremaster-next keeps it for this one: 3840x2400 at 64 fps, 97 drawn at 1440p. Found by: nxnative has screen-shape stubs for this build (DM_SCREEN_ASPECT). DM_SCREEN_WIDTH makes them follow a wider output.
+- **The main loop waits for the GPU before it submits the next frame** (fps). `0xe94a7c`, `0xe94a94`, `0xe946c8`. 1440p, stock look, M2 Pro: 80 to 115 fps. The callback right behind the wait must stay before the wake: it writes the frame's light and shadow data. With it after, terrain fell into shadow in about 30 of 100 frames, which looked like a fault in the host's uniform copies until every copy was compared with memory: 36 of 5,000 a frame were two frames old, and 0 with the right order. Found by: The same shape as Tears of the Kingdom's main loop, two waits instead of one (the window has two textures, so waiting for the next one is the same wait). nxnative's stub takes the fence there and waits for it behind the wake of the thread that submits.
+- **The game's clock takes any rate** (fps). `0x151d484`, `0x1e93890`. Game time 78.06 s in 78.09 s at 115 fps; Link's walk, sprint and jump end at the same places at 60 and 120. A minute of running with a fight: 102 fps on average, slowest second 91. Found by: ksys::VFR keeps the step as a share of a 30 fps tick (+0x3c). nxnative's stub writes 30 / rate there.
 - **Measure speed in a window, not headless** (fps). Same build and scene: GPU 21 ms and 38 fps headless, 11 ms and 60 fps in a window. Found by: Without a window macOS lowers the GPU clock over about 5 seconds until frames are late, and the game then stays at 30 fps. Every pass gets slower by the same factor (2.6).
 - **Actors appear at a stored distance or one by size; the load lists hold only 512** (culling). `0x10b0f70`, `0x10b1060`, `0x1724c74`, `0x1518550`, `0x151a2a4`, `0x151a358`. x1.5 draws 17 to 23 percent more at two saves (3,320 to 4,076 and 5,190 to 6,075 draws), GPU 0.3 to 0.9 ms more on the tower and none in the grass, CPU about 2 ms. With 1,024 entries, eight runs over four saves at x1.5 and x2 were clean, one of them with 533 entries. All on the Great Plateau; no town tried. Found by: Rising tables found by core/scanner led to main+0x10b0f70, which reads `traverseDist`. Twice the distance crashed at main+0x151a358 with a garbage pointer: main+0x151a2a4 adds to a 512-entry list and never checks its size.
 - **Walking into new areas: smooth with the original actor distance, long 30 fps stretches with `far`** (fps). Fixed 32 second walk on the Great Plateau, 1440p, no window, M2 Pro. Seconds under 50 fps: 0 to 2 of 32 with the actor distance as it came (8 runs: 57.3 to 58.9 fps, six of them 0), 2 to 4 at x1.25 (3 runs), 9 at x1.5 (2 runs: 51.6 fps). The GPU time is the same (13.4 ms); the CPU's 95th percentile goes from 25 to 30 ms. So `far` is a choice and not the default. 60 fps on every second of the walk but five to eight, where it falls to 20 to 48 fps after one frame of 140 to 210 ms (seven walks, 1440p and 1080p). No pipeline or texture work in that frame. 1080p recovers faster (58 fps over the walk against 51 to 55). The cause is open. Found by: One line a second from frames.tsv over a fixed 32 second walk on the Great Plateau at 1440p.
@@ -74,17 +76,17 @@ Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_
 | `0x12660bc` | output width as a float (1920.0) |
 | `0x12660c8` | world view base width as a float (1600.0) |
 | `0x12660d0` | output width |
-| `0x1f1dbb4` | output height |
+| `0x1f1df8c` | output height |
 | `0x1266104` | window crop width |
-| `0x1f1dbcc` | window crop height |
+| `0x1f1dfa4` | window crop height |
 | `0x1266208` | world view ratio: divisor at a mode change (1600.0) |
 | `0x1266918` | world view ratio: divisor every frame (1600.0) |
 | `0x12618b8` | framework window size: width |
-| `0x1f1db6c` | framework window size: height |
+| `0x1f1df44` | framework window size: height |
 | `0xc61ee8` | framework window size, second place: width |
-| `0x1f1db3c` | framework window size, second place: height |
+| `0x1f1df14` | framework window size, second place: height |
 | `0xc61f1c` | framework window size, third place: width |
-| `0x1f1db54` | framework window size, third place: height |
+| `0x1f1df2c` | framework window size, third place: height |
 
 **pools**: room for the larger render targets
 

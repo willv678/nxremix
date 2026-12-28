@@ -16,9 +16,9 @@
  "provisional": true,
  "build": "~/games/BOTW-nxnative/01007EF00011E000_build",
  "extract": "extract",
- "chain": "ac039319bdb1",
- "nxnative": "~/dev/nxnative",
- "host": "~/dev/nxnative/dm/host/gen/01007EF00011E000/dmhost",
+ "chain": "e467dfaeb0f3",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-next",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/01007EF00011E000/dmhost",
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {
@@ -44,18 +44,19 @@
  "pbr_cache": "pbr-cache",
  "host_ref": {
   "repo": "willv678/nxnative",
-  "branch": "nxremaster-host",
-  "note": "The host NXRemaster's recipes run on: DM_APP_POOL_MB, and DM_SCREEN_WIDTH for 16:10."
+  "branch": "nxremaster-next",
+  "note": "Newer than the other recipes' host: up to 120 fps, the panel in the game, DM_SCREEN_WIDTH for 16:10, and the shader chain this game was built with."
  },
  "launcher": {
   "fps30": true,
-  "modes": {"quality": {"res": "4k", "frame_rate": "30", "far": "on"}},
+  "panel": true, "live_res": true, "fps120": "free",
+  "modes": {"quality": {"res": "4k", "frame_rate": "60", "far": "on"}, "performance": {"res": "1440p", "frame_rate": "120"}},
   "hdr": true,
-  "tagline": "60 fps at 1440p, twice the Switch's frame rate, with sharper ground and shadows, cleaner edges and thicker grass.",
+  "tagline": "4K at 60, or 1440p at about 100 fps. The Switch draws it at 900p and 30.",
   "grass": "thicker",
   "tall": true,
   "recommended": {
-   "res": "1440p", "shaders": "remastered",
+   "res": "1800p", "shaders": "remastered",
    "shadows": "4096",
    "upscale": false,
    "far": false

@@ -484,7 +484,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
         # Also with HDR off: control-command-H turns it on while the game runs
         extra_env.extend([f"DM_HDR={1 if want.get('hdr') else 0}", 'DM_HDR_GLOW=3'])
     if want.get('tall') and game_settings.has_tall(g):
-        extra_env.extend(['DM_SCREEN_ASPECT=1.6', f'DM_SCREEN_WIDTH={max(1920, nxremix.parse_resolution(want["res"])[0])}'])
+        extra_env.extend(['DM_SCREEN_ASPECT=1.6', f'DM_SCREEN_WIDTH={max(1920, nxremix.parse_resolution(room_res(g, want["res"]))[0])}'])
     if panel.offered(g): extra_env.extend(panel.env(g, want, sys.modules[__name__]))
     return {
         'window': True,

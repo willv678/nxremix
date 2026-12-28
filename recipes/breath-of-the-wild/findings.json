@@ -1,5 +1,5 @@
 {
- "summary": "60 fps at 1440p with 4096 sun shadows, on nxnative's own 60 fps frame step. It dips for a few seconds when a new area loads. The look itself (light, bump maps, grass) is still the game's.",
+ "summary": "4K at 60 fps or 1440p at about 100, with 4096 sun shadows, changed while you play. The look itself (light, bump maps, grass) is still the game's.",
  "ladder": {
   "native_res": {
    "state": "done",
@@ -104,7 +104,32 @@
     "0x1f1db6c"
    ],
    "how": "nxnative has screen-shape stubs for this build (DM_SCREEN_ASPECT). DM_SCREEN_WIDTH makes them follow a wider output.",
-   "evidence": "2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames."
+   "evidence": "2560x1600 seen in tall grass: full height, HUD at the corners, more of the scene above and below, 60 fps with no slow frames. Later nxnative dropped the feature for every game; the branch nxremaster-next keeps it for this one: 3840x2400 at 64 fps, 97 drawn at 1440p."
+  },
+  {
+   "id": "hand-over",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "The main loop waits for the GPU before it submits the next frame",
+   "offsets": [
+    "0xe94a7c",
+    "0xe94a94",
+    "0xe946c8"
+   ],
+   "how": "The same shape as Tears of the Kingdom's main loop, two waits instead of one (the window has two textures, so waiting for the next one is the same wait). nxnative's stub takes the fence there and waits for it behind the wake of the thread that submits.",
+   "evidence": "1440p, stock look, M2 Pro: 80 to 115 fps. The callback right behind the wait must stay before the wake: it writes the frame's light and shadow data. With it after, terrain fell into shadow in about 30 of 100 frames, which looked like a fault in the host's uniform copies until every copy was compared with memory: 36 of 5,000 a frame were two frames old, and 0 with the right order."
+  },
+  {
+   "id": "free-rate",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "The game's clock takes any rate",
+   "offsets": [
+    "0x151d484",
+    "0x1e93890"
+   ],
+   "how": "ksys::VFR keeps the step as a share of a 30 fps tick (+0x3c). nxnative's stub writes 30 / rate there.",
+   "evidence": "Game time 78.06 s in 78.09 s at 115 fps; Link's walk, sprint and jump end at the same places at 60 and 120. A minute of running with a fight: 102 fps on average, slowest second 91."
   },
   {
    "id": "gpu-clock-headless",

@@ -4,7 +4,7 @@ Docked, the game draws the world at 1600x900 (0.8 to 1.0 of that) and its pictur
 function, `main+0x1266074`, and here both become the target, so the world is drawn at the picture's own size.
 
   - `res`: the output (float and integer), the world's base width, and the framework's window size. The heights sit in
-    nxnative's screen-shape stubs (0x1f1db3c on), which take over when DM_SCREEN_ASPECT is set
+    nxnative's screen-shape stubs (0x1f1df14 on), which take over when DM_SCREEN_ASPECT is set
   - `pools`: the render-target pool (115 MB, the game crashes when it runs out), the graphics heaps, and the root heap and
     the system heap that hold them. The host gives the memory with DM_APP_POOL_MB
 
@@ -51,17 +51,17 @@ SITES = (
     Site('res', 0x12660bc, 'mov64_f32', 0xd2a89e08, (8, 'w'), 'output width as a float (1920.0)'),
     Site('res', 0x12660c8, 'movk64_f32', 0xf2e89908, (8, 'w'), 'world view base width as a float (1600.0)'),
     Site('res', 0x12660d0, 'mov64', 0xd280f008, (8, 'w'), 'output width'),
-    Site('res', 0x1f1dbb4, 'pair_hi', 0xf2c08708, (8, 'h'), 'output height'),
+    Site('res', 0x1f1df8c, 'pair_hi', 0xf2c08708, (8, 'h'), 'output height'),
     Site('res', 0x1266104, 'mov32', 0x5280f003, (3, 'w'), 'window crop width'),
-    Site('res', 0x1f1dbcc, 'mov32', 0x52808704, (4, 'h'), 'window crop height'),
+    Site('res', 0x1f1dfa4, 'mov32', 0x52808704, (4, 'h'), 'window crop height'),
     Site('res', 0x1266208, 'mov_f32', 0x52a89908, (8, 'w'), 'world view ratio: divisor at a mode change (1600.0)'),
     Site('res', 0x1266918, 'mov_f32', 0x52a89908, (8, 'w'), 'world view ratio: divisor every frame (1600.0)'),
     Site('res', 0x12618b8, 'mov64', 0xd280f009, (9, 'w'), 'framework window size: width'),
-    Site('res', 0x1f1db6c, 'pair_hi', 0xf2c08709, (9, 'h'), 'framework window size: height'),
+    Site('res', 0x1f1df44, 'pair_hi', 0xf2c08709, (9, 'h'), 'framework window size: height'),
     Site('res', 0xc61ee8, 'mov64', 0xd280f009, (9, 'w'), 'framework window size, second place: width'),
-    Site('res', 0x1f1db3c, 'pair_hi', 0xf2c08709, (9, 'h'), 'framework window size, second place: height'),
+    Site('res', 0x1f1df14, 'pair_hi', 0xf2c08709, (9, 'h'), 'framework window size, second place: height'),
     Site('res', 0xc61f1c, 'mov64', 0xd280f009, (9, 'w'), 'framework window size, third place: width'),
-    Site('res', 0x1f1db54, 'pair_hi', 0xf2c08709, (9, 'h'), 'framework window size, third place: height'),
+    Site('res', 0x1f1df2c, 'pair_hi', 0xf2c08709, (9, 'h'), 'framework window size, third place: height'),
     Site('pools', 0x1261704, 'size32', 0x52a0e60a, (10, 'dyn_tex'), 'render-target pool'),
     Site('pools', 0x1261700, 'size32', 0x52a01409, (9, 'agl_heap'), 'agl heap'),
     Site('pools', 0xc61b14, 'size32', 0x52a06000, (0, 'gfx_heap'), 'GraphicsSystem heap'),
@@ -71,7 +71,7 @@ SITES = (
 
 PROFILE = Profile(
     name='The Legend of Zelda: Breath of the Wild main.patched.bin',
-    file_size=32659460,
+    file_size=32660504,
     memory=MEMORY,
     sites=SITES,
     groups=GROUPS,
