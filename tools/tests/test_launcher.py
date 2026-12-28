@@ -57,7 +57,7 @@ class LauncherTests(Case):
         self.assertEqual(kw['fps'], True)
         self.assertEqual(kw['mute'], False)
         self.assertEqual(kw['grass'], False)   # phase6_fast_1440p has no grass hook
-        self.assertEqual(kw['extra_env'], ['DM_PRESENT_UPSCALE=metalfx', 'DM_HDR=0'])
+        self.assertEqual(kw['extra_env'], ['DM_PRESENT_UPSCALE=metalfx', 'DM_HDR=0', 'DM_HDR_GLOW=3'])
         plan = g.run_plan(**kw)
         self.assertEqual(plan['env']['DM_AUDIO'], '1')
         self.assertEqual(plan['env']['MTL_HUD_ENABLED'], '1')

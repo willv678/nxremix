@@ -35,11 +35,12 @@ class GameSettings(Case):
         self.assertFalse([e for e in launcher.build_run_kwargs(g, rec)['extra_env'] if 'SCREEN' in e])
 
     def test_hdr_only_where_the_host_can(self):
-        g = self.game(); rec = launcher.recommended_profile(g)
+        g = self.game(); g.cfg['launcher'] = {**(g.cfg.get('launcher') or {}), 'hdr': False}; rec = launcher.recommended_profile(g)
         self.assertNotIn('hdr', [o['id'] for o in game_settings.options(g, launcher)])
         self.assertNotIn('DM_HDR', str(launcher.build_run_kwargs(g, rec)['extra_env']))
         g.cfg['launcher'] = {'hdr': True}; rec = launcher.recommended_profile(g)
         self.assertIn('DM_HDR=0', launcher.build_run_kwargs(g, rec)['extra_env'])
+        self.assertIn('DM_HDR_GLOW=3', launcher.build_run_kwargs(g, rec)['extra_env'])   # control-command-H may turn it on later
         want = launcher.normalize_prefs(g, game_settings.prefs(g, {'hdr': 'on'}, rec, launcher), rec)
         self.assertIn('DM_HDR=1', launcher.build_run_kwargs(g, want)['extra_env']); self.assertIn('DM_HDR_GLOW=3', launcher.build_run_kwargs(g, want)['extra_env'])
         self.assertEqual(game_settings.values(g, want, launcher)['hdr'], 'on')

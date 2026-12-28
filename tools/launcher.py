@@ -450,8 +450,9 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     if look_env and not want.get('lighting', True):
         extra_env.append(f'{look_env}=0')
     if game_settings.has_hdr(g):
-        # the picture as it is, with only its bright parts brighter; nxnative's own curve lifts everything, menus included
-        extra_env.extend(['DM_HDR=1', 'DM_HDR_GLOW=3'] if want.get('hdr') else ['DM_HDR=0'])
+        # the picture as it is, with only its bright parts brighter; nxnative's own curve lifts everything, menus included.
+        # Also with HDR off: control-command-H turns it on while the game runs
+        extra_env.extend([f"DM_HDR={1 if want.get('hdr') else 0}", 'DM_HDR_GLOW=3'])
     if want.get('tall') and game_settings.has_tall(g):
         extra_env.extend(['DM_SCREEN_ASPECT=1.6', f'DM_SCREEN_WIDTH={max(1920, nxremix.parse_resolution(want["res"])[0])}'])
     return {
