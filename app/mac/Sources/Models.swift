@@ -95,6 +95,7 @@ struct GameMode: Codable, Identifiable, Equatable, Sendable {
   let id: String
   let label: String
   let values: [String: String]
+  let base: String?   // the mode a player's own mix started from
 }
 
 /// One setting with its choices.

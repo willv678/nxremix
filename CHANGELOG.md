@@ -9,6 +9,9 @@ The first version meant for someone else's Mac.
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
 - **The app is a launcher.** A picture of the chosen game with Play and its mode on top, your games below, settings in the same window.
   Keyboard and controller work.
+  Add Game is in the top bar; Change Picture in the menu beside it puts your own picture behind a game.
+- **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It is remembered, and one button goes back.
+- Fixed: Tears of the Kingdom at its original resolution stopped the launcher from listing any game.
 - **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold;
   Bayonetta is the first (4K, 1440p, and 120 fps for testing). The single settings are still there, under Advanced.
 - **Your own AI can remaster a game.** Remaster with AI copies instructions that point it at the skill, the playbooks and the recipes.

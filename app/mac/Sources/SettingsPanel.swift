@@ -21,7 +21,11 @@ struct SettingsPanel: View {
             Text(game.isRunning ? "Changes apply the next time you start the game." : game.saveNote)
               .font(.callout).foregroundStyle(.secondary)
             Spacer()
-            Button("Use Recommended") { model.set(game.recommended, for: game) }.disabled(isRecommended)
+            if let base = model.customBase(game) {
+              Button("Back to \(base.label)") { model.set(base.values, for: game) }
+            } else if game.modeOption == nil {
+              Button("Use Recommended") { model.set(game.recommended, for: game) }.disabled(isRecommended)
+            }
           }
         }
         .padding(.horizontal, HomeView.margin)

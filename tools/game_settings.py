@@ -6,6 +6,8 @@ The app shows this list as it is: nothing about shaders, presets or binaries rea
 """
 from __future__ import annotations
 
+import json
+
 RES_NOTES = {'1080p': 'The lightest on your Mac.', '4k': 'The sharpest and the heaviest: expect a lower frame rate.'}
 SHADOW_NAMES = ('Original', 'High', 'Highest', 'Extreme')
 
@@ -132,6 +134,36 @@ def distinct(found: dict[str, dict]) -> list[dict]:
     """The modes in order, without one that equals Normal; none at all when only Normal is left."""
     out = [{'id': i, 'label': t, 'values': found[i]} for i, t in MODES if i in found and (i == 'normal' or found[i] != found['normal'])]
     return out if len(out) > 1 else []
+
+
+def with_custom(g, found: list[dict], now: dict) -> list[dict]:
+    """The modes and, last, the player's own mix: what is chosen now when no mode has it, else the one they made before."""
+    if not found: return []
+    kept = _read_custom(g)
+    mine = {k: now[k] for k in found[0]['values'] if k in now}
+    if any(m['values'] == mine for m in found): mine = kept.get('values')
+    if not isinstance(mine, dict) or set(mine) != set(found[0]['values']) or any(m['values'] == mine for m in found): return found
+    base = kept.get('base') if kept.get('base') in [m['id'] for m in found] else 'normal'
+    return found + [{'id': 'custom', 'label': 'Custom', 'values': mine, 'base': base}]
+
+
+def keep_custom(g, found: list[dict], before: dict, after: dict) -> None:
+    """Remember the player's own mix, and the mode it started from, when a change leaves the modes."""
+    if not found: return
+    pick = lambda v: {k: v.get(k) for k in found[0]['values']}
+    if any(m['values'] == pick(after) for m in found): return
+    base = next((m['id'] for m in found if m['values'] == pick(before)), None) or _read_custom(g).get('base') or 'normal'
+    p = g.guard(custom_path(g)); p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({'base': base, 'values': pick(after)}, indent=1) + '\n')
+
+
+def custom_path(g): return g.work / 'launcher_custom.json'
+
+
+def _read_custom(g) -> dict:
+    try: doc = json.loads(custom_path(g).read_text())
+    except (OSError, ValueError): return {}
+    return doc if isinstance(doc, dict) else {}
 
 
 def folded(opts: list[dict], found: list[dict]) -> list[dict]:

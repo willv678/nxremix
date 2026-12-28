@@ -19,7 +19,7 @@ struct HomeView: View {
       ZStack {
         Self.ground.ignoresSafeArea()
         if let game = model.focused {
-          let shelf = Shelf(size: geo.size, count: model.games.count + 1)
+          let shelf = Shelf(size: geo.size, count: model.games.count)
           VStack(spacing: 0) {
             stage(game, height: model.showSettings ? max(200, geo.size.height * 0.34) : geo.size.height - shelf.height)
             if model.showSettings {
@@ -31,6 +31,7 @@ struct HomeView: View {
         } else {
           emptyState.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        topBar.frame(maxHeight: .infinity, alignment: .top)
         status.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 18)
         if dropTargeted { dropHint }
       }
@@ -110,6 +111,32 @@ struct HomeView: View {
     .foregroundStyle(.white)
   }
 
+  /// The app's name, adding a game, and what is rarely needed.
+  private var topBar: some View {
+    HStack(spacing: 8) {
+      Text("NXRemaster").font(.headline).foregroundStyle(.white.opacity(0.9))
+      Spacer()
+      Button { showingAddGame = true } label: { Label("Add Game", systemImage: "plus") }
+        .buttonStyle(BarButton())
+        .disabled(model.isBusy)
+      Menu {
+        if let game = model.focused {
+          menu(game)
+          Divider()
+        }
+        Button("Set Up This Mac…") { model.openSetup() }
+        Button("Refresh") { Task { await model.refresh() } }
+      } label: { Image(systemName: "ellipsis").frame(width: 30, height: 30).contentShape(Circle()) }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .background(.black.opacity(0.45), in: Circle())
+        .fixedSize()
+        .accessibilityLabel("More")
+    }
+    .foregroundStyle(.white)
+    .padding(.horizontal, Self.margin)
+    .padding(.top, 8)
+  }
+
   /// Adding a game, and short messages, over the bottom of the window.
   @ViewBuilder private var status: some View {
     let adding = model.isBusy && model.busySlug == nil
@@ -143,7 +170,6 @@ struct HomeView: View {
               .accessibilityAddTraits(game.slug == model.focused?.slug ? [.isButton, .isSelected] : .isButton)
               .accessibilityAction { model.focusedSlug = game.slug }
           }
-          AddTile(size: shelf.cover) { showingAddGame = true }.disabled(model.isBusy)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Self.margin)
@@ -183,7 +209,7 @@ struct HomeView: View {
           .fixedSize()
           .disabled(model.isBusy)
       }
-      if let mode = game.modeOption {
+      if let mode = model.modeOption(game) {
         ModePicker(mode: mode, selected: model.value(mode, of: game)) { model.set(mode, to: $0, for: game) }
           .help(game.isRunning ? "Applies the next time you start the game." : "Quality looks best, Performance is smoothest.")
       }
@@ -200,7 +226,7 @@ struct HomeView: View {
   }
 
   private func cycleMode() {
-    guard !model.showSettings, let game = model.focused, let mode = game.modeOption else { return }
+    guard !model.showSettings, let game = model.focused, let mode = model.modeOption(game) else { return }
     let ids = mode.choices.map(\.id), at = ids.firstIndex(of: model.value(mode, of: game)) ?? -1
     model.set(mode, to: ids[(at + 1) % ids.count], for: game)
   }
@@ -219,10 +245,9 @@ struct HomeView: View {
   }
 
   @ViewBuilder private func menu(_ game: GameEntry) -> some View {
-    Button("Settings") { model.focusedSlug = game.slug; model.openSettings() }
-    Divider()
     Button(game.isDraft ? "Copy AI Instructions to Remaster" : "Copy AI Instructions to Improve") { model.copyPrompt(for: game) }
     Button("Edit Textures…") { model.openStudio(for: game) }
+    Button("Change Picture…") { model.choosePicture(for: game) }
     Button("Show Working Files") { model.openWorkFolder(for: game) }
     if game.appFound {
       Button("Show Game in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: game.app)]) }
@@ -387,25 +412,6 @@ struct CoverTile: View {
   }
 }
 
-struct AddTile: View {
-  let size: CGFloat
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      VStack(spacing: 8) {
-        Image(systemName: "plus").font(.title2)
-        Text("Add Game").font(.callout)
-      }
-      .foregroundStyle(.secondary)
-      .frame(width: size, height: size)
-      .overlay { RoundedRectangle(cornerRadius: GameArt.radius(size)).fill(.white.opacity(0.06)) }
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-  }
-}
-
 struct GameArt: View {
   let game: GameEntry
   let size: CGFloat
@@ -424,6 +430,19 @@ struct GameArt: View {
     }
     .frame(width: size, height: size)
     .clipShape(RoundedRectangle(cornerRadius: Self.radius(size)))
+  }
+}
+
+struct BarButton: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.callout.weight(.medium))
+      .padding(.horizontal, 12)
+      .frame(height: 30)
+      .background(.black.opacity(0.45), in: Capsule())
+      .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
   }
 }
 

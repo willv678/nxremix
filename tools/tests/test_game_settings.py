@@ -60,6 +60,19 @@ class GameSettings(Case):
         shown = [o['id'] for o in game_settings.folded(game_settings.options(g, launcher), found) if not o['advanced']]
         self.assertNotIn('res', shown); self.assertNotIn('frame_rate', shown)
 
+    def test_own_mix_is_remembered_with_the_mode_it_came_from(self):
+        g = self.game(); g.cfg['launcher'] = {'modes': {'quality': {'res': '4k'}, 'performance': {'res': '1080p', 'upscale': 'on'}}}
+        def now():
+            active, have = launcher.load_profiles(g)
+            return {'modes': game_settings.with_custom(g, game_settings.modes(g, launcher), game_settings.values(g, have[active], launcher))}
+        self.assertNotIn('custom', [m['id'] for m in now()['modes']])
+        launcher.set_options(g, now()['modes'][0]['values'])                        # Quality, and then a change of one's own
+        launcher.set_options(g, {'shadows': '4096'})
+        mine = now()['modes'][-1]; self.assertEqual((mine['id'], mine['base'], mine['values']['res'], mine['values']['shadows']), ('custom', 'quality', '4k', '4096'))
+        launcher.set_options(g, now()['modes'][1]['values'])                        # back to Normal: the mix is still offered
+        self.assertEqual(now()['modes'][-1], mine)
+        launcher.set_options(g, {'audio': 'off'}); self.assertEqual(now()['modes'][-1], mine)   # sound belongs to no mode
+
     def test_ai_prompt_names_the_skill_and_the_game(self):
         g = self.game(); text = launcher.ai_prompt(g)
         self.assertIn('skills/nxremaster/SKILL.md', text); self.assertIn(f'recipes/{g.name}', text)

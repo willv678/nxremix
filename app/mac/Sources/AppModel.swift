@@ -10,9 +10,11 @@ enum IconCache {
   /// A picture of the game running on this Mac, if there is one.
   static func hero(for game: GameEntry) -> NSImage? {
     guard let path = game.heroPath else { return nil }
-    if let hit = cache[path] { return hit }
+    let changed = (try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+    let key = "\(path)|\(changed)"
+    if let hit = cache[key] { return hit }
     let image = NSImage(contentsOfFile: path)
-    cache[path] = image
+    cache[key] = image
     return image
   }
 
@@ -253,8 +255,23 @@ final class AppModel: ObservableObject {
     }
   }
 
+  /// The modes to choose from. Custom is there once the player has a mix of their own.
+  func modeOption(_ game: GameEntry) -> GameOption? {
+    guard let mode = game.modeOption else { return nil }
+    guard value(mode, of: game) == "custom", !mode.choices.contains(where: { $0.id == "custom" }) else { return mode }
+    return GameOption(id: mode.id, label: mode.label, note: "", advanced: false, choices: mode.choices + [.init(id: "custom", label: "Custom")])
+  }
+
+  /// The official mode the player's own mix started from.
+  func customBase(_ game: GameEntry) -> GameMode? {
+    guard let mode = game.modeOption, value(mode, of: game) == "custom" else { return nil }
+    let now = game.modes?.first { $0.values.allSatisfy { game.values[$0.key] == $0.value } }   // as saved, before this change
+    let base = now?.id == "custom" ? now?.base : now?.id
+    return game.modes?.first { $0.id == base ?? "normal" }
+  }
+
   private func stepMode(_ m: Move, _ game: GameEntry) {
-    guard let mode = game.modeOption else { return }
+    guard let mode = modeOption(game) else { return }
     let ids = mode.choices.map(\.id), now = ids.firstIndex(of: value(mode, of: game)) ?? ids.firstIndex(of: "normal") ?? 0
     set(mode, to: ids[min(ids.count - 1, max(0, now + (m == .nextMode ? 1 : -1)))], for: game)
   }
@@ -269,7 +286,7 @@ final class AppModel: ObservableObject {
   func value(_ option: GameOption, of game: GameEntry) -> String {
     if option.id == "mode" {   // the mode whose settings are all in place, or none after a change by hand
       let now = current(game)
-      return game.modes?.first { $0.values.allSatisfy { now[$0.key] == $0.value } }?.id ?? ""
+      return game.modes?.first { $0.values.allSatisfy { now[$0.key] == $0.value } }?.id ?? "custom"
     }
     return storedValue(option, of: game)
   }
@@ -283,7 +300,7 @@ final class AppModel: ObservableObject {
   }
 
   func set(_ option: GameOption, to choice: String, for game: GameEntry) {
-    if option.id == "mode" { set(game.modes?.first { $0.id == choice }?.values ?? [:], for: game) } else { set([option.id: choice], for: game) }
+    if option.id == "mode" { if let values = game.modes?.first(where: { $0.id == choice })?.values { set(values, for: game) } } else { set([option.id: choice], for: game) }
   }
 
   /// Shows the choice at once and saves it a moment later, so several quick changes are one save.
@@ -351,6 +368,14 @@ final class AppModel: ObservableObject {
       NSPasteboard.general.setString(text, forType: .string)
       toast("Copied. Paste it into Claude Code, Codex or another AI that can work on this Mac.")
     }
+  }
+
+  func choosePicture(for game: GameEntry) {
+    let panel = NSOpenPanel()
+    panel.message = "Choose a wide picture for \(game.displayTitle)"
+    panel.allowedContentTypes = [.image]
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    Task { if await perform(["op": "set_picture", "game": game.slug, "source": url.path], text: nil, slug: nil) != nil { objectWillChange.send() } }
   }
 
   func openWorkFolder(for game: GameEntry) {

@@ -152,6 +152,10 @@ class Tiers(unittest.TestCase):
         self.assertEqual(parse_resolution('3200x1800'), (3200, 1800))
         self.assertRaises(ValueError, parse_resolution, 'big')
 
+    def test_the_games_own_size_is_always_valid(self):
+        validate(1600, 900, (1600, 900), allow_aspect=True)
+        self.assertRaises(ValueError, validate, 1608, 900, (1600, 900), allow_aspect=True)
+
     def test_validate(self):
         for w, h in [NAMED[t] for t in TIERS] + EXTRA: validate(w, h, (1920, 1080))
         for w, h in ((2560, 1080), (1366, 768), (1280, 720), (2000, 1125), (3440, 1440)):

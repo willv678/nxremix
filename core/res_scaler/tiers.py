@@ -62,6 +62,7 @@ class MemoryPlan:
 
 def validate(w: int, h: int, base: tuple[int, int], allow_aspect: bool = False) -> None:
     """Validate target dimensions: 16:9 strict by default, or arbitrary landscape/16:10/ultrawide when allow_aspect=True."""
+    if (w, h) == tuple(base): return                                    # the game's own size is always fine (900 lines are not a multiple of 8)
     if not allow_aspect:
         if w * 9 != h * 16: raise ValueError(f'{w}x{h} is not 16:9')
         if w % 64 or h % 36: raise ValueError(f'{w}x{h}: width must be a multiple of 64 (height of 36) so half and quarter targets stay whole')

@@ -643,6 +643,14 @@ def hero_path(g: nxremix.Game) -> str | None:
     return str(p) if p.is_file() else None
 
 
+def set_picture(g: nxremix.Game, source: Path) -> None:
+    """Use the player's own picture at the top of the launcher."""
+    target = g.guard(g.work / 'hero.jpg')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run(['sips', '-s', 'format', 'jpeg', '-Z', '3200', str(source), '--out', str(target)], capture_output=True, text=True)
+    if r.returncode or not target.is_file(): raise nxremix.RemixError('That file is not a picture this Mac can read.')
+
+
 def _shelf(g: nxremix.Game) -> dict:
     """What the home screen says about a game."""
     words = g.cfg.get('launcher') or {}
@@ -655,10 +663,13 @@ def _shelf(g: nxremix.Game) -> dict:
 def set_options(g: nxremix.Game, chosen: dict) -> dict:
     """Save the player's choices; the next start uses them."""
     if player_app.spec(g):
-        player_app.write_choices(g, {**player_app.read_choices(g), **chosen})
+        before = player_app.read_choices(g)
+        game_settings.keep_custom(g, player_app.modes(g), before, player_app.write_choices(g, {**before, **chosen}))
         return {'ok': True}
     active, have = load_profiles(g)
     prefs = normalize_prefs(g, game_settings.prefs(g, chosen, have[active], sys.modules[__name__]), have[active])
+    me = sys.modules[__name__]
+    game_settings.keep_custom(g, game_settings.modes(g, me), game_settings.values(g, have[active], me), game_settings.values(g, prefs, me))
     if prefs == have['Recommended']: set_active_profile(g, 'Recommended')
     else: save_profile(g, 'Current', prefs, active=True)
     return {'ok': True}
@@ -683,7 +694,7 @@ def _player_state(g: nxremix.Game) -> dict:
         'has_clouds': False, 'has_grass_dist': False, 'has_grass': False, 'has_upscale': False, 'has_fps120': False,
         'options': [{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
                      'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)],
-        'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'modes': player_app.modes(g), 'recommended': have_rec, 'original': player_app.original_look(g),
+        'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'modes': game_settings.with_custom(g, player_app.modes(g), cur), 'recommended': have_rec, 'original': player_app.original_look(g),
         'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
     }
 
@@ -738,7 +749,7 @@ def dump_state_json(game_filter: str | None = None) -> dict:
             'has_grass': any(g.set_has_grass(s) for s in g.sets),
             'has_upscale': g.cfg.get('backend', 'nvn') == 'nvn',
             'has_fps120': has_fps120(g),
-            'options': game_settings.folded(game_settings.options(g, me), found), 'modes': found, 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
+            'options': game_settings.folded(game_settings.options(g, me), found), 'modes': game_settings.with_custom(g, found, game_settings.values(g, profiles[active_name], me)), 'values': game_settings.values(g, profiles[active_name], me), **_shelf(g),
             'recommended': game_settings.values(g, profiles['Recommended'], me), 'original': game_settings.original(g, me),
             'status': {
                 'res': _own_res(g, st),
@@ -914,6 +925,9 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
             raise nxremix.RemixError(f'work folder does not exist yet: {g.work}')
         subprocess.Popen(['open', str(g.work)])
         return {'ok': True, 'message': f'Opened {g.work}'}
+    if op == 'set_picture':
+        set_picture(g, Path(_require_str(payload, 'source')).expanduser())
+        return {'ok': True}
     if op == 'ai_prompt':
         return {'ok': True, 'text': ai_prompt(g)}
     if op == 'open_studio':
