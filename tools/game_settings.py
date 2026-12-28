@@ -145,13 +145,15 @@ def with_custom(g, found: list[dict], now: dict) -> list[dict]:
 
 
 def keep_custom(g, found: list[dict], before: dict, after: dict) -> None:
-    """Remember the player's own mix, and the mode it started from, when a change leaves the modes."""
+    """Remember the player's own mix, and the mode it started from, when a change leaves the modes or goes back to one."""
     if not found: return
     pick = lambda v: {k: v.get(k) for k in found[0]['values']}
-    if any(m['values'] == pick(after) for m in found): return
+    named = lambda v: any(m['values'] == pick(v) for m in found)
+    mine = after if not named(after) else before                          # `before`: a mix from a version that did not remember it
+    if named(mine): return
     base = next((m['id'] for m in found if m['values'] == pick(before)), None) or _read_custom(g).get('base') or 'normal'
     p = g.guard(custom_path(g)); p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({'base': base, 'values': pick(after)}, indent=1) + '\n')
+    p.write_text(json.dumps({'base': base, 'values': pick(mine)}, indent=1) + '\n')
 
 
 def custom_path(g): return g.work / 'launcher_custom.json'

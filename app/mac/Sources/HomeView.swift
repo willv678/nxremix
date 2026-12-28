@@ -111,10 +111,13 @@ struct HomeView: View {
     .foregroundStyle(.white)
   }
 
+  private static let logo = Bundle.main.url(forResource: "AppIcon", withExtension: "icns").flatMap { NSImage(contentsOf: $0) }
+
   /// The app's name, adding a game, and what is rarely needed.
   private var topBar: some View {
     HStack(spacing: 8) {
-      Text("NXRemaster").font(.headline).foregroundStyle(.white.opacity(0.9))
+      if let logo = Self.logo { Image(nsImage: logo).resizable().interpolation(.high).frame(width: 28, height: 28).accessibilityHidden(true) }
+      Text("NXRemaster").font(.system(size: 15, weight: .semibold)).shadow(color: .black.opacity(0.5), radius: 4)
       Spacer()
       Button { showingAddGame = true } label: { Label("Add Game", systemImage: "plus") }
         .buttonStyle(BarButton())
@@ -210,7 +213,7 @@ struct HomeView: View {
           .disabled(model.isBusy)
       }
       if let mode = model.modeOption(game) {
-        ModePicker(mode: mode, selected: model.value(mode, of: game)) { model.set(mode, to: $0, for: game) }
+        ModePicker(mode: mode, selected: model.value(mode, of: game), detail: { model.modeDetail($0, of: game) }) { model.set(mode, to: $0, for: game) }
           .help(game.isRunning ? "Applies the next time you start the game." : "Quality looks best, Performance is smoothest.")
       }
       if game.isDraft {
@@ -365,6 +368,7 @@ struct HeroArt: View {
 struct ModePicker: View {
   let mode: GameOption
   let selected: String
+  let detail: (String) -> String   // "4K@30"
   let choose: (String) -> Void
 
   var body: some View {
@@ -372,9 +376,11 @@ struct ModePicker: View {
       ForEach(mode.choices) { choice in
         let on = choice.id == selected
         Button { choose(choice.id) } label: {
-          Text(choice.label)
-            .font(.body.weight(on ? .semibold : .regular))
-            .foregroundStyle(.white.opacity(on ? 1 : 0.7))
+          VStack(spacing: 0) {
+            Text(choice.label).font(.system(size: 13, weight: on ? .semibold : .regular)).foregroundStyle(.white.opacity(on ? 1 : 0.8))
+            let small = detail(choice.id)
+            if !small.isEmpty { Text(small).font(.system(size: 10)).monospacedDigit().foregroundStyle(.white.opacity(on ? 0.8 : 0.6)) }
+          }
             .padding(.horizontal, 14)
             .frame(height: 34)
             .background(.white.opacity(on ? 0.22 : 0), in: Capsule())

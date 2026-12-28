@@ -10,6 +10,7 @@ The first version meant for someone else's Mac.
 - **The app is a launcher.** A picture of the chosen game with Play and its mode on top, your games below, settings in the same window.
   Keyboard and controller work.
   Add Game is in the top bar; Change Picture in the menu beside it puts your own picture behind a game.
+  Each mode shows its resolution and frame rate, such as 4K@30.
 - **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It is remembered, and Reset to Default goes back.
 - **A picture for every game.** Checking a new game saves a screenshot from it for the top of the launcher. It stays on your Mac.
 - Fixed: Tears of the Kingdom at its original resolution stopped the launcher from listing any game.

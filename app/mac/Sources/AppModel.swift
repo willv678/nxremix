@@ -270,6 +270,14 @@ final class AppModel: ObservableObject {
     return game.modes?.first { $0.id == base ?? "normal" }
   }
 
+  /// A mode's resolution and frame rate in a few letters: "4K@30".
+  func modeDetail(_ id: String, of game: GameEntry) -> String {
+    let now = game.modeOption.map { value($0, of: game) } == id
+    guard let values = now ? current(game) : game.modes?.first(where: { $0.id == id })?.values else { return "" }
+    func label(_ key: String) -> String? { game.options.first { $0.id == key }?.choices.first { $0.id == values[key] }?.label }
+    return [label("res"), label("frame_rate").map { String($0.prefix { $0.isNumber }) }].compactMap { $0 }.joined(separator: "@")
+  }
+
   /// What a setting is when nobody changes it: the recipe's choice, as the chosen mode has it.
   func defaults(_ game: GameEntry) -> [String: String] {
     let chosen = game.modeOption.map { value($0, of: game) }

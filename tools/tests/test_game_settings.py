@@ -73,6 +73,14 @@ class GameSettings(Case):
         self.assertEqual(now()['modes'][-1], mine)
         launcher.set_options(g, {'audio': 'off'}); self.assertEqual(now()['modes'][-1], mine)   # sound belongs to no mode
 
+    def test_a_mix_from_before_modes_is_kept_when_leaving_it(self):
+        g = self.game(); launcher.set_options(g, {'res': '1440p', 'shadows': '4096'})       # no modes yet
+        g.cfg['launcher'] = {'modes': {'quality': {'res': '4k'}}}
+        found = game_settings.modes(g, launcher); launcher.set_options(g, found[1]['values'])
+        active, have = launcher.load_profiles(g)
+        last = game_settings.with_custom(g, found, game_settings.values(g, have[active], launcher))[-1]
+        self.assertEqual((last['id'], last['base'], last['values']['res'], last['values']['shadows']), ('custom', 'normal', '1440p', '4096'))
+
     def test_ai_prompt_names_the_skill_and_the_game(self):
         g = self.game(); text = launcher.ai_prompt(g)
         self.assertIn('skills/nxremaster/SKILL.md', text); self.assertIn(f'recipes/{g.name}', text)
