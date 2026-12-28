@@ -11,6 +11,7 @@ The first version meant for someone else's Mac.
   Keyboard and controller work.
   Add Game is in the top bar; Change Picture in the menu beside it puts your own picture behind a game.
 - **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It is remembered, and Reset to Default goes back.
+- **A picture for every game.** Checking a new game saves a screenshot from it for the top of the launcher. It stays on your Mac.
 - Fixed: Tears of the Kingdom at its original resolution stopped the launcher from listing any game.
 - **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold;
   Bayonetta is the first (4K, 1440p, and 120 fps for testing). The single settings are still there, under Advanced.

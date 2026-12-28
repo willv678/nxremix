@@ -89,6 +89,7 @@ Players pick Quality, Normal or Performance, not shadow sizes. Normal is `launch
 
 ### 5. Deterministic Verification
 - One command says whether a game is fine (stays up, frame rate, red lines, screenshot, real save untouched): `python3 tools/nxremix.py check --game <slug> --env DM_KEYS=<buttons to the scene>`. Look at the screenshot yourself.
+- The first good check also gives the launcher its picture (`<work>/hero.jpg`, this Mac only, never in git). Press buttons to a wide outdoor scene, not a title screen or a menu; delete the file and check again for a better one.
 - Run headless captures (`python3 tools/nxremix.py run --game <slug> --headless --mute --name verify_<tag>`).
 - Read "Taste" in `playbooks/remaster_ladder.md`. Compare every look change with a settled stock frame and say what got better; revert what did not.
 - Verify 0% UI breakage (`core/critic/compare.py`), clean character/world colors (no white blowout or black cutouts), stable FPS/memory, and zero fatal logs.

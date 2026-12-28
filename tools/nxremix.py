@@ -919,6 +919,10 @@ def cmd_check(g, a) -> int:
     try: r = check.run(g, REAL_DATA / g.title / 'save', alive, secs=a.secs, over=min(a.over, a.secs), target=a.target, name=a.name,
                        extra_env=a.env, window=a.window, mute=True, new_save=a.new_save)
     except RuntimeError as e: print(f'not checked: {e}', file=sys.stderr); return 2
+    if r['shot'] and r['stayed_up'] and not r['blank'] and not (g.work / 'hero.jpg').is_file():      # the launcher has no picture of this game yet
+        import launcher
+        try: launcher.set_picture(g, Path(r['shot']))
+        except (RemixError, launcher.nxremix.RemixError) as e: print(f'no launcher picture: {e}', file=sys.stderr)
     if a.json: print(json.dumps(r, indent=1))
     else:
         for k, s in r['verdict']: print(f'{k:<5}{s}')

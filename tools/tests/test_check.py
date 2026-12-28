@@ -1,11 +1,17 @@
 """tools/check.py: what it says about a run. No game is started."""
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check
+import launcher
+import nxremix
 
 
 def tsv(d, dts, gpu=8.0):
@@ -60,6 +66,24 @@ class TestCheck(unittest.TestCase):
         self.assertIn('bad', self.words(blank=True).values())
         self.assertIn('look', self.words(red=[(3, '[RED] x')]).values())
         self.assertIn('look', self.words(speed={'fps': 45.0, 'seconds': [45] * 20, 'gpu_ms': 20.0}).values())
+
+
+class TestPicture(unittest.TestCase):
+    """nxremix.py check: the first good run of a game gives the launcher its picture; later ones leave it alone."""
+    def check(self, work, **run):
+        g = SimpleNamespace(work=Path(work), title='0', guard=lambda p: p)
+        a = SimpleNamespace(secs=1, over=1, target=60, name='check', env=[], window=False, new_save=False, json=True)
+        with mock.patch.object(check, 'run', return_value={**GOOD, 'log': 'log', 'verdict': [], **run}), mock.patch.object(launcher, 'set_picture') as put, \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            put.side_effect = self.fault; self.assertEqual(nxremix.cmd_check(g, a), 0)
+        return put.call_count
+    fault = None
+
+    def test_only_a_first_good_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual((self.check(d), self.check(d, blank=True), self.check(d, stayed_up=False), self.check(d, shot=None)), (1, 0, 0, 0))
+            self.fault = nxremix.RemixError('not a picture'); self.assertEqual(self.check(d), 1)      # said, not fatal
+            (Path(d) / 'hero.jpg').touch(); self.assertEqual(self.check(d), 0)
 
 
 class TestAlive(unittest.TestCase):
