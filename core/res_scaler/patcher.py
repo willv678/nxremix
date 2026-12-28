@@ -33,6 +33,11 @@ from .tiers import MemoryModel, MemoryPlan, memory_plan, validate
 GC = {'gc_w': 640, 'gc_h': 528}
 
 
+def sizes(size):
+    """→ every file size a recipe takes, from one number or several"""
+    return size if isinstance(size, tuple) else (size,)
+
+
 def gc_scale(w: int) -> int: return -(-w // GC['gc_w'])
 
 
@@ -58,7 +63,7 @@ class Site:
 @dataclass(frozen=True)
 class Profile:
     name: str
-    file_size: int                   # the binary this profile was written against
+    file_size: int | tuple           # the binary this profile was written against; several when newer hosts add their own code behind the game's
     memory: MemoryModel
     sites: tuple
     groups: dict                     # group → one line on what it does
@@ -176,8 +181,8 @@ def states(profile: Profile, data) -> list:
 def plan(profile: Profile, data, target: Target | None, groups) -> tuple[list, list]:
     """→ ([(site, new word)], [problems]). target None = stock. Nothing is written here."""
     writes, problems = [], []
-    if len(data) != profile.file_size:
-        problems.append(f'file is {len(data)} bytes, expected {profile.file_size}: not the binary `{profile.name}` was written for')
+    if len(data) not in sizes(profile.file_size):
+        problems.append(f'file is {len(data)} bytes, expected {" or ".join(map(str, sizes(profile.file_size)))}: not the binary `{profile.name}` was written for')
         return writes, problems
     unknown = [g for g in groups if g not in profile.groups]
     if unknown: return writes, [f'no group `{g}` in {profile.name} (have: {", ".join(profile.groups)})' for g in unknown]

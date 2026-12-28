@@ -7,6 +7,9 @@ struct HomeView: View {
   @ObservedObject var model: AppModel
   @State private var showingDetails = false
   @State private var dropTargeted = false
+  /// The cover being dragged to another place, and where its middle is on the shelf.
+  @State private var dragged: (slug: String, at: CGPoint)?
+  @State private var grip = CGSize.zero
   @FocusState private var keysHere: Bool
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -19,7 +22,7 @@ struct HomeView: View {
       ZStack {
         Self.ground.ignoresSafeArea()
         if let game = model.focused {
-          let shelf = Shelf(size: geo.size, count: model.games.count)
+          let shelf = Shelf(size: geo.size, count: model.shelf.count, all: model.games.count)
           VStack(spacing: 0) {
             stage(game, height: model.showSettings ? max(200, geo.size.height * 0.34) : geo.size.height - shelf.height)
             if model.showSettings {
@@ -40,6 +43,7 @@ struct HomeView: View {
     .animation(.easeOut(duration: 0.18), value: model.focusedSlug)
     .animation(.easeOut(duration: 0.18), value: model.toastMessage)
     .toolbar { bar }
+    .modifier(Search(model: model, shown: model.games.count > 14 && !model.showSettings))
     .toolbarBackground(.hidden, for: .windowToolbar)
     .focusable()
     .focusEffectDisabled()
@@ -72,17 +76,33 @@ struct HomeView: View {
 
   // MARK: - Parts
 
-  /// How large the covers are and how much room two rows of them take (one, when all fit in it).
+  /// How large the covers are and how much room the shelf takes: one row, two, or for a larger library half the window and more, with the
+  /// next row looking in from below.
   private struct Shelf {
-    let cover: CGFloat, columns: Int, height: CGFloat
+    let cover: CGFloat, columns: Int, height: CGFloat, large: Bool
 
-    init(size: CGSize, count: Int) {
+    init(size: CGSize, count: Int, all: Int? = nil) {
+      let all = all ?? count
       let room = size.width - 2 * HomeView.margin, wanted = min(220, max(116, size.height * 0.2))
       columns = max(3, Int((room + HomeView.gap) / (wanted + HomeView.gap)))
       let fill = (room - CGFloat(columns - 1) * HomeView.gap) / CGFloat(columns)
-      cover = count >= columns ? min(fill, wanted * 1.15) : wanted
-      let rows = CGFloat(min(2, (count + columns - 1) / columns))
-      height = min(size.height - 230, rows * cover + (rows - 1) * HomeView.gap + 24 + 32)
+      cover = all >= columns ? min(fill, wanted * 1.15) : wanted
+      let rows = (all + columns - 1) / columns
+      large = rows > 2
+      let shown = large ? 2.45 : CGFloat(rows)
+      height = min(size.height - (large ? 200 : 230), shown * cover + CGFloat(min(rows, 3) - 1) * HomeView.gap + 24 + (large ? 0 : 32))
+    }
+
+    /// The place on the shelf a point is over.
+    func index(at p: CGPoint, count: Int) -> Int {
+      let step = cover + HomeView.gap
+      let column = min(columns - 1, max(0, Int(p.x / step))), row = max(0, Int(p.y / step))
+      return min(count - 1, row * columns + column)
+    }
+
+    func middle(_ i: Int) -> CGPoint {
+      let step = cover + HomeView.gap
+      return CGPoint(x: CGFloat(i % columns) * step + cover / 2, y: CGFloat(i / columns) * step + cover / 2)
     }
   }
 
@@ -174,20 +194,31 @@ struct HomeView: View {
     ScrollViewReader { scroller in
       ScrollView {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(shelf.cover), spacing: Self.gap), count: shelf.columns), alignment: .leading, spacing: Self.gap) {
-          ForEach(model.games) { game in
+          ForEach(model.shelf) { game in
             Button {
               model.focusedSlug = game.slug
               if NSApplication.shared.currentEvent?.clickCount == 2 { if game.isRunning { model.returnToGame(game) } else { model.play(game) } }
             } label: { CoverTile(game: game, size: shelf.cover, focused: game.slug == model.focused?.slug) }
               .buttonStyle(.plain)
+              .opacity(dragged?.slug == game.slug ? 0 : 1)
+              .highPriorityGesture(drag(game, shelf))
               .id(game.slug)
               .contextMenu { menu(game) }
               .help(game.displayTitle)
               .accessibilityLabel(game.displayTitle)
               .accessibilityAddTraits(game.slug == model.focused?.slug ? .isSelected : [])
+              .accessibilityAction(named: "Move Left") { model.place(game, by: -1) }
+              .accessibilityAction(named: "Move Right") { model.place(game, by: 1) }
           }
         }
+        .overlay(alignment: .topLeading) {
+          if let dragged, let game = model.games.first(where: { $0.slug == dragged.slug }) {
+            GameArt(game: game, size: shelf.cover).scaleEffect(1.06).shadow(color: .black.opacity(0.6), radius: 16, y: 8).position(dragged.at).allowsHitTesting(false)
+          }
+        }
+        .coordinateSpace(.named("shelf"))
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay { if model.shelf.isEmpty { Text("No game with that name").foregroundStyle(.secondary).padding(.top, 60) } }
         .padding(.horizontal, Self.margin)
         .padding(.top, 24)
         .padding(.bottom, 32)
@@ -197,6 +228,25 @@ struct HomeView: View {
       .onChange(of: shelf.columns) { _, n in model.columns = n }
       .onChange(of: model.focusedSlug) { _, slug in withAnimation(.easeOut(duration: 0.2)) { scroller.scrollTo(slug) } }
     }
+  }
+
+  /// Dragging a cover: the others make room as it passes them.
+  private func drag(_ game: GameEntry, _ shelf: Shelf) -> some Gesture {
+    DragGesture(minimumDistance: 6, coordinateSpace: .named("shelf"))
+      .onChanged { move in
+        guard model.search.isEmpty, let at = model.games.firstIndex(where: { $0.slug == game.slug }) else { return }
+        if dragged == nil { model.focusedSlug = game.slug }
+        let start = dragged == nil ? shelf.middle(at) : nil   // it stays under the pointer where it was taken
+        if let start { grip = CGSize(width: start.x - move.startLocation.x, height: start.y - move.startLocation.y) }
+        let middle = CGPoint(x: move.location.x + grip.width, y: move.location.y + grip.height)
+        dragged = (game.slug, middle)
+        let over = shelf.index(at: middle, count: model.games.count)
+        if over != at { withAnimation(still ? nil : .snappy(duration: 0.22)) { model.place(game.slug, at: model.games[over].slug) } }
+      }
+      .onEnded { _ in
+        guard let at = model.games.firstIndex(where: { $0.slug == game.slug }), dragged != nil else { return }
+        withAnimation(still ? nil : .snappy(duration: 0.18)) { dragged?.at = shelf.middle(at) } completion: { dragged = nil }
+      }
   }
 
   @ViewBuilder private func actions(_ game: GameEntry) -> some View {
@@ -263,6 +313,7 @@ struct HomeView: View {
     Button("Edit Textures…") { model.openStudio(for: game) }
     Button("Copy AI Instructions") { model.copyPrompt(for: game) }
     Divider()
+    if !model.order.isEmpty { Button("Sort Games by Last Played") { model.sortByLastPlayed() } }
     Button("Show Work Folder") { model.openWorkFolder(for: game) }
     if game.appFound {
       Button("Show Game in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: game.app)]) }
@@ -330,6 +381,16 @@ struct HomeView: View {
       }
     }
     return true
+  }
+}
+
+/// A search field in the toolbar once there are more games than fit on the screen.
+private struct Search: ViewModifier {
+  @ObservedObject var model: AppModel
+  let shown: Bool
+
+  func body(content: Content) -> some View {
+    if shown { content.searchable(text: $model.search, placement: .toolbar, prompt: "Find a game") } else { content }
   }
 }
 

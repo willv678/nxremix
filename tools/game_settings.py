@@ -69,7 +69,7 @@ def options(g, launcher) -> list[dict]:
     if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res]))
     if has_tall(g): out.append(_option('tall', 'Screen shape', (('off', '16:9'), ('on', '16:10 (MacBook)'))))
     if has_hdr(g): out.append(_switch('hdr', 'HDR'))
-    if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('30', '30 fps'))))
+    if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('30', '30 fps'), ('60', '60 fps')) + ((('120', 'Up to 120 fps'),) if launcher.fps120_live(g) else ())))
     elif launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps (testing)' if launcher.fps120_testing(g) else '120 fps'))))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
     if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
@@ -78,7 +78,7 @@ def options(g, launcher) -> list[dict]:
         thick = (g.cfg.get('launcher') or {}).get('grass') == 'thicker'
         out.append(_option('grass_dist', 'Grass' if thick else 'Grass and plants', (('off', 'Original'), ('on', 'Thicker' if thick else 'Far'))))
     if 'clouds' in groups: out.append(_option('clouds', 'Clouds', (('off', 'Original'), ('on', 'Sharper'))))
-    if g.cfg.get('backend', 'nvn') == 'nvn':
+    if g.cfg.get('backend', 'nvn') == 'nvn' and not launcher.live_res(g):       # such a game scales its 3D views up to 4K itself
         out.append(_switch('upscale', 'Upscaling', advanced=True))
     out.append(_switch('fps', 'Show frame rate', advanced=True))
     out.append(_option('audio', 'Sound', (('on', 'On'), ('off', 'Muted')), advanced=True))
@@ -106,7 +106,7 @@ def prefs(g, chosen: dict, base: dict, launcher) -> dict:
         if v not in offered.get(k, ()): continue
         if k == 'look' and light_env(g): out['lighting'] = v == 'light:on'
         elif k == 'look': out['shaders'] = v; out['grass'] = g.set_has_grass(v)
-        elif k == 'frame_rate' and has_30(g): out['cap30'] = v == '30'
+        elif k == 'frame_rate' and has_30(g): out['cap30'] = v == '30'; out['frame_gen'] = 'native120' if v == '120' else 'off'
         elif k == 'frame_rate': out['frame_gen'] = 'native120' if v == '120' else 'off'
         elif k in ('res', 'shadows'): out[k] = v
         else: out[k] = v == 'on'

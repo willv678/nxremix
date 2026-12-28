@@ -12,7 +12,7 @@ enum Clicks {
     func wait(_ s: Double = 0.45) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
     func expect(_ what: String, _ ok: Bool) { print(ok ? "ok    " : "WRONG ", what); if !ok { good = false } }
     /// Handles what was posted, as the app's own loop would, so the views see it as the current event.
-    func pump() { while let e = NSApplication.shared.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date().addingTimeInterval(0.02), inMode: .default, dequeue: true) { window.sendEvent(e) } }
+    func pump() { while let e = NSApplication.shared.nextEvent(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged], until: Date().addingTimeInterval(0.02), inMode: .default, dequeue: true) { window.sendEvent(e) } }
     /// A point as in the picture: from the top left of the window.
     func click(_ x: CGFloat, _ y: CGFloat, count: Int = 1) {
       let at = CGPoint(x: x, y: window.frame.height - y)
@@ -21,6 +21,15 @@ enum Clicks {
           if let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                                         eventNumber: 0, clickCount: n, pressure: type == .leftMouseDown ? 1 : 0) { NSApplication.shared.postEvent(e, atStart: false); pump() }
         }
+      }
+      wait()
+    }
+    func drag(from a: CGPoint, to b: CGPoint) {
+      for i in 0...12 {
+        let t = min(1, CGFloat(i) / 10), at = CGPoint(x: a.x + (b.x - a.x) * t, y: window.frame.height - (a.y + (b.y - a.y) * t))
+        if let e = NSEvent.mouseEvent(with: i == 0 ? .leftMouseDown : i == 12 ? .leftMouseUp : .leftMouseDragged, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                      windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: i == 12 ? 0 : 1) { NSApplication.shared.postEvent(e, atStart: false); pump() }
+        wait(0.03)
       }
       wait()
     }
@@ -49,12 +58,19 @@ enum Clicks {
     key(49, " "); expect("Space opens the settings", model.showSettings)
     key(53, "\u{1B}"); expect("Escape closes them", !model.showSettings)
     model.focusedSlug = first.slug; wait()
-    click(466, buttons); expect("a click on Settings opens them", model.showSettings)
+    click(574, buttons); expect("a click on Settings opens them", model.showSettings)
     let sets = model.asked.count
     click(1100, 380); expect("a click on the first switch changes it", model.asked.count > sets)
     click(118, 26); expect("a click on Back closes them", !model.showSettings)
     click(80, buttons); expect("a click on Play plays (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(first.slug)")
     click(300, row, count: 2); expect("a double click on a cover plays it (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(second.slug)")
+    let was = model.games.map(\.slug), asked = model.asked.count
+    drag(from: CGPoint(x: 120, y: row), to: CGPoint(x: 490, y: row))
+    expect("dragging the first cover to the third place puts it there", model.games.map(\.slug) == [was[1], was[2], was[0]] + was[3...])
+    expect("and starts nothing", model.asked.count == asked)
+    click(300, row); expect("covers can be chosen after it", model.focused?.slug == was[2])
+    drag(from: CGPoint(x: 490, y: row), to: CGPoint(x: 100, y: row + 10)); expect("dragging it back restores the order", model.games.map(\.slug) == was)
+    model.sortByLastPlayed(); expect("sorting by last played forgets the order", model.order.isEmpty)
     return good
   }
 

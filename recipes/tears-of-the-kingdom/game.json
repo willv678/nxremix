@@ -57,15 +57,25 @@
  "launcher": {
   "fps30": true,
   "panel": true,
-  "modes": {"quality": {"res": "4k", "frame_rate": "30"}},
+  "modes": {
+   "quality": {
+    "res": "4k"
+   },
+   "performance": {
+    "res": "1080p",
+    "frame_rate": "120"
+   }
+  },
   "hdr": true,
-  "tagline": "60 fps at 1440p, twice the Switch's frame rate and two and a half times its pixels.",
+  "tagline": "4K at 60, or up to 120 fps. The Switch runs it at 900p and 30.",
   "recommended": {
    "res": "1440p",
    "shaders": "remastered",
-   "upscale": false,
+   "upscale": true,
    "shadows": "2048"
-  }
+  },
+  "live_res": true,
+  "fps120": "free"
  },
  "romfs_edits": [
   {
@@ -138,5 +148,9 @@
   "repo": "willv678/nxnative",
   "branch": "nxremaster-next",
   "note": "Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with."
+ },
+ "needs_cut": "wait for the last frame behind the hand-over",
+ "profile_set": {
+  "fps_max": "120"
  }
 }

@@ -30,8 +30,7 @@ struct SettingsPanel: View {
             }
           }
           HStack {
-            Text(game.isRunning ? "Changes apply next time you play." : game.saveNote)
-              .font(.callout).foregroundStyle(.secondary)
+            if game.isRunning { Text("Changes apply next time you play.").font(.callout).foregroundStyle(.secondary) }
             Spacer()
             Button("Reset to Default") { model.set(defaults, for: game) }.controlSize(.large).disabled(isDefault)
           }

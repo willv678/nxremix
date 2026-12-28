@@ -68,8 +68,16 @@ enum LauncherBridgeError: LocalizedError {
 /// Main application state and async bridge to `tools/launcher.py`.
 @MainActor
 final class AppModel: ObservableObject {
-  /// Last played first, then by title.
+  /// In the player's own order once they dragged one; until then the last played first, then by title.
   @Published private(set) var games: [GameEntry] = []
+  /// The player's order, by slug; empty while there is none.
+  @Published private(set) var order: [String] = UserDefaults.standard.stringArray(forKey: "gameOrder") ?? []
+  /// What is typed in the search field: only games with it in their title are on the shelf.
+  @Published var search = "" { didSet { if !shelf.isEmpty, !shelf.contains(where: { $0.slug == focusedSlug }) { focusedSlug = shelf[0].slug } } }
+  var shelf: [GameEntry] {
+    let words = search.split(separator: " ")
+    return words.isEmpty ? games : games.filter { g in words.allSatisfy { g.displayTitle.localizedStandardContains($0) } }
+  }
   @Published var focusedSlug: String?
   @Published var showSettings = false
   /// The settings row that keys and the controller act on; none until one of them is used.
@@ -94,7 +102,7 @@ final class AppModel: ObservableObject {
   @Published var showingAddGame = false
 
   /// A drawn or tested screen: nothing is read from this Mac, saved or started.
-  var dry = false
+  var dry = false { didSet { if dry { order = [] } } }
   private(set) var asked: [String] = []   // what a dry one would have done
 
   let repoPath: String
@@ -205,14 +213,37 @@ final class AppModel: ObservableObject {
   }
 
   func show(_ list: [GameEntry]) {
+    let place = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
     let sorted = list.filter { $0.appFound || $0.isRunning }.sorted {
-      $0.lastPlayed != $1.lastPlayed ? $0.lastPlayed > $1.lastPlayed
+      if !order.isEmpty, place[$0.slug] != place[$1.slug] { return place[$0.slug] ?? -1 < place[$1.slug] ?? -1 }   // a new game comes first, where it is seen
+      return $0.lastPlayed != $1.lastPlayed ? $0.lastPlayed > $1.lastPlayed
         : $0.isEarly != $1.isEarly ? !$0.isEarly
         : $0.displayTitle.localizedCaseInsensitiveCompare($1.displayTitle) == .orderedAscending
     }
     if sorted != games { games = sorted }
     if focusedSlug == nil || !games.contains(where: { $0.slug == focusedSlug }) { focusedSlug = games.first?.slug }
     hasLoadedOnce = true
+  }
+
+  /// Puts a game at another one's place; the ones between move up. The order is kept from then on.
+  func place(_ slug: String, at other: String) {
+    guard slug != other, let from = games.firstIndex(where: { $0.slug == slug }), let to = games.firstIndex(where: { $0.slug == other }) else { return }
+    var list = games
+    list.insert(list.remove(at: from), at: to)
+    games = list
+    keep(order: list.map(\.slug))
+  }
+
+  func place(_ game: GameEntry, by steps: Int) {
+    guard let at = games.firstIndex(of: game), games.indices.contains(at + steps) else { return }
+    place(game.slug, at: games[at + steps].slug)
+  }
+
+  func sortByLastPlayed() { keep(order: []); show(games) }
+
+  private func keep(order new: [String]) {
+    order = new
+    if !dry { UserDefaults.standard.set(new, forKey: "gameOrder") }
   }
 
   // MARK: - Moving around
@@ -252,7 +283,8 @@ final class AppModel: ObservableObject {
       }
       return
     }
-    let at = games.firstIndex { $0.slug == game.slug } ?? 0
+    let games = shelf
+    guard let at = games.firstIndex(where: { $0.slug == game.slug }) else { return }
     switch m {
     case .left: focusedSlug = games[max(0, at - 1)].slug
     case .right: focusedSlug = games[min(games.count - 1, at + 1)].slug
@@ -287,7 +319,7 @@ final class AppModel: ObservableObject {
     let now = game.modeOption.map { value($0, of: game) } == id
     guard let values = now ? current(game) : game.modes?.first(where: { $0.id == id })?.values else { return "" }
     func label(_ key: String) -> String? { game.options.first { $0.id == key }?.choices.first { $0.id == values[key] }?.label }
-    return [label("res"), label("frame_rate").map { String($0.prefix { $0.isNumber }) }].compactMap { $0 }.joined(separator: "@")
+    return [label("res"), label("frame_rate").map { $0.filter(\.isNumber) }].compactMap { $0 }.joined(separator: "@")
   }
 
   /// What a setting is when nobody changes it: the recipe's choice, as the chosen mode has it.

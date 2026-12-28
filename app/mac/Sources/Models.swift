@@ -35,7 +35,6 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
   let heroPath: String?
   let runningPid: Int?
   let tagline: String
-  let saveNote: String
   let lastPlayed: Double
   let options: [GameOption]
   let modes: [GameMode]?
@@ -85,7 +84,6 @@ struct GameEntry: Codable, Identifiable, Equatable, Sendable {
     case iconPath = "icon_path"
     case heroPath = "hero_path"
     case runningPid = "running_pid"
-    case saveNote = "save_note"
     case lastPlayed = "last_played"
   }
 }

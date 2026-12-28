@@ -94,13 +94,38 @@ def _game_res_choices(g: nxremix.Game) -> list[str]:
     if target_scales(g):
         return list(target_scales(g))
     if getattr(g.profile, 'sites', ()):
-        return list(nxremix.RES_CHOICES)
+        return [r for r in nxremix.RES_CHOICES if not live_res(g) or r != '1152p']
     return ['stock']
+
+
+LIVE_SCALE = {'1080p': 0.5, '1152p': 1152 / 2160, '1440p': 1440 / 2160, '1800p': 1800 / 2160, '4k': 1}       # share of 4K, the size such a game is started with
+LIVE_MIN_MEMORY = 17 << 30
+
+
+def _memory() -> int:
+    try: return os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES')
+    except (ValueError, OSError): return 0
+
+
+def live_res(g: nxremix.Game) -> bool:
+    """The resolution changes while the game runs (game.json `launcher.live_res`): it starts with room for 4K and draws its 3D views at a share of it.
+    That room takes about 1.5 GB more, so a Mac with 16 GB or less keeps the old way: one size per start."""
+    return bool((g.cfg.get('launcher') or {}).get('live_res')) and _memory() >= LIVE_MIN_MEMORY
+
+
+def room_res(g: nxremix.Game, res: str) -> str:
+    """The size the game's own code is set to for this choice of resolution."""
+    return '4k' if live_res(g) and res in LIVE_SCALE else res
+
+
+def fps120_live(g: nxremix.Game) -> bool:
+    """Up to 120 fps at the game's own speed, whatever rate the Mac reaches (game.json `launcher.fps120`: "free"): the host steps the game by real time."""
+    return (g.cfg.get('launcher') or {}).get('fps120') == 'free'
 
 
 def has_fps120(g: nxremix.Game) -> bool:
     """120 fps is offered only when the recipe says the game keeps its speed there: raw 120 Hz runs fixed-step games at 2x."""
-    return 'fps_unlock' in (g.cfg.get('features') or []) or fps120_testing(g)
+    return fps120_live(g) or 'fps_unlock' in (g.cfg.get('features') or []) or fps120_testing(g)
 
 
 def fps120_testing(g: nxremix.Game) -> bool:
@@ -210,6 +235,8 @@ def _res_label(res) -> str:
 def _own_res(g: nxremix.Game, status: dict) -> str:
     """The picture size in use: read from the patched game, or, when the host makes it larger, the recommended one."""
     scales = target_scales(g)
+    if not scales and live_res(g):
+        return load_prefs(g).get('res') or _res_label(status.get('res'))
     if not scales:
         return _res_label(status.get('res'))
     want = ((g.cfg.get('launcher') or {}).get('recommended') or {}).get('res')
@@ -408,10 +435,11 @@ def set_active_profile(g: nxremix.Game, name: str) -> dict:
 def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> dict[str, bool]:
     """Compare desired launcher settings against Game.status() -> {'binary', 'shaders'}."""
     cur_res = _res_label(status.get('res'))
+    room = want['res'] if game is None else room_res(game, want['res'])
     cur_shadows = str(status.get('shadows') or '')
     has_res = game is None or bool(getattr(game.profile, 'sites', ()))
     has_sh = game is None or bool(game.shadow_mod.GROUPS.get('shadow'))
-    binary_dirty = (not status.get('clone_made')) or (has_res and cur_res != want['res']) or (has_sh and cur_shadows != str(want['shadows']))
+    binary_dirty = (not status.get('clone_made')) or (has_res and cur_res != room) or (has_sh and cur_shadows != str(want['shadows']))
     if game is None or 'clouds' in game.shadow_mod.GROUPS:
         want_clouds = 2048 if want.get('clouds', True) else 768
         if status.get('clouds') is not None and status.get('clouds') != want_clouds:
@@ -424,14 +452,14 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
         binary_dirty = True
     if game is not None and game_settings.has_far(game) and status.get('draw_dist') != ('far' if want.get('far') else 'stock'):
         binary_dirty = True
-    binary_dirty = binary_dirty or bool((status.get('outdated') or {}).get('binary'))                  # the recipe was updated since
+    binary_dirty = binary_dirty or any((status.get('outdated') or {}).get(k) for k in ('binary', 'code'))                  # the recipe was updated since
     shaders_dirty = status.get('shaders') != want['shaders'] or bool((status.get('outdated') or {}).get('shaders'))
     if not shaders_dirty and status.get('shader_patches') and not status.get('shaders_built'):
         shaders_dirty = True
     # A look with surface relief is built for one render size: another size needs it built again.
     if game is not None and has_res and game.sets.get(want['shaders']):
         built_for = game.set_viewport(want['shaders'])
-        if built_for and want['res'] in nxremix.RES_CHOICES and tuple(built_for) != tuple(nxremix.parse_resolution(want['res'])):
+        if built_for and room in nxremix.RES_CHOICES and tuple(built_for) != tuple(nxremix.parse_resolution(room)):
             shaders_dirty = True
     return {'binary': binary_dirty, 'shaders': shaders_dirty}
 
@@ -442,7 +470,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     upscale = 'metalfx' if want.get('upscale') else 'off'
     extra_env = [f'DM_PRESENT_UPSCALE={upscale}']
     fg = str(want.get('frame_gen') or 'off').lower()
-    if fg == 'native120' and has_fps120(g):
+    if fg == 'native120' and has_fps120(g) and not fps120_live(g):
         # with its own patch the host picks 120 or 60 as the scene allows, and the game's speed with it
         extra_env.extend(['DM_FPS_TARGET=120', 'DM_PRESENT_LINK=2'] if 'fps' in g.shadow_mod.GROUPS else ['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
     if target_scales(g):
@@ -450,7 +478,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     look_env = game_settings.light_env(g)
     if look_env and not want.get('lighting', True):
         extra_env.append(f'{look_env}=0')
-    if game_settings.has_30(g): extra_env.append(f"DM_FPS_TARGET={30 if want.get('cap30') else 60}")
+    if game_settings.has_30(g): extra_env.append(f"DM_FPS_TARGET={30 if want.get('cap30') else 120 if fg == 'native120' and fps120_live(g) else 60}")
     if game_settings.has_hdr(g):
         # the picture as it is, with only its bright parts brighter; nxnative's own curve lifts everything, menus included.
         # Also with HDR off: control-command-H turns it on while the game runs
@@ -558,7 +586,11 @@ def _apply_and_maybe_launch(
 
     need = needs_apply(g.status(), clean_want, g)
     if need['binary']:
-        res_arg = clean_want['res'] if (getattr(g.profile, 'sites', ()) and clean_want['res'] in nxremix.RES_CHOICES) else None
+        if g.code_outdated():
+            _notify_progress(progress_cb, 'Updating the game. This takes about a minute, once…', 0.0)
+            g.update_code()
+        room = room_res(g, clean_want['res'])
+        res_arg = room if (getattr(g.profile, 'sites', ()) and room in nxremix.RES_CHOICES) else None
         sh_arg = int(clean_want['shadows']) if g.shadow_mod.GROUPS.get('shadow') else None
         _notify_progress(progress_cb, 'Setting up the picture…')
         clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
@@ -660,7 +692,7 @@ def _shelf(g: nxremix.Game) -> dict:
     p = played_path(g)
     line = words.get('tagline') if g.cache.is_dir() or 'tagline_no_textures' not in words else words['tagline_no_textures']       # redrawn textures are not shipped: do not promise them
     return {'hero_path': hero_path(g), 'tagline': line or ('Not tried by us yet. It may run well, partly or not at all.' if g.cfg.get('draft') else 'Runs natively on your Mac.'), 'last_played': p.stat().st_mtime if p.is_file() else 0,
-            'save_note': 'Uses your save.' if player_app.spec(g) else 'Uses a copy of your save.'}
+            'save_note': ''}                                                    # an app built before 28 December 2026 does not start without it
 
 
 def set_options(g: nxremix.Game, chosen: dict) -> dict:

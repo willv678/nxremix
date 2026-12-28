@@ -3,6 +3,7 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -15,9 +16,9 @@ from test_nxremix import Case  # noqa: E402
 
 
 class Panel(Case):
-    def with_panel(self):
+    def with_panel(self, live=True):
         g = self.game()
-        g.cfg['launcher'] = {**(g.cfg.get('launcher') or {}), 'panel': True, 'fps30': True, 'hdr': True, 'modes': {'quality': {'res': '4k', 'frame_rate': '30'}}}
+        g.cfg['launcher'] = {**(g.cfg.get('launcher') or {}), 'panel': True, 'fps30': True, 'live_res': live, 'fps120': 'free', 'modes': {'quality': {'res': '4k'}}}
         return g
 
     def now(self, g):
@@ -26,35 +27,46 @@ class Panel(Case):
 
     def leave(self, g, text):
         p = panel.out_path(g); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(text)
-        restart = panel.finish(g, launcher); self.assertFalse(p.exists())
-        return restart
+        panel.finish(g, launcher); self.assertFalse(p.exists())
+
+    def env(self, g, **want): return dict(e.split('=', 1) for e in launcher.build_run_kwargs(g, {**launcher.recommended_profile(g), **want})['extra_env'])
 
     def test_only_a_host_that_has_it_is_told(self):
         g = self.game(); rec = launcher.recommended_profile(g)
         self.assertNotIn('DM_PANEL', str(launcher.build_run_kwargs(g, rec)['extra_env']))
-        g = self.with_panel(); rec = {**launcher.recommended_profile(g), 'fps': True}
-        kw = launcher.build_run_kwargs(g, rec); env = dict(e.split('=', 1) for e in kw['extra_env'])
-        self.assertFalse(kw['fps'])                                             # its own counter, not Metal's
-        self.assertEqual((env['DM_PANEL'], env['DM_PANEL_MODE'], env['DM_FPS_COUNTER']), ('1', 'normal', '1'))
-        self.assertRegex(env['DM_PANEL_MODES'], r'^quality:Quality:4K@30\|normal:Normal:\w+@60$')
+        with mock.patch.object(launcher, '_memory', return_value=32 << 30):
+            g = self.with_panel()
+            self.assertFalse(launcher.build_run_kwargs(g, {**rec, 'fps': True})['fps'])      # its own counter, not Metal's
+            env = self.env(g, fps=True, res='1440p')
+        self.assertEqual((env['DM_PANEL'], env['DM_PANEL_RES'], env['DM_PANEL_RES_NOW'], env['DM_FPS_COUNTER'], env['DM_FPS_TARGET']),
+                         ('1', '1080p:0.5000|1440p:0.6667|1800p:0.8333|4K:1.0000', '1440p', '1', '60'))
+
+    def test_the_game_is_made_for_4k_and_draws_a_share_of_it(self):
+        with mock.patch.object(launcher, '_memory', return_value=32 << 30):
+            g = self.with_panel(); want = {**launcher.recommended_profile(g), 'res': '1080p'}
+            self.assertEqual(launcher.room_res(g, '1080p'), '4k')
+            g.apply_binary(launcher.room_res(g, '1080p'), int(want['shadows'])); launcher.save_prefs(g, want)
+            self.assertEqual(g.status()['res'], (3840, 2160))
+            self.assertFalse(launcher.needs_apply(g.status(), {**want, 'res': '1440p'}, g)['binary'], g.status())      # another size needs nothing made again
+            self.assertEqual(launcher._own_res(g, g.status()), '1080p')
+
+    def test_a_mac_with_little_memory_keeps_one_size_per_start(self):
+        with mock.patch.object(launcher, '_memory', return_value=16 << 30):
+            g = self.with_panel()
+            self.assertEqual(launcher.room_res(g, '1080p'), '1080p'); self.assertNotIn('DM_PANEL_RES', self.env(g))
 
     def test_changes_are_kept(self):
-        g = self.with_panel()
-        self.assertFalse(self.leave(g, 'hdr=1\nfps=1\n'))
-        now = self.now(g); self.assertEqual((now['hdr'], now['fps'], now['frame_rate']), ('on', 'on', '60'))
-        self.assertFalse(self.leave(g, 'frame_rate=30\n'))
-        self.assertEqual(self.now(g)['frame_rate'], '30')
-        self.assertEqual(game_settings.with_custom(g, game_settings.modes(g, launcher), self.now(g))[-1]['id'], 'custom')
-
-    def test_a_mode_is_all_of_its_settings_and_restarts(self):
-        g = self.with_panel()
-        self.assertTrue(self.leave(g, 'mode=quality\nhdr=0\nrestart=1\n'))
-        now = self.now(g); self.assertEqual((now['res'], now['frame_rate'], now['hdr']), ('4k', '30', 'off'))
+        with mock.patch.object(launcher, '_memory', return_value=32 << 30):
+            g = self.with_panel()
+            self.leave(g, 'res=4K\nfps=1\n')
+            now = self.now(g); self.assertEqual((now['res'], now['fps'], now['frame_rate']), ('4k', 'on', '60'))
+            for rate in ('120', '30', '60'):
+                self.leave(g, f'frame_rate={rate}\n'); self.assertEqual((self.now(g)['frame_rate'], self.now(g)['res']), (rate, '4k'))
 
     def test_nothing_changed_or_nonsense(self):
         g = self.with_panel(); before = self.now(g)
-        self.assertFalse(panel.finish(g, launcher))
-        self.assertFalse(self.leave(g, 'frame_rate=999\nmode=nope\nrestart=yes\nrm=-rf\nhalf a line'))
+        panel.finish(g, launcher)
+        self.leave(g, 'frame_rate=999\nres=9000p\nmode=nope\nrm=-rf\nhalf a line')
         self.assertEqual(self.now(g), before)
 
 

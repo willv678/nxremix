@@ -86,6 +86,9 @@ Players pick Quality, Normal or Performance, not shadow sizes. Normal is `launch
 - **Normal**: 60 fps with the full look.
 - **Performance**: smoother than Normal (120, or 80 on a 120 Hz MacBook) at the right game speed.
 - `"panel": true` gives the player the settings panel while the game runs (Command-comma or both sticks pressed), when the recipe's host has nxnative's `DM_PANEL`.
+- `"live_res": true` starts the game with room for 4K and draws its 3D views at a share of it, so the resolution changes while it runs. Needs the render-scale stub (nxnative's log says `render scale`) and `DM_PANEL`; check 1080p and 4K in one run with `DM_CTL` `scale 0.5` and `scale 1`.
+- `"fps120": "free"` offers up to 120 fps where nxnative steps the game by real time. Check the speed, not only the rate: walk the same way for the same seconds at 60 and at 120 and compare the map position and the game's clock.
+- `needs_cut` and `profile_set` (top level of game.json): a rewriter rule the recipe relies on, and profile keys it sets. A game built before that rule is rewritten once at the next Play.
 - Measure each mode in a busy place before adding it. Leave out one that does not hold, or does not differ: the app hides it.
 
 ### 5. Deterministic Verification

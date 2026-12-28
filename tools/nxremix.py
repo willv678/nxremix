@@ -197,8 +197,47 @@ class Game:
     def outdated(self) -> dict[str, bool]:
         """What was made by another version of the recipe: {'binary', 'shaders'}. `apply` makes both again."""
         st = self.state()
-        return {'binary': self.binary.is_file() and self.backup.is_file() and st.get('binary_mark') != self.binary_mark(),
+        return {'binary': self.binary.is_file() and self.backup.is_file() and st.get('binary_mark') != self.binary_mark(), 'code': self.code_outdated(),
                 'shaders': bool(self.sets.get(st['shaders'])) and st.get('shader_mark') != self.shader_mark(st['shaders'])}
+
+    # ---- the game's code, rewritten by a newer nxnative ----------------------------------------
+    def code_outdated(self) -> bool:
+        """The game was built before nxnative learned something this recipe uses (game.json `needs_cut`: words of that rule's line in main.cuts.tsv)."""
+        need, src = self.cfg.get('needs_cut'), self.binary_source()
+        cuts = src.with_name(src.name.replace('.patched.bin', '.cuts.tsv'))
+        return bool(need) and cuts.is_file() and need not in cuts.read_text()
+
+    def code_source(self) -> Path | None:
+        """The game's own code file, kept by the build, of exactly the version this recipe is for."""
+        stem = self.cfg['binary'].replace('.patched.bin', '')
+        for f in sorted((self.build / self.cfg['extract']).glob(f'*/ExeFS/{stem}'), reverse=True):
+            with open(f, 'rb') as fh: head = fh.read(0x60)
+            if head[:4] == b'NSO0' and head[0x40:0x60].hex().startswith(self.cfg['build_id'].lower()): return f
+        return None
+
+    def update_code(self) -> bool:
+        """Rewrite the game's code again with today's nxnative, in place of adding the game again. The copy is stock afterwards: apply the settings next.
+        The installed app is not touched. → False when the build no longer has the game's own code."""
+        src = self.code_source()
+        if not src: return False
+        self.ensure_clone()
+        nxn, stem = Path(self.cfg['nxnative']).expanduser(), src.name
+        py = next((p for p in (nxn / '.venv/bin/python', Path('~/dev/nxnative/.venv/bin/python').expanduser()) if p.is_file()), Path(sys.executable))
+        out = self.guard(self.cli / 'rewrite'); shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
+        r = subprocess.run([str(py), 'dm/tools/patch_nso.py', str(src), str(out), stem], cwd=nxn, env={**os.environ, 'DM_GAME': f'dm/games/{self.title}'},
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        new, need = out / self.cfg['binary'], self.cfg.get('needs_cut', '')
+        if r.returncode or not new.is_file() or need not in (out / f'{stem}.cuts.tsv').read_text():
+            raise RemixError('the game could not be updated: ' + ((r.stdout or '').strip().splitlines() or ['no output'])[-1])
+        state = self.binary_state(new.read_bytes())
+        if state['problems'] or any(v != 'stock' for v in state['groups'].values()): raise RemixError('the game could not be updated: ' + '; '.join(state['problems'] or ['its code is not as expected']))
+        for f in sorted(out.glob(f'{stem}.*')):                             # the tables first, the code last: a stop in between leaves `needs_cut` unmet or the old code
+            if f.name != self.cfg['binary'] and (self.clone / f.name).is_file() and not f.name.endswith('.cuts.tsv'): write_atomic(self.guard(self.clone / f.name), f.read_bytes())
+        write_atomic(self.guard(self.backup), new.read_bytes()); write_atomic(self.guard(self.binary), new.read_bytes())
+        write_atomic(self.guard(self.clone / f'{stem}.cuts.tsv'), (out / f'{stem}.cuts.tsv').read_bytes())
+        self.save_state(stock_sha256=sha256(self.backup), binary_mark=self.binary_mark())
+        shutil.rmtree(out, ignore_errors=True)
+        return True
 
     # ---- binary ----------------------------------------------------------------------------
     def binary_source(self) -> Path:
@@ -214,8 +253,8 @@ class Game:
             if not src.is_file(): return {**unread, 'problems': [f'no game code at {src}: is the app installed?']}
             data = src.read_bytes()
         prof, problems = self.profile, []
-        if len(data) != prof.file_size:
-            return {**unread, 'problems': [f'the binary is {len(data)} bytes, the recipe was written for {prof.file_size}']}
+        if len(data) not in res_patcher.sizes(prof.file_size):
+            return {**unread, 'problems': [f'the binary is {len(data)} bytes, the recipe was written for {" or ".join(map(str, res_patcher.sizes(prof.file_size)))}']}
         groups = res_patcher.summary(prof, data)
         g = groups.get('res', 'unknown')
         res = prof.memory.base if g == 'stock' else tuple(int(v) for v in g.split('x')) if re.fullmatch(r'\d+x\d+', g) else None
@@ -592,6 +631,9 @@ class Game:
         env.update(self.cfg.get('env', {}))
         if self.cfg.get('backend') == 'vulkan' and b['res'] and tuple(b['res']) != tuple(self.profile.memory.base):
             env['DM_VK_RES'] = f'{b["res"][0]}x{b["res"][1]}'           # the window surface must match the patched targets
+        profile = None
+        if self.cfg.get('profile_set') and 'DM_GAME_PROFILE' in env and not self.code_outdated():      # nxnative's numbers for this game, with the recipe's own in it
+            profile = merge_profile(Path(env['DM_GAME_PROFILE']).read_text(), self.cfg['profile_set']); env['DM_GAME_PROFILE'] = d / 'game_profile.tsv'
         overlays, edits = [], []
         base = tuple(self.profile.memory.base)
         wanted = [e for e in self.cfg.get('romfs_edits', []) if shaders in e.get('sets', [shaders])       # `sets`: part of a look
@@ -649,7 +691,7 @@ class Game:
             try: self.guard(Path(env[k]))
             except RemixError as e: problems.append(str(e))
         if overlays: env['DM_ROMFS_OVERLAY'] = ':'.join(map(str, overlays))
-        return {'cmd': [str(host), str(dm)], 'cwd': str(d), 'env': dict(sorted(env.items())), 'romfs_edits': edits, 'notes': notes, 'problems': problems,
+        return {'cmd': [str(host), str(dm)], 'cwd': str(d), 'env': dict(sorted(env.items())), 'romfs_edits': edits, 'profile': profile, 'notes': notes, 'problems': problems,
                 'res': b['res'], 'shadows': b['shadows'], 'shaders': shaders}
 
     def _runtime_bundle_cmd(self, d: Path, cmd: list[str]) -> list[str]:
@@ -782,6 +824,7 @@ class Game:
         if keep_save: (d / 'played').touch()
         if kw.get('grass'): shutil.copyfile(self.set_dir(plan['shaders']) / 'grass.tsv', self.guard(self.cache / 'grass.tsv'))
         if plan['romfs_edits']: self.write_romfs_edits(plan['romfs_edits'], d / 'overlay')
+        if plan['profile']: (d / 'game_profile.tsv').write_text(plan['profile'])
         (d / 'ctl').touch()
         self.guard(self.pipelines(plan['shaders'])).mkdir(parents=True, exist_ok=True)
         cmd = self._runtime_bundle_cmd(d, list(plan['cmd'])) if kw.get('window', True) else list(plan['cmd'])
@@ -824,6 +867,15 @@ class Game:
 
 
 # ---- command line ------------------------------------------------------------------------------
+def merge_profile(text: str, values: dict) -> str:
+    """A game profile with these keys set: its line changed where it has one, a line added where not."""
+    left, out = dict(values), []
+    for l in text.splitlines():
+        k = l.split('\t')[0]
+        out.append(f'{k}\t{left.pop(k)}' if k in left else l)
+    return '\n'.join(out + [f'{k}\t{v}' for k, v in left.items()]) + '\n'
+
+
 def tier_name(res) -> str:
     if not res: return 'unknown'
     name = next((n for n, v in NAMED.items() if v == tuple(res) and n != '2160p'), None)

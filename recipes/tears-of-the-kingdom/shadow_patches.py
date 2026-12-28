@@ -6,7 +6,7 @@ modes; the pass dump shows 800, the fourth entry of the first row, when docked. 
 Seen live in the field at 1440p on an M2 Pro: GPU 10.9 ms a frame at 800, 11.2 at 2048, 12.1 at 4096.
 Offsets and words only: no game code or data here.
 """
-SIZE = 66860288
+SIZES = (66860288, 66860448)
 
 SHADOW = {
     0xb74548: ('docked sun shadow map size (movk x10, #size, lsl #16)', '0a64a0f2', {'2048': '0a00a1f2', '4096': '0a00a2f2'}),
@@ -34,7 +34,7 @@ def state(data, table):
 def plan(data, wanted):
     """wanted: {group: choice or 'stock'} → ([(offset, new bytes)], [problems]). Nothing is written here."""
     writes, problems = [], []
-    if len(data) != SIZE: problems.append(f'file is {len(data)} bytes, expected {SIZE}')
+    if len(data) not in SIZES: problems.append(f'file is {len(data)} bytes, expected one of {SIZES}')
     for group, choice in wanted.items():
         table = GROUPS[group]
         if not table and choice != 'stock': problems.append('no shadow-map site is confirmed for this game yet (shadow_patches.py)'); continue

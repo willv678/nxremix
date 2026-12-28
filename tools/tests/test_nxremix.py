@@ -47,6 +47,9 @@ def make_app(root: Path) -> Path:
     return app
 
 
+def res_sizes(size): return size if isinstance(size, tuple) else (size,)
+
+
 class Case(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -116,6 +119,28 @@ class Binary(Case):
         self.assertTrue(g.outdated()['binary']); self.assertTrue(g.binary_state()['problems'])
         g.apply_binary('4k', 2048)
         self.assertEqual(g.binary.read_bytes(), want); self.assertFalse(g.outdated()['binary'])
+
+    def test_a_game_built_before_the_host_learned_something_is_rewritten_once(self):
+        g = self.game(); bid = 'ab' * 16
+        src = self.tmp / 'build/extract/v1/ExeFS/main'; src.parent.mkdir(parents=True); src.write_bytes(b'NSO0' + bytes(0x3c) + bytes.fromhex(bid) + bytes(16))
+        g.build, g.cfg = self.tmp / 'build', {**g.cfg, 'needs_cut': 'the new rule', 'extract': 'extract', 'build_id': bid, 'nxnative': str(self.tmp)}
+        g.apply_binary('4k'); cuts = g.clone / 'main.cuts.tsv'
+        self.assertFalse(g.code_outdated())                          # no table to tell from: left alone
+        cuts.write_text('0x10\tan old rule\n'); self.assertTrue(g.outdated()['code'])
+
+        def rewriter(cmd, **kw):
+            out = Path(cmd[3]); (out / CFG['binary']).write_bytes(self.stock); (out / 'main.cuts.tsv').write_text('0x10\tthe new rule\n')
+            return mock.Mock(returncode=0, stdout='')
+        with mock.patch.object(nxremix.subprocess, 'run', side_effect=rewriter): self.assertTrue(g.update_code())
+        self.assertFalse(g.code_outdated()); self.assertEqual(g.binary.read_bytes(), self.stock); self.assertFalse((g.cli / 'rewrite').exists())
+        cuts.write_text('0x10\tan old rule\n'); before = g.binary.read_bytes()
+        with mock.patch.object(nxremix.subprocess, 'run', return_value=mock.Mock(returncode=1, stdout='no such rule')):
+            with self.assertRaisesRegex(nxremix.RemixError, 'no such rule'): g.update_code()
+        self.assertEqual(g.binary.read_bytes(), before)
+        src.unlink(); self.assertFalse(g.update_code())              # the build was cleaned up: the game stays as it is
+
+    def test_a_recipe_puts_its_own_numbers_in_the_profile(self):
+        self.assertEqual(nxremix.merge_profile('a\t1\nfps_max\t60\nb\t2\n', {'fps_max': '120', 'c': '3'}), 'a\t1\nfps_max\t120\nb\t2\nc\t3\n')
 
     def test_a_look_an_older_recipe_made_is_out_of_date(self):
         g = self.game(); name = next(n for n, ids in g.sets.items() if ids)
@@ -791,7 +816,7 @@ class CommandLine(Case):
             for group, table in g.shadow_mod.GROUPS.items():
                 choices = {c for _, _, ch in table.values() for c in ch} | {'stock'}
                 for choice in choices if table else ():
-                    data = bytearray(getattr(g.shadow_mod, 'SIZE', g.profile.file_size))
+                    data = bytearray(max(res_sizes(getattr(g.shadow_mod, 'SIZE', g.profile.file_size))))
                     for off, (_, stock, _c) in table.items(): data[off:off + len(stock) // 2] = bytes.fromhex(stock)
                     writes, problems = g.shadow_mod.plan(data, {group: choice})
                     self.assertEqual(problems, [], (g.name, group, choice))

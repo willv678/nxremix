@@ -14,9 +14,13 @@ The first version meant for someone else's Mac.
 - **A first screen that shows where games go:** empty places, and the first one adds a game.
 - **Lighter while you play.** The launcher looks for changes every 15 seconds instead of every 2 when it is not in front.
 - **One broken game no longer hides the others.** It stays on the shelf and says why.
-- **Modes at a glance.** Each mode shows its resolution and frame rate, such as 4K@30.
-- **Settings without leaving the game,** first in Tears of the Kingdom. Command-comma, or both sticks pressed, opens a small panel: 30 or 60 fps,
-  HDR and a frame rate counter change at once; another mode restarts the game for you.
+- **Modes at a glance.** Each mode shows its resolution and frame rate, such as 4K@60.
+- **Change resolution and frame rate while you play,** first in Tears of the Kingdom. Command-comma, or both sticks pressed, opens a small
+  panel: 1080p to 4K, and 30, 60 or up to 120 fps, all from the next frame. What you pick is kept for next time.
+- **Tears of the Kingdom at 4K and 60 fps, or up to 120 fps** at lower resolutions, at the game's own speed. The game used to leave the
+  graphics chip idle for a sixth of every frame; now it does not. On an M2 Pro: 4K 58 to 60 fps, 1440p about 95, 1080p about 115.
+  A game you added before is updated the first time you press Play, once, in about a minute.
+- **Your shelf, your order.** Drag a cover to another place. A larger library gets more rows and a search field.
 - **A clear way out of the settings.** Back is at the top left, where every Mac app has it.
 - **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It is remembered, and Reset to Default goes back.
 - **A picture for every game.** Checking a new game saves a screenshot from it for the top of the launcher. It stays on your Mac.
@@ -24,7 +28,7 @@ The first version meant for someone else's Mac.
 - **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold;
   Bayonetta is the first (4K, 1440p, and 120 fps for testing). The single settings are still there, under Advanced.
 - **Your own AI can remaster a game.** Remaster with AI copies instructions that point it at the skill, the playbooks and the recipes.
-- **Tears of the Kingdom:** 1440p at 60 fps (the world is drawn a little smaller for a moment where a view is too heavy), trees, buildings and enemies that appear 60 percent farther out, sharper sun shadows, grass and rocks with real depth, finer ground, and clear air
+- **Tears of the Kingdom:** trees, buildings and enemies that appear 60 percent farther out, sharper sun shadows, grass and rocks with real depth, finer ground, and clear air
   where the Switch has a grey-green haze.
 - **Seven remasters:** Tears of the Kingdom, Breath of the Wild, Super Mario Odyssey, Three Houses, Xenoblade Chronicles, Pikmin 1, and an early Bayonetta.
 - **Bayonetta at 120 fps** at the right game speed, as a testing option: characters, camera, cutscenes, Witch Time and every
