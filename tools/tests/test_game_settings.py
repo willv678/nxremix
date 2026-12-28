@@ -23,6 +23,14 @@ class GameSettings(Case):
         new = game_settings.prefs(g, {**have, 'res': '1440p', 'shadows': '4096', 'audio': 'off'}, rec, launcher)
         self.assertEqual((new['res'], new['shadows'], new['audio']), ('1440p', '4096', False))
 
+    def test_up_to_120_lifts_the_hosts_cap(self):
+        """The host holds a game at 60 until its profile says more, and an installed game may carry an older profile."""
+        import json
+        for f in sorted((launcher.nxremix.REPO / 'recipes').glob('*/game.json')):
+            cfg = json.loads(f.read_text())
+            if (cfg.get('launcher') or {}).get('fps120') == 'free':
+                self.assertEqual((cfg.get('profile_set') or {}).get('fps_max'), '120', f.parent.name)
+
     def test_what_is_not_offered_is_ignored(self):
         g = self.game()
         rec = launcher.recommended_profile(g)

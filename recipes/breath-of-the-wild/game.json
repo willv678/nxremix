@@ -62,5 +62,6 @@
    "far": false
   },
   "far": true
- }
+ },
+ "profile_set": {"fps_max": "120"}
 }
