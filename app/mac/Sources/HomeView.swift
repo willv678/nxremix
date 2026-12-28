@@ -29,7 +29,7 @@ struct HomeView: View {
             }
           }
         } else {
-          emptyState.frame(maxWidth: .infinity, maxHeight: .infinity)
+          emptyState(geo.size)
         }
         status.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 18)
         if dropTargeted { dropHint }
@@ -262,24 +262,46 @@ struct HomeView: View {
     }
   }
 
-  @ViewBuilder private var emptyState: some View {
+  /// No games yet: the same screen with empty places, the first of which adds one.
+  @ViewBuilder private func emptyState(_ size: CGSize) -> some View {
     if !model.hasLoadedOnce {
-      ProgressView().controlSize(.large)
-    } else {
+      ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else if let setup = model.setup, !setup.ready {
       VStack(spacing: 14) {
-        Image(systemName: "gamecontroller").font(.system(size: 54)).foregroundStyle(.secondary)
-        Text("No games yet").font(.title.weight(.semibold))
-        if let setup = model.setup, !setup.ready {
-          SetupSteps(setup: setup, model: model)
-        } else {
-          Text("Drop a game here to add it.").foregroundStyle(.secondary)
-          Button("Add Game…") { model.showingAddGame = true }.buttonStyle(BigButton(prominent: true))
-        }
-        if !model.others.isEmpty {
-          Text("Remasters so far: \(model.others.joined(separator: ", ")).")
-            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 560).padding(.top, 14)
-        }
+        Text("Welcome to NXRemaster").font(.system(size: 32, weight: .bold))
+        SetupSteps(setup: setup, model: model)
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else {
+      let shelf = Shelf(size: size, count: 100)   // two full rows
+      let adding = model.isBusy && model.busySlug == nil
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 14) {
+          Spacer(minLength: 0)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(adding ? "Adding your first game" : "Add your first game").font(.system(size: 42, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(adding ? "It shows up here when it is ready." : "Drop a Switch game anywhere in this window, or choose its file.").font(.title3).foregroundStyle(.secondary)
+          }
+          Button { model.showingAddGame = true } label: { Label("Add Game", systemImage: "plus") }
+            .buttonStyle(BigButton(prominent: true)).fixedSize().disabled(model.isBusy)
+        }
+        .padding(.bottom, 22)
+        .frame(height: size.height - shelf.height)
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(shelf.cover), spacing: Self.gap), count: shelf.columns), alignment: .leading, spacing: Self.gap) {
+          ForEach(0..<shelf.columns * 2, id: \.self) { i in
+            if i == 0 {
+              Button { model.showingAddGame = true } label: { EmptySlot(size: shelf.cover, adding: adding) }
+                .buttonStyle(.plain).disabled(model.isBusy).accessibilityLabel("Add Game")
+            } else {
+              RoundedRectangle(cornerRadius: GameArt.radius(shelf.cover)).fill(.white.opacity(0.03)).frame(height: shelf.cover).accessibilityHidden(true)
+            }
+          }
+        }
+        .padding(.top, 24)
+        .frame(height: shelf.height, alignment: .top)
+      }
+      .padding(.horizontal, Self.margin)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
   }
 
@@ -301,6 +323,23 @@ struct HomeView: View {
       }
     }
     return true
+  }
+}
+
+/// The place the first game goes.
+struct EmptySlot: View {
+  let size: CGFloat
+  let adding: Bool
+  @State private var hovered = false
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: GameArt.radius(size))
+    shape.fill(.white.opacity(hovered ? 0.1 : 0.05))
+      .overlay { shape.strokeBorder(.white.opacity(hovered ? 0.6 : 0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])) }
+      .overlay { if adding { ProgressView() } else { Image(systemName: "plus").font(.system(size: 28, weight: .light)).foregroundStyle(.white.opacity(0.8)) } }
+      .frame(width: size, height: size)
+      .contentShape(shape)
+      .onHover { hovered = $0 }
   }
 }
 

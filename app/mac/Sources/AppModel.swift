@@ -87,8 +87,6 @@ final class AppModel: ObservableObject {
 
   /// nil until it was checked.
   @Published private(set) var setup: SetupState?
-  /// Games there is a remaster for that are not on this Mac.
-  @Published private(set) var others: [String] = []
 
   @Published var toastMessage: String?
   @Published var errorMessage: String?
@@ -207,8 +205,6 @@ final class AppModel: ObservableObject {
   }
 
   func show(_ list: [GameEntry]) {
-    let missing = list.filter { !$0.appFound && !$0.isRunning }.map(\.displayTitle).sorted()
-    if missing != others { others = missing }
     let sorted = list.filter { $0.appFound || $0.isRunning }.sorted {
       $0.lastPlayed != $1.lastPlayed ? $0.lastPlayed > $1.lastPlayed
         : $0.isEarly != $1.isEarly ? !$0.isEarly

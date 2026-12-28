@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 enum Clicks {
   static func run(_ model: AppModel, games: [GameEntry], window make: (AnyView, CGSize) -> NSWindow) -> Bool {
+    if model.games.isEmpty { return empty(model, make) }
     let size = CGSize(width: 1180, height: 760), window = make(AnyView(HomeView(model: model)), size)
     var good = true
     func wait(_ s: Double = 0.45) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
@@ -55,5 +56,21 @@ enum Clicks {
     click(80, buttons); expect("a click on Play plays (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(first.slug)")
     click(300, row, count: 2); expect("a double click on a cover plays it (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(second.slug)")
     return good
+  }
+
+  /// With no games: the empty place opens Add Game.
+  private static func empty(_ model: AppModel, _ make: (AnyView, CGSize) -> NSWindow) -> Bool {
+    let window = make(AnyView(HomeView(model: model)), CGSize(width: 1180, height: 760))
+    window.alphaValue = 0
+    window.ignoresMouseEvents = true
+    window.orderBack(nil)
+    window.makeKey()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      if let e = NSEvent.mouseEvent(with: type, location: CGPoint(x: 120, y: 300), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                    eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(e) }
+    }
+    print(model.showingAddGame ? "ok    " : "WRONG ", "a click on the empty place opens Add Game")
+    return model.showingAddGame
   }
 }

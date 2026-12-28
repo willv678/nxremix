@@ -11,6 +11,7 @@ The first version meant for someone else's Mac.
   Keyboard and controller work.
   Add Game is in the top bar; Change Picture in the menu beside it puts your own picture behind a game.
   Every action has a place in the menu bar and a key: Command-P plays, Command-1 to 3 pick a mode, Command-comma opens the settings.
+- **A first screen that shows where games go:** empty places, and the first one adds a game.
 - **Lighter while you play.** The launcher looks for changes every 15 seconds instead of every 2 when it is not in front.
 - **One broken game no longer hides the others.** It stays on the shelf and says why.
 - **Modes at a glance.** Each mode shows its resolution and frame rate, such as 4K@30.
