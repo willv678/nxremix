@@ -7,7 +7,8 @@ struct SettingsPanel: View {
   let wide: Bool
 
   private var half: Int { wide ? (game.options.count + 1) / 2 : game.options.count }
-  private var isRecommended: Bool { game.recommended.allSatisfy { model.current(game)[$0.key] == $0.value } }
+  private var defaults: [String: String] { model.defaults(game) }
+  private var isDefault: Bool { defaults.allSatisfy { model.current(game)[$0.key] == $0.value } }
 
   var body: some View {
     ScrollViewReader { scroller in
@@ -18,14 +19,10 @@ struct SettingsPanel: View {
             if half < game.options.count { card(half..<game.options.count) }
           }
           HStack {
-            Text(game.isRunning ? "Changes apply the next time you start the game." : game.saveNote)
+            Text(game.isRunning ? "Changes apply next time you play." : game.saveNote)
               .font(.callout).foregroundStyle(.secondary)
             Spacer()
-            if let base = model.customBase(game) {
-              Button("Back to \(base.label)") { model.set(base.values, for: game) }
-            } else if game.modeOption == nil {
-              Button("Use Recommended") { model.set(game.recommended, for: game) }.disabled(isRecommended)
-            }
+            Button("Reset to Default") { model.set(defaults, for: game) }.disabled(isDefault)
           }
         }
         .padding(.horizontal, HomeView.margin)
@@ -51,7 +48,9 @@ struct SettingsPanel: View {
     HStack(spacing: 16) {
       VStack(alignment: .leading, spacing: 2) {
         Text(option.label)
-        if !option.note.isEmpty { Text(option.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        if let usual = defaults[option.id], usual != model.value(option, of: game), let choice = option.choices.first(where: { $0.id == usual }) {
+          Text("Default: \(choice.label)").font(.caption).foregroundStyle(.secondary)
+        }
       }
       Spacer(minLength: 0)
       control(option)

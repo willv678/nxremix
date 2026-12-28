@@ -270,6 +270,13 @@ final class AppModel: ObservableObject {
     return game.modes?.first { $0.id == base ?? "normal" }
   }
 
+  /// What a setting is when nobody changes it: the recipe's choice, as the chosen mode has it.
+  func defaults(_ game: GameEntry) -> [String: String] {
+    let chosen = game.modeOption.map { value($0, of: game) }
+    let mode = customBase(game) ?? game.modes?.first { $0.id == chosen }
+    return game.recommended.merging(mode?.values ?? [:]) { $1 }
+  }
+
   private func stepMode(_ m: Move, _ game: GameEntry) {
     guard let mode = modeOption(game) else { return }
     let ids = mode.choices.map(\.id), now = ids.firstIndex(of: value(mode, of: game)) ?? ids.firstIndex(of: "normal") ?? 0

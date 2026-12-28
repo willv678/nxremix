@@ -29,8 +29,7 @@
      "16x10",
      "16:10"
     ]
-   ],
-   "note": "Automatic fits your main screen."
+   ]
   },
   {
    "env": "NXR_RES",
@@ -45,8 +44,7 @@
      "1440",
      "1440p"
     ]
-   ],
-   "note": "1080p keeps your Mac cooler."
+   ]
   },
   {
    "env": "NXR_SHADOWS",
@@ -91,8 +89,7 @@
      "far",
      "Far"
     ]
-   ],
-   "note": "Far shows creatures from twice as far."
+   ]
   },
   {
    "env": "DM_DLSS_SHARPEN",
@@ -111,8 +108,7 @@
      "0.9",
      "Sharpest"
     ]
-   ],
-   "note": "Crisper edges and surfaces."
+   ]
   },
   {
    "env": "DM_DLSS_VIBRANCE",
@@ -131,8 +127,7 @@
      "1",
      "Extra"
     ]
-   ],
-   "note": "Vibrant: greener grass, bluer sky."
+   ]
   },
   {
    "env": "DM_NVN_TEXPACK",
@@ -147,8 +142,7 @@
      "characters.nxtp",
      "Sharper"
     ]
-   ],
-   "note": "Sharper faces, hair, clothes and gear."
+   ]
   },
   {
    "env": "DM_FULLSCREEN",
@@ -178,8 +172,7 @@
      "1",
      "On"
     ]
-   ],
-   "note": "Brighter picture on an HDR screen."
+   ]
   },
   {
    "env": "DM_METAL_HUD",
