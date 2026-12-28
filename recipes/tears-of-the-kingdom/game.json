@@ -16,7 +16,7 @@
  "extract": "extract",
  "chain": "e467dfaeb0f3",
  "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-next",
- "host": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/dmhost",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/0100F2C0115B6000/dmhost",
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {
