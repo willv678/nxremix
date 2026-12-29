@@ -45,6 +45,12 @@ using namespace metal;
 #ifndef NXR_CAM_PROJ
 #define NXR_CAM_PROJ -1        // for a game with only a depth buffer: the first row of its projection matrix. NXR_CAM_RANGE and NXR_CAM_VIEW are not used then
 #endif
+#ifndef NXR_CAM_GL
+#define NXR_CAM_GL 0           // 1: that matrix counts depth from -1 to 1, as OpenGL does. Taken for 0 to 1, every distance comes out double
+#endif
+#ifndef NXR_CAM_ACROSS
+#define NXR_CAM_ACROSS 0       // 1: that matrix lies the other way round, its columns are the block's rows (Xenoblade)
+#endif
 #ifndef NXR_SL_GAMMA
 #define NXR_SL_GAMMA 0         // 1: the game's scene is gamma coded and it keeps no surface colours: light and shade scale what is there, in linear light
 #endif
@@ -62,7 +68,7 @@ struct sl_cam { float4 r[64]; };
 constexpr sampler sl_near(coord::normalized, address::clamp_to_edge, filter::nearest);
 constexpr sampler sl_lin(coord::normalized, address::clamp_to_edge, filter::linear);
 #if NXR_CAM_PROJ >= 0
-static inline float sl_dist(float d, constant sl_cam& c) { float4 z = c.r[NXR_CAM_PROJ + 2]; float q = d + z.z; return abs(q) < 1e-7 ? 1e6 : min(abs(z.w / q), 1e6) * float(NXR_UNIT); }
+static inline float sl_dist(float d, constant sl_cam& c) { float4 z = c.r[NXR_CAM_PROJ + 2]; if (NXR_CAM_ACROSS) z.w = c.r[NXR_CAM_PROJ + 3].z; float q = (NXR_CAM_GL ? 2.0 * d - 1.0 : d) + z.z; return abs(q) < 1e-7 ? 1e6 : min(abs(z.w / q), 1e6) * float(NXR_UNIT); }
 static inline bool sl_sky(float d, constant sl_cam& c) { return sl_dist(d, c) > 20000.0; }
 static inline float2 sl_half(constant sl_cam& c) { return 1.0 / float2(c.r[NXR_CAM_PROJ].x, c.r[NXR_CAM_PROJ + 1].y); }
 #else

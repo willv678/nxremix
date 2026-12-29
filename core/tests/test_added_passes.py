@@ -78,14 +78,16 @@ class AddedPasses(unittest.TestCase):
     def test_recipes(self):
         for f in REPO.glob('recipes/*/passes.json'):
             cfg = json.loads((f.parent / 'game.json').read_text())['shaders']; patches = json.loads((f.parent / cfg['patches']).read_text())['patches']
-            for look, ids in cfg['set_passes'].items():
+            own = json.loads((f.parent / 'game.json').read_text()).get('player', {}).get('passes')          # a game that is one finished app names its passes there
+            for look, ids in (cfg.get('set_passes') or {'player': own}).items():
                 with self.subTest(recipe=f.parent.name, look=look): self.assertTrue(ap.steps_file(ap.load(f), ids, patches)[0])
 
     @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
     def test_modules_compile(self):
         with tempfile.TemporaryDirectory() as d:
             forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1']   # soft_light in a game with only a depth buffer
-            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', forward)]:
+            across = ['-DNXR_CAM_PROJ=0', '-DNXR_CAM_ACROSS=1', '-DNXR_CAM_GL=1', '-DNXR_AL_ONE=1', '-DNXR_ONE_ACROSS=1']   # air_light with matrices the other way round
+            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', forward), (ap.MODULES / 'air_light.metal', across)]:
                 r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', *more, '-c', str(f), '-o', f'{d}/x.air'], capture_output=True, text=True)
                 if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler here')
                 with self.subTest(module=f.name, more=more): self.assertEqual(r.returncode, 0, r.stderr[-1500:])

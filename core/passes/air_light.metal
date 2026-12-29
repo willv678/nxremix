@@ -28,6 +28,9 @@ using namespace metal;
 #ifndef NXR_AL_STEPS
 #define NXR_AL_STEPS 14
 #endif
+#ifndef NXR_AL_BACK
+#define NXR_AL_BACK 0.45       // how much of a beam shows with the sun behind the camera: all of it shows looking at the sun
+#endif
 #ifndef NXR_AL_SHOW
 #define NXR_AL_SHOW 0
 #endif
@@ -76,6 +79,18 @@ using namespace metal;
 #ifndef NXR_ONE_CLEAR
 #define NXR_ONE_CLEAR 0.5, 2.0 // haze darker than the first number is no air to see light in, brighter than the second is
 #endif
+#ifndef NXR_ONE_ACROSS
+#define NXR_ONE_ACROSS 0       // 1: that matrix lies the other way round, its columns are the block's rows (Xenoblade)
+#endif
+#ifndef NXR_CAM_PROJ
+#define NXR_CAM_PROJ -1        // for a game with only a depth buffer: the first row of its projection matrix. NXR_CAM_RANGE and NXR_CAM_VIEW are not used then
+#endif
+#ifndef NXR_CAM_GL
+#define NXR_CAM_GL 0           // 1: that matrix counts depth from -1 to 1, as OpenGL does. Taken for 0 to 1, every distance comes out double
+#endif
+#ifndef NXR_CAM_ACROSS
+#define NXR_CAM_ACROSS 0       // 1: the projection matrix lies the other way round
+#endif
 #ifndef NXR_UNIT
 #define NXR_UNIT 1.0           // metres in one unit of the game's world
 #endif
@@ -92,14 +107,24 @@ struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct al_cam { float4 r[64]; };
 struct al_sun { float4 r[64]; };
 
+#if NXR_CAM_PROJ >= 0
+static inline float al_dist(float d, constant al_cam& c) { float4 z = c.r[NXR_CAM_PROJ + 2]; if (NXR_CAM_ACROSS) z.w = c.r[NXR_CAM_PROJ + 3].z; float q = (NXR_CAM_GL ? 2.0 * d - 1.0 : d) + z.z; return abs(q) < 1e-7 ? 1e6 : min(abs(z.w / q), 1e6) * float(NXR_UNIT); }
+static inline float3 al_ray(float2 uv, constant al_cam& c) { return float3((uv * 2.0 - 1.0) / float2(abs(c.r[NXR_CAM_PROJ].x), -abs(c.r[NXR_CAM_PROJ + 1].y)), -1.0); }
+#else
 static inline float al_dist(float d, constant al_cam& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
 static inline float3 al_ray(float2 uv, constant al_cam& c) { return float3((uv * 2.0 - 1.0) * float2(abs(c.r[NXR_CAM_VIEW].x), -abs(c.r[NXR_CAM_VIEW].y)), -1.0); }   // times the distance: a view position
+#endif
 
 constexpr sampler al_cmp(coord::normalized, address::clamp_to_edge, filter::linear, compare_func::less_equal);
 #if NXR_AL_ONE
 static inline float al_lit(float3 at, depth2d<float> shadow, constant al_cam& m)
 {
-    float4 v = float4(at / float(NXR_UNIT), 1.0); float w = dot(m.r[NXR_ONE_MAP + 3], v); float3 u = float3(dot(m.r[NXR_ONE_MAP], v), dot(m.r[NXR_ONE_MAP + 1], v), dot(m.r[NXR_ONE_MAP + 2], v)) / w;
+    float4 v = float4(at / float(NXR_UNIT), 1.0);
+#if NXR_ONE_ACROSS
+    v = m.r[NXR_ONE_MAP] * v.x + m.r[NXR_ONE_MAP + 1] * v.y + m.r[NXR_ONE_MAP + 2] * v.z + m.r[NXR_ONE_MAP + 3]; float w = v.w; float3 u = v.xyz / w;
+#else
+    float w = dot(m.r[NXR_ONE_MAP + 3], v); float3 u = float3(dot(m.r[NXR_ONE_MAP], v), dot(m.r[NXR_ONE_MAP + 1], v), dot(m.r[NXR_ONE_MAP + 2], v)) / w;
+#endif
     return w > 0.0 && all(u == saturate(u)) ? shadow.sample_compare(al_cmp, u.xy, u.z, level(0)) : 1.0;
 }
 #else
@@ -193,12 +218,12 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
     float3 l = -normalize(s.r[NXR_SUN_WAY].xyz);
 #endif
     float3 look = normalize(al_ray(uv, c)); float mu = dot(look, l);
-    float phase = 0.45 + 0.55 * pow(saturate(0.5 + 0.5 * mu), 4.0);
+    float phase = float(NXR_AL_BACK) + (1.0 - float(NXR_AL_BACK)) * pow(saturate(0.5 + 0.5 * mu), 4.0);
 #if NXR_AL_SHOW == 1
     return float4(float3(0.4 + 1.5 * (v.x - v.y)), 0.0);
 #endif
 #if NXR_AL_ONE
-    float3 hue = haze; bool sky = dist >= 0.995 * al_dist(1.0, c);
+    float3 hue = haze; bool sky = dist >= min(0.995 * al_dist(1.0, c), 20000.0);
 #else
     float3 gold = s.r[NXR_SUN_AIR].xyz; float lead = max(gold.x, max(gold.y, gold.z)); gold = lead > 1e-3 ? gold / lead : s.r[NXR_SUN_LIGHT].xyz / max(most, 1e-3);
     float3 haze = s.r[NXR_SUN_HAZE].xyz, hue = mix(haze, gold * max(max(haze.x, max(haze.y, haze.z)), most * float(NXR_AL_GLOW)), float(NXR_AL_SUN));                    // as bright as the game's own haze: dim by moonlight

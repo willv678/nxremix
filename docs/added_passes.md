@@ -59,6 +59,10 @@ A fragment gets its textures from `texture(0)`.
    shader variant per kingdom, so it names whole programs.
    A game that lights while it draws (Bayonetta) keeps no distances, directions or surface colours as textures. `soft_light.metal` then needs a depth watch,
    `NXR_CAM_PROJ` (the first row of the projection matrix), `NXR_NORMALS 2` (directions from the depth's slope) and `NXR_SL_GAMMA 1` with a `sl_level` step.
+   Xenoblade Chronicles shows two more things to check. Its matrices lie the other way round (`NXR_CAM_ACROSS`, `NXR_ONE_ACROSS`), and its depth runs from -1 to 1
+   (`NXR_CAM_GL`): read as 0 to 1, every distance came out exactly double. Soft shade still looked plausible; only the beams gave it away.
+   So check distances against the game: put a point of the ground through the game's own sun shadow matrix and compare with its shadow map. They agree within half a metre
+   when the distances, the view and the matrix are all right, and nothing else in the picture tests all three at once.
 4. Check it by eye with the effect's `NXR_…_SHOW` setting before mixing anything into the picture. In a right set-up open air is evenly lit and
    beams start at the edges of things. Dark sky with a bright ground means that up and down are swapped.
    Look in several places of the game, not one: in Mario the first anchor existed in three kingdoms and not in a fourth, where nothing ran and the game's own
@@ -75,9 +79,13 @@ A fragment gets its textures from `texture(0)`.
    - A storm needs its haze. Far things that come out of it in full colour look lit by a sun that is not there.
    - Nothing knows the shadows far away. Take from the game's own picture which slopes are in the sun, or a mountain in shade gets sunny patches.
    Most games keep the clock and the player's place in the save. Changing them in a copy is faster than walking there (Breath of the Wild's findings say how).
+   - Not every game wants every pass. Beams in Xenoblade lay a pale veil over the morning and a brown one over the evening, because the game paints its own air.
+     Weaker settings only made them muddy, so it has soft light alone.
 6. Measure what it costs with the frame rate uncapped (`DM_FPS_TARGET=120 DM_PRESENT_LINK=2`), in a place where nothing moves, with the steps swapped live
    (`DM_NVN_STEPS_LIVE=1`), ten seconds each and every version twice. Under a cap macOS slows the graphics chip until the work fills the frame: the same
    GPU time then shows with and without the effect.
+   A game that picks its own 3D size hides the cost as well: it draws smaller and the time stays. Read the size in the log's `DLSS input` line (Xenoblade: 1680x948
+   without soft light, 1536x864 with it, both at 60 fps) and judge both pictures, not the milliseconds.
 
 ## mirror_light: rain that wets the ground
 
