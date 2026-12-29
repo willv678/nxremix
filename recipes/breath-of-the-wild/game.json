@@ -35,7 +35,20 @@
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
   "sets": {
-   "stock": [], "remastered": ["botw_edges", "botw_ground", "botw_rock"]
+   "stock": [],
+   "remastered": [
+    "botw_edges",
+    "botw_ground",
+    "botw_rock"
+   ]
+  },
+  "passes": "passes.json",
+  "set_passes": {
+   "remastered": [
+    "soft_light",
+    "far_light",
+    "air_light"
+   ]
   }
  },
  "env": {
@@ -49,19 +62,67 @@
  },
  "launcher": {
   "fps30": true,
-  "panel": true, "live_res": true, "fps120": "free",
-  "modes": {"quality": {"res": "4k", "frame_rate": "60"}, "performance": {"res": "1440p", "frame_rate": "120"}},
+  "panel": true,
+  "live_res": true,
+  "fps120": "free",
+  "modes": {
+   "quality": {
+    "res": "4k",
+    "frame_rate": "60"
+   },
+   "performance": {
+    "res": "1440p",
+    "frame_rate": "120"
+   }
+  },
   "hdr": true,
   "tagline": "4K at 60, or 1440p at about 100 fps. The Switch draws it at 900p and 30.",
   "grass": "thicker",
   "tall": true,
   "recommended": {
-   "res": "1800p", "shaders": "remastered",
+   "res": "1800p",
+   "shaders": "remastered",
    "shadows": "4096",
    "upscale": false,
    "far": true
   },
   "far": true
  },
- "profile_set": {"fps_max": "120"}
+ "profile_set": {
+  "fps_max": "120"
+ },
+ "romfs_edits": [
+  {
+   "sets": [
+    "remastered"
+   ],
+   "file": "Pack/TitleBG.pack",
+   "member": "WorldMgr/normal.bwinfo",
+   "groups": [
+    "EnvPalette_",
+    0,
+    15
+   ],
+   "count": 16,
+   "size_table": "System/Resource/ResourceSizeTable.product.srsizetable",
+   "rules": {
+    "FogStart": "60",
+    "FogEnd": "FogEnd * 5",
+    "SfParam_near": "40",
+    "SfParam_attenuation": "x * 3",
+    "FogColor_G": "x * 0.55 + 0.45 * (FogColor_R + FogColor_B) / 2 + 0.03",
+    "FogColor_B": "x * 0.6 + 0.4 * FogColor_G",
+    "BgDifIntencity": "x * 0.9",
+    "VolumeMaskIntencity": "x * 0.2",
+    "Cloud0_ColorBase_G": "x * 0.6 + 0.2 * (Cloud0_ColorBase_R + Cloud0_ColorBase_B)",
+    "Cloud0_ColorBase_B": "x * 0.6 + 0.4 * Cloud0_ColorBase_G",
+    "Cloud0_ColorShadow_G": "x * 0.6 + 0.2 * (Cloud0_ColorShadow_R + Cloud0_ColorShadow_B)",
+    "Cloud0_ColorShadow_B": "x * 0.6 + 0.4 * Cloud0_ColorShadow_G",
+    "Cloud2_ColorBase_G": "x * 0.6 + 0.2 * (Cloud2_ColorBase_R + Cloud2_ColorBase_B)",
+    "Cloud2_ColorBase_B": "x * 0.6 + 0.4 * Cloud2_ColorBase_G",
+    "Cloud2_ColorShadow_G": "x * 0.6 + 0.2 * (Cloud2_ColorShadow_R + Cloud2_ColorShadow_B)",
+    "Cloud2_ColorShadow_B": "x * 0.6 + 0.4 * Cloud2_ColorShadow_G"
+   }
+  }
+ ]
 }

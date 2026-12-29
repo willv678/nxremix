@@ -1,0 +1,236 @@
+{
+ "how_to_read": "Effects of ours that run as passes of their own inside a frame (docs/added_passes.md). `watch` names what the game's own draws have bound: a texture slot or a piece of a number block, by fragment shader.",
+ "watch": {
+  "camera": {
+   "block": 0,
+   "offset": 0,
+   "bytes": 944,
+   "keys": [
+    "fd374d26e6e1e536",
+    "cff15d8a730ad03f",
+    "369639ac7b3d0d8e",
+    "0610da4424c4aa56",
+    "8ed0c21be148db06",
+    "6f8fe890a099ffbb",
+    "bf01060d276318e4",
+    "99d87736df92ee5f",
+    "4d96c21688181ae8"
+   ]
+  },
+  "sun": {
+   "block": 1,
+   "offset": 64,
+   "bytes": 432,
+   "keys": [
+    "fd374d26e6e1e536",
+    "cff15d8a730ad03f",
+    "369639ac7b3d0d8e",
+    "0610da4424c4aa56",
+    "8ed0c21be148db06",
+    "6f8fe890a099ffbb",
+    "bf01060d276318e4",
+    "99d87736df92ee5f",
+    "4d96c21688181ae8"
+   ]
+  },
+  "distance": {
+   "texture": 3,
+   "keys": [
+    "fd374d26e6e1e536",
+    "cff15d8a730ad03f",
+    "369639ac7b3d0d8e",
+    "0610da4424c4aa56",
+    "8ed0c21be148db06",
+    "6f8fe890a099ffbb",
+    "bf01060d276318e4",
+    "99d87736df92ee5f",
+    "4d96c21688181ae8"
+   ]
+  },
+  "sun_shadow": {
+   "texture": 10,
+   "keys": [
+    "0eeb23f2b287a638"
+   ]
+  },
+  "scene": {
+   "texture": 0,
+   "keys": [
+    "f7ee6fe10b925543"
+   ]
+  },
+  "normals": {
+   "texture": 1,
+   "keys": [
+    "fd374d26e6e1e536",
+    "cff15d8a730ad03f",
+    "369639ac7b3d0d8e",
+    "0610da4424c4aa56",
+    "8ed0c21be148db06",
+    "6f8fe890a099ffbb",
+    "bf01060d276318e4",
+    "99d87736df92ee5f",
+    "4d96c21688181ae8"
+   ]
+  },
+  "colour": {
+   "texture": 0,
+   "keys": [
+    "fd374d26e6e1e536",
+    "cff15d8a730ad03f",
+    "369639ac7b3d0d8e",
+    "0610da4424c4aa56",
+    "8ed0c21be148db06",
+    "6f8fe890a099ffbb",
+    "bf01060d276318e4",
+    "99d87736df92ee5f",
+    "4d96c21688181ae8"
+   ]
+  },
+  "lit": {
+   "texture": 0,
+   "keys": [
+    "3e8567da37eb28a1"
+   ]
+  }
+ },
+ "passes": [
+  {
+   "id": "soft_light",
+   "module": "soft_light.metal",
+   "before": "3e8567da37eb28a1",
+   "steps": [
+    {
+     "name": "soft_small",
+     "kernel": "sl_small",
+     "size": 2,
+     "in": [
+      "distance",
+      "normals",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_gather",
+     "kernel": "sl_gather",
+     "size": 2,
+     "in": [
+      "lit",
+      "soft_small",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_smooth",
+     "kernel": "sl_smooth",
+     "in": [
+      "soft_gather",
+      "soft_small"
+     ]
+    },
+    {
+     "name": "soft_add",
+     "fragment": "sl_add",
+     "onto": "lit",
+     "in": [
+      "soft_smooth",
+      "soft_small",
+      "distance",
+      "colour",
+      "camera"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "far_light",
+   "module": "far_light.metal",
+   "before": "3e8567da37eb28a1",
+   "steps": [
+    {
+     "name": "far_kept",
+     "kernel": "fl_keep",
+     "size": 2,
+     "format": "rg11b10f",
+     "in": [
+      "lit"
+     ]
+    },
+    {
+     "name": "far_add",
+     "fragment": "fl_add",
+     "onto": "lit",
+     "in": [
+      "distance",
+      "colour",
+      "normals",
+      "far_kept",
+      "camera",
+      "sun"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "air_light",
+   "module": "air_light.metal",
+   "before": "f7ee6fe10b925543",
+   "defines": {
+    "NXR_SUN_AIR": 12,
+    "NXR_AL_GLOW": 0.2,
+    "NXR_AL_SUN": 1.0,
+    "NXR_AL_STRENGTH": 1.4,
+    "NXR_AL_COVER": 0.25,
+    "NXR_AL_SHADE": 3.0
+   },
+   "steps": [
+    {
+     "name": "air_usual",
+     "kernel": "al_usual",
+     "size": 8,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "camera"
+     ]
+    },
+    {
+     "name": "air_around",
+     "kernel": "al_around",
+     "in": [
+      "air_usual"
+     ]
+    },
+    {
+     "name": "air_march",
+     "kernel": "al_march",
+     "size": 3,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "air_around",
+      "camera"
+     ]
+    },
+    {
+     "name": "air_smooth",
+     "kernel": "al_smooth",
+     "in": [
+      "air_march"
+     ]
+    },
+    {
+     "name": "air_beams",
+     "fragment": "al_add",
+     "onto": "scene",
+     "in": [
+      "air_smooth",
+      "distance",
+      "camera",
+      "sun"
+     ]
+    }
+   ]
+  }
+ ]
+}

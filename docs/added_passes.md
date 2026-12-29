@@ -45,6 +45,14 @@ A fragment gets its textures from `texture(0)`.
 3. The camera block: look for near and far, half the view's width at depth 1, and one 4x4 matrix for each shadow layer.
    Their rows go into the pass's `defines`: `NXR_CAM_RANGE`, `NXR_CAM_VIEW`, `NXR_CAM_SHADOW`, `NXR_CAM_ENDS`, and `NXR_SUN_WAY`, `NXR_SUN_LIGHT`,
    `NXR_SUN_HAZE` for the sun. `NXR_SUN_AIR` is the row with the colour of lit air, where a game has one. The numbers in the files are Tears of the Kingdom's.
+   Try them first: Breath of the Wild has the same rows, so there the passes needed only their slots.
+   The draw in `before` must come once a frame and after the light. Look at its target's size in the dump: a small one is the wrong draw. When it draws
+   somewhere else but reads the lit scene, watch that texture and use it in place of `target`.
 4. Check it by eye with the effect's `NXR_…_SHOW` setting before mixing anything into the picture. In a right set-up open air is evenly lit and
    beams start at the edges of things. Dark sky with a bright ground means that up and down are swapped.
 5. Look at the same spot in sun, rain and at night. An effect that only looks right at noon is not done.
+   Put the picture before the change beside it, same spot and same hour. What nine places in Breath of the Wild showed that one did not:
+   - The moon is a clear, full light of its own, a fifth as strong as the sun. `NXR_SUN_MOON` tells them apart, or moonbeams hang in the night sky as pale curtains.
+   - A storm needs its haze. Far things that come out of it in full colour look lit by a sun that is not there.
+   - Nothing knows the shadows far away. Take from the game's own picture which slopes are in the sun, or a mountain in shade gets sunny patches.
+   Most games keep the clock and the player's place in the save. Changing them in a copy is faster than walking there (Breath of the Wild's findings say how).

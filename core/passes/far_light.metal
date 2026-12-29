@@ -14,6 +14,15 @@ using namespace metal;
 #ifndef NXR_FL_SKYLIGHT
 #define NXR_FL_SKYLIGHT 0.8    // light from the sky, in the brightness of the haze
 #endif
+#ifndef NXR_FL_SHADE
+#define NXR_FL_SHADE 0.6       // a slope this bright, in the brightness of the haze, is taken to lie in the shade; one as bright as the haze in the sun
+#endif
+#ifndef NXR_FL_SHOW
+#define NXR_FL_SHOW 0
+#endif
+#ifndef NXR_FL_CLOUDY
+#define NXR_FL_CLOUDY 0.35     // how much of all this is left under a thick sky: rain and storm keep their haze
+#endif
 #ifndef NXR_CAM_RANGE
 #define NXR_CAM_RANGE 14       // the row of the camera block with near and far
 #endif
@@ -46,12 +55,22 @@ fragment float4 fl_add(float4 pos [[position]], texture2d<float> depth [[texture
     float2 uv = pos.xy * p.out_size.zw; float d = depth.sample(near, uv).x; if (d >= 0.995) return float4(0.0, 0.0, 0.0, 1.0);
     float dist = d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x;
     float w = float(NXR_FL_CLEAR) * smoothstep(log(float(NXR_FL_NEAR)), log(float(NXR_FL_FULL)), log(max(dist, 1.0))); if (w <= 0.0) return float4(0.0, 0.0, 0.0, 1.0);
-    float3 n = fl_normal(normals.sample(near, uv)), sun = -normalize(s.r[NXR_SUN_WAY].xyz);
-    float3 light = s.r[NXR_SUN_LIGHT].xyz * (saturate(dot(n, sun)) / M_PI_F) + s.r[NXR_SUN_HAZE].xyz * float(NXR_FL_SKYLIGHT);
+    float most = max(s.r[NXR_SUN_LIGHT].x, max(s.r[NXR_SUN_LIGHT].y, s.r[NXR_SUN_LIGHT].z));       // under cloud and in rain the sun's colour is weaker than the sun
+    w *= mix(float(NXR_FL_CLOUDY), 1.0, smoothstep(0.45, 0.85, most / max(s.r[NXR_SUN_WAY].w, 1e-3)));
+    // Far normals are noisy: a mean of four
+    float3 n = 0.0, sun = -normalize(s.r[NXR_SUN_WAY].xyz);
+    for (int i = 0; i < 4; i++) n += fl_normal(normals.sample(near, uv + (float2(i & 1, i >> 1) * 3.0 - 1.5) * p.out_size.zw));
+    n = normalize(n + float3(0.0, 0.0, 1e-5));
     // What glows by itself (red gloom, lava) is redder than the haze before it, and this light knows nothing of it: it stays as it was
     constexpr sampler lin(coord::normalized, address::clamp_to_edge, filter::linear);
     float3 was = kept.sample(lin, uv).xyz, haze = s.r[NXR_SUN_HAZE].xyz;
     float red = was.x / max(max(was.y, was.z), 1e-4) / max(haze.x / max(max(haze.y, haze.z), 1e-4), 1e-3);
     w *= 1.0 - smoothstep(1.05, 1.35, red);
+    // No shadow map reaches this far. The game's own picture tells the slopes in the sun from those in the shade: seen through haze, shade is darker than the haze itself
+    float seen = smoothstep(float(NXR_FL_SHADE), 1.0, dot(was, float3(0.2126, 0.7152, 0.0722)) / max(dot(haze, float3(0.2126, 0.7152, 0.0722)), 1e-4));
+    float3 light = s.r[NXR_SUN_LIGHT].xyz * (saturate(dot(n, sun)) / M_PI_F) * seen + haze * float(NXR_FL_SKYLIGHT);
+#if NXR_FL_SHOW == 1
+    return float4(float3(seen), 0.0);
+#endif
     return float4(colour.sample(near, uv).xyz * light * w, 1.0 - w);
 }

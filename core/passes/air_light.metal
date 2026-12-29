@@ -57,6 +57,12 @@ using namespace metal;
 #ifndef NXR_SUN_AIR
 #define NXR_SUN_AIR NXR_SUN_LIGHT      // the row whose colour lit air takes: the game's own glow around the sun where it has one, else the sun's light
 #endif
+#ifndef NXR_SUN_MOON
+#define NXR_SUN_MOON 2.0       // a light no stronger than this is the moon's: its beams are faint, and none are drawn on the sky
+#endif
+#ifndef NXR_AL_NIGHT
+#define NXR_AL_NIGHT 0.35      // the strength of beams by moonlight
+#endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct al_cam { float4 r[64]; };
 struct al_sun { float4 r[64]; };
@@ -153,6 +159,7 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
     float3 haze = s.r[NXR_SUN_HAZE].xyz, hue = mix(haze, gold * max(max(haze.x, max(haze.y, haze.z)), most * float(NXR_AL_GLOW)), float(NXR_AL_SUN));                    // as bright as the game's own haze: dim by moonlight
     float up = float(NXR_AL_COVER) * (1.0 - exp(-float(NXR_AL_STRENGTH) * 2.0 / float(NXR_AL_COVER) * clear * phase * v.x)), down = float(NXR_AL_SHADE) * clear * phase * v.y;
     // Toward the light's colour, never past it. The sky is brighter than the haze already: a beam may not dim it
-    bool sky = dist >= 24870.0; float cover = sky ? 0.35 : 1.0; if (sky) down *= 0.5;
+    bool sky = dist >= 24870.0; float day = smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), s.r[NXR_SUN_WAY].w), moon = mix(sky ? 0.0 : float(NXR_AL_NIGHT), 1.0, day);
+    up *= moon; down *= moon; float cover = sky ? 0.35 : 1.0; if (sky) down *= 0.5;
     return float4(hue * float(NXR_AL_BRIGHT) * up, (1.0 - up * cover) * exp(-down));
 }

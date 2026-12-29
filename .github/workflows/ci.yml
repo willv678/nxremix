@@ -41,6 +41,7 @@ jobs:
           python -m unittest discover -s tools/tests -p "test_byml.py"
           python -m unittest discover -s tools/tests -p "test_layout.py"
           python -m unittest discover -s tools/tests -p "test_aamp.py"
+          python -m unittest discover -s tools/tests -p "test_rstb.py"
           python -m unittest discover -s tools/tests -p "test_check.py"
           python -m unittest discover -s tools/tests -p "test_compare.py"
           python -m unittest discover -s tools/tests -p "test_monolith.py"

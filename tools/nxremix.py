@@ -815,12 +815,23 @@ class Game:
         a pack with rules for many members: {file, where, dic, count, rules: {path: 'x * 1.5'}} (core/assets/byml.py `work_out`).
         A table takes {file, dic, count, most: {field: highest value}, names: {field: pattern}, rules: {field: rule}}: every record up to those values
         whose text fields fit the patterns.
+        An AAMP member with numbered groups takes {file, member, groups: [name, first, last], count, rules, size_table} (core/assets/aamp.py
+        `edit_groups`): it may grow, and the game's size table is then raised with it.
         Two entries may name one file: the second starts from the first one's copy"""
         from core.assets import byml
         f = out / e['file']; f.parent.mkdir(parents=True, exist_ok=True)
         try:
             z = byml.Zstd(read(e['dic']) if e.get('dic') else None); raw = f.read_bytes() if f.is_file() else read(e['file'])
-            if 'rules' in e:
+            if 'groups' in e:
+                from core.assets import aamp, rstb
+                name, first, last = e['groups']; pack = byml.Sarc(z.open(raw)); was = pack.files()[e['member']]
+                new, n = aamp.edit_groups(was, [f'{name}{i}' for i in range(first, last + 1)], e['rules'])
+                if n != e['count']: raise ValueError(f'the rules fit {n} groups, not {e["count"]}: another version of the game?')
+                size = len(pack.data); pack.put(e['member'], new, grow=True); new = z.close(bytes(pack.data), raw)
+                if len(pack.data) > size:
+                    s = out / e['size_table']; s.parent.mkdir(parents=True, exist_ok=True)
+                    s.write_bytes(rstb.grow(s.read_bytes() if s.is_file() else read(e['size_table']), {e['member']: max(len(pack.files()[e['member']]) - len(was), 0), e['file']: len(pack.data) - size}, (e['file'],)))
+            elif 'rules' in e:
                 rows = 'most' in e
                 new, n = byml.edit_rows(raw, e['most'], e['rules'], z, e.get('names')) if rows else byml.edit_where(raw, e['where'], e['rules'], z)
                 if n != e['count']: raise ValueError(f'the rules fit {n} {"records" if rows else "members"}, not {e["count"]}: another version of the game?')

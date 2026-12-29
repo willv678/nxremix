@@ -79,7 +79,7 @@ class Sarc:
         nodes = self.head + fat
         names = nodes + 16 * n
         names += struct.unpack_from(self.e + 'H', data, names + 4)[0]
-        self.where = {}
+        self.where, self.node = {}, {}
         for i in range(n):
             h, attr, a, b = struct.unpack_from(self.e + 'IIII', data, nodes + 16 * i)
             if attr >> 24:
@@ -87,14 +87,20 @@ class Sarc:
                 name = data[o:data.index(b'\0', o)].decode('utf-8', 'replace')
             else: name = f'{h:08x}'
             if not 0 <= a <= b <= len(data) - self.base: raise FormatError(f'{name}: outside the pack')
-            self.where[name] = (self.base + a, self.base + b)
+            self.where[name] = (self.base + a, self.base + b); self.node[name] = nodes + 16 * i
 
     def files(self) -> dict[str, bytes]: return {n: bytes(self.data[a:b]) for n, (a, b) in self.where.items()}
 
-    def put(self, name: str, data: bytes):
-        """Write a member over itself. The same size only: nothing else in the pack moves"""
+    def put(self, name: str, data: bytes, grow=False):
+        """Write a member over itself. The same size only, so nothing else in the pack moves; with `grow` a longer one goes to
+        the end of the pack, and the game's own size table has to know (core/assets/rstb.py)"""
         a, b = self.where[name]
-        if len(data) != b - a: raise FormatError(f'{name}: {len(data)} bytes do not fit the {b - a} of the original')
+        if len(data) != b - a:
+            if not grow: raise FormatError(f'{name}: {len(data)} bytes do not fit the {b - a} of the original')
+            if len(data) > b - a: self.data += bytes(-len(self.data) % 0x2000); a = len(self.data); self.data += data
+            b = a + len(data); self.where[name] = (a, b)
+            struct.pack_into(self.e + 'II', self.data, self.node[name] + 8, a - self.base, b - self.base)
+            struct.pack_into(self.e + 'I', self.data, 8, len(self.data))
         self.data[a:b] = data
 
 

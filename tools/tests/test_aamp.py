@@ -38,6 +38,30 @@ class AampTest(unittest.TestCase):
         self.assertEqual([g.values[f'env/bloom/{k}'][1] for k in ('enable', 'level', 'color', 'count', 'name')], [False, 2.0, (0, 1, 0.25, 1), -4, 'fog'])
         self.assertEqual(len(f.data), len(sample()))
 
+    @staticmethod
+    def shared():
+        """Two groups whose `fog` and an unrelated `mode` all read the same four zero bytes"""
+        groups = (('pal_0', ('fog', 'mode')), ('pal_1', ('fog', 'tint'))); root = 0x34; objs = root + 12; pars = objs + 16; data = pars + 32
+        d = struct.pack('<I4H', aamp.crc('param_root'), 0, 0, 3, 2)
+        for i, (n, _) in enumerate(groups): d += struct.pack('<I2H', aamp.crc(n), (pars + 16 * i - (objs + 8 * i)) // 4, 2)
+        for i, (_, vs) in enumerate(groups):
+            for k, v in enumerate(vs):
+                e = pars + 16 * i + 8 * k; d += struct.pack('<2I', aamp.crc(v), {'fog': 1, 'mode': 2, 'tint': 6}[v] << 24 | (data + (4 if v == 'tint' else 0) - e) // 4)
+        d += struct.pack('<f', 0) + struct.pack('<4f', 1, 0.5, 0, 1)
+        return b'AAMP' + struct.pack('<11I', 2, 3, root + len(d), 0, 4, 1, 2, 4, 20, 0, 0) + b'xml\0' + d
+
+    def test_a_shared_value_changes_alone(self):
+        names = {aamp.crc(n): n for n in ('pal_0', 'pal_1', 'fog', 'mode', 'tint')}
+        f = aamp.Aamp(self.shared(), names); f.set('pal_0/fog', 60)
+        g = aamp.Aamp(bytes(f.data), names)
+        self.assertEqual({k: v[1] for k, v in g.values.items()}, {'pal_0/fog': 60.0, 'pal_0/mode': 0, 'pal_1/fog': 0.0, 'pal_1/tint': (1, 0.5, 0, 1)})
+
+    def test_rules_for_groups(self):
+        new, n = aamp.edit_groups(self.shared(), ['pal_0', 'pal_1', 'pal_2'], {'fog': 'x + 60', 'tint_G': 'x * 0.5 + 0.25 * tint_R'})
+        names = {aamp.crc(n): n for n in ('pal_0', 'pal_1', 'fog', 'mode', 'tint')}
+        self.assertEqual(({k: v[1] for k, v in aamp.Aamp(new, names).values.items()}, n), ({'pal_0/fog': 60.0, 'pal_0/mode': 0, 'pal_1/fog': 60.0, 'pal_1/tint': (1, 0.5, 0, 1)}, 2))
+        self.assertEqual(len(new), len(self.shared()) + 4)
+
     def test_refuses(self):
         f = aamp.Aamp(sample(), NAMES)
         with self.assertRaises(aamp.FormatError): f.set('env/bloom/color', '1,2')
