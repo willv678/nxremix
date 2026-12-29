@@ -27,7 +27,8 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
   calls into Metal, with every shader translated to readable Metal source. Read its `AGENTS.md` before touching it.
 - **This repo** changes what nxnative runs. It patches a copy of the game's binary, rewrites shaders, swaps textures,
   and starts the host in a sandbox. It never changes the installed app. A recipe with a `player` block in `game.json` is a finished
-  app instead: NXRemaster saves the choices of its `settings.json` in the app's preferences and opens it. Will plays that one
+  app instead: NXRemaster saves the choices of its `settings.json` in the app's preferences and opens it. `import-nsp` makes it as its last step
+  (`player_app.make`) and never replaces one. Will plays that one
   with his real save, so test it only in a throwaway home (`HOME`, `CFFIXED_USER_HOME`), never through Play.
 
 | Path | What |

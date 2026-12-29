@@ -28,15 +28,21 @@ Open NXRemaster, click the game, choose, Play. It opens one finished app with yo
 | HDR | the host's inverse tone map, for a screen with HDR; off unless chosen |
 | Display | fullscreen or window. Fullscreen matters on a 144 or 165 Hz monitor: nxnative switches it to 120 Hz only there |
 
-## Build it once
+## How it is made
 
-Pack the game with nxnative (`build_ipa_from_nsp.py --platform mac-app`), build the host in `game.json`'s `host_ref`, then:
+Add the game in NXRemaster (or `python3 tools/nxremix.py import-nsp <file>`). It packs the game with the nxnative in
+`game.json`'s `host_ref`, then runs `make_app.py` on it with the host from that same pack. A finished app that is already
+there is never replaced: you get a message and nothing changes. If only the last step fails, add the game again: the packed
+game is used as it is.
+
+To make it again after the recipe changed, or with `--textures`, run the script yourself. The host must come from the same
+nxnative as the packed app; the one inside it always does:
 
 ```
-python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <dmhost>
+python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <packed app>/Contents/MacOS/dmhost --replace
 ```
 
-It writes the app to `game.json`'s `player.bundle` (`--replace` builds it again). The packed app is not changed, and on an
+It writes the app to `game.json`'s `player.bundle` (`--replace` allows it to replace the app that is there). The packed app is not changed, and on an
 APFS disk the new one takes almost no extra space. Both open the same save, so run only one at a time. macOS checks a
 new app this large before its first start; that takes minutes, once.
 

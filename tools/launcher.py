@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Tiny desktop launcher UI for NXRemix (and macOS .app shortcut builder).
+"""The older launcher window, and what the Mac app calls (--dump-state, --cli-action).
 
   python3 tools/launcher.py [--game fire-emblem-three-houses]
-  python3 tools/launcher.py --install-app [--app-dir ~/Applications]
 
 Presents a small window to choose shader preset, resolution, shadow map, MetalFX upscale,
 Metal FPS HUD, audio, and shell grass, then applies changes (only when needed) and runs
@@ -53,7 +52,6 @@ CURATED_PROFILES: tuple[tuple[str, str], ...] = (
     ('stock', 'Original (Stock)'),
 )
 SHADOW_CHOICES = ('4096', '2048', '1024')
-APP_NAME = 'NXRemaster.app'
 _BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting', 'tall', 'far', 'hdr', 'cap30')
 _UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
 _TRAILING_VERSION_RE = re.compile(r'\s+\d+(?:\.\d+)+$')
@@ -511,51 +509,6 @@ def running_pid(g: nxremix.Game, run_name: str = 'nxremix') -> int | None:
     return pid if nxremix.alive(pid) else None
 
 
-def install_app_bundle(app_dir: Path | None = None, python_exe: Path | None = None,
-                       game: str = 'fire-emblem-three-houses') -> Path:
-    """Create a double-clickable macOS .app bundle outside the repo that launches tools/launcher.py."""
-    base = Path(app_dir or '/Applications').expanduser().resolve()
-    if base == REPO or REPO in base.parents:
-        raise nxremix.RemixError(f'refusing to create app bundle inside repository: {base}')
-    real_data = nxremix.REAL_DATA.resolve()
-    if base == real_data or real_data in base.parents:
-        raise nxremix.RemixError(f'refusing to create app bundle inside real save directory: {base}')
-    py = Path(python_exe or sys.executable).resolve()
-    bundle = base / APP_NAME
-    macos_dir = bundle / 'Contents' / 'MacOS'
-    res_dir = bundle / 'Contents' / 'Resources'
-    macos_dir.mkdir(parents=True, exist_ok=True)
-    res_dir.mkdir(parents=True, exist_ok=True)
-
-    plist = {
-        'CFBundleDevelopmentRegion': 'en',
-        'CFBundleExecutable': 'NXRemixLauncher',
-        'CFBundleIdentifier': 'com.nxremix.launcher',
-        'CFBundleInfoDictionaryVersion': '6.0',
-        'CFBundleName': 'NXRemaster',
-        'CFBundleDisplayName': 'NXRemaster',
-        'CFBundlePackageType': 'APPL',
-        'CFBundleShortVersionString': '1.0',
-        'CFBundleVersion': '1',
-        'LSMinimumSystemVersion': '13.0',
-        'NSHighResolutionCapable': True,
-    }
-    with open(bundle / 'Contents' / 'Info.plist', 'wb') as f:
-        plistlib.dump(plist, f)
-
-    script = (
-        '#!/bin/zsh\n'
-        'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"\n'
-        f'cd {shlex.quote(str(REPO))}\n'
-        f'exec {shlex.quote(str(py))} {shlex.quote(str(REPO / "tools" / "launcher.py"))} '
-        f'--game {shlex.quote(game)} "$@"\n'
-    )
-    exe = macos_dir / 'NXRemixLauncher'
-    exe.write_text(script)
-    exe.chmod(0o755)
-    return bundle
-
-
 def _notify_progress(progress_cb, message: str, fraction: float | None = None) -> None:
     """Invoke a 1-arg or 2-arg progress callback cleanly."""
     if not progress_cb:
@@ -851,6 +804,8 @@ _BUILD_STEPS = (('extract', 'unpacking the game'), ('check', 'checking the files
 
 def import_progress(line: str) -> tuple[str, float] | None:
     """(what to show, how far) from a progress line of nxnative's build script, or None for any other line."""
+    if line.startswith(player_app.STEP):
+        return f'Last step: {line[len(player_app.STEP):].strip()}', 0.99
     m = _BUILD_LINE.match(line)
     if not m:
         return None
@@ -865,7 +820,10 @@ def import_problem(lines: list[str]) -> str:
     """Why an import failed, in words that say what to do."""
     text = '\n'.join(lines)
     low = text.lower()
-    if 'prod.keys' in low or 'no keys' in low or 'keyset' in low:
+    last_step = next((l[len(player_app.FAILED):].strip() for l in reversed(lines) if l.startswith(player_app.FAILED)), None)
+    if last_step and 'no space left' not in low:
+        return last_step
+    if not last_step and ('prod.keys' in low or 'no keys' in low or 'keyset' in low):
         return 'This game file is locked. It needs the key file (prod.keys) from your own Switch. Choose it in Add Game.'
     if 'no space left' in low or 'not enough space' in low or 'free space' in low:
         return 'Your Mac does not have enough free space for this game. Free some space and try again.'
@@ -875,8 +833,8 @@ def import_problem(lines: list[str]) -> str:
     return 'The game could not be added.\n\n' + '\n'.join(last)
 
 
-def _import_with_progress(cmd: list[str], progress_cb=None) -> None:
-    """Run an import; its output stays out of ours, which is one JSON result."""
+def _import_with_progress(cmd: list[str], progress_cb=None) -> str | None:
+    """Run an import; its output stays out of ours, which is one JSON result. → what it says when it left a game as it was."""
     _notify_progress(progress_cb, 'Checking the files…', 0.0)
     tail: list[str] = []
     proc = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
@@ -887,6 +845,7 @@ def _import_with_progress(cmd: list[str], progress_cb=None) -> None:
     if proc.wait() != 0:
         raise nxremix.RemixError(import_problem(tail))
     _notify_progress(progress_cb, 'Done.', 1.0)
+    return next((l[len(player_app.KEPT):].strip() for l in tail if l.startswith(player_app.KEPT)), None)
 
 
 def run_cli_action(payload: dict, progress_cb=None) -> dict:
@@ -911,8 +870,8 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
             cmd += ['--slug', slug.strip()]
         if payload.get('dry_run'):
             cmd.append('--dry-run')
-        _import_with_progress(cmd, progress_cb)
-        return {'ok': True, 'message': f'{src_path.stem} is on your shelf.'}
+        kept = _import_with_progress(cmd, progress_cb)
+        return {'ok': True, 'message': kept or f'{src_path.stem} is on your shelf.'}
 
     if op == 'open_setup':                                              # in Terminal: it asks before it installs, and Homebrew may want a password
         script = Path(tempfile.mkdtemp(prefix='nxremaster-')) / 'NXRemaster Setup.command'
@@ -1451,8 +1410,6 @@ def run_gui(initial_game: str = 'fire-emblem-three-houses') -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--game', default='fire-emblem-three-houses', help='initial recipe name')
-    ap.add_argument('--install-app', action='store_true', help='create /Applications/NXRemaster.app')
-    ap.add_argument('--app-dir', type=Path, help='target folder for --install-app (default /Applications)')
     ap.add_argument('--dump-state', action='store_true', help='print JSON launcher state and exit')
     ap.add_argument('--cli-action', help='execute JSON launcher action and print JSON response')
     a = ap.parse_args(argv)
@@ -1475,10 +1432,6 @@ def main(argv=None) -> int:
         except Exception as exc:
             print(json.dumps({'ok': False, 'error': str(exc)}), file=real_stdout, flush=True)
             return 1
-    if a.install_app:
-        bundle = install_app_bundle(a.app_dir, game=a.game)
-        print(f'installed {bundle}')
-        return 0
     return run_gui(a.game)
 
 

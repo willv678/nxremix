@@ -97,24 +97,6 @@ class LauncherTests(Case):
         with self.assertRaises(nxremix.RemixError):
             launcher.save_prefs(g_bad, prefs)
 
-    def test_install_app_bundle_and_refusals(self):
-        with self.assertRaises(nxremix.RemixError):
-            launcher.install_app_bundle(REPO / 'tools')
-        with self.assertRaises(nxremix.RemixError):
-            launcher.install_app_bundle(nxremix.REAL_DATA / 'apps')
-        with tempfile.TemporaryDirectory() as td:
-            bundle = launcher.install_app_bundle(Path(td), python_exe=Path('/usr/bin/python3'), game='fire-emblem-three-houses')
-            self.assertEqual(bundle, Path(td).resolve() / launcher.APP_NAME)
-            plist = plistlib.loads((bundle / 'Contents' / 'Info.plist').read_bytes())
-            self.assertEqual(plist['CFBundleExecutable'], 'NXRemixLauncher')
-            exe = bundle / 'Contents' / 'MacOS' / 'NXRemixLauncher'
-            self.assertTrue(exe.is_file())
-            self.assertTrue(exe.stat().st_mode & 0o111)
-            txt = exe.read_text()
-            self.assertIn('/usr/bin/python3', txt)
-            self.assertIn('tools/launcher.py', txt)
-            self.assertIn('--game fire-emblem-three-houses', txt)
-
     def test_curated_profiles_and_dev_toggle(self):
         g = self.game()
         # Simulate a pre-built cache for phase6_fast_1440p only
