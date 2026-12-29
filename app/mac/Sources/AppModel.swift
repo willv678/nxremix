@@ -93,6 +93,11 @@ final class AppModel: ObservableObject {
   /// Games whose own mix was reset: Custom is gone at once, before the backend has answered.
   @Published private var forgotten: Set<String> = []
 
+  /// A game being added. It takes minutes and touches no other game, so those can be played meanwhile.
+  @Published private(set) var adding: Adding?
+  private var importing: Task<Void, Never>?
+  private var importer: Process?
+  /// A game that starts or closes.
   @Published private(set) var isBusy = false
   @Published private(set) var busySlug: String?
   @Published private(set) var busyText: String?
@@ -111,6 +116,8 @@ final class AppModel: ObservableObject {
 
   /// A drawn or tested screen: nothing is read from this Mac, saved or started.
   var dry = false { didSet { if dry { order = []; setupChecked = true } } }
+  /// Every game of the last look, also those that are not on this Mac now, in the order of the shelf.
+  private var known: [GameEntry] = []
   private(set) var asked: [String] = []   // what a dry one would have done
 
   let repoPath: String
@@ -182,7 +189,7 @@ final class AppModel: ObservableObject {
     pollTask = Task { [weak self] in
       while !Task.isCancelled {
         guard let self else { break }
-        if self.mayRefresh { await self.refresh() }
+        if !self.isBusy { await self.refresh() }
         // Each look costs half a second of one processor core, which a game being played can use better.
         try? await Task.sleep(for: .seconds(NSApplication.shared.isActive ? 2 : 15))
       }
@@ -192,12 +199,9 @@ final class AppModel: ObservableObject {
   /// Coming back to the app: show at once what changed meanwhile.
   func becameActive() {
     guard pollTask != nil else { return }
-    if mayRefresh { Task { await refresh() } }
+    if !isBusy { Task { await refresh() } }
     if setup?.ready == false || setup?.keys == false { Task { await checkSetup() } }   // setup runs in Terminal
   }
-
-  /// Not while a game starts or closes. Adding one takes minutes, in which others can start and end.
-  private var mayRefresh: Bool { !isBusy || busySlug == nil }
 
   func stopPolling() {
     pollTask?.cancel()
@@ -232,6 +236,7 @@ final class AppModel: ObservableObject {
   }
 
   func show(setup state: SetupState) { setup = state }
+  func show(adding state: Adding?) { adding = state }
 
   func openSetup() { Task { await perform(["op": "open_setup"], text: nil, slug: nil) } }
 
@@ -241,16 +246,19 @@ final class AppModel: ObservableObject {
 
   func show(_ list: [GameEntry]) {
     let place = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-    let sorted = list.filter { $0.appFound || $0.isRunning }.sorted {
+    known = list.sorted {
       if !order.isEmpty, place[$0.slug] != place[$1.slug] { return place[$0.slug] ?? -1 < place[$1.slug] ?? -1 }   // a new game comes first, where it is seen
       return $0.lastPlayed != $1.lastPlayed ? $0.lastPlayed > $1.lastPlayed
         : $0.isEarly != $1.isEarly ? !$0.isEarly
         : $0.displayTitle.localizedCaseInsensitiveCompare($1.displayTitle) == .orderedAscending
     }
+    let sorted = known.filter(onShelf)
     if sorted != games { games = sorted }
     if focusedSlug == nil || !games.contains(where: { $0.slug == focusedSlug }) { focusedSlug = games.first?.slug; showSettings = false }
     hasLoadedOnce = true
   }
+
+  private func onShelf(_ game: GameEntry) -> Bool { game.appFound || game.isRunning }
 
   /// Puts a game at another one's place; the ones between move up. The order is kept from then on.
   func place(_ slug: String, at other: String) {
@@ -258,7 +266,15 @@ final class AppModel: ObservableObject {
     var list = games
     list.insert(list.remove(at: from), at: to)
     games = list
-    keep(order: list.map(\.slug))
+    keep(order: everyPlace(shown: list.map(\.slug)))
+  }
+
+  /// The shelf's new order with the games that are away, such as on a drive that is not connected, still at their places in it.
+  private func everyPlace(shown: [String]) -> [String] {
+    let here = Set(shown), new = shown.filter { !order.contains($0) }
+    let before = order.isEmpty ? known.filter { onShelf($0) || $0.lastPlayed > 0 }.map(\.slug) : new + order
+    var next = shown.makeIterator()
+    return before.compactMap { here.contains($0) ? next.next() : $0 }
   }
 
   func place(_ game: GameEntry, by steps: Int) {
@@ -442,8 +458,13 @@ final class AppModel: ObservableObject {
 
   // MARK: - Actions
 
+  /// The game itself is being added again: its files change under it.
+  func isAdding(_ game: GameEntry) -> Bool { adding?.game == game.slug }
+
+  func canPlay(_ game: GameEntry) -> Bool { !isBusy && !game.isRunning && game.blocker == nil && !isAdding(game) }
+
   func play(_ game: GameEntry) {
-    guard !isBusy, !game.isRunning, game.blocker == nil else { return }
+    guard canPlay(game) else { return }
     if let other = games.first(where: \.isRunning) {
       errorMessage = "\(other.displayTitle) is still open. Close it first."
       return
@@ -492,12 +513,54 @@ final class AppModel: ObservableObject {
   }
 
   func importGame(source: URL) {
-    guard !isBusy else { toast("One at a time. Add this game when the other is done."); return }
-    Task {
+    guard adding == nil else { toast("One at a time. Add this game when the other is done."); return }
+    if dry { asked.append("import_game"); return }
+    adding = Adding(text: "Adding \(source.lastPathComponent)…")
+    importing = Task {
+      defer { adding = nil; importer = nil }
       let before = Set(games.map(\.slug))
-      guard await perform(["op": "import_game", "source": source.path], text: "Adding \(source.lastPathComponent)…", slug: nil) != nil else { return }
-      if let new = games.first(where: { !before.contains($0.slug) }) { focusedSlug = new.slug }
+      do {
+        let result = try await ask(["op": "import_game", "source": source.path], started: { program in
+          self.importer = program
+          if self.adding?.stopping == true { program.terminate() }
+        }) { step in
+          guard let now = self.adding, !now.stopping else { return }
+          self.adding = Adding(text: step.message, progress: step.fraction, game: step.game ?? now.game)
+        }
+        await refresh(fresh: true)
+        if result.ok {
+          toast(result.message ?? "Game added.")
+          if !showSettings, let new = games.first(where: { !before.contains($0.slug) }) { focusedSlug = new.slug }
+        } else if adding?.stopping == true || result.cancelled == true {
+          toast("Stopped. Finished steps are kept for next time.")
+        } else {
+          errorMessage = result.error ?? "That did not work."
+        }
+      } catch {
+        if adding?.stopping == true { toast("Stopped. Finished steps are kept for next time.") } else { errorMessage = error.localizedDescription }
+      }
     }
+  }
+
+  /// Ends what adding a game has started. launcher.py answers once all of it is gone.
+  func cancelImport() {
+    guard let now = adding, !now.stopping else { return }
+    adding = Adding(text: "Stopping…", game: now.game, stopping: true)
+    importer?.terminate()
+  }
+
+  /// The same, until it is done: before the app quits.
+  func stopAdding() async {
+    cancelImport()
+    await importing?.value
+  }
+
+  /// What is wrong with a game, for someone who can help.
+  func copyDetails(of game: GameEntry) {
+    if dry { asked.append("copy_details \(game.slug)"); return }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(game.status.details ?? game.status.problems.joined(separator: "\n"), forType: .string)
+    toast("Copied.")
   }
 
   func openStudio(for game: GameEntry) {
@@ -535,20 +598,15 @@ final class AppModel: ObservableObject {
       asked.append("\(payload["op"] ?? "") \(payload["game"] ?? "")")
       return ActionResult(ok: true, message: nil, error: nil, url: nil, text: nil)
     }
-    guard let json = try? JSONSerialization.data(withJSONObject: payload), let argument = String(data: json, encoding: .utf8) else {
-      errorMessage = LauncherBridgeError.invalidJSONPayload.localizedDescription
-      return nil
-    }
-    let mine = text != nil && !isBusy   // closing a game while another is added leaves that one's progress alone
+    let mine = text != nil && !isBusy
     if mine, let text { begin(text, slug: slug) }
     defer { if mine { end() } }
     do {
-      let data = try await Self.runLauncher(repo: repoPath, arguments: ["tools/launcher.py", "--cli-action", argument]) { [weak self] message, fraction in
+      let result = try await ask(payload) { [weak self] step in
         guard text != nil, let self, self.isBusy, self.busySlug == slug else { return }
-        self.busyText = message
-        self.busyProgress = fraction
+        self.busyText = step.message
+        self.busyProgress = step.fraction
       }
-      let result = try JSONDecoder().decode(ActionResult.self, from: data)
       guard result.ok else {
         errorMessage = result.error ?? "That did not work."
         return nil
@@ -556,13 +614,17 @@ final class AppModel: ObservableObject {
       if text != nil, let message = result.message, !message.isEmpty { toast(message) }
       await refresh(fresh: true)
       return result
-    } catch is DecodingError {
-      errorMessage = LauncherBridgeError.invalidJSONPayload.localizedDescription
-      return nil
     } catch {
       errorMessage = error.localizedDescription
       return nil
     }
+  }
+
+  /// One action of tools/launcher.py and its answer.
+  private func ask(_ payload: [String: Any], started: (@MainActor @Sendable (Process) -> Void)? = nil, onProgress: @escaping @MainActor @Sendable (StatusEvent) -> Void) async throws -> ActionResult {
+    guard let json = try? JSONSerialization.data(withJSONObject: payload), let argument = String(data: json, encoding: .utf8) else { throw LauncherBridgeError.invalidJSONPayload }
+    let data = try await Self.runLauncher(repo: repoPath, arguments: ["tools/launcher.py", "--cli-action", argument], started: started, onProgress: onProgress)
+    do { return try JSONDecoder().decode(ActionResult.self, from: data) } catch { throw LauncherBridgeError.invalidJSONPayload }
   }
 
   private func begin(_ text: String, slug: String?) {
@@ -639,15 +701,11 @@ final class AppModel: ObservableObject {
     }
   }
 
-  private struct StatusEvent: Decodable {
-    let message: String
-    let fraction: Double?
-  }
-
   nonisolated private static func runLauncher(
     repo: String,
     arguments: [String],
-    onProgress: (@MainActor @Sendable (String, Double?) -> Void)? = nil
+    started: (@MainActor @Sendable (Process) -> Void)? = nil,
+    onProgress: (@MainActor @Sendable (StatusEvent) -> Void)? = nil
   ) async throws -> Data {
     guard let python = resolvePythonPath() else {
       throw LauncherBridgeError.pythonNotFound
@@ -684,7 +742,7 @@ final class AppModel: ObservableObject {
           if let data = jsonText.data(using: .utf8),
              let event = try? JSONDecoder().decode(StatusEvent.self, from: data) {
             Task { @MainActor in
-              onProgress(event.message, event.fraction)
+              onProgress(event)
             }
           }
         }
@@ -719,6 +777,7 @@ final class AppModel: ObservableObject {
 
       do {
         try proc.run()
+        if let started { Task { @MainActor in started(proc) } }
       } catch {
         stdoutPipe.fileHandleForReading.readabilityHandler = nil
         stderrPipe.fileHandleForReading.readabilityHandler = nil

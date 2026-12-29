@@ -35,6 +35,7 @@ import player_app  # noqa: E402
 import game_settings  # noqa: E402
 import panel  # noqa: E402
 import setup_mac  # noqa: E402
+import stoppable  # noqa: E402
 
 PRIORITY_SETS = (
     'phase6_fast_1440p',
@@ -534,7 +535,9 @@ def _apply_and_maybe_launch(
     if isinstance(prof_name, str) and prof_name.strip() and prof_name.strip() != 'Recommended':
         updated_profiles = save_profile(g, prof_name.strip(), clean_want, active=True)['profiles']
 
-    need = needs_apply(g.status(), clean_want, g)
+    st = g.status()
+    if st.get('problems') and g.repair(): st = g.status()
+    need = needs_apply(st, clean_want, g)
     if need['binary']:
         if g.code_outdated():
             _notify_progress(progress_cb, 'Updating the game. This takes about a minute, once…', 0.0)
@@ -659,6 +662,28 @@ def set_options(g: nxremix.Game, chosen: dict, reset: bool = False) -> dict:
     return {'ok': True}
 
 
+ADD_AGAIN = 'Add the game again to repair it. Your saves are kept.'
+REPLACE = 'Move the game to the Trash, then add it again. Your saves are kept.'
+
+
+def why_not(g: nxremix.Game, problems: list[str], host: str | None = None) -> dict:
+    """Why a game cannot start and what to do about it, in the player's words (`why`), the button for that (`fix`: `add` or `replace`), and `details`:
+    the same for whoever helps, which the app only copies. `host`: the program it starts with, when that is not there."""
+    out = {'why': '', 'fix': '', 'details': '\n'.join([display_title(g), *problems, *([f'no program at {host}'] if host else [])])}
+    if player_app.spec(g):
+        if not problems: return {**out, 'details': ''}
+        why = 'A part of this game is missing.' if player_app.missing(player_app.bundle(g)) else 'This game was made for an older NXRemaster.'
+        return {**out, 'why': f'{why} {REPLACE}', 'fix': 'replace'}
+    if problems:
+        code, needs = g.res / 'dm' / g.cfg['binary'], g.cfg.get('game_version')
+        other = code.is_file() and nxremix.nxremix_init.main_build_id(g.app) not in ('', g.cfg.get('build_id'))
+        if other: why = 'This is another version of the game than the remaster is for. ' + (f'Add version {needs} of the game.' if needs else 'Add the version it is for.')
+        else: why = f'Some of this game\'s files are damaged or missing. {ADD_AGAIN}'
+        return {**out, 'why': why, 'fix': 'add'}
+    if host: return {**out, 'why': f'The part that runs this game is missing. {ADD_AGAIN}', 'fix': 'add'}
+    return {**out, 'details': ''}
+
+
 def _player_state(g: nxremix.Game) -> dict:
     """dump_state_json for such a game. `Current` is what the next start uses, also when it was set in the game's own window."""
     cur = player_app.read_choices(g)
@@ -679,7 +704,7 @@ def _player_state(g: nxremix.Game) -> dict:
         'options': game_settings.grouped([{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
                      'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)]),
         'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'modes': game_settings.with_custom(g, player_app.modes(g), cur), 'recommended': have_rec, 'original': player_app.original_look(g),
-        'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
+        'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs, **why_not(g, probs)},
     }
 
 
@@ -702,6 +727,7 @@ def _game_state(slug: str) -> dict:
     if player_app.spec(g):
         return _player_state(g)
     st = g.status()
+    probs = [] if (st.get('outdated') or {}).get('binary') or not st.get('problems') or g.good_source() else list(st['problems'])     # Play makes the copy again
     active_name, profiles = load_profiles(g)
     found = game_settings.modes(g, me)
     app_path = g.app.expanduser() if getattr(g, 'app', None) else Path(str(g.cfg.get('app', ''))).expanduser()
@@ -741,7 +767,7 @@ def _game_state(slug: str) -> dict:
             'cache_overrides': st.get('cache', {}).get('files', {}).get('albedo', 0),
             'host_found': bool(st.get('host_found')),
             'clone_made': bool(st.get('clone_made')),
-            'problems': [] if (st.get('outdated') or {}).get('binary') else list(st.get('problems', [])),     # an older recipe's copy: Play makes it again
+            'problems': probs, **why_not(g, probs, None if st.get('host_found') else str(st.get('host') or '')),
         },
     }
 
@@ -753,7 +779,9 @@ def _broken_state(slug: str, error: Exception) -> dict:
     app = Path(str(cfg.get('app') or '/')).expanduser()
     return {'slug': slug, 'title': cfg.get('name') or slug, 'recipe_status': cfg.get('status') or 'draft', 'app': str(app), 'app_found': bool(cfg.get('app')) and app.exists(),
             'icon_path': None, 'hero_path': None, 'running_pid': None, 'tagline': '', 'save_note': '', 'last_played': 0,
-            'options': [], 'modes': [], 'values': {}, 'recommended': {}, 'original': {}, 'status': {'host_found': True, 'problems': [str(error) or type(error).__name__]}}
+            'options': [], 'modes': [], 'values': {}, 'recommended': {}, 'original': {}, 'status': {
+                'host_found': True, 'problems': [str(error) or type(error).__name__], 'fix': '', 'details': f'{slug}\n{type(error).__name__}: {error}',
+                'why': 'NXRemaster cannot read this game. Press Copy Details and report it on GitHub, from the Help menu.'}}
 
 
 def dump_state_json(game_filter: str | None = None) -> dict:
@@ -837,12 +865,20 @@ def _import_with_progress(cmd: list[str], progress_cb=None) -> str | None:
     """Run an import; its output stays out of ours, which is one JSON result. → what it says when it left a game as it was."""
     _notify_progress(progress_cb, 'Checking the files…', 0.0)
     tail: list[str] = []
-    proc = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-    for line in proc.stdout:
-        tail = (tail + [line.rstrip()])[-60:]
-        step = import_progress(line)
-        if step: _notify_progress(progress_cb, *step)
-    if proc.wait() != 0:
+    mine: list[subprocess.Popen] = []
+    with stoppable.catching():                                              # Cancel in the app asks this program to end
+        try:
+            # in a group of its own: the Mac app's signal goes to this program's whole group, and a second one makes nxnative's script cut its tidying up short
+            proc = stoppable.start(cmd, mine, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', start_new_session=True)
+            for line in proc.stdout:
+                tail = (tail + [line.rstrip()])[-60:]
+                step = import_progress(line)
+                if step: _notify_progress(progress_cb, *step)
+            rc = proc.wait()
+        except BaseException:                                               # also when the app itself is gone and nobody reads the progress
+            if mine: stoppable.stop(mine[0], 3 * stoppable.GRACE)
+            raise
+    if rc != 0:
         raise nxremix.RemixError(import_problem(tail))
     _notify_progress(progress_cb, 'Done.', 1.0)
     return next((l[len(player_app.KEPT):].strip() for l in tail if l.startswith(player_app.KEPT)), None)
@@ -861,7 +897,12 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
         src_path = Path(source).expanduser()
         if not src_path.exists():
             raise nxremix.RemixError(f'source not found: {src_path}')
-        cmd = [sys.executable, str(REPO / 'tools/nxremix.py'), 'import-nsp', str(src_path)]
+        known = setup_mac.recipe_for(src_path)
+        if known and not player_app.target(known[1]):                    # it may be on the shelf already: its app is replaced at the end
+            g = nxremix.Game(known[0])
+            if running_pid(g): raise nxremix.RemixError(f'{display_title(g)} is open.\n\nClose it first, then add it again.')
+            print('NXR_STATUS: ' + json.dumps({'message': 'Checking the files…', 'game': g.name}), file=sys.stderr, flush=True)
+        cmd = ['/usr/bin/nice', '-n', '10', sys.executable, str(REPO / 'tools/nxremix.py'), 'import-nsp', str(src_path)]
         name = payload.get('name')
         if isinstance(name, str) and name.strip():
             cmd += ['--name', name.strip()]
@@ -1430,6 +1471,9 @@ def main(argv=None) -> int:
                 result = run_cli_action(payload, progress_cb=emit_progress)
             print(json.dumps(result), file=real_stdout, flush=True)
             return 0
+        except stoppable.Stopped:
+            print(json.dumps({'ok': False, 'cancelled': True}), file=real_stdout, flush=True)
+            return 1
         except Exception as exc:
             known = isinstance(exc, nxremix.RemixError) and str(exc)         # anything else was not written for a player
             print(json.dumps({'ok': False, 'error': known or f'That did not work.\n\n{type(exc).__name__}: {exc}'}), file=real_stdout, flush=True)

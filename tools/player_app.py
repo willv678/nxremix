@@ -97,9 +97,23 @@ def original_running(g, procs=None) -> bool:
     return any(c.startswith(macos) for _, c in (processes() if procs is None else procs))
 
 
+def sealed(b: Path) -> set[str]:
+    """The files the app was made with, as its signature lists them (paths inside Contents)."""
+    try: return set(plistlib.loads((b / 'Contents/_CodeSignature/CodeResources').read_bytes())['files2'])
+    except (OSError, ValueError, KeyError, TypeError, plistlib.InvalidFileException): return set()
+
+
+def missing(b: Path) -> list[str]:
+    """Files a finished app cannot do without, as paths inside Contents. The texture pack only when the app was made with one: without it the game draws its own."""
+    need = ['Info.plist', 'MacOS/nxnative', 'MacOS/dmhost', 'Resources/dm/main.patched.bin', 'Resources/dm/env.txt']
+    return [f for f in need + sorted(f for f in sealed(b) if f.endswith('.nxtp')) if not (b / 'Contents' / f).is_file()]
+
+
 def problems(g) -> list[str]:
+    """Why the finished app cannot be started, for someone who works on it. The player reads launcher.why_not."""
     b = bundle(g)
-    if not (b / 'Contents/Info.plist').is_file(): return [f'The remastered game is not built yet: {b} (add the game to NXRemaster again to make it)']
+    if not b.is_dir(): return [f'The remastered game is not built yet: {b} (add the game to NXRemaster again to make it)']
+    if gone := missing(b): return [f'Not in {b}/Contents: {", ".join(gone)}. Run the recipe\'s make_app.py with --replace']
     table = b / 'Contents/Resources/dm/main.words.tsv'
     if not table.is_file() or table.read_bytes() != (g.dir / 'patches.tsv').read_bytes(): return ['The recipe has changed since this game was built: run its make_app.py with --replace']
     try: known = {s.get('env') for s in json.loads((b / 'Contents/Resources/dm/launcher.json').read_text())['settings']}

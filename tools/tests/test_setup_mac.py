@@ -60,7 +60,7 @@ class Trees(unittest.TestCase):
 
     def test_another_branch_gets_its_own_folder(self):
         ran = []
-        with mock.patch.object(setup_mac.subprocess, 'run', side_effect=lambda c, **k: ran.append(c)):
+        with mock.patch.object(setup_mac.stoppable, 'run', side_effect=lambda c, **k: ran.append(c)):
             tree = setup_mac.host_tree({'host_ref': {'branch': 'special'}, 'nxnative': '/nowhere'}, self.nxn)
         self.assertEqual(tree, self.nxn.with_name('nxnative-special')); self.assertIn('worktree', ran[1])
 
