@@ -48,6 +48,14 @@ A kernel gets its output as `texture(0)`, its texture inputs from `texture(1)`, 
 What moves goes by `time` in `nst_params` (seconds), never by `frame`: games run at 30, 60 or 120. An older host gives 0 there, so a pass has to look right standing still.
 A fragment gets its textures from `texture(0)`.
 
+## Keeping a pass cheap at 4K
+
+The last step runs for every pixel, so a texture look saved there counts nine times one in a step with `most` 900.
+
+- Join small and full size with one `gather` for the four small distances and one filtered look for their sum, as `sl_add`, `al_add` and `ml_add` do. `NXR_…_ASLANT` 0 reads the four one by one.
+- Leave before the reads when the answer is known: sky, too far, dry, cloudy. `NXR_AL_IDLE` 1 hands the sun's block to the kernels of `air_light.metal` too, as their last input, so that they rest in rain.
+- A wide mean (`al_around`) needs few dots: a `size` of 4 on top of its input's.
+
 ## Finding the inputs in a new game
 
 1. Dump one frame's passes with `passdump 1` and its pictures with `texdump` through `DM_CTL`, and its number blocks with `DM_NVN_CBDUMP=<dir>`.
@@ -99,6 +107,8 @@ places and keep the values only rain changes; `NXR_WEATHER_WET` and `NXR_CAM_TO_
 A blade of grass is lit as if it faced up; the pass takes the real slope from the distances, or close grass turns grey. Set `NXR_ML_GLOSS` and `NXR_ML_METAL` to 0 when
 `NXR_ML_SHOW 3` shows that the game keeps something else there: then the pass costs next to nothing in dry weather.
 It only mirrors what is on the screen, and ground under a roof outdoors gets wet too.
+
+Its first step, `ml_small`, keeps distances, directions and gloss at the small size for the steps after it. Give it the same `size` and `most` as `ml_trace`.
 
 Three things made puddles look like water:
 

@@ -124,6 +124,18 @@
    "before": "23d54406e7d3b34c",
    "steps": [
     {
+     "name": "mirror_small",
+     "kernel": "ml_small",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "distance",
+      "normals",
+      "camera",
+      "weather"
+     ]
+    },
+    {
      "name": "mirror_trace",
      "kernel": "ml_trace",
      "size": 2,
@@ -141,9 +153,7 @@
      "kernel": "ml_smooth",
      "in": [
       "mirror_trace",
-      "distance",
-      "normals",
-      "camera",
+      "mirror_small",
       "weather"
      ]
     },
@@ -153,6 +163,7 @@
      "onto": "target",
      "in": [
       "mirror_smooth",
+      "mirror_small",
       "distance",
       "normals",
       "colour",
@@ -173,7 +184,8 @@
     "NXR_AL_SUN": 1.0,
     "NXR_AL_STRENGTH": 1.4,
     "NXR_AL_COVER": 0.25,
-    "NXR_AL_SHADE": 3.0
+    "NXR_AL_SHADE": 3.0,
+    "NXR_AL_IDLE": 1
    },
    "steps": [
     {
@@ -183,14 +195,17 @@
      "in": [
       "distance",
       "sun_shadow",
-      "camera"
+      "camera",
+      "sun"
      ]
     },
     {
      "name": "air_around",
      "kernel": "al_around",
+     "size": 4,
      "in": [
-      "air_usual"
+      "air_usual",
+      "sun"
      ]
     },
     {
@@ -202,14 +217,16 @@
       "distance",
       "sun_shadow",
       "air_around",
-      "camera"
+      "camera",
+      "sun"
      ]
     },
     {
      "name": "air_smooth",
      "kernel": "al_smooth",
      "in": [
-      "air_march"
+      "air_march",
+      "sun"
      ]
     },
     {
