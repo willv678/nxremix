@@ -4,6 +4,8 @@ import SwiftUI
 /// NXRemaster: pick a game, press Play.
 @main
 struct NXRemixApp: App {
+  @NSApplicationDelegateAdaptor private var quitting: Quitting
+  @Environment(\.openWindow) private var openWindow
   @StateObject private var model = AppModel()
   @State private var controller: ControllerInput?
 
@@ -14,12 +16,43 @@ struct NXRemixApp: App {
       HomeView(model: model)
         .frame(minWidth: 800, minHeight: 560)
         .preferredColorScheme(.dark)
-        .onAppear { if controller == nil { controller = ControllerInput(model: model) } }
+        .onAppear {
+          if controller == nil { controller = ControllerInput(model: model) }
+          quitting.model = model
+          quitting.showWindow = { openWindow(id: "home") }
+        }
     }
     .defaultSize(width: 1180, height: 760)
     .windowStyle(.hiddenTitleBar)
     .windowToolbarStyle(.unified)
     .commands { GameCommands(model: model) }
+  }
+}
+
+/// Asks before the app quits while a game is being added, and stops that first.
+@MainActor
+final class Quitting: NSObject, NSApplicationDelegate {
+  weak var model: AppModel?
+  var showWindow = {}
+  var ask = {
+    let alert = NSAlert()
+    alert.messageText = "Stop adding the game?"
+    alert.informativeText = "Finished steps are kept. Add the game again later to go on."
+    alert.addButton(withTitle: "Keep Adding")
+    alert.addButton(withTitle: "Quit").hasDestructiveAction = true
+    return alert.runModal() == .alertSecondButtonReturn
+  }
+
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard let model, let adding = model.adding else { return .terminateNow }
+    if !adding.stopping, !ask() {
+      if !sender.windows.contains(where: { $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized) }) { showWindow() }   // it was the window's close button
+      return .terminateCancel
+    }
+    Task { await model.stopAdding(); sender.reply(toApplicationShouldTerminate: true) }
+    return .terminateLater
   }
 }
 
@@ -32,7 +65,7 @@ struct GameCommands: Commands {
       Button("Set Up This Mac…") { model.openSetup() }
     }
     CommandGroup(replacing: .newItem) {
-      Button("Add Game…") { model.showingAddGame = true }.keyboardShortcut("n").disabled(model.isBusy)
+      Button("Add Game…") { model.showingAddGame = true }.keyboardShortcut("n").disabled(model.adding != nil)
     }
     CommandGroup(after: .toolbar) {
       Button("Refresh") { Task { await model.refresh() } }.keyboardShortcut("r")
@@ -43,7 +76,7 @@ struct GameCommands: Commands {
           Button("Back to \(game.displayTitle)") { model.returnToGame(game) }.keyboardShortcut("p")
           Button("Close Game…") { model.confirmingClose = true }
         } else {
-          Button("Play \(game.displayTitle)") { model.play(game) }.keyboardShortcut("p").disabled(model.isBusy || game.blocker != nil)
+          Button("Play \(game.displayTitle)") { model.play(game) }.keyboardShortcut("p").disabled(!model.canPlay(game))
         }
         Button(model.showSettings ? "Hide Settings" : "Settings") { if model.showSettings { model.showSettings = false } else { model.openSettings() } }
           .keyboardShortcut(",")
@@ -68,9 +101,13 @@ struct GameCommands: Commands {
 enum Snapshot {
   static func runIfAsked() {
     let env = ProcessInfo.processInfo.environment
+    guard env.keys.contains(where: { ["NXR_SNAPSHOT", "NXR_STATE", "NXR_CLICKS"].contains($0) }) else { return }
     guard let folder = env["NXR_SNAPSHOT"], let state = env["NXR_STATE"],
           let data = FileManager.default.contents(atPath: state),
-          let games = try? JSONDecoder().decode(DumpState.self, from: data).games else { return }
+          let games = try? JSONDecoder().decode(DumpState.self, from: data).games else {
+      print("NXR_SNAPSHOT (a folder) and NXR_STATE (a file from launcher.py --dump-state) are both needed.")
+      exit(2)   // never the real app on the screen
+    }
     NSApplication.shared.setActivationPolicy(.prohibited)
     let setup = env["NXR_SETUP"].flatMap { FileManager.default.contents(atPath: $0) }.flatMap { try? JSONDecoder().decode(SetupState.self, from: $0) }
     func model(settings: Bool) -> AppModel {
@@ -112,6 +149,10 @@ enum Snapshot {
         model.stopPolling()
       }
     }
+    let adding = model(settings: false)
+    adding.show(adding: Adding(text: "Step 6 of 8: rebuilding the graphics…", progress: 0.7))
+    draw(HomeView(model: adding), CGSize(width: 800, height: 560), "adding")
+    if let game = games.first(where: { $0.status.why?.isEmpty == false }) { draw(WhyNot(game: game, model: model(settings: false)) {}, CGSize(width: 352, height: 150), "why") }
     draw(AddGameSheet(model: model(settings: false)), CGSize(width: 460, height: 400), "add")
     exit(0)
   }

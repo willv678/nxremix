@@ -84,6 +84,24 @@ enum Clicks {
     click(300, row); expect("covers can be chosen after it", model.focused?.slug == was[2])
     drag(from: CGPoint(x: 490, y: row), to: CGPoint(x: 100, y: row + 10)); expect("dragging it back restores the order", model.games.map(\.slug) == was)
     model.sortByLastPlayed(); expect("sorting by last played forgets the order", model.order.isEmpty)
+    let shelf = model.games, names = shelf.map(\.slug), away = shelf[1]
+    model.place(names[0], at: names[2]); model.place(names[0], at: names[1]);   // an order of the player's own, the same as before
+    model.show(shelf.filter { $0.slug != away.slug })   // its drive is unplugged
+    model.place(names[2], at: names[0])
+    model.show(shelf); expect("a game that was away is back at its place", model.games.map(\.slug) == [names[2], names[1], names[0]] + names[3...])
+    model.sortByLastPlayed(); model.focusedSlug = first.slug; wait()
+    model.show(adding: Adding(text: "Step 3 of 8: reading the graphics…", progress: 0.3)); wait()
+    let before = model.asked.count
+    click(80, buttons); expect("another game can be played while one is added", model.asked.count == before + 1 && model.asked.last == "start \(first.slug)")
+    let quitting = Quitting(); quitting.model = model
+    var questions = 0, windows = 0
+    quitting.showWindow = { windows += 1 }
+    quitting.ask = { questions += 1; return false }
+    expect("quitting asks first, and Keep Adding stays", quitting.applicationShouldTerminate(.shared) == .terminateCancel && questions == 1 && model.adding?.stopping == false)
+    click(window.frame.width / 2 + 218, window.frame.height - 36); expect("a click on Cancel stops it", model.adding?.stopping == true)
+    model.show(adding: Adding(text: "", game: first.slug)); model.play(first); wait()
+    expect("a game that is being added again cannot be played", !model.canPlay(first) && model.canPlay(second) && model.asked.count == before + 1)
+    model.show(adding: nil); expect("with nothing being added the app quits at once", quitting.applicationShouldTerminate(.shared) == .terminateNow && questions == 1)
     return good
   }
 
