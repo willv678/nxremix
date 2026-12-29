@@ -94,8 +94,9 @@ class AddedPasses(unittest.TestCase):
     def test_modules_compile(self):
         with tempfile.TemporaryDirectory() as d:
             forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1']   # soft_light in a game with only a depth buffer
+            keep = ['-DNXR_SL_KEEP=1']   # bounced light held to what a surface has
             across = ['-DNXR_CAM_PROJ=0', '-DNXR_CAM_ACROSS=1', '-DNXR_CAM_GL=1', '-DNXR_AL_ONE=1', '-DNXR_ONE_ACROSS=1']   # air_light with matrices the other way round
-            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', forward), (ap.MODULES / 'air_light.metal', across)]:
+            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', m) for m in (forward, keep)] + [(ap.MODULES / 'air_light.metal', across)]:
                 r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', *more, '-c', str(f), '-o', f'{d}/x.air'], capture_output=True, text=True)
                 if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler here')
                 with self.subTest(module=f.name, more=more): self.assertEqual(r.returncode, 0, r.stderr[-1500:])

@@ -14,6 +14,15 @@ using namespace metal;
 #ifndef NXR_SL_BOUNCE
 #define NXR_SL_BOUNCE 6.0      // how strong the bounced light is
 #endif
+#ifndef NXR_SL_KEEP
+#define NXR_SL_KEEP 0          // 1: a surface keeps its own darkness: bounced light is held to a share of the light the surface has already, so a bright neighbour lays no pale veil over dark stone. sl_gather then takes the surface colours as its third texture
+#endif
+#ifndef NXR_SL_LIFT
+#define NXR_SL_LIFT 0.5        // with NXR_SL_KEEP: the most the grey part of bounced light adds, in the light that falls on the surface already
+#endif
+#ifndef NXR_SL_TINT
+#define NXR_SL_TINT 1.0        // the same for its coloured part, what is over grey in it: higher than the other keeps hue and drops the veil
+#endif
 #ifndef NXR_SL_FAR
 #define NXR_SL_FAR 220.0       // none beyond this distance
 #endif
@@ -65,6 +74,11 @@ using namespace metal;
 #endif
 #ifndef NXR_CAM_TURN
 #define NXR_CAM_TURN 0
+#endif
+#if NXR_SL_KEEP
+#define SL_COLOUR , texture2d<float> paint [[texture(3)]]
+#else
+#define SL_COLOUR
 #endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct sl_cam { float4 r[64]; };
@@ -125,8 +139,17 @@ kernel void sl_small(texture2d<float, access::write> out [[texture(0)]], texture
     out.write(float4(sl_fold(n), sl_sky(d, c) ? 60000.0 : sl_dist(d, c), 0.0), q);
 }
 static inline uint sl_sectors(float a, float b) { uint i = uint(floor(saturate(a) * 32.0)), n = uint(round(saturate(b - a) * 32.0)); return n ? (0xFFFFFFFFu >> (32u - min(n, 32u))) << min(i, 31u) : 0u; }
+#if NXR_SL_KEEP
+// Bounced light, held to what the surface has. The light it has is its picture over its colour; what comes on top of that fades out toward a share of it, the grey part sooner than the coloured one
+static inline float3 sl_kept(float3 light, float3 now, float3 paint)
+{
+    const float3 Y = float3(0.2126, 0.7152, 0.0722); float has = dot(now, Y) / max(dot(paint, Y), 0.02);
+    float grey = min(light.x, min(light.y, light.z)); float3 hue = light - grey; float all = dot(light, Y) * float(NXR_SL_BOUNCE) + 1e-5;
+    return grey * (float(NXR_SL_LIFT) * has / (float(NXR_SL_LIFT) * has + all)) + hue * (float(NXR_SL_TINT) * has / (float(NXR_SL_TINT) * has + all));
+}
+#endif
 
-kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], texture2d<float> scene [[texture(1)]], texture2d<float> small [[texture(2)]],
+kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], texture2d<float> scene [[texture(1)]], texture2d<float> small [[texture(2)]] SL_COLOUR,
                       constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]], uint2 q [[thread_position_in_grid]])
 {
     if (any(q >= uint2(p.out_size.xy))) return;
@@ -160,7 +183,11 @@ kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], textur
         }
     }
     float open = 1.0 - float(popcount(mask)) / 32.0, far = smoothstep(0.55, 1.0, dist / float(NXR_SL_FAR));
-    out.write(float4(light * 2.0 * (1.0 - far), mix(open, 1.0, far)), q);
+    light *= 2.0;
+#if NXR_SL_KEEP
+    light = sl_kept(light, scene.sample(sl_lin, uv, level(0)).xyz, paint.sample(sl_lin, uv, level(0)).xyz);
+#endif
+    out.write(float4(light * (1.0 - far), mix(open, 1.0, far)), q);
 }
 // A 4x4 mean over the pattern, of what lies on the same surface
 kernel void sl_smooth(texture2d<float, access::write> out [[texture(0)]], texture2d<float, access::read> in [[texture(1)]], texture2d<float, access::read> small [[texture(2)]],

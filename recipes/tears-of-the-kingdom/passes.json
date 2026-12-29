@@ -53,6 +53,9 @@
    "id": "soft_light",
    "module": "soft_light.metal",
    "before": "23d54406e7d3b34c",
+   "defines": {
+    "NXR_SL_KEEP": 1
+   },
    "steps": [
     {
      "name": "soft_small",
@@ -73,6 +76,7 @@
      "in": [
       "target",
       "soft_small",
+      "colour",
       "camera"
      ]
     },

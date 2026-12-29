@@ -289,6 +289,15 @@
    "offsets": [],
    "how": "Number blocks dumped in rain, in two dry places outside and indoors, and compared for values only rain changes. In the 880-byte block (slot c0 of a7b2bd11515cec8b, bound every frame) row 1 holds it: w is the wetness (0.725 in rain, 0 dry), x is 1 inside a building. The view-to-world rows are 11 to 13 of the camera block. Gloss is the alpha of the normals target, metal the alpha of the colour target.",
    "evidence": "mirror_light on and off in turn in one run: planks and soil turn dark, the red barrels mirror in the planks, grass blades keep their colour, 0 red lines. 1440p on an M2 Pro without a frame cap, night field, each version twice in one run: 0.8 ms with full rain forced on, 0.25 ms dry. In real rain it was seen in one place, a camp. Not seen: a shrine, snow, rain starting or stopping. Ground under a roof outdoors gets wet too. Puddles later got rings from the drops and the colours of far hills: 0.05 ms more. Seen in the camp in real rain, where hardly any ground is flat enough for a puddle."
+  },
+  {
+   "id": "bounce-veil",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "Bounced light laid a pale patch over dark stone: it did not ask how much light the stone has",
+   "offsets": [],
+   "how": "`soft_light` adds the light of what stands around, six times over, times the surface colour. On stone in the shade beside sunlit ground that is more than all the light the stone has. NXR_SL_KEEP 1 reads the lit picture and the surface colour once more in the half-size step, takes one over the other as the light the surface has, and fades the bounce out toward a share of it: NXR_SL_LIFT for its grey part, NXR_SL_TINT for its coloured part.",
+   "evidence": "Not seen in the game yet. A dumped camp (true colours, directions and distances) lit by a made-up low sun: the shaded stone and a post got 2.0 times their brightness beside the ground (99th percentile), 0.98 now. In the dumped night camp and the dumped room the change is under 4 percent."
   }
  ]
 }
