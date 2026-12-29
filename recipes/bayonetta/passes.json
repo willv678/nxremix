@@ -1,0 +1,131 @@
+{
+ "how_to_read": "Effects of ours that run as passes of their own inside a frame (docs/added_passes.md). Only in the look `light_trial`, which needs a host of the branch nxremaster-next: an earlier soft_light hardly showed (findings `contact-shading`), and these settings have not been seen in the game. The game lights while it draws and keeps only a depth buffer. 91b717e4be2dbdf3 draws solid things in every 3D frame dumped; the camera is in its vertex block, view in rows 0 to 3, projection from row 4, depth 0 to 1. 4d1def5067e3f418 copies the scene once all solid things are drawn, before smoke, glows, colour table and bloom. 4cb7056e66ea8362 lays the bloom on, the last draw before the HUD; it also draws at a quarter of the size, which `view` keeps out. `finish` smooths edges itself: do not add it to bay_edges.",
+ "view": 1000,
+ "watch": {
+  "depth": {
+   "depth": true,
+   "keys": [
+    "91b717e4be2dbdf3"
+   ]
+  },
+  "camera": {
+   "block": 0,
+   "stage": "vertex",
+   "offset": 0,
+   "bytes": 128,
+   "keys": [
+    "91b717e4be2dbdf3"
+   ]
+  },
+  "scene": {
+   "texture": 0,
+   "keys": [
+    "4d1def5067e3f418"
+   ]
+  }
+ },
+ "passes": [
+  {
+   "id": "soft_light",
+   "module": "soft_light.metal",
+   "before": "4d1def5067e3f418",
+   "defines": {
+    "NXR_CAM_PROJ": 4,
+    "NXR_NORMALS": 2,
+    "NXR_SL_GAMMA": 1,
+    "NXR_SL_REACH": 2.0,
+    "NXR_SL_WIDE": 0.2,
+    "NXR_SL_THICK": 0.8,
+    "NXR_SL_TAPS": 5,
+    "NXR_SL_SHADE": 1.0,
+    "NXR_SL_BOUNCE": 8.0,
+    "NXR_SL_PALE": 0.25,
+    "NXR_SL_MOST": 0.35,
+    "NXR_SL_FAR": 60.0
+   },
+   "steps": [
+    {
+     "name": "soft_small",
+     "kernel": "sl_small",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "depth",
+      "depth",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_gather",
+     "kernel": "sl_gather",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "scene",
+      "soft_small",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_smooth",
+     "kernel": "sl_smooth",
+     "in": [
+      "soft_gather",
+      "soft_small"
+     ]
+    },
+    {
+     "name": "soft_level",
+     "kernel": "sl_level",
+     "size": 8,
+     "format": "r16f",
+     "in": [
+      "scene"
+     ]
+    },
+    {
+     "name": "soft_add",
+     "fragment": "sl_add",
+     "onto": "scene",
+     "in": [
+      "soft_smooth",
+      "soft_small",
+      "depth",
+      "soft_level",
+      "camera"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "finish",
+   "module": "finish.metal",
+   "after": "4cb7056e66ea8362",
+   "defines": {
+    "NXR_FN_CONTRAST": 0.12,
+    "NXR_FN_PIVOT": 0.3,
+    "NXR_FN_COLOUR": 0.18,
+    "NXR_FN_SHARP": 0.25,
+    "NXR_FN_EDGE": 0.075,
+    "NXR_FN_THIN": 0.5
+   },
+   "steps": [
+    {
+     "name": "finish_make",
+     "kernel": "fn_make",
+     "in": [
+      "target"
+     ]
+    },
+    {
+     "name": "finish_put",
+     "fragment": "fn_put",
+     "onto": "target",
+     "in": [
+      "finish_make"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -350,6 +350,15 @@
    "offsets": [],
    "how": "Read from dumped number blocks: row 12 of the sun piece is (0.33, 0.19, 0.12) in Kakariko by day, where the haze is (0.65, 0.70, 0.53). In Tears of the Kingdom the same row is gold.",
    "evidence": "Beams on and off in one run in Kakariko, the Master Sword's grove and on the plateau: with the settings of Tears of the Kingdom a brown veil lay over trees and cliffs by day and pink shafts stood in the blue grove. A quarter of that colour, the rest the haze's, and half the shade between beams keep the greens and still show shafts. Not seen: a clear sunset."
+  },
+  {
+   "id": "flat-walls-shaded-themselves",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "Flat walls shaded themselves: mended, with new strengths for soft_light",
+   "offsets": [],
+   "how": "sl_sectors took the width of what covers a surface before holding it to the surface's own plane, so half of every flat wall's view counted as covered from one side. Now both ends are held first, a distance is used at the pixel it was taken from, and what is not above the plane counts for nothing. The recipe sets no strength of its own; the module's defaults went from NXR_SL_SHADE 0.6 to 1.0 and NXR_SL_BOUNCE 6 to 5.3.",
+   "evidence": "Not seen in the game yet, and no frame of this game with true distances was at hand: fitted on made-up scenes and on the dumped camp and room of Tears of the Kingdom, which had the same settings. Corners 0.72 and 0.68 before, 0.69 and 0.70 now; flat parts 0.84 before, 0.99 to 1.00 now."
   }
  ]
 }

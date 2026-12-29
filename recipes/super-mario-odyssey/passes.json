@@ -62,11 +62,11 @@
     "NXR_CAM_RANGE": 22,
     "NXR_CAM_VIEW": 23,
     "NXR_SL_MOST": 15.0,
-    "NXR_SL_SHADE": 1.1,
+    "NXR_SL_SHADE": 1.5,
     "NXR_SL_REACH": 2.5,
     "NXR_SL_THICK": 0.8,
     "NXR_SL_WIDE": 0.2,
-    "NXR_SL_BOUNCE": 2.8
+    "NXR_SL_BOUNCE": 2.5
    },
    "steps": [
     {

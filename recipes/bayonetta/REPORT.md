@@ -10,7 +10,7 @@
 | Engine | PlatinumGames' engine |
 | Graphics | NVN |
 | Status | `draft` |
-| Shader sets | `stock`, `remastered` |
+| Shader sets | `stock`, `remastered`, `light_trial` |
 
 1440p with smooth edges and the HUD at its right size, at 60 fps, or at 120 fps as a testing option. Colours, shadows and textures are still the original ones.
 
@@ -67,6 +67,7 @@ Not tried: `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `ultrawide`, `ta
 
 - **Point only the 3D viewport reads at a new size** (resolution). `0x368bc`, `0x368c8`, `0x368cc`. Never tried: not needed any more, see target-scale.
 - **Steps still at double speed at 120** (fps). `0x7bb5e8`, `0x23bef8`, `0x30acb0`, `0x57c4bc`, `0x3f8178`, `0x6097d4`, `0x6c647c`, `0x2b5e4`, `0x2b5ec`, `0x4bc8c4`, `0x8e1438`, `0x236d68`, `0x55290c`, `0x281684`, `0x397df4`. Seen on every frame in the count. No visible fault is known from them. Found by: Values multiplied by a constant each frame (0x7bb5e8 runs all the time), a timer paired with a counter that fires at exactly 50 (0x2b5e4), the length of a trail (0x4bc8c4), and two not understood. 0x8e1438 is left alone on purpose: corrected, + no longer skips the opening.
+- **Why the light hardly showed: flat walls shaded themselves. New settings for contact shade and coloured bounce** (shaders). Not seen in the game yet. Offline, a made-up hall through the dumped camera of Chapter II's fight, 2560x1440: distances within 0.1 percent of the truth, 99.8 percent of the directions within 5 degrees; with NXR_CAM_GL 1 every distance halves. Flat stone keeps its brightness (1.00 times; 0.92 with the settings of the dead end), corners go down to 0.65, black cloth stays black. finish alone on two dumped pictures of the fight: clean, a small change, HUD included there because the dump has it. Found by: soft_light counted what lies behind a surface's own plane as covering it, so a flat wall that faces the camera lost about 30 percent of its opening: a thin grey over everything, corners little darker than walls. The pass no longer does that in any game. The shade may then be strong (NXR_SL_SHADE 1.0, reach 2 m; the pictures judged here had 1.4 in a pass that also lightened light shade by 15 percent: the same depth in corners, now with a softer rim), and NXR_SL_PALE 0.25 drops most of the grey part of the bounce, which had turned black clothes grey. Look `light_trial` = soft_light and finish, in place of bay_edges. Depth runs from 0 to 1: the game asks for that depth mode (log line `depth mode near=0`), so NXR_CAM_GL stays 0. No shadow map: both depth textures the frame reads are copies of the scene's own depth, so no air_light.
 
 ## Binary sites this recipe patches
 

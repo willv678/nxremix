@@ -118,7 +118,7 @@ lit scene, watch that texture and use it in place of `target`. `finish` goes `af
 
 1. Distances (`NXR_SL_SHOW 4`): a band a metre. Count a character's height.
 2. Directions (`NXR_SL_SHOW 3`), while the camera turns.
-3. Shade (`NXR_SL_SHOW 1`): in corners and under things, nothing on the sky. White all over: lower `NXR_SL_SHOWN`.
+3. Shade (`NXR_SL_SHOW 1`): in corners and under things, nothing on the sky, and flat walls and open ground white. Grey there means distances or directions are read wrongly. White all over: lower `NXR_SL_SHOWN`.
 4. The sun (`NXR_AL_SHOW 1`): open air evenly lit, beams from the edges of things. Dark sky over bright ground means up and down are swapped. The hard proof: put a point of the ground through the
    game's own shadow matrix and compare with its shadow map. Within half a metre, distances, view and matrix are all right; nothing else tests all three.
 5. Other places. In Mario the first anchor was in three kingdoms and missing in a fourth, where nothing ran and the game's own picture passed for the result. The log says once which
@@ -163,6 +163,11 @@ show no PROBLEM; then apply the size and look again, run `check` on the old rout
 its `own_host` is moved by hand. To go back, copy `<new work>/game.before.json` over `game.json`. A Vulkan game stays on `nxremaster-host`: only that has `DM_VK_RES`.
 
 The games on this branch were moved by hand in these steps; the command that does them has run in tests only.
+
+## soft_light: how strong
+
+`NXR_SL_SHADE` 1 is what a corner really hides within reach, as ray casting says; a flat surface has no shade at any strength (`core/tests/test_soft_light.py`). Above 1 deepens corners only, and turns the tightest ones black: from
+2 on, whatever is half closed. Until 2026-12-29 a flat wall counted as almost half closed by itself, so a strength noted before that does not compare: 0.6 then is 0.9 to 1.0 now, with the same depth in corners.
 
 ## soft_light: two things a game can switch on
 

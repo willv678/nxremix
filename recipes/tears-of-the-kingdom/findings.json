@@ -316,6 +316,15 @@
    "offsets": [],
    "how": "Cave_Normal starts its fog 40 m behind the camera and ends it at 150 m; CDungeon (shrines) goes from 15 to 80 m with a fourth power. The clear air rules name only the fields, the sky and the castle. Two more rules in game.json (`romfs_edits`) start it later and end it farther. The formula, read from 956c2c073ac2bfd4: share = alpha * (1 - (1 - (distance - start) / (end - start))^AfParam_attenuationForGrd). The game keeps the result as two half-size textures, slot 17 (haze) and slot 18 w (what is left of the surface) of the last light passes, and lights as surface * w + haze. An added pass could undo that, but would have to divide 11-bit colours by as little as 0.14, which shows as bands; the palette costs nothing. Houses in the field use the field palette and have no haze to take: slot 17 is black in the dumped room.",
    "evidence": "Not seen in the game yet. The rules were run on the real file: 1 and 3 palettes change. Haze in front of a wall by the formula: cave at 10 m 22 percent before and 1 after, at 40 m 36 and 8; shrine at 20 m 24 and 0, at 40 m 75 and 22. The Depths and the big dungeons are left alone."
+  },
+  {
+   "id": "flat-walls-shaded-themselves",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "Flat walls shaded themselves: mended, with new strengths for soft_light",
+   "offsets": [],
+   "how": "sl_sectors took the width of what covers a surface before holding it to the surface's own plane, so half of every flat wall's view counted as covered from one side. Now both ends are held first, a distance is used at the pixel it was taken from, and what is not above the plane counts for nothing. NXR_SL_SHADE 0.6 to 0.9, NXR_SL_DEEP 0.4 to 0.6, NXR_SL_BOUNCE 6 to 5.3 (the module's default now), fitted so that corners in a dumped camp and room keep the darkness they had. The strengths of 2026-12-29 and before belong to the old sum.",
+   "evidence": "Not seen in the game yet. Made-up scenes against ray casting: a flat wall 0.57 open before, 1.00 now (true 1.00); ground to the horizon 0.86, 1.00 (true 1.00); a corner within 0.04 of the rays. Dumped camp: shade in corners 0.72 before and after, on flat parts 0.84 before and 0.99 now. An arch before a far wall was half dark all over and darkest at its inner edge; now it is clean. GPU time of the pass unchanged."
   }
  ]
 }
