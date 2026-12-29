@@ -10,7 +10,7 @@ that is finished leaves a recipe, so the next one starts further along.
 
 ## Rules
 
-- **The player's saves and installed game are never written to.** `run`, `check`, `compare` and `dump` use copies. Save only inside a run that `run` started.
+- **The player's saves and installed game are never written to.** `run`, `check`, `compare` and `dump` use copies. Never save in a game yourself: when there is no save to test with, ask the player to make one (`seed` says how).
 - **No game files in git:** no pictures, textures, shader dumps, binaries or keys. A recipe holds numbers and rules only.
 - Never read or print the keys file. Never help find games or keys: they come from the player's own Switch.
 - One game at a time, and never while the player is playing: the numbers would be wrong, and so would their evening.

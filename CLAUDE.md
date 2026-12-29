@@ -81,7 +81,7 @@ switches. Shader libraries belong to one chain version (`chain` in `game.json`);
 
 ## Rules
 
-- **Saves.** Save only inside a run that `nxremix.py run` started (its save folder is a copy). Never write to `~/Library/Application Support/nxnative/`: those are real saves, synced
+- **Saves.** Never save in a game. Never write to `~/Library/Application Support/nxnative/`: those are real saves, synced
   to Will's Switch by WarpPoint. `nxremix.py run` uses a copy; keep it that way.
   The first Play starts from `<work>/seed/save`, which is Will's own save: a test that puts another one there puts his back.
 - **Long runs.** The Mac falls asleep on its own and a sleeping game looks frozen or slow: `caffeinate -s -i -m` while measuring.
