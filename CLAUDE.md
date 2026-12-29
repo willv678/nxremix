@@ -79,6 +79,8 @@ switches. Shader libraries belong to one chain version (`chain` in `game.json`);
 
 - **Saves.** Never save in a game. Never write to `~/Library/Application Support/nxnative/`: those are real saves, synced
   to Will's Switch by WarpPoint. `nxremix.py run` uses a copy; keep it that way.
+  The first Play starts from `<work>/seed/save`, which is Will's own save: a test that puts another one there puts his back.
+- **Long runs.** The Mac falls asleep on its own and a sleeping game looks frozen or slow: `caffeinate -s -i -m` while measuring.
 - **No game files in git.** No binaries, textures, dumped shaders, screenshots or keys. They stay in the game's work
   folder under `~/games/`. Offsets, hashes and short stock words are fine.
 - **No secrets** in the repo or in a request to an outside service. Never print key values.

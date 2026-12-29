@@ -206,6 +206,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 | 2026-12-26 | Tears of the Kingdom, before its download was complete: host built, the game's screen size and pool found in the code, and a tool to edit its settings files |
 | 2026-12-26 | `nxremix.py check` says in one minute if a game is fine; all five pass. HDR switch in the app for every game |
 | 2026-12-26 | Tears of the Kingdom: corner shading in the light passes; one table holds every actor's distance, now 60 percent farther. The view over Lookout Landing fell to 30: the graphics chip was 1.5 ms over, so the host now shrinks the world to 90 or 80 percent there (`DM_RENDER_SCALE_MIN`, any game with a render-scale stub) and it holds 59 to 60 |
+| 2026-12-29 | Mario Odyssey: soft shade and a finish pass in every kingdom, 1440p and 4K at 60, New Donk City loads at 4K. Passes can hook a whole program, so a look no longer depends on finding each kingdom's shader. All six installed games checked in a window: 58.7 to 60 fps |
 
 ## Log: 27 December 2026, evening (modes and the new launcher)
 
