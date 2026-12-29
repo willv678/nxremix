@@ -628,6 +628,18 @@ class Phase6(Case):
 
 
 class CommandLine(Case):
+    def test_a_look_of_added_passes_only(self):
+        """No shader is patched: the app's own libraries stay, and the passes are written, go stale and are built again"""
+        g = self.game(); g.sets['light'] = []; g.passes = {'some': 'passes'}; files = {'steps.txt': 'step one', 'one.metal': '// one'}
+        g.cfg['shaders'] = {**g.cfg['shaders'], 'set_passes': {'light': ['one']}}; g.passes_files = lambda name: files
+        g.apply_shaders('light'); steps = g.set_dir('light') / 'passes/steps.txt'
+        self.assertEqual((steps.read_text(), g.built, g.msl_dir('light')), ('step one', [], g.asset('msl')))
+        self.assertEqual((g.outdated()['shaders'], g.status()['passes_built']), (False, True))
+        files['one.metal'] = '// better'; self.assertTrue(g.outdated()['shaders'])
+        g.apply_shaders('light'); self.assertFalse(g.outdated()['shaders'])
+        steps.unlink(); self.assertFalse(g.status()['passes_built'])
+        g.apply_shaders('stock'); self.assertFalse(g.outdated()['shaders'])
+
     def test_apply_status_revert_round_trip(self):
         out = self.cli('status')
         self.assertIn('binary   stock: 1920x1080 (1080p), shadow map 1024', out); self.assertIn('not made yet', out)

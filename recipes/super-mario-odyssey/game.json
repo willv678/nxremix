@@ -21,14 +21,13 @@
  "work": "~/games/SMO-nxnative/0100000000010000-work/nxremix",
  "build": "~/games/SMO-nxnative/0100000000010000_build",
  "extract": "extract",
- "chain": "ac039319bdb1",
- "nxnative": "~/dev/nxnative",
- "host": "~/dev/nxnative/dm/host/gen/0100000000010000/dmhost",
+ "chain": "e467dfaeb0f3",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-next",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/0100000000010000/dmhost",
  "host_ref": {
-  "repo": "https://github.com/willv678/nxnative",
-  "branch": "nxremaster-host",
-  "commit": "9626aa85",
-  "note": "`DM_APP_POOL_MB` from this branch replaces the hand-built 6 GiB host."
+  "repo": "willv678/nxnative",
+  "branch": "nxremaster-next",
+  "note": "Draws our added passes in this game, and has the shader chain this game was built with. `DM_APP_POOL_MB` gives it the memory for 1440p and 4K."
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
@@ -47,16 +46,18 @@
   "patches": "shader_patches.json",
   "sets": {
    "stock": [],
-   "remastered": [
-    "smo_aa_cas",
-    "smo_agx_grade",
-    "smo_deband_vig",
-    "smo_bloom"
-   ]
+   "remastered": []
   },
   "labels": {
-   "remastered": "Remastered (AgX HDR + Bloom)",
-   "stock": "Original (Stock)"
+   "remastered": "Remastered",
+   "stock": "Original"
+  },
+  "passes": "passes.json",
+  "set_passes": {
+   "remastered": [
+    "soft_light",
+    "finish"
+   ]
   }
  },
  "env": {
@@ -65,7 +66,12 @@
  "pbr_cache": "pbr-cache",
  "launcher": {
   "hdr": true,
-  "tagline": "Richer colour, sharper shadows and a sharper picture.",
+  "tagline": "Soft shade, richer colour and clean edges in every kingdom. 1440p or 4K at 60.",
+  "modes": {
+   "quality": {
+    "res": "4k"
+   }
+  },
   "recommended": {
    "shaders": "remastered",
    "res": "1440p",

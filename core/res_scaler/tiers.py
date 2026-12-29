@@ -44,7 +44,7 @@ class MemoryModel:
     ref: tuple[int, int]             # the measured resolution
     stock: dict                      # name → bytes at `base`
     ref_growth: dict                 # pool name → bytes added at `ref`
-    containers: dict                 # name → the pools it holds: it grows by their sum
+    containers: dict                 # name → the pools it holds: it grows by their sum, and by its own `ref_growth` if it has one
     step: int                        # round each pool's growth up to this
     app_pool_stock_mb: int           # the host profile's application pool
     app_pool_headroom_mb: int        # slack on top of the growth
@@ -86,8 +86,10 @@ def memory_plan(model: MemoryModel, w: int, h: int, allow_aspect: bool = False) 
         growth[name] = -(-exact // model.step) * model.step
         sizes[name] = model.stock[name] + growth[name]
     for name, held in model.containers.items():
-        sizes[name] = model.stock[name] + sum(growth[p] for p in held)
-    total_mb = -(-sum(growth.values()) // MB)
+        sizes[name] = model.stock[name] + growth.get(name, 0) + sum(growth[p] for p in held)
+    # A container's own growth is for what else it holds. Containers sit in each other, so it counts once
+    own = max((growth.get(n, 0) for n in model.containers), default=0)
+    total_mb = -(-(sum(v for n, v in growth.items() if n not in model.containers) + own) // MB)
     for name, size in sizes.items():
         if size > 0xffff0000: raise ValueError(f'{w}x{h}: `{name}` would be {size:#x}, past the 32-bit size the game loads')
     if (w, h) == model.base: return MemoryPlan(sizes, 0, None, None, True)

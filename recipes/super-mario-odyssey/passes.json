@@ -1,0 +1,204 @@
+{
+ "how_to_read": "Effects of ours that run as passes of their own inside a frame (docs/added_passes.md). `watch` names what the game's own draws have bound: a texture slot or a piece of a number block, by fragment shader. The game lights its whole picture with one shader of the program alDeferredShading, another one in each kingdom; all of them use the same slots. `view`: Cap Kingdom lights a 512 pixel side view first, which is not the picture.",
+ "view": 1000,
+ "watch": {
+  "camera": {
+   "block": 1,
+   "offset": 0,
+   "bytes": 416,
+   "program": "alDeferredShading.sharcb"
+  },
+  "colour": {
+   "texture": 0,
+   "program": "alDeferredShading.sharcb"
+  },
+  "normals": {
+   "texture": 2,
+   "program": "alDeferredShading.sharcb"
+  },
+  "distance": {
+   "texture": 3,
+   "program": "alDeferredShading.sharcb"
+  },
+  "air": {
+   "block": 9,
+   "offset": 0,
+   "bytes": 192,
+   "program": [
+    "alDeferredShading.sharcb",
+    "alRenderFog.sharcb"
+   ]
+  },
+  "sun_shadow": {
+   "texture": 1,
+   "keys": [
+    "75f5ae483a206246"
+   ]
+  },
+  "sun_place": {
+   "block": 0,
+   "offset": 0,
+   "bytes": 608,
+   "keys": [
+    "75f5ae483a206246"
+   ]
+  },
+  "scene": {
+   "texture": 0,
+   "program": "alHdrCompose.sharcb"
+  }
+ },
+ "passes": [
+  {
+   "id": "soft_light",
+   "module": "soft_light.metal",
+   "after": {
+    "program": "alDeferredShading.sharcb"
+   },
+   "defines": {
+    "NXR_UNIT": 0.01,
+    "NXR_NORMALS": 1,
+    "NXR_CAM_TURN": 0,
+    "NXR_CAM_RANGE": 22,
+    "NXR_CAM_VIEW": 23,
+    "NXR_SL_MOST": 15.0,
+    "NXR_SL_SHADE": 1.1,
+    "NXR_SL_REACH": 2.5,
+    "NXR_SL_THICK": 0.8,
+    "NXR_SL_WIDE": 0.2,
+    "NXR_SL_BOUNCE": 2.8
+   },
+   "steps": [
+    {
+     "name": "soft_small",
+     "kernel": "sl_small",
+     "size": 2,
+     "in": [
+      "distance",
+      "normals",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_gather",
+     "kernel": "sl_gather",
+     "size": 2,
+     "in": [
+      "target",
+      "soft_small",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_smooth",
+     "kernel": "sl_smooth",
+     "in": [
+      "soft_gather",
+      "soft_small"
+     ]
+    },
+    {
+     "name": "soft_add",
+     "fragment": "sl_add",
+     "onto": "target",
+     "in": [
+      "soft_smooth",
+      "soft_small",
+      "distance",
+      "colour",
+      "camera"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "air_light",
+   "module": "air_light.metal",
+   "before": {
+    "program": "alHdrCompose.sharcb"
+   },
+   "defines": {
+    "NXR_AL_ONE": 1,
+    "NXR_UNIT": 0.01,
+    "NXR_CAM_RANGE": 22,
+    "NXR_CAM_VIEW": 23,
+    "NXR_SUN_HAZE": 0
+   },
+   "steps": [
+    {
+     "name": "air_usual",
+     "kernel": "al_usual",
+     "size": 8,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "camera",
+      "sun_place"
+     ]
+    },
+    {
+     "name": "air_around",
+     "kernel": "al_around",
+     "in": [
+      "air_usual"
+     ]
+    },
+    {
+     "name": "air_march",
+     "kernel": "al_march",
+     "size": 3,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "air_around",
+      "camera",
+      "sun_place"
+     ]
+    },
+    {
+     "name": "air_smooth",
+     "kernel": "al_smooth",
+     "in": [
+      "air_march"
+     ]
+    },
+    {
+     "name": "air_beams",
+     "fragment": "al_add",
+     "onto": "scene",
+     "in": [
+      "air_smooth",
+      "distance",
+      "camera",
+      "air"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "finish",
+   "module": "finish.metal",
+   "after": {
+    "program": "alHdrCompose.sharcb"
+   },
+   "defines": {},
+   "steps": [
+    {
+     "name": "finish_make",
+     "kernel": "fn_make",
+     "in": [
+      "target"
+     ]
+    },
+    {
+     "name": "finish_put",
+     "fragment": "fn_put",
+     "onto": "target",
+     "in": [
+      "finish_make"
+     ]
+    }
+   ]
+  }
+ ]
+}

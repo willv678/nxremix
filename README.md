@@ -32,7 +32,7 @@ NXRemaster is for a few games, done properly:
 |---|---|---|
 | **The Legend of Zelda: Breath of the Wild** (1.9.0) | 900p, 30 fps | 1440p, 60 fps. 4K at 30, or up to 120 fps, changed while you play. Beams of sunlight, soft shade, and distance with its own colours instead of haze. Much sharper sun shadows that reach twice as far; thicker grass. People, animals and items from 1.5 times as far. A full 16:10 picture on a MacBook |
 | **The Legend of Zelda: Tears of the Kingdom** (1.4.3, new) | up to 900p, 30 fps | 1440p, 60 fps. Up to 4K, or up to 120 fps, changed while you play. Sharper sun shadows, shafts of light when the sun is low, real contrast and clear air where the Switch puts a grey haze. Sharper ground, and grass and rocks with real depth. Tried on a four-minute walk, and in the sky and the Depths |
-| **Super Mario Odyssey** (1.0.0) | 900p, 60 fps | 1440p, 60 fps. Sharper shadows and surfaces, richer light and colour in two kingdoms. Known: a crash in Cap Kingdom |
+| **Super Mario Odyssey** (1.0.0) | 900p, 60 fps | 1440p or 4K, 60 fps. Sharper shadows, soft shade, clean edges and richer colour in every kingdom. Known: a rare crash in Cap Kingdom |
 | **Fire Emblem: Three Houses** (1.2.0) | 30 fps | 60 fps. New lighting, corner shading, light shafts, sharper shadows, a longer view. The redrawn textures in our pictures are made from the game's own, so they cannot be included |
 | **Xenoblade Chronicles** (Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away |
 | **Pikmin 1** | 30 fps | 1440p or 4K, still 30 fps. Real sun shadows and corner shading, which the game never had |

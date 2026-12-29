@@ -76,9 +76,11 @@ def ordered_sets(sets: dict) -> list[str]:
 
 def is_set_built(g: nxremix.Game, set_name: str) -> bool:
     """Return True if a shader set needs no build (stock) or has a prebuilt .metallib cache."""
+    sdir = g.set_dir(set_name)
+    if g.set_passes(set_name) and not (sdir / 'passes/steps.txt').is_file():
+        return False
     if not g.sets.get(set_name):
         return True
-    sdir = g.set_dir(set_name)
     if not (sdir / 'built.json').is_file():
         return False
     msl_dir = sdir / 'msl' / f'b-{g.chain}'
@@ -454,7 +456,7 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
         binary_dirty = True
     binary_dirty = binary_dirty or any((status.get('outdated') or {}).get(k) for k in ('binary', 'code'))                  # the recipe was updated since
     shaders_dirty = status.get('shaders') != want['shaders'] or bool((status.get('outdated') or {}).get('shaders'))
-    if not shaders_dirty and status.get('shader_patches') and not status.get('shaders_built'):
+    if not shaders_dirty and (status.get('shader_patches') and not status.get('shaders_built') or not status.get('passes_built', True)):
         shaders_dirty = True
     # A look with surface relief is built for one render size: another size needs it built again.
     if game is not None and has_res and game.sets.get(want['shaders']):
@@ -791,6 +793,7 @@ def _game_state(slug: str) -> dict:
             'grass_dist': st.get('grass_dist'),
             'shaders': st.get('shaders'),
             'shaders_built': st.get('shaders_built', 0),
+            'passes_built': st.get('passes_built', True),
             'cache_overrides': st.get('cache', {}).get('files', {}).get('albedo', 0),
             'host_found': bool(st.get('host_found')),
             'clone_made': bool(st.get('clone_made')),

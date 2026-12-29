@@ -14,7 +14,7 @@ Verified live via passdump on Darker Side of the Moon (1440p + 4096: both D32F `
 and R16 `DepthShadowMapDepthTex` rendered at 4096x4096, actor shadows stayed 256x256, 60.0 fps).
 Offsets and words only: no game code or data here.
 """
-SIZE = 39606640
+SIZES = (39606640, 39606708)       # the second: rewritten by a newer nxnative, which starts the game's systems in order
 
 # Guarded stub at 0xbf1840 (executable zero-padding after TEXT_END 0xbf1838):
 #   ldr s0, [x1, #0x38]          ; width (float)
@@ -117,8 +117,8 @@ def state(data, table):
 def plan(data, wanted):
     """wanted: {group: choice or 'stock'} → ([(offset, new bytes)], [problems]). Nothing is written here."""
     writes, problems = [], []
-    if len(data) != SIZE:
-        problems.append(f'file is {len(data)} bytes, expected {SIZE}')
+    if len(data) not in SIZES:
+        problems.append(f'file is {len(data)} bytes, expected one of {SIZES}')
     for group, choice in wanted.items():
         table = GROUPS[group]
         if not table and choice != 'stock':

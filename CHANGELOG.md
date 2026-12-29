@@ -36,7 +36,10 @@ The first version meant for someone else's Mac.
 - **The sky keeps its clouds.** Our contrast had burnt out bright evening skies and turned floating islands near the sun into white shapes.
 - **You can see far in Tears of the Kingdom.** Hyrule Castle, Death Mountain and the islands in the sky have their own colours and shape again
   instead of one flat blue. Some haze stays, and everything near you is as it was.
-- **For recipes: passes of your own inside a game's frame** (`docs/added_passes.md`). The two effects above are the first, and work for any game whose
+- **Mario Odyssey's new look reaches every kingdom.** Soft shade, clean edges and richer colour; before, only Cap Kingdom and the Dark Side
+  changed. 4K now holds 60 fps too, as Quality.
+- Fixed: Mario Odyssey closed while loading New Donk City at 4K.
+- **For recipes: passes of your own inside a game's frame** (`docs/added_passes.md`). The light effects above and a general finish (edges, sharpness, colour) are the first, and work for any game whose
   distances, shadow map and camera a recipe names.
 - **Tears of the Kingdom has real shadows by day.** The pale veil over daylight is gone and colours are fuller, for a hundredth of a frame.
   Nights and caves look as before.

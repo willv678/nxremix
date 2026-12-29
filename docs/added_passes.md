@@ -29,7 +29,12 @@ and runs our steps right before a draw the recipe names. Nothing in the game's c
 
 - `watch`: a texture slot, or a piece of a number block (offset and bytes in steps of 16, at most 1024), of the fragment shaders in `keys`.
   `keys_of` takes the list of a patch in `shader_patches.json`. Slots are the ones in the pass dump (`tex reg`, `cb reg`).
-- `before`: the steps run once a frame, before the first draw that uses this shader.
+  `"program": "<file>.sharcb"` (or a list of them) takes every fragment shader of a program, for a game that has a variant per place: Super Mario
+  Odyssey lights its picture with one of 658. A variant that does not read the number block is skipped.
+- `before`: the steps run once a frame, before the first draw that uses this shader, or one of these when it is a list.
+  `after` in its place: right before whatever is drawn next, onto what that shader drew to. For a pass every scene has when what follows it differs from
+  place to place. Both also take `{"program": ...}`.
+- `view` (beside `watch`, optional): only draws to a target at least this wide count. Super Mario Odyssey lights a 512 pixel side view first in Cap Kingdom.
 - `size`: 2 is half the width and height of the first texture input. `format`: `rgba16f`, `r16f`, `rg16f`, `r8`, `rg11b10f`, `r32f`.
 - `in`: watches, earlier steps, `prev:<step>` (that step's result of the frame before), or `target` (what the game is drawing to at that point).
 - `onto`: a texture watch or `target`. The result is `colour.rgb + target.rgb * colour.a`; with `"mix": "mul"` it is `target.rgb * colour.rgb`. To read the target's own pixel, take `float4 now [[color(0)]]` in the fragment function; a copy made by a step before it is only needed to look at its neighbours.
@@ -48,11 +53,22 @@ A fragment gets its textures from `texture(0)`.
    Try them first: Breath of the Wild has the same rows, so there the passes needed only their slots.
    The draw in `before` must come once a frame and after the light. Look at its target's size in the dump: a small one is the wrong draw. When it draws
    somewhere else but reads the lit scene, watch that texture and use it in place of `target`.
+   Super Mario Odyssey is the example of another layout: centimetres (`NXR_UNIT`), normals that point in the world (`NXR_NORMALS`), rows of its own, and one
+   shader variant per kingdom, so it names whole programs.
 4. Check it by eye with the effect's `NXR_…_SHOW` setting before mixing anything into the picture. In a right set-up open air is evenly lit and
    beams start at the edges of things. Dark sky with a bright ground means that up and down are swapped.
+   Look in several places of the game, not one: in Mario the first anchor existed in three kingdoms and not in a fourth, where nothing ran and the game's own
+   picture passed for the result. The log says once which step was left out and why, but a step whose shader is never drawn says nothing.
 5. Look at the same spot in sun, rain and at night. An effect that only looks right at noon is not done.
    Put the picture before the change beside it, same spot and same hour. What nine places in Breath of the Wild showed that one did not:
    - The moon is a clear, full light of its own, a fifth as strong as the sun. `NXR_SUN_MOON` tells them apart, or moonbeams hang in the night sky as pale curtains.
    - A storm needs its haze. Far things that come out of it in full colour look lit by a sun that is not there.
    - Nothing knows the shadows far away. Take from the game's own picture which slopes are in the sun, or a mountain in shade gets sunny patches.
    Most games keep the clock and the player's place in the save. Changing them in a copy is faster than walking there (Breath of the Wild's findings say how).
+
+## finish: the one that needs nothing but the picture
+
+`finish.metal` smooths edges, sharpens a little and makes colour richer on the finished picture, before the HUD. Put it `after` the tone map. Prefer it to
+patches of the tone map when a game has more than a few of those: Super Mario Odyssey has 5,184, our patches covered two, and for weeks the "remastered"
+look did nothing outside two kingdoms. Before calling a look done, list the tone maps that the dumps of several places use and see that each is covered.
+It expects a tone-mapped, gamma-coded picture. `NXR_FN_SPLIT 1` leaves the left half as the game drew it.

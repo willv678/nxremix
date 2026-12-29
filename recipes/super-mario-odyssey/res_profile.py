@@ -27,6 +27,10 @@ MEMORY = MemoryModel(
     ref_growth={
         'agl_heap': 400 * MB,     # 4K verified at 544 MiB (+374 MiB); rounded up for headroom
         'dyn_tex':  304 * MB,     # 4K verified at 384 MiB (+284 MiB); rounded up for headroom
+        # What SceneHeap needs beside agl_heap's growth. New Donk City aborted while loading at 4K without it (main+0x743428, 48 MiB was enough).
+        # With 4096 shadows os_heap comes to 4080 MiB at 4K, and the instruction that sets it ends at 4096: no more room there.
+        'root_heap': 96 * MB,
+        'os_heap':   96 * MB,
     },
     containers={
         # dyn_tex is allocated inside agl_heap; only agl_heap draws directly from root_heap/os_heap.
@@ -76,7 +80,7 @@ SITES = (
 
 PROFILE = Profile(
     name='Super Mario Odyssey 1.0.0 main.patched.bin',
-    file_size=39606640,
+    file_size=(39606640, 39606708),   # the second: rewritten by a newer nxnative
     memory=MEMORY,
     sites=SITES,
     groups=GROUPS,

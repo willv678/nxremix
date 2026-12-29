@@ -205,17 +205,33 @@ class Game:
         """The added passes of a look (game.json `shaders.set_passes`, core/added_passes.py)."""
         return self.cfg['shaders'].get('set_passes', {}).get(name, []) if self.passes else []
 
+    def shader_map(self) -> dict:
+        """Which program of the game each shader is from (read once: it is a large file)."""
+        if not hasattr(self, '_shader_map'):
+            from core import nxn
+            f = self.res / 'dm/shader_map.tsv'; self._shader_map = nxn.read_shader_map(self.title, path=f) if f.is_file() else {}
+        return self._shader_map
+
     def passes_files(self, name) -> dict:
         """{file name: text}: what the host needs for a look's added passes. Our own code and shader keys, nothing of the game's."""
-        try: steps, files = added_passes.steps_file(self.passes, self.set_passes(name), self.patches['patches'])
+        try: steps, files = added_passes.steps_file(self.passes, self.set_passes(name), self.patches['patches'], self.shader_map)
         except added_passes.PassError as e: raise RemixError(f'{self.name}/passes.json: {e}')
         return {'steps.txt': steps, **files}
+
+    def write_passes(self, name):
+        d = self.set_dir(name) / 'passes'; files = self.passes_files(name) if self.set_passes(name) else {}
+        if d.exists(): shutil.rmtree(self.guard(d))
+        for f, text in files.items(): self.guard(d).mkdir(parents=True, exist_ok=True); write_atomic(d / f, text.encode())
+
+    def own_look(self, name) -> bool:
+        """Whether a look changes anything: it patches shaders, adds passes, or both."""
+        return bool(self.sets.get(name) or self.set_passes(name))
 
     def outdated(self) -> dict[str, bool]:
         """What was made by another version of the recipe: {'binary', 'shaders'}. `apply` makes both again."""
         st = self.state()
         return {'binary': self.binary.is_file() and self.backup.is_file() and st.get('binary_mark') != self.binary_mark(), 'code': self.code_outdated(),
-                'shaders': bool(self.sets.get(st['shaders'])) and st.get('shader_mark') != self.shader_mark(st['shaders'])}
+                'shaders': self.own_look(st['shaders']) and st.get('shader_mark') != self.shader_mark(st['shaders'])}
 
     # ---- the game's code, rewritten by a newer nxnative ----------------------------------------
     def code_outdated(self) -> bool:
@@ -545,8 +561,9 @@ class Game:
         if missing: raise RemixError(f'shader set `{name}` names patch(es) that {self.patches_file or "the recipe"} does not have: {", ".join(missing)}')
         if not ids:
             if not dry_run:
-                if progress_cb: progress_cb(f'Restoring stock shaders (`{name}`)…', 1.0)
-                self.save_state(shaders=name, patches_file=None)
+                if progress_cb: progress_cb(f'Preparing the new look…' if self.set_passes(name) else f'Restoring stock shaders (`{name}`)…', 1.0)
+                self.write_passes(name)                                  # a look may be added passes and nothing else: the game's own shaders stay
+                self.save_state(shaders=name, patches_file=None, shader_mark=self.shader_mark(name) if self.set_passes(name) else None)
             return {'set': name, 'patches': [], 'shaders': 0, 'built': 0}
         if dry_run: return {'set': name, 'patches': ids, 'shaders': None, 'built': None}
         d = self.guard(self.set_dir(name)); src, lib = d / 'src', d / 'msl' / f'b-{self.chain}'
@@ -586,10 +603,7 @@ class Game:
             from core.shader_patcher.half_kernel import kernel_text
             write_atomic(d / 'half_kernel.metal', kernel_text(half.get('defines')).encode())
         else: (d / 'half_kernel.metal').unlink(missing_ok=True)
-        shutil.rmtree(d / 'passes', ignore_errors=True)
-        if self.set_passes(name):
-            (d / 'passes').mkdir()
-            for f, text in self.passes_files(name).items(): write_atomic(d / 'passes' / f, text.encode())
+        self.write_passes(name)
         vp = next((p['params']['viewport'] for p in self.patches_for_viewport()['patches'] if p['id'] in ids and 'viewport' in p.get('params', {})), None)
         if vp: write_atomic(d / 'viewport.json', (json.dumps(vp) + '\n').encode())
         elif (d / 'viewport.json').exists(): (d / 'viewport.json').unlink()
@@ -919,6 +933,7 @@ class Game:
                 'res': b['res'], 'groups': b['groups'], 'shadows': b['shadows'], 'clouds': b['clouds'], 'grass_dist': b['grass_dist'], 'draw_dist': b['draw_dist'], 'fps': b['fps'],
                 'app_pool_mb': b['app_pool_mb'],
                 'shaders': st['shaders'], 'shader_patches': self.sets.get(st['shaders'], []), 'patches_file': st.get('patches_file'),
+                'passes_built': not self.set_passes(st['shaders']) or (self.set_dir(st['shaders']) / 'passes/steps.txt').is_file(),
                 'shaders_built': len(json.loads(built.read_text())) if built.is_file() else 0,
                 'needs_hooks_host': self.needs_hooks(st['shaders']), 'cache': cache, 'host': plan['cmd'][0], 'host_found': Path(plan['cmd'][0]).is_file(),
                 'run': plan, 'problems': b['problems'], 'outdated': self.outdated()}
@@ -1323,7 +1338,8 @@ def cmd_import_nsp(a) -> int:
         else: print(f'         then look the title ID up, and scaffold recipes/{slug}/ via nxremix_init.py new-game if no recipe has it')
         return 0
     if shutil.which('caffeinate'): cmd = ['caffeinate', '-i', *cmd]        # a Mac that falls asleep stops the build
-    rc = subprocess.run(cmd).returncode
+    # nxnative's own app offers its pipeline lists to nxnative's author when opened directly. Off here: nothing leaves this Mac unasked
+    rc = subprocess.run(cmd, env={'DM_PREWARM_UPLOAD_URL': '', **os.environ}).returncode
     if rc != 0:
         return rc
     build_dir = work_dir / 'build'                                       # beside the recipe's work folder, not around it: that one is written to

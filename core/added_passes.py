@@ -12,7 +12,8 @@ A recipe lists them in `passes.json` (game.json `shaders.passes`), and a look ta
                "steps": [{"name": "...", "kernel": "...", "size": 2, "format": "rgba16f", "in": ["<watch or step>", ...]},
                          {"name": "...", "fragment": "...", "onto": "<texture watch>", "in": [...]}]}]}
 
-`keys_of` takes the shader list of a patch in shader_patches.json. What the parts mean is in docs/added_passes.md.
+`keys_of` takes the shader list of a patch in shader_patches.json; `program` takes every fragment shader of a program by the
+name of its file in the game (nxnative's shader_map.tsv), such as "alDeferredShading.sharcb". `before` can be a list too. What the parts mean is in docs/added_passes.md.
 """
 import json
 import re
@@ -21,7 +22,7 @@ from pathlib import Path
 MODULES = Path(__file__).resolve().parent / 'passes'
 FORMATS = ('rgba16f', 'r16f', 'rg16f', 'r8', 'rg11b10f', 'r32f')
 KEY, NAME = re.compile(r'[0-9a-f]{16}'), re.compile(r'[a-z][a-z0-9_]{0,22}')
-LIMITS = {'watches': 48, 'steps': 24, 'inputs': 12, 'keys': 40}      # nxnative dm/gfx/nvn/nvn_steps.inc
+LIMITS = {'watches': 48, 'steps': 24, 'inputs': 12, 'keys': 8192}      # nxnative dm/gfx/nvn/nvn_steps.inc
 
 
 class PassError(ValueError):
@@ -32,8 +33,19 @@ def _need(ok, what):
     if not ok: raise PassError(what)
 
 
-def watch_keys(name, w, patches) -> list:
-    if 'keys_of' in w:
+def program_keys(shader_map: dict, program: str) -> list:
+    """The fragment shaders of a program, from core/nxn.py `read_shader_map`."""
+    return sorted(k for k, v in shader_map.items() if v['stage'] == 'pixel' and v['source'].split('#')[0].rpartition('/')[2] == program)
+
+
+def watch_keys(name, w, patches, shader_map=None) -> list:
+    if 'program' in w:
+        if shader_map is None: return ['0' * 16]                         # a recipe checked without the game
+        m, names = shader_map() if callable(shader_map) else shader_map, w['program'] if isinstance(w['program'], list) else [w['program']]
+        found = {n: program_keys(m, n) for n in names}
+        _need(all(found.values()), f'watch `{name}`: this game has no shader program {", ".join(n for n in names if not found[n])}')
+        keys = sorted({k for v in found.values() for k in v})
+    elif 'keys_of' in w:
         p = next((p for p in patches if p['id'] == w['keys_of']), None)
         _need(p and p['select'].get('keys'), f'watch `{name}`: keys_of names `{w["keys_of"]}`, which is no patch with a list of shaders')
         keys = p['select']['keys']
@@ -55,7 +67,7 @@ def module_text(p) -> str:
     return ''.join(f'#define {k} {v}\n' for k, v in sorted(defines.items())) + text
 
 
-def steps_file(doc, ids, patches=()) -> tuple[str, dict]:
+def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
     """The host's file for the passes `ids`, in the order of passes.json, and {file name: Metal source}. Raises PassError."""
     by_id = {p['id']: p for p in doc['passes']}
     _need(len(by_id) == len(doc['passes']), 'a pass id is there twice')
@@ -73,14 +85,18 @@ def steps_file(doc, ids, patches=()) -> tuple[str, dict]:
     chosen = [p for p in doc['passes'] if p['id'] in ids]
     all_steps = {s['name'] for p in chosen for s in p['steps']}
     for p in chosen:
-        _need(KEY.fullmatch(p.get('before', '')), f'pass `{p["id"]}`: `before` is a shader key of 16 hex digits')
+        place = 'after' if 'after' in p else 'before'; at = p.get(place) or ''
+        _need(not ('after' in p and 'before' in p), f'pass `{p["id"]}`: `before` or `after`, not both')
+        if isinstance(at, dict): at = watch_keys(p['id'], at, patches, shader_map)
+        at = [at] if isinstance(at, str) else at
+        _need(at and all(KEY.fullmatch(k) for k in at), f'pass `{p["id"]}`: `{place}` is a shader key of 16 hex digits, several, or {{"program": ...}}')
         files[f'{p["id"]}.metal'] = text = module_text(p)
         for s in p['steps']:
             _need(NAME.fullmatch(s['name']) and s['name'] not in steps and s['name'] not in doc['watch'], f'pass `{p["id"]}`: step name `{s["name"]}` is taken or not a plain word')
             _need(s.get('in') and len(s['in']) <= LIMITS['inputs'], f'step `{s["name"]}`: 1 to {LIMITS["inputs"]} inputs')
             draw = 'fragment' in s; fn = s['fragment' if draw else 'kernel']
             _need(re.search(rf'\b{"fragment float4" if draw else "kernel void"} {fn}\(', text), f'step `{s["name"]}`: {p["module"]} has no {"fragment" if draw else "kernel"} function {fn}')
-            line = f'{"draw" if draw else "step"} {s["name"]} before {p["before"]} {p["id"]}.metal {fn}'
+            line = f'{"draw" if draw else "step"} {s["name"]} {place} {",".join(at)} {p["id"]}.metal {fn}'
             if draw:
                 w = doc['watch'].get(s.get('onto'))
                 _need(s.get('onto') == 'target' or w and 'texture' in w, f'step `{s["name"]}`: `onto` names no texture watch')
@@ -95,8 +111,11 @@ def steps_file(doc, ids, patches=()) -> tuple[str, dict]:
             lines.append(line + ' in ' + ' '.join(source(p['id'], s, i) for i in s['in'])); steps.add(s['name'])
     _need(len(steps) <= LIMITS['steps'], 'too many steps'); _need(len(use) <= LIMITS['watches'], 'too many watches')
     head = ['# written by tools/nxremix.py apply from the recipe\'s passes.json']
+    if 'view' in doc:
+        _need(isinstance(doc['view'], int) and doc['view'] > 0, '`view` is a width in pixels')
+        head.append(f'view {doc["view"]}')
     for n in use:
-        w = doc['watch'][n]; keys = ','.join(watch_keys(n, w, patches))
+        w = doc['watch'][n]; keys = ','.join(watch_keys(n, w, patches, shader_map))
         _need(NAME.fullmatch(n), f'watch `{n}` is not a plain word')
         if 'texture' in w: head.append(f'watch {n} tex {keys} {w["texture"]}')
         else:

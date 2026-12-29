@@ -2,7 +2,9 @@
 
 Engine: **Nintendo EPD (`sead/agl`)** | Tested Build: `v0` (`1.0.0`, `nnSdk-3_5_1`) | Status: **`verified`**
 
-Built via `nxnative` (`/Applications/Super Mario Odyssey.app`, 9.1 GB, 27,210 translated Mac shaders, chain `ac039319bdb1`) and verified live on Cap Kingdom and Darker Side of the Moon (100% save).
+Built via `nxnative` (`/Applications/Super Mario Odyssey.app`, 9.1 GB, 27,212 shaders, chain `e467dfaeb0f3`). Run live in Cap Kingdom, on the Dark Side, in New Donk City and in Sand Kingdom.
+
+The table is from the first port, before the new look. Current numbers: `look-cost` in findings.json.
 
 ## Verified Resolutions & Performance (Apple Silicon, 16× AF)
 
@@ -35,13 +37,17 @@ All 11 sites are encoded in [res_profile.py](res_profile.py):
 - `0x5157b8` (`pools`): `sead::RootHeap` (`0xbfc00000` stock; grows by `agl_heap` delta, since `dyn_tex` sits inside `agl_heap`).
 - `0x536f44` (`pools`): `nn::os::SetMemoryHeapSize` (`0xc8000000` stock; grows by `agl_heap` delta; stays under the 32-bit `movz` 4 GiB ceiling even at `4K + 4096` shadows).
 
-## Verified Shader Remaster (`remastered` preset)
+## The look
 
-Engine-agnostic Nintendo EPD patchers in `core/shader_patcher/epd_grade.py` (`epd_agx`, `epd_bloom`), confirmed live in `alHdrCompose` **before** UI draws so Mario's coins, hearts, compass, and prompts stay untouched:
+Two passes of our own, set up in [passes.json](passes.json) and explained in [added_passes.md](../../docs/added_passes.md):
 
-- `5ad440c473fa05dd` (**Darker Side of the Moon**): replaces `1.0 - exp(-hdr)` with `core/shaders/agx_hdr.metal` (`NXR_AGX_EXPOSURE=0.62`, `POWER=1.18`, `SATURATION=1.22`). **96.4%** of pixels updated (`p5` black floor `17.9 → 5.2`, saturation `28.9 → 33.0`), locked `60.0 fps` (`16.67 ms`, `GPU p50 9.64 ms`).
-- `1068aa25d67ab129` (**Cap Kingdom**): filmic display-linear look grade (`NXR_EPD_TOE=0.014`, `CONTRAST=1.20`, `SAT=1.22`, `WARM=0.05`) right before `dm_blend0`. Deep midnight sky, golden moon glow, locked `60.0 fps` (`16.67 ms`, `GPU p50 8.58 ms`).
-- `4761cab3adf56549` (bloom bright pass, `960×540`): soft HDR highlight boost (`NXR_EPD_BLOOM_GAIN=1.55`, `CAP=3.0`).
+- `soft_light`, right after the game's light pass: shade where things meet, and a little light bounced from bright surfaces.
+- `finish`, after the tone map and before the HUD: smooth edges, light sharpening, deeper darks, richer colour.
+
+They hook whole programs (`alDeferredShading`, `alHdrCompose`), so every kingdom gets them. Seen in Cap Kingdom, on the Dark Side,
+in New Donk City and in two places in Sand Kingdom. The older patches in `shader_patches.json` changed single shaders and reached
+only Cap Kingdom and the Dark Side; they are kept but no longer used. `air_light` (sun beams) works and is left out: it put a grey
+veil over New Donk City and no place gained from it.
 
 Apply with: `python3 tools/nxremix.py apply --game super-mario-odyssey --res 1440p --shadows 4096 --shaders remastered`
 
@@ -79,15 +85,10 @@ sites. Not walked through a large kingdom yet, and not run at 4K.
 **Correction (2026-12-22):** the stock 3285 MiB pool is too small for 1080p. The recipe now sets 3840, and gives 2048 shadows
 their own texture room.
 
-## Building the 6 GiB Host for 1440p / 4K / 4096 Shadows
+## Host and memory
 
-Stock `nxnative` compiles SMO with `app_pool 0xCD500000` (3285 MiB) and `mem_reserve 0x100000000` (4 GiB). To run `1440p` or `4k`:
+The host is `nxremaster-next` (`host_ref` in game.json). `apply` works out the memory a resolution and shadow size need and sets
+`DM_APP_POOL_MB`; no hand-made 6 GiB host is needed any more.
 
-```zsh
-# Copy SMO's generated profile folder, then change:
-#   mem_reserve  0x200000000
-#   app_pool     0x180000000
-make -C ~/dev/nxnative/dm/host GAME=0100000000010000 DM_GAMES_DIR=<profile-6gb-dir> DM_GAMES_FIRST=1 dmhost
-```
-
-Then pass `--host <path/to/dmhost-6gb>` to `tools/nxremix.py run --game super-mario-odyssey`.
+**Correction (2026-12-29):** New Donk City aborted while loading at 4K, with any shadow size. The scene heap was too small. The recipe
+gives it 96 MiB more at 4K (`scene-heap-4k` in findings.json). A copy patched before this needs `apply --res 4k` again.

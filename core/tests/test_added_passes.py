@@ -33,6 +33,25 @@ class AddedPasses(unittest.TestCase):
                                       f'draw beams before {K2} air_light.metal al_add onto scene in smooth distance'])
         self.assertTrue(files['air_light.metal'].startswith('#define NXR_AL_STRENGTH 0.3\n'))
 
+    def test_a_whole_program(self):
+        m = {K1: {'stage': 'pixel', 'source': '/a/light.szs/light.sharcb#x'}, K2: {'stage': 'pixel', 'source': '/a/haze.szs/haze.sharcb#x'},
+             '3' * 16: {'stage': 'vertex', 'source': '/a/light.szs/light.sharcb#x'}}
+        def lines(program, shader_map):
+            doc = copy.deepcopy(DOC); doc['watch']['distance'] = {'texture': 1, 'program': program}; doc['passes'][0]['before'] = [K1, K2]
+            return ap.steps_file(doc, ['air_light'], PATCHES, shader_map)[0]
+        self.assertIn(f'watch distance tex {K1} 1\n', lines('light.sharcb', m))
+        both = lines(['light.sharcb', 'haze.sharcb'], lambda: m)
+        self.assertIn(f'watch distance tex {K1},{K2} 1\n', both); self.assertIn(f'step march before {K1},{K2} ', both)
+        with self.assertRaisesRegex(ap.PassError, 'no shader program nothing.sharcb'): lines(['light.sharcb', 'nothing.sharcb'], m)
+        lines('light.sharcb', None)                                                 # checked without the game
+
+    def test_after_and_view(self):
+        doc = copy.deepcopy(DOC); p = doc['passes'][0]; del p['before']; p['after'] = {'program': 'light.sharcb'}; doc['view'] = 1000
+        text = ap.steps_file(doc, ['air_light'], PATCHES, {K1: {'stage': 'pixel', 'source': '/a/light.szs/light.sharcb#x'}})[0]
+        self.assertIn('\nview 1000\n', text); self.assertIn(f'step march after {K1} air_light.metal', text)
+        p['before'] = K2
+        with self.assertRaisesRegex(ap.PassError, 'not both'): ap.steps_file(doc, ['air_light'], PATCHES, {})
+
     def test_mistakes_are_named(self):
         def bad(change, words):
             doc = copy.deepcopy(DOC); change(doc)

@@ -131,7 +131,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 ## 4. The other games
 
 - [ ] **Pikmin 1**: test with a full squad, other areas and a full day. HDR and 60 fps only if cheap; otherwise finished
-- [ ] **Mario Odyssey**: the Cap Kingdom crash (needs Will's yes first); edge smoothing on the scene instead of the glow;
+- [ ] **Mario Odyssey**: the Cap Kingdom crash (needs Will's yes first); edge smoothing on the scene: done with `finish`;
       120 fps by drawing between updates
 - [ ] **Three Houses**: try 120 fps; grass on battle maps; the sky; corner shading fix
 - [x] **Xenoblade Chronicles**: finished and being played. Change nothing unless Will asks. A Colour setting (Vibrant by default) was added at his wish on 2026-12-26; fights hold 60 fps in 16:9 and 16:10. Ray tracing tried and dropped
@@ -226,7 +226,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 ### Modes measured, 2026-12-27 (Chrome using 65-80 % of the graphics chip; no window)
 - Tears of the Kingdom, 4K at 30: holds (29.6 fps, GPU 22 ms) walking in thick grass. In. 80 fps still to do.
 - Breath of the Wild, 4K at 30 with the far view: 29.6 fps running over open ground, dips to 28. In. 1080p + upscaling gave 55.6 fps: no Performance mode yet.
-- Mario Odyssey, 4K: 46 fps on the Moon, so no Quality mode; the game has no 30 fps setting. 1080p holds 60 at 7 ms, but Normal may too.
+- Mario Odyssey, 4K with the new look: 59.9 to 60.0 fps in four places (29 Dec), so Quality is 4K at 60. An older run gave 46 on the Moon. No Performance mode: the game's logic is fixed at 60.
 - Pikmin 1 and Three Houses: only the title screen and the opening movie were reached. Not measured.
 - Xenoblade: not measured.
 

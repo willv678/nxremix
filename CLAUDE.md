@@ -47,7 +47,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | Recipe | Works | Open |
 |---|---|---|
 | `fire-emblem-three-houses` | The full stack. Applied: 1152p + MetalFX, 2048 shadows, `phase6_fast_1440p` | 33 to 45 fps at 1800p; battle-map grass; five generated materials nobody has judged |
-| `super-mario-odyssey` | 4K, 4096 shadows, colour grade, 60 fps | Ambient occlusion runs but is hard to notice and too slow at 4K; edge smoothing hooks the wrong texture; textures, pop-in |
+| `super-mario-odyssey` | 1440p and 4K at 60, 4096 shadows, soft shade and a finish pass in every kingdom. New nxnative (`nxremaster-next`) | Rare crash in Cap Kingdom; sun beams gain nothing so far; textures, pop-in |
 | `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
 | `breath-of-the-wild` | 4K at 60, 1440p at about 100 fps, both changed while playing, 16:10, longer view. New nxnative (`nxremaster-next`) | Shrines, cutscenes and physics above 60; a look at it in a real window |
 | `tears-of-the-kingdom` | 1800p at 60, up to 120 fps lower, both changed while playing; day tone, light shafts, ground, grass, longer view. The one Will plays | A stutter after a tower launch, a look in a real window above 60 |
@@ -66,9 +66,10 @@ Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `do
 
 | Host | Branch | For |
 |---|---|---|
-| `~/dev/nxnative` | `nxremaster-host` | Mario, Pikmin (`DM_APP_POOL_MB`, `DM_VK_RES`) |
+| `~/dev/nxnative` | `nxremaster-host` | Pikmin, Bayonetta (`DM_APP_POOL_MB`, `DM_VK_RES`) |
 | `~/dev/nxnative/.claude/worktrees/nxremix-gbuf` | `nxremix-gbuf` | FE3H up to phase 5 |
 | `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | FE3H phase 6 `fast` sets |
+| `~/dev/nxnative/.claude/worktrees/nxr-next` | `nxremaster-next` | Both Zeldas, Mario (added passes, the panel, up to 120 fps) |
 | `~/dev/nxnative/.claude/worktrees/xc1-next` | `xc1-next` | Xenoblade (`make_app.py --host`) |
 
 `~/dev/nxnative` must stay on `nxremaster-host` when those hosts are rebuilt. Its `main` is clean upstream and lacks the

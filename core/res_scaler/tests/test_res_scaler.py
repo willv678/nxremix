@@ -463,6 +463,16 @@ class UltrawideAspect(unittest.TestCase):
 
 
 class SizesAboveTheBase(unittest.TestCase):
+    def test_a_container_can_need_room_of_its_own(self):
+        from core.res_scaler import tiers
+        MB = tiers.MB
+        mem = tiers.MemoryModel(base=(1600, 900), ref=(3840, 2160), stock={'pool': 100 * MB, 'root': 1000 * MB, 'os': 1100 * MB}, step=MB,
+                                ref_growth={'pool': 400 * MB, 'root': 96 * MB, 'os': 96 * MB}, containers={'root': ('pool',), 'os': ('pool',)},
+                                app_pool_stock_mb=1200, app_pool_headroom_mb=0, app_pool_step_mb=1, app_pool_verified_mb={})
+        plan = tiers.memory_plan(mem, 3840, 2160)
+        self.assertEqual({k: v // MB for k, v in plan.sizes.items()}, {'pool': 500, 'root': 1496, 'os': 1596})
+        self.assertEqual((plan.growth_mb, plan.app_pool_mb), (496, 1696))          # one holds the other: its own room counts once
+
     def test_a_stock_word_can_be_the_targets_own(self):
         import struct
         from core.res_scaler import arm64, patcher, tiers

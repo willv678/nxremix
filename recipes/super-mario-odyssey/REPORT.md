@@ -12,11 +12,11 @@
 | Status | `verified` |
 | Shader sets | `stock`, `remastered` |
 
-4K with 4096 shadows holds 60 fps in Cap Kingdom and on the Dark Side. The lighting is still only a colour grade: ambient occlusion now draws cleanly in a test copy, but is hard to notice and costs the 60 fps at 4K.
+1440p and 4K with 4096 shadows hold 60 fps in Cap Kingdom, on the Dark Side, in New Donk City and in Sand Kingdom, with the new look on. The look is soft shade and a little bounced light, clean edges and richer colour. It works in every kingdom because it hooks whole programs, not single shaders. It is a clear step, not a new game: the game's own light is already good.
 
 Recommended: `python3 tools/nxremix.py apply --game super-mario-odyssey --res 4k --shadows 4096 --shaders remastered`
 
-- Host: `nxremaster-host` at `9626aa85` in https://github.com/willv678/nxnative. `DM_APP_POOL_MB` from this branch replaces the hand-built 6 GiB host.
+- Host: no published commit. Draws our added passes in this game, and has the shader chain this game was built with. `DM_APP_POOL_MB` gives it the memory for 1440p and 4K.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -29,18 +29,20 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **done** | Crisp edges everywhere (1440p, 4K) |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
-| `edge_aa` | **partial** | The shipped `smo_aa_cas` hooks the 960x540 bloom, not the scene, so it does almost nothing. The fix (`fp_t_tcb_8`) holds 60 fps (median) in Cap Kingdom at 4K, for about 1.3 ms in the final pass; the gain is small. Tried again at 1440p with a smooth sampler of its own (Moon Kingdom, same frame): hardly visible. The game smooths its edges itself, and well. |
+| `edge_aa` | **done** | `finish`, a pass of our own after the tone map, in every kingdom. It replaces `smo_aa_cas`, which sat on the 960x540 glow and did almost nothing. |
 | `present_upscale` | **possible** | The host switch is general; at native 4K there is little to gain. |
 | `fps120` | **possible** | Open, not ruled out. Two shortcuts failed. Left to try: run the game at 60 and draw a second, in-between view of the camera and characters. |
-| `tonemap` | **done** | Two composites only: Cap Kingdom and Darker Side. Other kingdoms use other composite keys. |
+| `tonemap` | **done** | `finish` again: deeper darks and richer colour before the HUD. The old patches covered 2 of the game's 5,184 tone maps, so only Cap Kingdom and the Dark Side changed. |
 | `shadow_res` | **done** | Sharper sun shadows |
-| `ao` | **partial** | Test copy only, not worth turning on: hard to see in either kingdom, and Cap Kingdom at 4K drops from 60 to about 48 fps. The shader fix is on the local branch `gtao-half-fix`. |
-| `god_rays` | **partial** | A stronger highlight glow through the game's own bloom chain. No shafts. |
+| `ao` | **done** | `soft_light`, right after the game's light pass: shade where things meet. Subtle on purpose, the game has shade of its own. Seen in Cap Kingdom, Dark Side, New Donk City and two places in Sand Kingdom. |
+| `bounce` | **partial** | Part of `soft_light`, kept low: the game's bright numbers make red specks under the ship on the Moon when it is stronger. |
+| `god_rays` | **possible** | See `volumetric`. The old boost of the game's glow is out: it covered the Dark Side only. |
+| `volumetric` | **partial** | `air_light` reads the game's one shadow map and works, but is not in the look: in New Donk City it laid a grey veil over the ship, and none of five places gained from it. Woods and interiors not tried. |
 | `draw_dist` | **partial** | `--draw-dist far` doubles the far limit and the detail distance. 44 more draws in Cap Kingdom, 3 on the Dark Side; hard to see from where the saves start. Not walked, not run at 4K. |
 | `textures` | **possible** | A drafted `env_pbr` patch exists; no textures were dumped yet. |
 | `char_light` | **blocked** | The scanner finds no ramp-lit character shader: nothing to hook yet. |
 
-Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `tall`, `temporal`, `shadow_soft`, `contact_shadows`, `bounce`, `reflections`, `hdr_out`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `shadow_dist`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `tall`, `temporal`, `shadow_soft`, `contact_shadows`, `reflections`, `hdr_out`, `far_view`, `shadow_lights`, `raytrace`, `shadow_dist`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 
@@ -59,7 +61,12 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `tall`, `temporal`, `s
 - **1080p needs a 3840 MiB pool, and 2048 shadows need texture room** (memory). `0x536f44`, `0x792e90`. With 3285 the 3248 MiB heap is refused at boot (sdk+0x7d464). With 2048 shadows and no extra room the Dark Side load crashes on a null texture. Both fixed in the recipe; two scenes ran without a crash.
 - **In alHdrCompose the scene is `fp_t_tcb_8`; `fp_t_tcb_10` is the bloom** (shaders). Pass dump: register 0 (tcb_8) holds the 3840x2160 scene, register 4 (tcb_10) the 960x540 bloom. The register is (hex offset - 8) / 2. Patches on tcb_10 changed only the glow.
 - **FE3H's host cannot run this game's shaders** (host). `nxremix-gbuf` allows 4 fetch outputs; these libraries need up to 8, so 19 shader loads failed and lights went missing. `DM_EXPOSE_SCENE_DEPTH` ported onto `nxremaster-host` (local branch `nxremaster-light`) runs with no shader errors. Do not use `DM_TEX_OVERRIDE_DIR` on that branch yet.
-- **4096 shadows aborted the Cap Kingdom load at 4K: SceneHeap was full** (crash). `0x5157b8`, `0x536f44`. One R16 map there is 512x512 and lives in SceneHeap, so the shadow stub grows it from 0.5 to 32 MiB. An 88 KiB request then failed with 59 KiB left (probe at main+0x743428). SceneHeap gets what root_heap has left: 64 MiB more on root_heap and os_heap (16 for 2048) fixed it. Seen loading in Cap Kingdom (4K and 1080p) and on the Dark Side (4K). Other kingdoms not tried.
+- **4096 shadows aborted the Cap Kingdom load at 4K: SceneHeap was full** (crash). `0x5157b8`, `0x536f44`. One R16 map there is 512x512 and lives in SceneHeap, so the shadow stub grows it from 0.5 to 32 MiB. An 88 KiB request then failed with 59 KiB left (probe at main+0x743428). SceneHeap gets what root_heap has left: 64 MiB more on root_heap and os_heap (16 for 2048) fixed it. Seen loading in Cap Kingdom (4K and 1080p) and on the Dark Side (4K). New Donk City: see `scene-heap-4k`.
+- **New Donk City aborted while loading at 4K: SceneHeap was full again** (crash). `0x5157b8`, `0x536f44`. Same abort as `scene-heap-4096` (main+0x743428), now with 2048 shadows too: the city needs more scene memory than Cap Kingdom, and at 4K the texture pool leaves less. 48 MiB more on root_heap and os_heap was enough; the recipe gives 96 at 4K and less below. os_heap is then 4080 MiB with 4096 shadows, and the instruction that sets it ends at 4096. Loaded after the fix: New Donk City and Cap Kingdom, 2048 and 4096.
+- **Every kingdom draws with its own variant of the same few programs** (shaders). 658 light shaders (`alDeferredShading`), 5,184 tone maps (`alHdrCompose`), all variants of a program with the same slots. Name the program, not the key. The haze block (slot 9) is read by the light shader in New Donk City and by `alRenderFog` on the Moon and in the sand. Found by: Pass dumps of five places, keys looked up in the shader map.
+- **Where the light pass keeps its inputs** (shaders). Textures: 0 colours, 2 normals (octahedral, in world space), 3 distances, 7 shade and shadow. Block 1, rows of four: 0-2 world to view, 21 the way to the sun in view space, 22 near and far (25 and 500000), 23 half the view. One unit is a centimetre. Sun shadows: shader `75f5ae483a206246`, texture 1 the map, block 0 rows 10-13 from a view position to its place in it. Found by: One frame's number blocks (`DM_NVN_CBDUMP`) read beside the shaders.
+- **Cap Kingdom lights a 512 pixel side view before the picture** (shaders). Steps that ran at the first light draw of the frame took that one, and the picture got nothing. `view` in passes.json leaves small targets out.
+- **The new look costs about 3 ms at 4K** (shaders). New Donk City, 4K, 4096 shadows, parts switched live in one run: without 9.7 ms GPU, soft_light 10.4, finish 9.8, both 12.5, all at 60.0 fps. The chip lowers its clock when it has time, so milliseconds from separate runs do not compare. Standing still at 4K: New Donk 60.0, Sand 60.0, Moon 60.0, Cap 59.9 fps. At 1440p one New Donk run of five gave 57.9; the others 60.0. Walking 40 s in New Donk and Sand: 60.0 at both sizes.
 
 ## Candidates (not proven)
 

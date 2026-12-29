@@ -27,7 +27,7 @@ Try these first. They need the least per-game work and every later row looks bet
 | `native_res` | Crisp edges everywhere (1440p, 4K) | First try the host switch `DM_TARGET_SCALE=2` (`game.json` `target_scale`): no patch, HUD stays right (Bayonetta). Only if that looks wrong: render size, clamp, crop and memory pool sites | `res_profile.py` with `core/res_scaler`; `playbooks/viewport_2d_scaling.md` | Follows pixel count | Pass dump: the G-buffer has the new size. The picture fills the frame, HUD included |
 | `aniso` | Sharp floors and walls at a low angle | Nothing | Host switch `DM_NVN_ANISO=16` | not measured | Compare a floor seen at a low angle |
 | `shaders_ahead` | No hitches in new areas | Nothing | nxnative builds every shader before the first start | none | No missing keys in `shader_missing.txt` |
-| `edge_aa` | Less shimmer on ropes, hair and railings | The composite shader before the UI | `aa_cas` patcher (`cas.metal`, `edge_aa.metal`) | not measured | Thin lines in motion, not only in stills |
+| `edge_aa` | Less shimmer on ropes, hair and railings | The composite shader before the UI | `finish` as an added pass (every scene at once); else the `aa_cas` patcher (`cas.metal`, `edge_aa.metal`) | not measured | Thin lines in motion, not only in stills |
 | `mip_bias` | Distant surfaces keep their detail | Texture samples in the material shaders | `mip_bias` in `core/shader_patcher/char_nextgen.py` (characters only) | not measured | Distant character faces; look for shimmer in motion |
 | `present_upscale` | Closer to 4K on a 4K screen at a lower render size | Nothing (NVN games) | Host switch `DM_PRESENT_UPSCALE=metalfx` | not measured | Fullscreen on a 4K display; HUD text stays clean |
 | `fps60` | A 30 fps game at 60 | Game logic that is separate from drawing, or takes a time step | nxnative's per-game cuts; read the game's note there first | Twice the frames | Time a stopwatch in the game against a real one: it must read 1.00x |
@@ -47,7 +47,7 @@ The biggest jump in looks. All of these are Metal shader patches, so they need c
 
 | id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
 |---|---|---|---|---|---|
-| `tonemap` | No grey haze, deeper colour, highlights that do not clip | The composite (the tone curve), before the UI | `filmic_to_agx` or `epd_agx`; `adaptive_grade` for a grade that follows the scene | under 0.5 ms | HUD pixels unchanged (`core/critic/compare.py --strict-ui`); skin tones still right |
+| `tonemap` | No grey haze, deeper colour, highlights that do not clip | The composite (the tone curve), before the UI | `finish` when the game has many tone maps; `filmic_to_agx` or `epd_agx`; `adaptive_grade` for a grade that follows the scene | under 0.5 ms | HUD pixels unchanged (`core/critic/compare.py --strict-ui`); skin tones still right |
 | `shadow_res` | Sharper sun shadows | Shadow target, viewport and scissor sites | `shadow_patches.py`; `playbooks/shadow_unlock.md` | about 0.5 ms for 4096 over 2048 | Pass dump shows the size; no missing casters |
 | `shadow_soft` | Shadows soften with distance from what casts them | The shader that reads the shadow map | `pcss` (`env_pcss.metal`) | not measured | A pole: hard at its foot, soft at its tip |
 | `contact_shadows` | Small things sit on the ground | Scene depth in the composite, sun direction | `sun_post` with `post_light.metal` | not measured | Table legs, kerbs; no dark halos |

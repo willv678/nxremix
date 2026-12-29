@@ -46,7 +46,7 @@ def side(g, label: str, look: str, defines: dict[str, str]):
     ids = patches_of(g.sets, known, look); name = f'compare-{label}'
     s.sets[name] = ids; s.patches = with_defines(g.patches, ids, defines)
     s.cfg = copy.deepcopy(g.cfg); first = look.split('+')[0].strip()                 # what the recipe sets for a look comes with it
-    for k in ('set_env', 'set_host'):
+    for k in ('set_env', 'set_host', 'set_passes'):
         if first in (s.cfg['shaders'].get(k) or {}): s.cfg['shaders'][k][name] = s.cfg['shaders'][k][first]
     for e in s.cfg.get('romfs_edits', []):
         if first in e.get('sets', []): e['sets'] = [*e['sets'], name]
