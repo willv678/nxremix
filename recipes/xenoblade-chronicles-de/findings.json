@@ -232,7 +232,7 @@
     "0x14e0f0"
    ],
    "how": "Decoded the BDAT tables and searched the column names for distances. Five systems read the byte and widen it with `and w8, w0, #0xff`; `ubfiz w8, w0, #1, #8` there doubles it, and the release distance follows because it is added to it.",
-   "evidence": "54 to 96 more draws in each of four directions of the same field, still 60 fps. A herd that walked into view is there from the start. The later epilogue areas ship with 200. In Colony 9's market the same walk costs the same with it on and off (GPU p95 19 ms both, frames on time)."
+   "evidence": "54 to 96 more draws in each of four directions of the same field, still 60 fps. A herd that walked into view is there from the start. The later epilogue areas ship with 200. In Colony 9's market the same walk costs the same with it on and off (GPU p95 19 ms both, frames on time). In Tephra Cave at 16:10, with 3D already at its smallest size, it costs 0.3 ms a frame: 16.76 ms at the stock distance, 16.93 at 1.5 times, 17.07 at twice (two runs each, soft light on). The half step saves too little to be worth it. A lower last size step (0.9333 at 0xa0d68c) did not bring the frame time down either."
   },
   {
    "id": "texture-pack",
