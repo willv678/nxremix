@@ -23,7 +23,7 @@ struct AddGameSheet: View {
         if model.setup?.keys == false {
           notice("Game files are locked. Add prod.keys from your own Switch once to open them.") { Button("Choose prod.keys…", action: chooseKeys) }
         }
-        Text("Takes 5 to 20 minutes. A game without a remaster may still play, looking as it does on the Switch.")
+        Text("Takes 5 to 20 minutes. You can play other games meanwhile. A game without a remaster may still play, looking as it does on the Switch.")
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
@@ -40,7 +40,7 @@ struct AddGameSheet: View {
     VStack(spacing: 10) {
       Image(systemName: "square.and.arrow.down").font(.system(size: 30)).foregroundStyle(.secondary)
       Text("Drop a game here").font(.headline)
-      Button("Choose File…", action: choose).keyboardShortcut(.defaultAction).controlSize(.large).disabled(model.isBusy)
+      Button("Choose File…", action: choose).keyboardShortcut(.defaultAction).controlSize(.large).disabled(model.adding != nil)
       Text("NSP, XCI or NUP, or a folder with the game, its update and DLC").font(.caption).foregroundStyle(.secondary)
     }
     .frame(maxWidth: .infinity)

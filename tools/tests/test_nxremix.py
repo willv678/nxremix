@@ -757,7 +757,7 @@ class CommandLine(Case):
             (app / 'Contents/Resources/dm/main.fixups.tsv').write_text(f'# BUILD_ID\t{build_id}\n')
             return mock.Mock(returncode=0)
         out = io.StringIO()
-        with mock.patch.object(nxremix.subprocess, 'run', side_effect=run), contextlib.redirect_stdout(out):
+        with mock.patch.object(nxremix.stoppable, 'run', side_effect=run), contextlib.redirect_stdout(out):
             rc = nxremix.main(['import-nsp', str(src), '--slug', 'some-game', '--work-dir', str(work), '--app-out', str(app), '--nxnative', str(self.nxn)])
         return rc, out.getvalue(), ran
 

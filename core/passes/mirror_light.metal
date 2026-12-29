@@ -125,6 +125,9 @@ static inline float ml_wetness(constant ml_cam& weather) {
     if (NXR_ML_SHOW >= 5 && float(NXR_ML_RAIN) >= 0.0) return float(NXR_ML_RAIN);
     float4 w = weather.r[NXR_WEATHER_WET]; return saturate(w.w * 1.3) * saturate(1.0 - w.x) * float(NXR_ML_WET); }
 // Nothing to do at all: dry, in a game that does not say what is smooth
+// The same for the host, which then leaves out every step (core/added_passes.py `idle`): not wet, or inside. Change it with ml_wetness
+// idle with NXR_ML_GLOSS 0, NXR_ML_METAL 0: weather[NXR_WEATHER_WET].w <= 0
+// idle with NXR_ML_GLOSS 0, NXR_ML_METAL 0: 1 <= weather[NXR_WEATHER_WET].x
 static inline bool ml_idle(constant ml_cam& weather) { return float(NXR_ML_GLOSS) == 0.0 && float(NXR_ML_METAL) == 0.0 && ml_wetness(weather) <= 0.0; }
 static inline ml_face ml_surface(texture2d<float> depth, float2 uv, float2 px, float dist, float4 g, float wet, float time, constant ml_cam& c)
 {

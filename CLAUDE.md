@@ -39,7 +39,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | `core/shader_patcher/`, `core/shaders/` | The patchers and the Metal code they insert |
 | `core/assets/`, `core/critic/` | Texture pipeline; before/after frame checks |
 | `playbooks/` | How to do one kind of job on any game |
-| `tools/nxremix.py` | The CLI: `setup`, `lookup`, `import-nsp`, `new-game`, `auto`, `apply`, `run`, `check`, `compare`, `status`, `revert`, `stop` |
+| `tools/nxremix.py` | The CLI: `setup`, `lookup`, `import-nsp`, `new-game`, `seed`, `dump`, `auto`, `apply`, `run`, `check`, `compare`, `status`, `revert`, `stop` |
 | `tools/nxr.py` | Drives a run: buttons, screenshots, waits |
 | `app/mac/` | The SwiftUI app. Build and install: `bash app/mac/build.sh` |
 
@@ -102,7 +102,7 @@ switches. Shader libraries belong to one chain version (`chain` in `game.json`);
   (`launcher.fps120`: `"free"` or `"testing"`, or the feature `fps_unlock`);
   prove it with an in-game timer against a real one.
 - **The composite cannot be found from shader text alone.** Mario has 5,027 shaders that look like one. Take a pass dump
-  in a 3D scene and use `nxremix.py auto --passdump`.
+  in a 3D scene (`nxremix.py dump`) and use `nxremix.py auto --passdump`.
 - **A resolution patch is rarely only the size.** Expect clamps, compares, viewports, crops and memory pools too.
 - **Check which texture a patch really hooks.** A pass dump shows the size bound to each register. Mario's edge smoothing sat
   on the quarter-size bloom and looked "done".
@@ -128,4 +128,4 @@ Search `docs/env_switches.tsv` in nxnative before assuming one is missing.
 - `DM_DETCLOCK=<ns>`: a fixed clock, for repeatable frames.
 - `DM_NVN_GPUPROF=every:300`: GPU time per pass. `DM_NVN_CBDUMP`, `DM_NVN_TEXDUMP`, `DM_NVN_HILITE`: uniforms, textures,
   and which draws use a shader.
-- `DM_TEX_OVERRIDE_DIR`, `DM_MSL_DIR`, `DM_ROMFS_OVERLAY`: replacement textures, shader libraries, game files.
+- `DM_NVN_TEXPACK`, `DM_MSL_DIR`, `DM_ROMFS_OVERLAY`: replacement textures, shader libraries, game files. (`DM_TEX_OVERRIDE_DIR`: Fire Emblem's hosts only.)

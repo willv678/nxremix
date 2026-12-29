@@ -115,6 +115,8 @@ struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct al_cam { float4 r[64]; };
 struct al_sun { float4 r[64]; };
 // How clear the weather is, 0 to 1. Under 0.01 al_add draws nothing
+// The same for the host, which then leaves out every step (core/added_passes.py `idle`): at 0.665 it is 0.009. Change it with al_clear
+// idle with NXR_AL_ONE 0: sun[NXR_SUN_LIGHT].xyz <= 0.665*sun[NXR_SUN_WAY].w
 #if NXR_AL_ONE
 static inline float al_clear(constant al_sun& s) { float3 haze = s.r[NXR_SUN_HAZE].xyz; return smoothstep(NXR_ONE_CLEAR, max(haze.x, max(haze.y, haze.z))); }
 #else

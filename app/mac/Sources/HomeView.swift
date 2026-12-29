@@ -24,7 +24,7 @@ struct HomeView: View {
         if let game = model.focused {
           let shelf = Shelf(size: geo.size, count: model.shelf.count, all: model.games.count)
           VStack(spacing: 0) {
-            stage(game, height: model.showSettings ? max(200, geo.size.height * 0.34) : geo.size.height - shelf.height)
+            stage(game, width: geo.size.width, height: model.showSettings ? max(200, geo.size.height * 0.34) : geo.size.height - shelf.height)
             if model.showSettings {
               SettingsPanel(game: game, model: model, wide: geo.size.width >= 900).transition(.opacity)
             } else {
@@ -103,7 +103,7 @@ struct HomeView: View {
   }
 
   /// The chosen game: its picture, its name, Play, its mode and settings.
-  private func stage(_ game: GameEntry, height: CGFloat) -> some View {
+  private func stage(_ game: GameEntry, width: CGFloat, height: CGFloat) -> some View {
     VStack(alignment: .leading, spacing: 14) {
       Spacer(minLength: 0)
       VStack(alignment: .leading, spacing: 4) {
@@ -120,7 +120,7 @@ struct HomeView: View {
         }
         .shadow(color: .black.opacity(0.6), radius: 8)
       }
-      HStack(spacing: 10) { actions(game) }
+      HStack(spacing: 10) { actions(game, narrow: width < 860) }
     }
     .padding(.horizontal, Self.margin)
     .padding(.bottom, 22)
@@ -147,8 +147,8 @@ struct HomeView: View {
     if !model.showSettings {
       ToolbarItem(placement: .primaryAction) {
         Button { model.showingAddGame = true } label: { Label("Add Game", systemImage: "plus").labelStyle(.titleAndIcon) }
-          .disabled(model.isBusy)
-          .help("Add a game")
+          .disabled(model.adding != nil)
+          .help(model.adding == nil ? "Add a game" : "One game at a time.")
       }
     }
     if let game = model.focused {
@@ -171,13 +171,13 @@ struct HomeView: View {
 
   /// Adding a game, and short messages, over the bottom of the window.
   @ViewBuilder private var status: some View {
-    let adding = model.isBusy && model.busySlug == nil
     VStack(spacing: 8) {
       if let message = model.toastMessage { capsule { Text(message) } }
-      if adding {
+      if let adding = model.adding {
         capsule {
-          if let fraction = model.busyProgress { ProgressView(value: min(1, max(0, fraction))).frame(width: 180) } else { ProgressView().controlSize(.small) }
-          Text(model.busyText ?? "Working…").truncationMode(.middle)
+          if let fraction = adding.progress { ProgressView(value: min(1, max(0, fraction))).frame(width: 180) } else { ProgressView().controlSize(.small) }
+          Text(adding.text).truncationMode(.middle)
+          if !adding.stopping { Button("Cancel") { model.cancelImport() }.help("Stop adding this game") }
         }
       }
     }
@@ -254,9 +254,11 @@ struct HomeView: View {
       }
   }
 
-  @ViewBuilder private func actions(_ game: GameEntry) -> some View {
+  @ViewBuilder private func actions(_ game: GameEntry, narrow: Bool) -> some View {
     if model.isBusy && model.busySlug == game.slug {
       progress
+    } else if model.isAdding(game), !game.isRunning {
+      Text("This game is still being added.").frame(minHeight: 40)
     } else if let blocker = game.blocker, !game.isRunning {
       Label(blocker, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).lineLimit(2)
       if !game.appFound {
@@ -266,27 +268,25 @@ struct HomeView: View {
           .buttonStyle(BigButton(prominent: false))
           .fixedSize()
           .popover(isPresented: $showingDetails) {
-            Text(game.status.problems.joined(separator: "\n\n").isEmpty ? "The program that runs this game was not found." : game.status.problems.joined(separator: "\n\n"))
-              .textSelection(.enabled)
-              .frame(width: 340, alignment: .leading)
-              .padding(16)
+            WhyNot(game: game, model: model) { showingDetails = false }
           }
       }
     } else {
+      let mode = model.modeOption(game), tight = narrow && game.isDraft && (mode?.choices.count ?? 0) > 3   // everything there can be, in the smallest window
       if game.isRunning {
         Button { model.returnToGame(game) } label: { Text("Back to Game") }.buttonStyle(BigButton(prominent: true)).fixedSize()
         Button { model.confirmingClose = true } label: { Text("Close Game") }.buttonStyle(BigButton(prominent: false)).fixedSize()
       } else {
-        Button { model.play(game) } label: { Label("Play", systemImage: "play.fill").frame(minWidth: 84) }
+        Button { model.play(game) } label: { Label("Play", systemImage: "play.fill").frame(minWidth: tight ? 60 : 84) }
           .buttonStyle(BigButton(prominent: true))
           .fixedSize()
-          .disabled(model.isBusy)
+          .disabled(!model.canPlay(game))
       }
-      if let mode = model.modeOption(game) {
-        ModePicker(mode: mode, selected: model.value(mode, of: game), detail: { model.modeDetail($0, of: game) }) { model.set(mode, to: $0, for: game) }
+      if let mode {
+        ModePicker(mode: mode, tight: tight, selected: model.value(mode, of: game), detail: { model.modeDetail($0, of: game) }) { model.set(mode, to: $0, for: game) }
           .help(game.isRunning ? "Applies next time you play." : "Resolution and frames per second.")
       }
-      if game.isDraft {
+      if game.isDraft, !(narrow && game.isRunning) {   // still in the menu
         Button { model.copyPrompt(for: game) } label: { Label("Remaster with AI", systemImage: "sparkles") }
           .buttonStyle(BigButton(prominent: false))
           .fixedSize()
@@ -337,7 +337,7 @@ struct HomeView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else {
       let shelf = Shelf(size: size, count: 100)   // two full rows
-      let adding = model.isBusy && model.busySlug == nil
+      let adding = model.adding != nil
       VStack(alignment: .leading, spacing: 0) {
         VStack(alignment: .leading, spacing: 14) {
           Spacer(minLength: 0)
@@ -346,7 +346,7 @@ struct HomeView: View {
             Text(adding ? "It shows up here when it is ready." : "Drop a Switch game anywhere in this window, or choose its file.").font(.title3).foregroundStyle(.secondary)
           }
           Button { model.showingAddGame = true } label: { Label("Add Game", systemImage: "plus") }
-            .buttonStyle(BigButton(prominent: true)).fixedSize().disabled(model.isBusy)
+            .buttonStyle(BigButton(prominent: true)).fixedSize().disabled(adding)
         }
         .padding(.bottom, 22)
         .frame(height: size.height - shelf.height)
@@ -354,7 +354,7 @@ struct HomeView: View {
           ForEach(0..<shelf.columns * 2, id: \.self) { i in
             if i == 0 {
               Button { model.showingAddGame = true } label: { EmptySlot(size: shelf.cover, adding: adding) }
-                .buttonStyle(.plain).disabled(model.isBusy).accessibilityLabel("Add Game")
+                .buttonStyle(.plain).disabled(adding).accessibilityLabel("Add Game")
             } else {
               RoundedRectangle(cornerRadius: GameArt.radius(shelf.cover)).fill(.white.opacity(0.03)).frame(height: shelf.cover).accessibilityHidden(true)
             }
@@ -411,6 +411,30 @@ struct ErrorAlert: ViewModifier {
     } message: {
       Text(model.errorDetail)
     }
+  }
+}
+
+/// Why a game cannot start, what to do, and the button for it.
+struct WhyNot: View {
+  let game: GameEntry
+  @ObservedObject var model: AppModel
+  let done: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text(game.status.why.flatMap { $0.isEmpty ? nil : $0 } ?? "This game cannot start. Add it again to repair it.").fixedSize(horizontal: false, vertical: true)
+      HStack {
+        Button("Copy Details") { model.copyDetails(of: game); done() }
+        Spacer()
+        switch game.status.fix {
+        case "add": Button("Add Game…") { done(); model.showingAddGame = true }.keyboardShortcut(.defaultAction).disabled(model.adding != nil)
+        case "replace": Button("Show in Finder") { done(); NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: game.app)]) }.keyboardShortcut(.defaultAction)
+        default: EmptyView()
+        }
+      }
+    }
+    .frame(width: 320, alignment: .leading)
+    .padding(16)
   }
 }
 
@@ -506,6 +530,7 @@ struct HeroArt: View {
 /// Quality, Normal, Performance.
 struct ModePicker: View {
   let mode: GameOption
+  let tight: Bool
   let selected: String
   let detail: (String) -> String   // "4K@30"
   let choose: (String) -> Void
@@ -521,7 +546,7 @@ struct ModePicker: View {
             let small = detail(choice.id)
             if !small.isEmpty { Text(small).font(.system(size: 10)).monospacedDigit().foregroundStyle(.white.opacity(on ? 0.8 : 0.6)) }
           }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, tight ? 9 : 14)
             .frame(height: 34)
             .background(.white.opacity(on ? 0.24 : hovered == choice.id ? 0.1 : 0), in: Capsule())
             .contentShape(Capsule())

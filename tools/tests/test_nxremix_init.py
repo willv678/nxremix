@@ -112,7 +112,7 @@ class Scaffold(Case):
         self.assertIn(f'game: "{TITLE}"', rules); self.assertIn('textures: {}', rules); self.assertIn('version: 1', rules)
         self.assertEqual((out / 'critic_rubric.txt').read_text(), (REPO / 'core/critic/rubric_default.txt').read_text())
         readme = (out / 'README.md').read_text()
-        self.assertIn('| `GBUF_WORLD` | 1 |', readme); self.assertIn('status --game some-game-the-sequel', readme)
+        self.assertIn('| `GBUF_WORLD` | 1 |', readme); self.assertIn('skills/nxremaster/SKILL.md', readme)
 
     def test_no_shader_text_reaches_the_recipe(self):
         out, _ = self.make()

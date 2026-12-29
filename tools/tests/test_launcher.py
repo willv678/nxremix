@@ -422,6 +422,33 @@ class LauncherTests(Case):
             launcher.run_cli_action({'op': 'start', 'game': g.name})
         binary.assert_not_called()
 
+    def test_a_copy_that_cannot_be_read_is_made_again_from_the_original(self):
+        g = self.game(); g.apply_binary('1440p', 4096)
+        good, words = g.backup.read_bytes(), ('make_app', '.py', '/', 'group', 'binary')
+        def state():
+            with mock.patch('launcher.discover_games', return_value=[g.name]), mock.patch('nxremix.Game', return_value=g): return launcher.dump_state_json(g.name)['games'][0]['status']
+        g.binary.write_bytes(b'x' * 100)
+        self.assertEqual(state()['problems'], [])                             # Play puts it right
+        self.assertTrue(g.repair()); self.assertEqual(g.binary.read_bytes(), good); self.assertFalse(g.repair())
+        g.binary.write_bytes(b'x' * 100); g.backup.write_bytes(b'y')         # the kept original is no use either: the app's own is
+        self.assertTrue(g.repair()); self.assertEqual((g.binary.read_bytes(), g.backup.read_bytes()), (good, good))
+        g.binary.write_bytes(b'x'); p = mock.patch.object(g, 'good_source', return_value=None); p.start(); self.addCleanup(p.stop)
+        st = state(); self.assertFalse(g.repair())
+        self.assertTrue(st['problems']); self.assertIn('Add the game again', st['why']); self.assertEqual(st['fix'], 'add')
+        self.assertFalse([w for w in words if w in st['why']]); self.assertIn(st['problems'][0], st['details'])
+        with mock.patch.object(nxremix.nxremix_init, 'main_build_id', return_value='ab' * 16): self.assertIn('Add version ' + g.cfg['game_version'], state()['why'])
+
+    def test_a_missing_host_says_what_to_do(self):
+        g = self.game(); st = launcher.why_not(g, [], '/x/dmhost')
+        self.assertEqual(st['why'], 'The part that runs this game is missing. ' + launcher.ADD_AGAIN); self.assertIn('/x/dmhost', st['details'])
+        self.assertEqual(launcher.why_not(g, []), {'why': '', 'fix': '', 'details': ''})
+
+    def test_a_game_that_is_open_is_not_added_again(self):
+        g = self.game()
+        with tempfile.TemporaryDirectory() as td, mock.patch('nxremix.Game', return_value=g), mock.patch('launcher.running_pid', return_value=7), \
+             mock.patch('subprocess.Popen', side_effect=AssertionError('started')), self.assertRaisesRegex(nxremix.RemixError, 'Close it first'):
+            f = Path(td) / f'Game [{g.title}].nsp'; f.write_bytes(b'x'); launcher.run_cli_action({'op': 'import_game', 'source': str(f)})
+
     def test_a_failed_start_says_so_first(self):
         self.assertTrue(launcher.start_problem('Demo', nxremix.RemixError('not started:\n  x')).startswith('Demo could not start.\n\n'))
         self.assertIn('Set Up This Mac', launcher.start_problem('Demo', nxremix.RemixError("cannot execute tool 'metal' due to missing Metal Toolchain")))

@@ -117,11 +117,30 @@ struct GameOption: Codable, Identifiable, Equatable, Sendable {
 struct GameStatus: Codable, Equatable, Sendable {
   let hostFound: Bool
   let problems: [String]
+  /// Why the game cannot start and what to do, for the player; the button for that; and what only someone who helps needs (tools/launcher.py `why_not`).
+  var why: String? = nil
+  var fix: String? = nil
+  var details: String? = nil
 
   enum CodingKeys: String, CodingKey {
-    case problems
+    case problems, why, fix, details
     case hostFound = "host_found"
   }
+}
+
+/// A game that is being added, and how far it is.
+struct Adding: Equatable {
+  var text: String
+  var progress: Double? = nil
+  var game: String? = nil   // its slug, when it is one that can be on the shelf already
+  var stopping = false
+}
+
+/// A line of progress from tools/launcher.py.
+struct StatusEvent: Decodable, Sendable {
+  let message: String
+  let fraction: Double?
+  let game: String?
 }
 
 /// What `python3 tools/launcher.py --cli-action <json>` prints.
@@ -132,4 +151,5 @@ struct ActionResult: Codable, Sendable {
   let url: String?
   let text: String?
   var pid: Int? = nil   // of the game that was started
+  var cancelled: Bool? = nil
 }

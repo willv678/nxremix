@@ -16,7 +16,9 @@ Each recipe's `findings.json` records where that game stands on each row, by the
 | `untried` | nobody has looked (a row left out of `findings.json` counts as this) |
 
 GPU costs were measured on an M2 Pro in FE3H unless the row says otherwise. "not measured" means exactly that.
-Games on Vulkan (`"backend": "vulkan"`) cannot use the shader rows yet: the patchers read NVN shaders only.
+Games on Vulkan (`"backend": "vulkan"`) cannot use the shader rows or the added passes: both are for NVN only. Their way to `native_res` is the config file or
+`res_profile.py`, with `DM_VK_RES` on nxnative's branch `nxremaster-host`.
+`DM_EXPOSE_SCENE_DEPTH`, `DM_EXPOSE_SCENE_GBUF` and `DM_TEX_OVERRIDE_DIR` exist only in Fire Emblem's own hosts. In any other game take the added pass where a row names one.
 
 ## A. Clean image and smooth play
 
@@ -42,8 +44,8 @@ more than the extra frames give. Slow, turn-based games may be worth another loo
 
 ## B. Light
 
-The biggest jump in looks. All of these are Metal shader patches, so they need confirmed shader roles first
-(`playbooks/shader_classification.md`).
+The biggest jump in looks. **Added passes** (`docs/added_passes.md`) come first: they need a dump and a `passes.json`. The rest are
+Metal shader patches and need confirmed shader roles (`playbooks/shader_classification.md`).
 
 | id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
 |---|---|---|---|---|---|
@@ -124,4 +126,5 @@ Judge the first five surfaces in the game before making fifty.
 - **A switch for every feature**, and a before/after pair from the same frame.
 - **Speed.** Hold the game's frame rate in its heaviest scene, not only in a quiet one.
 - **Motion.** Judge a moving clip too: stills hide shimmer.
+- **Added light.** The places, hours and costs under "Which effects, and when to stop" in `docs/added_passes.md`.
 - **Report.** Fill in `findings.json`, dead ends included, and run `python3 tools/report.py`.

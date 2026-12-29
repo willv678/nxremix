@@ -22,6 +22,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import stoppable  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 NXN_REPO, NXN_BRANCH = 'https://github.com/willv678/nxnative.git', 'nxremaster-host'
 BREW = ('xcodegen', 'zstd', 'glslang')
@@ -134,8 +137,8 @@ def host_tree(cfg: dict, nxn: Path, make: bool = True, branch: str | None = None
         if (tree / 'scripts').is_dir() and branch_of(tree) == branch: return tree
     tree = nxn.with_name(f'nxnative-{branch}')
     if (tree / 'scripts').is_dir() or not make: return tree
-    subprocess.run(['git', '-C', str(nxn), 'fetch', '-q', NXN_REPO, f'{branch}:refs/remotes/nxremaster/{branch}'], check=True)
-    subprocess.run(['git', '-C', str(nxn), 'worktree', 'add', '--detach', str(tree), f'refs/remotes/nxremaster/{branch}'], check=True)
+    stoppable.run(['git', '-C', str(nxn), 'fetch', '-q', NXN_REPO, f'{branch}:refs/remotes/nxremaster/{branch}'], check=True)
+    stoppable.run(['git', '-C', str(nxn), 'worktree', 'add', '--detach', str(tree), f'refs/remotes/nxremaster/{branch}'], check=True)
     return tree
 
 
