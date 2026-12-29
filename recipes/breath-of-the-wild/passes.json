@@ -280,6 +280,7 @@
     {
      "name": "air_around",
      "kernel": "al_around",
+     "size": 4,
      "in": [
       "air_usual",
       "sun"
