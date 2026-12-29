@@ -292,7 +292,7 @@ kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], textur
     float open = 1.0 - float(popcount(mask)) / 32.0, far = smoothstep(0.55, 1.0, dist / float(NXR_SL_FAR));
     light *= 2.0;
 #if NXR_SL_KEEP
-    float has = dot(scene.sample(sl_lin, uv, level(0)).xyz, sl_grey) / max(dot(paint.sample(sl_lin, uv, level(0)).xyz, sl_grey), 0.02); light = sl_kept(light, has);
+    float has = dot(min(scene.sample(sl_lin, uv, level(0)).xyz, 65504.0), sl_grey) / max(dot(paint.sample(sl_lin, uv, level(0)).xyz, sl_grey), 0.02); light = sl_kept(light, has);
 #endif
 #if NXR_SL_LAMPS
     float room = saturate(o.r[NXR_SL_ROOM].x); open = pow(open, 1.0 + float(NXR_SL_DEEP) * room);

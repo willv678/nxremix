@@ -262,3 +262,11 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Our light costs less at 4K: draws share one pass, and its working size stops growing at 1800p. About 1.6 ms of 26.7 in Kakariko with rain forced on
 - [ ] Xenoblade: soft shade and bounced light are ready on the branch `xenoblade-light`. Will's app is only replaced when he says yes
 - [x] Three Houses keeps its own shade, bounced light and god rays. The shared passes would do the same again
+
+### Open after 29 Dec, evening
+
+- main is local only (not pushed). Before pushing or a 1.0: `tools/setup_mac.py` `host_tree` keeps a half checked-out nxnative after Cancel, and never updates an older one, whose host then refuses `"idle"` and draws no added light. `tidy` in `tools/nxremix.py` misses `.nxnative-<app>.partial` and `.old`.
+- `check` without `DM_KEYS` measures the title menu. In the loaded save: Tears of the Kingdom 30 fps at 4K (24.7 ms), Breath of the Wild 59.2, Mario 60.
+- `idle` saves nothing that can be measured in Breath of the Wild. `DM_FPS_60_FREE` helps frames just over 16.7 ms (30 to 37 fps in one room) but makes really late frames worse: keep it off.
+- The indoor light was seen live in a tower room, a shrine, a cave and the Depths; the wide dark band beside the shrine arch is open. Haze settings for caves and shrines are not judged yet.
+- Unmerged branches: `level-light` (flat walls shade themselves), `first-run` (new user's path), `bayonetta-light`, `vk-steps` (also in nxnative), `xenoblade-light-2` (waits for a yes).
