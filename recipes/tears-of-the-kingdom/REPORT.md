@@ -14,7 +14,7 @@
 
 60 fps at 1440p with 2048 sun shadows, corner shading that gives grass and rocks depth, clear air in place of the grey-green haze, and grain on ground that was a smear. The sizes, memory and light are plain settings files in this game, so much of it is numbers instead of code.
 
-- Host: no published commit. Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with.
+- Host: the newest `nxremaster-next` in https://github.com/willv678/nxnative. Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

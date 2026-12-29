@@ -5,6 +5,9 @@
 The first version meant for someone else's Mac.
 
 - **Setup in one command.** `nxremix.py setup` says what is missing, asks, and gets it. The app shows the same list.
+- **Setup downloads a tenth of what it did.** nxnative comes without its history: about 200 MB, not 2.3 GB. Setup also finds an Xcode that is installed but not in use.
+- **Clear answers when a game cannot be added:** no key file, a key file that does not fit, a folder without a game, only an update, two games at once, too
+  little space, or an update the remaster is not for. Most are said before anything is downloaded or built.
 - **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
 - **Xenoblade Chronicles is ready after adding it.** Its finished app is made as the last step; before, you had to run a script. An app you already have is never replaced.
@@ -56,8 +59,8 @@ The first version meant for someone else's Mac.
 - **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It stays beside the modes until Reset to Default removes it.
 - **A picture for every game.** Checking a new game saves a screenshot from it for the top of the launcher. It stays on your Mac.
 - Fixed: Tears of the Kingdom at its original resolution stopped the launcher from listing any game.
-- **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold;
-  Bayonetta is the first (4K, 1440p, and 120 fps for testing). The single settings are still there, under Advanced.
+- **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold.
+  The single settings are still there, under Advanced.
 - **Your own AI can remaster a game.** Remaster with AI copies instructions that point it at the skill, the playbooks and the recipes.
 - **Tears of the Kingdom:** trees, buildings and enemies that appear 60 percent farther out, sharper sun shadows, grass and rocks with real depth, finer ground, and clear air
   where the Switch has a grey-green haze.

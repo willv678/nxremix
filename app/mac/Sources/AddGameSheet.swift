@@ -23,6 +23,7 @@ struct AddGameSheet: View {
         if model.setup?.keys == false {
           notice("Game files are locked. Add prod.keys from your own Switch once to open them.") { Button("Choose prod.keys…", action: chooseKeys) }
         }
+        if model.setup?.keys == true { Button("Choose Another prod.keys…", action: chooseKeys).buttonStyle(.link) }   // the one it has may not open a newer game
         Text("Takes 5 to 20 minutes. You can play other games meanwhile. A game without a remaster may still play, looking as it does on the Switch.")
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }

@@ -33,12 +33,16 @@ NXRemaster is for a few games, done properly:
 | **The Legend of Zelda: Breath of the Wild** (1.9.0) | 900p, 30 fps | 1440p, 60 fps. 4K at 30, or up to 120 fps, changed while you play. Beams of sunlight, soft shade, and distance with its own colours instead of haze. Much sharper sun shadows that reach twice as far; thicker grass. People, animals and items from 1.5 times as far. A full 16:10 picture on a MacBook |
 | **The Legend of Zelda: Tears of the Kingdom** (1.4.3, new) | up to 900p, 30 fps | 1440p, 60 fps. Up to 4K, or up to 120 fps, changed while you play. Sharper sun shadows, shafts of light when the sun is low, real contrast and clear air where the Switch puts a grey haze. Sharper ground, and grass and rocks with real depth. Tried on a four-minute walk, and in the sky and the Depths |
 | **Super Mario Odyssey** (1.0.0) | 900p, 60 fps | 1440p or 4K, 60 fps. Sharper shadows, soft shade, clean edges and richer colour in every kingdom. Known: a rare crash in Cap Kingdom |
-| **Fire Emblem: Three Houses** (1.2.0) | 30 fps | 60 fps. New lighting, corner shading, light shafts, sharper shadows, a longer view. The redrawn textures in our pictures are made from the game's own, so they cannot be included |
+| **Fire Emblem: Three Houses** (1.2.0) | 30 fps | 60 fps, drawn at 1152p and enlarged by MetalFX. New lighting, corner shading, light shafts, sharper shadows, a longer view. The redrawn textures the author plays with are made from the game's own, so they are not included |
 | **Xenoblade Chronicles** (2.0.0, Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away. A finished app of its own, made when you add the game |
 | **Pikmin 1** (1.0.0) | 30 fps | 1440p or 4K, still 30 fps. Real sun shadows and corner shading, which the game never had |
 | **Bayonetta** (1.0, early) | 720p, 60 fps | 1440p, 60 fps with smooth edges and sharper floors and walls. 120 fps at the right speed is there to test |
 
-A remaster fits the version in brackets. If yours is another version, its changes to the game's code do not apply.
+A remaster fits only the version in brackets. NXRemaster does not start another version of these games.
+
+- **Mario, Pikmin 1 and Bayonetta** are for the game without its update. Add only the game's own file.
+- **Both Zeldas and Three Houses** need exactly the update in brackets. Put the game and that update in one folder and add the folder.
+- **Xenoblade Chronicles** is the Switch 2 Edition, not the first Switch version.
 
 Measured on an M2 Pro. Each game's page (`recipes/<game>/REPORT.md`) says what was tested and what was not. Every game also has an HDR switch for HDR screens, such as a
 MacBook Pro's: the sun, fire and magic glow. It is new, and off until you turn it on.
@@ -48,10 +52,11 @@ Other games that nxnative can run may work too: no remaster, but often a sharper
 ## What you need
 
 - A Mac with Apple silicon and macOS 26 or later. All testing was on an M2 Pro with 32 GB.
-- [Xcode](https://apps.apple.com/app/xcode/id497799835) and [Homebrew](https://brew.sh). Both are free.
-- Your own games, copied from your own Switch, and its `prod.keys` file. This project has no games and no keys, and will not
+- [Xcode](https://apps.apple.com/app/xcode/id497799835) and [Homebrew](https://brew.sh). Both are free. Open Xcode once after installing it.
+- Your own games, copied from your own Switch (`.nsp`, `.xci` or `.nup`), and its `prod.keys` file. A `.nup` needs no keys. This project has no games and no keys, and will not
   help you find any.
-- Free disk space: about twice the size of a game plus 10 GB while it is being added.
+- Free disk space: 2 to 5 GB for the tools, besides Xcode. For each game about twice its size plus 10 GB. The finished game goes to Applications, and
+  the unpacked files stay in the `games` folder in your home folder, because later updates use them.
 
 ## Install
 
@@ -61,10 +66,15 @@ python3 tools/nxremix.py setup      # says what is missing, and asks before it i
 bash app/mac/build.sh               # puts NXRemaster in Applications
 ```
 
-Then open NXRemaster and drop a game file on it, or a folder with the game, its update and its add-ons. The first time, a game
-is rebuilt for your Mac. A small game takes a few minutes, a big one like Super Mario Odyssey about 20 (on an M2 Pro). The Mac stays awake for it.
+Setup downloads nxnative (about 200 MB) into a folder beside `nxremix`.
 
-Keep the `nxremix` folder: the app uses it.
+Then open NXRemaster, press **Add Game** and choose your `prod.keys` once. Then drop a game file on the window, or a folder with the game, its
+update and its DLC. Each game is rebuilt for your Mac once. That took 4 to 20 minutes for the games above that we timed on an M2 Pro, and size says little: Pikmin 1
+took 17, Three Houses 4. The Mac stays awake for it.
+
+Keep the `nxremix` folder and the `nxnative` folders beside it: the app uses them. Do not move or rename them.
+
+To get a newer NXRemaster, run `git pull` in the `nxremix` folder and then `bash app/mac/build.sh`.
 
 Xenoblade Chronicles becomes a finished app of its own. Adding the game makes that app too, as the last step. An app that is already there is left as it is.
 

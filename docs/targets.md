@@ -7,8 +7,6 @@ half is an **AI concept image**, not a render: nothing in this project has produ
 - [Classroom](showcase/compare-classroom.jpg)
 - [Battle](showcase/compare-battle.jpg)
 
-`showcase/hero.webp` in the README wipes between a stock frame and the same kind of concept image.
-
 ## What they ask for, and what we have
 
 Row names are from [the ladder](../playbooks/remaster_ladder.md).
