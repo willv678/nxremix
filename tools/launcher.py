@@ -677,7 +677,7 @@ def why_not(g: nxremix.Game, problems: list[str], host: str | None = None) -> di
     if problems:
         code, needs = g.res / 'dm' / g.cfg['binary'], g.cfg.get('game_version')
         other = code.is_file() and nxremix.nxremix_init.main_build_id(g.app) not in ('', g.cfg.get('build_id'))
-        if other: why = 'This is another version of the game than the remaster is for. ' + (f'Add version {needs} of the game.' if needs else 'Add the version it is for.')
+        if other: why = 'This is another version of the game than the remaster is for. ' + (f'Add version {needs}: ' + ('only the game itself, without its update.' if setup_mac.without_update(needs) else 'the game and that update, in one folder.') if needs else 'Add the version it is for.')
         else: why = f'Some of this game\'s files are damaged or missing. {ADD_AGAIN}'
         return {**out, 'why': why, 'fix': 'add'}
     if host: return {**out, 'why': f'The part that runs this game is missing. {ADD_AGAIN}', 'fix': 'add'}
@@ -851,6 +851,19 @@ def import_problem(lines: list[str]) -> str:
     last_step = next((l[len(player_app.FAILED):].strip() for l in reversed(lines) if l.startswith(player_app.FAILED)), None)
     if last_step and 'no space left' not in low:
         return last_step
+    if m := re.search(r'less than (\d+) gb free', low):
+        return f'Your Mac does not have enough free space for this game. It needs {m[1]} GB. Free some space and try again.'
+    if not last_step and ('header key is incorrect' in low or 'prod.keys has no ' in low or 'no title key for' in low):
+        return ('Your key file does not open this game, or the game file is damaged.\n\n'
+                'Copy prod.keys from your Switch again, from the console the game is on, and choose it in Add Game. If that does not help, copy the game again.')
+    if 'no game file in' in low:
+        return 'There is no game in that folder.\n\nUse an .nsp, .xci or .nup file, or a folder with them.'
+    if 'more than one game in the folder' in low:
+        return 'There is more than one game in that folder.\n\nPut one game, its update and its DLC in a folder of their own.'
+    if 'no base game nsp found' in low:
+        return 'That is only an update or DLC.\n\nPut it in one folder with the game itself, and add the folder.'
+    if 'no game package with a readable' in low or 'not a folder or a nup file' in low:
+        return 'That is not a game file, or it is damaged. Copy it from your Switch again.'
     if not last_step and ('prod.keys' in low or 'no keys' in low or 'keyset' in low):
         return 'This game file is locked. It needs the key file (prod.keys) from your own Switch. Choose it in Add Game.'
     if 'no space left' in low or 'not enough space' in low or 'free space' in low:
@@ -902,6 +915,8 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
             g = nxremix.Game(known[0])
             if running_pid(g): raise nxremix.RemixError(f'{display_title(g)} is open.\n\nClose it first, then add it again.')
             print('NXR_STATUS: ' + json.dumps({'message': 'Checking the files…', 'game': g.name}), file=sys.stderr, flush=True)
+        if known and setup_mac.without_update(known[1].get('game_version')) and setup_mac.has_update(src_path, known[1]['title_id']):
+            raise nxremix.RemixError(f"This remaster is for {known[1]['game_version']}, the game without its update.\n\nAdd only the file of the game itself.")
         cmd = ['/usr/bin/nice', '-n', '10', sys.executable, str(REPO / 'tools/nxremix.py'), 'import-nsp', str(src_path)]
         name = payload.get('name')
         if isinstance(name, str) and name.strip():

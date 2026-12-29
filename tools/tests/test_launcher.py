@@ -460,6 +460,20 @@ class LauncherTests(Case):
         self.assertIsNone(launcher.import_progress('some other line'))
         self.assertIn('prod.keys', launcher.import_problem(['BuildError: no prod.keys found']))
         self.assertIn('last words', launcher.import_problem(['x', 'last words']))
+        for line, said in (('[RED] less than 25 GB free on the volume of /x', 'needs 25 GB'), ('[RED] no game package with a readable content meta in /x', 'not a game file'),
+                           ('[RED] not a folder or a NUP file: /x', 'not a game file'), ('nxremix import-nsp: no game file in /x', 'no game in that folder'),
+                           ('[RED] no base game NSP found in /x (title ID 0)', 'only an update or DLC'), ('[RED] more than one game in the folder: 1, 2', 'more than one game'),
+                           ('[RED] prod.keys has no titlekek_12', 'does not open')):
+            self.assertIn(said, launcher.import_problem(['x', line]))
+        self.assertIn('does not open', launcher.import_problem(['skipping: Unable to decrypt NCA header. The file is not an NCA file or the header key is incorrect.', '[RED] no game package with a readable content meta in /x']))
+
+    def test_an_update_the_remaster_cannot_use_is_said_before_the_build(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch('launcher.running_pid', return_value=None), mock.patch('launcher._import_with_progress', return_value=None) as build:
+            (Path(td) / 'Mario [0100000000010000].nsp').write_bytes(b'x'); add = lambda: launcher.run_cli_action({'op': 'import_game', 'source': td})
+            self.assertTrue(add()['ok']); build.reset_mock()
+            (Path(td) / 'Mario [0100000000010800].nsp').write_bytes(b'x')
+            with self.assertRaisesRegex(nxremix.RemixError, 'without its update'): add()
+            build.assert_not_called()
 
 
 if __name__ == '__main__':

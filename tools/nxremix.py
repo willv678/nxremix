@@ -1371,11 +1371,16 @@ def import_nsp(a, made: dict) -> int:
     src = Path(a.source).expanduser().resolve()
     if not src.exists():
         print(f'nxremix import-nsp: not found: {src}', file=sys.stderr); return 1
+    if src.is_dir() and setup_mac.no_game_in(src):
+        print(f'nxremix import-nsp: no game file in {src}', file=sys.stderr); return 1
+    keys = Path(a.keys).expanduser() if a.keys else setup_mac.keys_file()
     main_nxn = nxn = Path(a.nxnative).expanduser()
     known_file = setup_mac.recipe_for(src, a.title_id)                    # which game it is, before building: its recipe may need another nxnative
     finished = player_app.target(known_file[1]) if known_file else None    # a game that ends as one finished app: one that is there is never replaced
     if finished and os.path.lexists(finished):
         print(player_app.KEPT + player_app.kept(finished)); return 0
+    if not keys.is_file() and not a.dry_run and setup_mac.needs_keys(src):     # before anything is downloaded for it
+        print(f'nxremix import-nsp: this game needs prod.keys from your own Switch, at {setup_mac.keys_file()} (or --keys)', file=sys.stderr); return 1
     branch, move = getattr(a, 'branch', None), False
     if branch and known_file:                                             # a recipe that is there, on another nxnative: a second build beside the first
         c = known_file[1]; move = branch != ((c.get('host_ref') or {}).get('branch') or setup_mac.NXN_BRANCH)
@@ -1427,10 +1432,7 @@ def import_nsp(a, made: dict) -> int:
     if known_file and known_file[1].get('provisional'): cmd.append('--provisional')     # the recipe was made on guessed settings; otherwise nxnative's own, tested ones where it has them
     if a.title_id: cmd += ['--title-id', a.title_id]
     if a.name: cmd += ['--app-name', a.name]
-    keys = Path(a.keys).expanduser() if a.keys else setup_mac.keys_file()
     if keys.is_file(): cmd += ['-k', str(keys)]
-    elif src.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz') and not a.dry_run:
-        print(f'nxremix import-nsp: this file needs prod.keys from your own Switch, at {setup_mac.keys_file()} (or --keys)', file=sys.stderr); return 1
     if a.dry_run:
         print(f'dry run: would build {src} -> {app_out}')
         print(f'         work-dir: {work_dir}')

@@ -48,6 +48,26 @@ class Files(unittest.TestCase):
         f = self.d / 'folder'; f.mkdir(); (f / 'Update [01007EF00011E800].nsp').write_bytes(b'')
         self.assertEqual(setup_mac.recipe_for(f)[0], 'breath-of-the-wild')
 
+    def test_what_is_locked_and_what_is_no_game(self):
+        f = self.d / 'in'; f.mkdir(); (f / 'readme.txt').write_text('x')
+        self.assertTrue(setup_mac.no_game_in(f)); self.assertFalse(setup_mac.needs_keys(f))
+        (f / 'base/exefs').mkdir(parents=True); self.assertFalse(setup_mac.no_game_in(f)); self.assertFalse(setup_mac.needs_keys(f))      # a dump
+        (f / 'g.nsp').write_bytes(b''); self.assertTrue(setup_mac.needs_keys(f)); self.assertTrue(setup_mac.needs_keys(f / 'g.nsp'))
+        (f / 'g.nup').write_bytes(b''); self.assertFalse(setup_mac.needs_keys(f)); self.assertFalse(setup_mac.needs_keys(f / 'g.nup'))
+
+    def test_an_update_beside_the_game(self):
+        mario = '0100000000010000'
+        self.assertFalse(setup_mac.has_update(self.nsp(f'Mario [{mario}].nsp'), mario))
+        self.nsp('Mario [0100000000010800].nsp'); self.assertTrue(setup_mac.has_update(self.d, mario)); self.assertFalse(setup_mac.has_update(self.d, '01007EF00011E000'))
+
+    def test_xcode_that_is_there_but_not_chosen(self):
+        x = self.d / 'Xcode.app/Contents/Developer/usr/bin'; x.mkdir(parents=True); (x / 'xcodebuild').write_text('')
+        found = setup_mac.unused_xcode(self.d); self.assertEqual(found, self.d / 'Xcode.app'); self.assertIsNone(setup_mac.unused_xcode(self.d / 'none'))
+        for there, fix in ((found, [['sudo', 'xcode-select', '-s', f'{found}/Contents/Developer']]), (None, [])):
+            with mock.patch.object(setup_mac, 'ok', return_value=False), mock.patch.object(setup_mac, 'out', return_value='/Library/Developer/CommandLineTools'), mock.patch.object(setup_mac, 'unused_xcode', return_value=there):
+                row = next(r for r in setup_mac.checks(self.d / 'nxnative') if r['id'] == 'xcode')
+            self.assertEqual((row['ok'], row['fix'], bool(row['by_hand'])), (False, fix, not there))
+
 
 class Trees(unittest.TestCase):
     def setUp(self):

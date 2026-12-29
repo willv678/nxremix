@@ -742,6 +742,18 @@ class CommandLine(Case):
             self.assertIn(f'recipes/{GAME}/', out.getvalue())
             self.assertNotIn('scaffold', out.getvalue())
 
+    def test_import_stops_before_it_fetches_anything(self):
+        """No keys, or no game in the folder: said at once, not after another nxnative was downloaded for the recipe."""
+        self._fake_nxnative(); folder = self.tmp / 'in'; folder.mkdir()
+        def said():
+            err = io.StringIO()
+            with mock.patch.object(nxremix.setup_mac, 'keys_file', return_value=self.tmp / 'none'), mock.patch.object(nxremix.setup_mac, 'host_tree', side_effect=AssertionError('fetched')), \
+                 mock.patch.object(nxremix.stoppable, 'run', side_effect=AssertionError('built')), contextlib.redirect_stderr(err):
+                self.assertEqual(nxremix.main(['import-nsp', str(folder), '--nxnative', str(self.nxn)]), 1)
+            return err.getvalue()
+        self.assertIn('no game file', said())
+        (folder / f'Game [{CFG["title_id"]}].nsp').write_bytes(b'x'); self.assertIn('prod.keys', said())
+
     def _import(self, title, build_id):
         """import-nsp with the build faked → (exit code, output, the commands that were started)."""
         src, work, app = self.tmp / 'Game.nup', self.tmp / 'nxn', self.tmp / 'Game.app'
