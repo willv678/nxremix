@@ -31,6 +31,8 @@ and runs our steps right before a draw the recipe names. Nothing in the game's c
   `keys_of` takes the list of a patch in `shader_patches.json`. Slots are the ones in the pass dump (`tex reg`, `cb reg`).
   `"program": "<file>.sharcb"` (or a list of them) takes every fragment shader of a program, for a game that has a variant per place: Super Mario
   Odyssey lights its picture with one of 658. A variant that does not read the number block is skipped.
+  `"stage": "vertex"` takes a piece of the vertex shader's block, where many games keep the camera. `"depth": true` in place of a slot takes the depth
+  buffer the shader is drawn with, as it is when a step reads it.
 - `before`: the steps run once a frame, before the first draw that uses this shader, or one of these when it is a list.
   `after` in its place: right before whatever is drawn next, onto what that shader drew to. For a pass every scene has when what follows it differs from
   place to place. Both also take `{"program": ...}`.
@@ -55,10 +57,16 @@ A fragment gets its textures from `texture(0)`.
    somewhere else but reads the lit scene, watch that texture and use it in place of `target`.
    Super Mario Odyssey is the example of another layout: centimetres (`NXR_UNIT`), normals that point in the world (`NXR_NORMALS`), rows of its own, and one
    shader variant per kingdom, so it names whole programs.
+   A game that lights while it draws (Bayonetta) keeps no distances, directions or surface colours as textures. `soft_light.metal` then needs a depth watch,
+   `NXR_CAM_PROJ` (the first row of the projection matrix), `NXR_NORMALS 2` (directions from the depth's slope) and `NXR_SL_GAMMA 1` with a `sl_level` step.
 4. Check it by eye with the effect's `NXR_…_SHOW` setting before mixing anything into the picture. In a right set-up open air is evenly lit and
    beams start at the edges of things. Dark sky with a bright ground means that up and down are swapped.
    Look in several places of the game, not one: in Mario the first anchor existed in three kingdoms and not in a fourth, where nothing ran and the game's own
    picture passed for the result. The log says once which step was left out and why, but a step whose shader is never drawn says nothing.
+   A game that brightens its picture afterwards turns these views white: lower `NXR_SL_SHOWN` until greys appear.
+   Judge the finished look with `NXR_SL_SHOW 5`: on for four frames, off for four, with a mark in the corner while on. Take a burst of pictures and compare
+   neighbours. Pictures from two runs differ in more than the light and flattered it in Bayonetta, where the fair pair showed that it was not worth its cost.
+   Look at black clothes in a cutscene too: without surface colours the pass can take them for badly lit stone and turn them grey.
 5. Look at the same spot in sun, rain and at night. An effect that only looks right at noon is not done.
    Put the picture before the change beside it, same spot and same hour. What nine places in Breath of the Wild showed that one did not:
    - The moon is a clear, full light of its own, a fifth as strong as the sun. `NXR_SUN_MOON` tells them apart, or moonbeams hang in the night sky as pale curtains.

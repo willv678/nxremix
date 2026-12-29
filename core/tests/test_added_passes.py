@@ -52,6 +52,14 @@ class AddedPasses(unittest.TestCase):
         p['before'] = K2
         with self.assertRaisesRegex(ap.PassError, 'not both'): ap.steps_file(doc, ['air_light'], PATCHES, {})
 
+    def test_a_game_with_only_a_depth_buffer(self):
+        doc = copy.deepcopy(DOC); doc['watch']['distance'] = {'depth': True, 'keys': [K1]}
+        doc['watch']['camera'] = {'block': 0, 'stage': 'vertex', 'offset': 0, 'bytes': 128, 'keys': [K1]}
+        text = ap.steps_file(doc, ['air_light'], PATCHES)[0]
+        self.assertIn(f'watch distance depth {K1}\n', text); self.assertIn(f'watch camera cbv {K1} 0 0 128\n', text)
+        doc['watch']['camera']['stage'] = 'compute'
+        with self.assertRaisesRegex(ap.PassError, 'pixel or vertex'): ap.steps_file(doc, ['air_light'], PATCHES)
+
     def test_mistakes_are_named(self):
         def bad(change, words):
             doc = copy.deepcopy(DOC); change(doc)
@@ -76,10 +84,11 @@ class AddedPasses(unittest.TestCase):
     @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
     def test_modules_compile(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in sorted(ap.MODULES.glob('*.metal')):
-                r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', '-c', str(f), '-o', f'{d}/x.air'], capture_output=True, text=True)
+            forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1']   # soft_light in a game with only a depth buffer
+            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', forward)]:
+                r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', *more, '-c', str(f), '-o', f'{d}/x.air'], capture_output=True, text=True)
                 if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler here')
-                with self.subTest(module=f.name): self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+                with self.subTest(module=f.name, more=more): self.assertEqual(r.returncode, 0, r.stderr[-1500:])
 
 
 if __name__ == '__main__':

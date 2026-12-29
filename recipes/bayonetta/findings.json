@@ -24,7 +24,7 @@
   },
   "ao": {
    "state": "blocked",
-   "note": "Tried in the last pass: it lands on the glows and smoke. It needs a place before those are drawn."
+   "note": "Works before the see-through things are drawn, but hardly shows: the stages have their light painted in."
   }
  },
  "findings": [
@@ -328,9 +328,9 @@
    "id": "contact-shading",
    "area": "shaders",
    "status": "dead_end",
-   "title": "Corner shading from the scene depth in the same pass",
-   "how": "scene_ao on 81ca8d54ad85d2e7 with NXR_DEPTH_FORWARD_Z and the host's DM_EXPOSE_SCENE_DEPTH (nxnative branch nxremaster-light). The pass comes after the glows and smoke, so the shading is laid over them too.",
-   "evidence": "Same frame side by side: a dotted pattern on the blue floor glow and the pink halos, and a dark game made darker. It would have to go before the see-through things are drawn, which was not tried."
+   "title": "Corner shade and bounced light: they work, and hardly show",
+   "how": "First try: scene_ao on 81ca8d54ad85d2e7, which comes after the glows and smoke, so the shade lay over them too. Second try (2026-12-29): the shared soft_light pass before 4d1def5067e3f418, the copy of the scene made once all solid things are drawn. Distances from the depth buffer of 91b717e4be2dbdf3, the camera from rows 0 to 7 of its vertex block 0 (projection in rows 4 to 7), directions from the depth's slope.",
+   "evidence": "Glows, smoke and HUD stay clean, and the shade map follows every stone. But pictures a few frames apart with the light on and off look nearly the same, a little darker with it, for 2 to 3 ms of GPU time at 1440p on an M2 Pro: the light of the stages is painted into them. Strong enough to see (bounce 14 to 25) it turned Jeanne's black collar grey and left gold specks on stairs. Not shipped. Seen in Chapter II's fight and the scenes before it."
   },
   {
    "id": "textures-4x",

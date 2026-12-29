@@ -118,10 +118,12 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
         w = doc['watch'][n]; keys = ','.join(watch_keys(n, w, patches, shader_map))
         _need(NAME.fullmatch(n), f'watch `{n}` is not a plain word')
         if 'texture' in w: head.append(f'watch {n} tex {keys} {w["texture"]}')
+        elif w.get('depth'): head.append(f'watch {n} depth {keys}')
         else:
             off, size = w.get('offset', 0), w.get('bytes', 0)
             _need(0 < size <= 1024 and not (size | off) & 15, f'watch `{n}`: a block piece is 16 to 1024 bytes, in steps of 16')
-            head.append(f'watch {n} cb {keys} {w["block"]} {off} {size}')
+            _need(w.get('stage', 'pixel') in ('pixel', 'vertex'), f'watch `{n}`: stage is pixel or vertex')
+            head.append(f'watch {n} {"cbv" if w.get("stage") == "vertex" else "cb"} {keys} {w["block"]} {off} {size}')
     return '\n'.join(head + lines) + '\n', files
 
 

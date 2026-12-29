@@ -24,7 +24,10 @@ using namespace metal;
 #define NXR_SL_WIDE 0.14       // the farthest look, as a share of the picture's height
 #endif
 #ifndef NXR_SL_SHOW
-#define NXR_SL_SHOW 0
+#define NXR_SL_SHOW 0          // for tuning: 1 the shade, 2 the bounced light, 3 which way surfaces face, 4 distances, 5 on and off by turns, a mark in the corner while on
+#endif
+#ifndef NXR_SL_SHOWN
+#define NXR_SL_SHOWN 1.0       // how bright those are drawn: a game that brightens its picture afterwards turns them white at 1
 #endif
 // Where the game keeps its camera (rows of four numbers in the watched block); these are Tears of the Kingdom's
 #ifndef NXR_CAM_RANGE
@@ -39,8 +42,17 @@ using namespace metal;
 #ifndef NXR_UNIT
 #define NXR_UNIT 1.0           // how many metres one of the game's units of length is
 #endif
+#ifndef NXR_CAM_PROJ
+#define NXR_CAM_PROJ -1        // for a game with only a depth buffer: the first row of its projection matrix. NXR_CAM_RANGE and NXR_CAM_VIEW are not used then
+#endif
+#ifndef NXR_SL_GAMMA
+#define NXR_SL_GAMMA 0         // 1: the game's scene is gamma coded and it keeps no surface colours: light and shade scale what is there, in linear light
+#endif
+#ifndef NXR_SL_DARK
+#define NXR_SL_DARK 0.004      // with NXR_SL_GAMMA: a place whose surroundings are darker than this counts as black, not as badly lit
+#endif
 #ifndef NXR_NORMALS
-#define NXR_NORMALS 0          // 0: Zelda's packed view normals. 1: world normals folded into two channels, turned into the view by the rows from NXR_CAM_TURN
+#define NXR_NORMALS 0          // 0: Zelda's packed view normals. 1: world normals folded into two channels, turned into the view by the rows from NXR_CAM_TURN. 2: none kept, taken from the depth's slope
 #endif
 #ifndef NXR_CAM_TURN
 #define NXR_CAM_TURN 0
@@ -49,8 +61,16 @@ struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct sl_cam { float4 r[64]; };
 constexpr sampler sl_near(coord::normalized, address::clamp_to_edge, filter::nearest);
 constexpr sampler sl_lin(coord::normalized, address::clamp_to_edge, filter::linear);
+#if NXR_CAM_PROJ >= 0
+static inline float sl_dist(float d, constant sl_cam& c) { float4 z = c.r[NXR_CAM_PROJ + 2]; float q = d + z.z; return abs(q) < 1e-7 ? 1e6 : min(abs(z.w / q), 1e6) * float(NXR_UNIT); }
+static inline bool sl_sky(float d, constant sl_cam& c) { return sl_dist(d, c) > 20000.0; }
+static inline float2 sl_half(constant sl_cam& c) { return 1.0 / float2(c.r[NXR_CAM_PROJ].x, c.r[NXR_CAM_PROJ + 1].y); }
+#else
+static inline bool sl_sky(float d, constant sl_cam&) { return d >= 0.995; }
+static inline float2 sl_half(constant sl_cam& c) { return c.r[NXR_CAM_VIEW].xy; }
 static inline float sl_dist(float d, constant sl_cam& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
-static inline float3 sl_pos(float2 uv, float dist, constant sl_cam& c) { float2 v = abs(c.r[NXR_CAM_VIEW].xy); return float3((uv * 2.0 - 1.0) * float2(v.x, -v.y), -1.0) * dist; }
+#endif
+static inline float3 sl_pos(float2 uv, float dist, constant sl_cam& c) { float2 v = abs(sl_half(c)); return float3((uv * 2.0 - 1.0) * float2(v.x, -v.y), -1.0) * dist; }
 // The small picture all the others look at: the normal folded into x and y, the distance in z
 static inline float2 sl_fold(float3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * select(float2(-1.0), float2(1.0), n.xy >= 0.0); }
 static inline float3 sl_open(float2 e) { float3 n = float3(e, 1.0 - abs(e.x) - abs(e.y)); float t = saturate(-n.z); n.xy += select(float2(t), float2(-t), n.xy >= 0.0); return normalize(n); }
@@ -60,6 +80,17 @@ static inline float3 sl_normal(float4 g, constant sl_cam& c)
 {
     float3 n = sl_open(g.xy * 2.0 - 1.0); constant float4* m = c.r + NXR_CAM_TURN;
     return normalize(float3(dot(m[0].xyz, n), dot(m[1].xyz, n), dot(m[2].xyz, n)) + float3(0.0, 0.0, 1e-5));
+}
+#elif NXR_NORMALS == 2
+// Of the two neighbours each way, the one that goes on straight: across an edge the other side is another surface
+static inline float3 sl_slope(texture2d<float> depth, float2 uv, float d, constant sl_cam& c)
+{
+    float2 px = 1.0 / float2(depth.get_width(), depth.get_height()); float3 P = sl_pos(uv, sl_dist(d, c), c), D[2];
+    for (int k = 0; k < 2; k++) {
+        float2 s = k ? float2(0.0, px.y) : float2(px.x, 0.0); float a = depth.sample(sl_near, uv - s).x, a2 = depth.sample(sl_near, uv - 2.0 * s).x, b = depth.sample(sl_near, uv + s).x, b2 = depth.sample(sl_near, uv + 2.0 * s).x;
+        D[k] = abs(2.0 * a - a2 - d) < abs(2.0 * b - b2 - d) ? P - sl_pos(uv - s, sl_dist(a, c), c) : sl_pos(uv + s, sl_dist(b, c), c) - P;
+    }
+    float3 n = normalize(cross(D[1], D[0]) + float3(0.0, 0.0, 1e-9)); return dot(n, P) > 0.0 ? -n : n;
 }
 #else   // the size of x and y, their signs in the third channel's lowest bits
 static inline float3 sl_normal(float4 g, constant sl_cam&)
@@ -74,7 +105,12 @@ kernel void sl_small(texture2d<float, access::write> out [[texture(0)]], texture
 {
     if (any(q >= uint2(p.out_size.xy))) return;
     float2 uv = (float2(q) + 0.5) * p.out_size.zw; float d = depth.sample(sl_near, uv).x;
-    out.write(float4(sl_fold(sl_normal(normals.sample(sl_near, uv), c)), d >= 0.995 ? 60000.0 : sl_dist(d, c), 0.0), q);
+    #if NXR_NORMALS == 2
+    float3 n = sl_slope(depth, (floor(uv * p.in_size.xy) + 0.5) * p.in_size.zw, d, c);
+#else
+    float3 n = sl_normal(normals.sample(sl_near, uv), c);
+#endif
+    out.write(float4(sl_fold(n), sl_sky(d, c) ? 60000.0 : sl_dist(d, c), 0.0), q);
 }
 static inline uint sl_sectors(float a, float b) { uint i = uint(floor(saturate(a) * 32.0)), n = uint(round(saturate(b - a) * 32.0)); return n ? (0xFFFFFFFFu >> (32u - min(n, 32u))) << min(i, 31u) : 0u; }
 
@@ -88,7 +124,7 @@ kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], textur
     const uint bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5}; uint k = bayer[(q.y & 3u) * 4u + (q.x & 3u)];
     float turn = (float(k) + 0.5) / 16.0 * M_PI_F, j = fract(float(k) * 0.618034 + 0.37);
     float2 dir = float2(cos(turn), sin(turn)); float shape = p.out_size.x * p.out_size.w;
-    float reach = min(float(NXR_SL_REACH) / (2.0 * abs(c.r[NXR_CAM_VIEW].y) * dist), float(NXR_SL_WIDE));                       // in picture heights
+    float reach = min(float(NXR_SL_REACH) / (2.0 * abs(sl_half(c).y) * dist), float(NXR_SL_WIDE));                       // in picture heights
     float3 S = normalize(float3(dir.x, -dir.y, 0.0)), ax = normalize(cross(S, V)), T = cross(V, ax);   // the slice: seen along V, T to the side
     float3 pn = n - ax * dot(n, ax); float ln = max(length(pn), 1e-3), tilt = sign(dot(pn, T)) * acos(clamp(dot(pn, V) / ln, -1.0, 1.0));
     uint mask = 0; float3 light = 0.0;
@@ -104,7 +140,11 @@ kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], textur
         uint m = sl_sectors(w.x, w.y), fresh = m & ~mask; mask |= m;
         if (fresh) {
             float3 L = v / max(len, 1e-4); float hit = float(popcount(fresh)) / 32.0 * saturate(dot(n, L)) * saturate(dot(sl_open(there.xy), -L) * 2.0);
+#if NXR_SL_GAMMA
+            if (hit > 0.0) light += min(pow(max(scene.sample(sl_lin, u, level(0)).xyz, 0.0), 2.2), float(NXR_SL_MOST)) * (hit * fade);
+#else
             if (hit > 0.0) light += min(scene.sample(sl_lin, u, level(0)).xyz, float(NXR_SL_MOST)) * (hit * fade);
+#endif
         }
     }
     float open = 1.0 - float(popcount(mask)) / 32.0, far = smoothstep(0.55, 1.0, dist / float(NXR_SL_FAR));
@@ -124,19 +164,61 @@ kernel void sl_smooth(texture2d<float, access::write> out [[texture(0)]], textur
     }
     out.write(sum / all, q);
 }
-fragment float4 sl_add(float4 pos [[position]], texture2d<float> soft [[texture(0)]], texture2d<float> small [[texture(1)]], texture2d<float> depth [[texture(2)]], texture2d<float> colour [[texture(3)]], constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]])
+#if NXR_SL_GAMMA
+// How bright the picture is around a place, an eighth of the size. A game that keeps no surface colours has them guessed as its picture over this, so a dark corner still takes the light that reaches it
+kernel void sl_level(texture2d<float, access::write> out [[texture(0)]], texture2d<float> scene [[texture(1)]], constant nst_params& p [[buffer(0)]], uint2 q [[thread_position_in_grid]])
 {
-    float2 uv = pos.xy * p.out_size.zw; float d = depth.sample(sl_near, uv).x, dist = sl_dist(d, c); if (d >= 0.995) return float4(0.0, 0.0, 0.0, 1.0);
+    if (any(q >= uint2(p.out_size.xy))) return;
+    float sum = 0.0; for (int y = 0; y < 6; y++) for (int x = 0; x < 6; x++)
+        sum += dot(pow(max(scene.sample(sl_lin, (float2(q) + (float2(x, y) - 1.0) / 4.0 + 0.125) * p.out_size.zw, level(0)).xyz, 0.0), 2.2), float3(0.2126, 0.7152, 0.0722));
+    out.write(float4(sum / 36.0, 0.0, 0.0, 0.0), q);
+}
+// Black cloth and stone in the dark look alike up close. The brightness of a wide area tells them apart: beside a lit face the cloth is far below it and stays black
+static inline float3 sl_paint(texture2d<float> around, float2 uv, float3 a, float shape)
+{
+    float m = 0.0;
+    for (int i = 0; i < 12; i++) { float t = float(i) * 2.399963; m += around.sample(sl_lin, uv + float2(cos(t) / shape, sin(t)) * (0.03 + 0.018 * float(i))).x; }
+    return clamp(a / max(m / 12.0, float(NXR_SL_DARK)) * 0.35, 0.0, 0.6);
+}
+#endif
+fragment float4 sl_add(float4 pos [[position]], texture2d<float> soft [[texture(0)]], texture2d<float> small [[texture(1)]], texture2d<float> depth [[texture(2)]],
+#if NXR_SL_GAMMA
+                       float4 now [[color(0)]], texture2d<float> around [[texture(3)]],
+#else
+                       texture2d<float> colour [[texture(3)]],
+#endif
+                       constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]])
+{
+    float2 uv = pos.xy * p.out_size.zw; float d = depth.sample(sl_near, uv).x, dist = sl_dist(d, c); if (sl_sky(d, c)) return float4(0.0, 0.0, 0.0, 1.0);
     float2 sz = float2(soft.get_width(), soft.get_height()), g = uv * sz - 0.5, f = fract(g); int2 b = int2(floor(g)), e = int2(sz) - 1; float4 v = 0.0; float all = 0.0;
     for (int i = 0; i < 4; i++) {
         int2 o = int2(i & 1, i >> 1), r = clamp(b + o, int2(0), e); float z = small.read(uint2(r)).z; float2 h = select(1.0 - f, f, o == 1);
         float w = (h.x * h.y + 0.002) / (0.02 + abs(z - dist) / dist); v += soft.read(uint2(r)) * w; all += w;
     }
-    v /= all; float shade = mix(1.0, saturate(v.w * 1.15), float(NXR_SL_SHADE)); float3 a = colour.sample(sl_near, uv).xyz;
-#if NXR_SL_SHOW == 1
-    return float4(float3(shade), 0.0);
+    v /= all; float shade = mix(1.0, saturate(v.w * 1.15), float(NXR_SL_SHADE));
+#if NXR_SL_GAMMA
+    float3 a = pow(max(now.xyz, 0.0), 2.2), paint = sl_paint(around, uv, a, p.out_size.x * p.out_size.w);
+#else
+    float3 a = colour.sample(sl_near, uv).xyz;
+#endif
+#if NXR_SL_SHOW == 5
+    if ((p.frame & 7u) < 4u) return float4(0.0, 0.0, 0.0, 1.0);
+    if (max(pos.x, pos.y) < 24.0) return float4(1.0, 0.0, 1.0, 0.0);
+#elif NXR_SL_SHOW == 1
+    return float4(float3(shade) * float(NXR_SL_SHOWN), 0.0);
 #elif NXR_SL_SHOW == 2
+#if NXR_SL_GAMMA
+    return float4(pow(v.xyz * paint * float(NXR_SL_BOUNCE), 1.0 / 2.2), 0.0);
+#else
     return float4(v.xyz * a * float(NXR_SL_BOUNCE), 0.0);
+#endif
+#elif NXR_SL_SHOW == 3
+    return float4(sl_open(small.sample(sl_near, uv).xy) * 0.5 + 0.5, 0.0) * float(NXR_SL_SHOWN);
+#elif NXR_SL_SHOW == 4   // the distance: a band a metre, lighter further away
+    return float4(fract(dist), saturate(dist / 20.0), saturate(dist / 200.0), 0.0) * float(NXR_SL_SHOWN);
+#endif
+#if NXR_SL_GAMMA
+    return float4(pow(a * shade + v.xyz * paint * float(NXR_SL_BOUNCE), 1.0 / 2.2), 0.0);
 #endif
     return float4(v.xyz * a * float(NXR_SL_BOUNCE), shade);
 }
