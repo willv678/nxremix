@@ -68,6 +68,21 @@ class AddedPasses(unittest.TestCase):
         doc['watch']['camera']['stage'] = 'compute'
         with self.assertRaisesRegex(ap.PassError, 'pixel or vertex'): ap.steps_file(doc, ['air_light'], PATCHES)
 
+    def test_a_vulkan_game(self):
+        doc = copy.deepcopy(DOC); doc['watch']['distance'] = {'depth': True, 'keys': [K1], 'crop': 'draw'}
+        doc['watch']['scene'] = {'texture': '0.0', 'keys': [K2], 'crop': 'distance'}
+        doc['watch']['camera'] = {'block': 'push', 'stage': 'vertex', 'offset': 48, 'bytes': 64, 'keys': [K1]}
+        doc['watch']['sun_shadow']['texture'] = '1.0.2'; doc['watch']['sun']['block'] = '0.1'
+        text = ap.steps_file(doc, ['air_light'], PATCHES)[0]
+        for line in (f'watch distance depth {K1} crop draw', f'watch scene tex {K2} 0.0 crop distance', f'watch camera cbv {K1} push 48 64', f'watch sun_shadow tex {K1} 1.0.2', f'watch sun cb {K1},{K2} 0.1 64 32'):
+            self.assertIn(line + '\n', text)
+        doc['watch']['far'] = {'depth': True, 'keys': [K2]}; doc['watch']['scene']['crop'] = 'far'; doc['crop'] = 'draw'     # a watch only `crop` names is written too
+        text = ap.steps_file(doc, ['air_light'], PATCHES)[0]; self.assertIn(f'watch far depth {K2}\n', text); self.assertIn('\ncrop draw\n', text)
+        for name, change, words in (('scene', {'texture': 'push'}, 'slot number'), ('scene', {'texture': '0'}, 'slot number'), ('sun', {'block': '0.1x'}, 'slot number'),
+                                    ('scene', {'crop': 'sun'}, 'crop'), ('sun', {'crop': 'draw'}, 'has no `crop`')):
+            with self.subTest(change=change), self.assertRaisesRegex(ap.PassError, words):
+                bad = copy.deepcopy(doc); bad['watch'][name].update(change); ap.steps_file(bad, ['air_light'], PATCHES)
+
     def test_mistakes_are_named(self):
         def bad(change, words):
             doc = copy.deepcopy(DOC); change(doc)
@@ -87,7 +102,7 @@ class AddedPasses(unittest.TestCase):
         for f in REPO.glob('recipes/*/passes.json'):
             cfg = json.loads((f.parent / 'game.json').read_text())['shaders']; patches = json.loads((f.parent / cfg['patches']).read_text())['patches']
             own = json.loads((f.parent / 'game.json').read_text()).get('player', {}).get('passes')          # a game that is one finished app names its passes there
-            for look, ids in (cfg.get('set_passes') or {'player': own}).items():
+            for look, ids in (cfg.get('set_passes') or {'player': own or [p['id'] for p in ap.load(f)['passes']]}).items():       # or no look has them yet
                 with self.subTest(recipe=f.parent.name, look=look): self.assertTrue(ap.steps_file(ap.load(f), ids, patches)[0])
 
     @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
