@@ -262,7 +262,8 @@
     "NXR_AL_SUN": 0.25,
     "NXR_AL_STRENGTH": 1.4,
     "NXR_AL_COVER": 0.22,
-    "NXR_AL_SHADE": 1.5
+    "NXR_AL_SHADE": 1.5,
+    "NXR_AL_IDLE": 1
    },
    "steps": [
     {
@@ -272,14 +273,16 @@
      "in": [
       "distance",
       "sun_shadow",
-      "camera"
+      "camera",
+      "sun"
      ]
     },
     {
      "name": "air_around",
      "kernel": "al_around",
      "in": [
-      "air_usual"
+      "air_usual",
+      "sun"
      ]
     },
     {
@@ -291,14 +294,16 @@
       "distance",
       "sun_shadow",
       "air_around",
-      "camera"
+      "camera",
+      "sun"
      ]
     },
     {
      "name": "air_smooth",
      "kernel": "al_smooth",
      "in": [
-      "air_march"
+      "air_march",
+      "sun"
      ]
     },
     {

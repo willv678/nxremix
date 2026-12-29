@@ -101,14 +101,33 @@ using namespace metal;
 #define AL_SHADOW depth2d<float>
 #define AL_BLOCK , constant al_cam& m [[buffer(2)]]
 #define AL_LIT(at, t) al_lit(at, shadow, m)
+#define AL_LAST 3
 #else
 #define AL_SHADOW depth2d_array<float>
 #define AL_BLOCK
 #define AL_LIT(at, t) al_lit(at, t, shadow, c)
+#define AL_LAST 2
+#endif
+#ifndef NXR_AL_IDLE
+#define NXR_AL_IDLE 0          // 1: every kernel gets, as its last block, the one al_add takes the sun and haze from, and does nothing under a sky that shows no beams
 #endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct al_cam { float4 r[64]; };
 struct al_sun { float4 r[64]; };
+// How clear the weather is, 0 to 1. Under 0.01 al_add draws nothing
+#if NXR_AL_ONE
+static inline float al_clear(constant al_sun& s) { float3 haze = s.r[NXR_SUN_HAZE].xyz; return smoothstep(NXR_ONE_CLEAR, max(haze.x, max(haze.y, haze.z))); }
+#else
+static inline float al_most(constant al_sun& s) { return max(s.r[NXR_SUN_LIGHT].x, max(s.r[NXR_SUN_LIGHT].y, s.r[NXR_SUN_LIGHT].z)); }
+static inline float al_clear(constant al_sun& s) { return smoothstep(0.65, 0.92, al_most(s) / max(s.r[NXR_SUN_WAY].w, 1e-3)); }      // under cloud and in rain the sun's colour is weaker than the sun
+#endif
+#if NXR_AL_IDLE
+#define AL_SUN(n) , constant al_sun& s [[buffer(n)]]
+#define AL_NONE (al_clear(s) < 0.005)
+#else
+#define AL_SUN(n)
+#define AL_NONE false
+#endif
 
 #if NXR_CAM_PROJ >= 0
 static inline float al_dist(float d, constant al_cam& c) { float4 z = c.r[NXR_CAM_PROJ + 2]; if (NXR_CAM_ACROSS) z.w = c.r[NXR_CAM_PROJ + 3].z; float q = (NXR_CAM_GL ? 2.0 * d - 1.0 : d) + z.z; return abs(q) < 1e-7 ? 1e6 : min(abs(z.w / q), 1e6) * float(NXR_UNIT); }
@@ -144,9 +163,9 @@ static inline float al_upto(float t) { return 1.0 - exp(-pow(t / float(NXR_AL_AI
 
 // How much of each stretch of air is lit, up to what stands in it; -1 where a stretch is not seen at all
 kernel void al_usual(texture2d<float, access::write> out [[texture(0)]], texture2d<float> depth [[texture(1)]], AL_SHADOW shadow [[texture(2)]],
-                     constant nst_params& p [[buffer(0)]], constant al_cam& c [[buffer(1)]] AL_BLOCK, uint2 q [[thread_position_in_grid]])
+                     constant nst_params& p [[buffer(0)]], constant al_cam& c [[buffer(1)]] AL_BLOCK AL_SUN(AL_LAST), uint2 q [[thread_position_in_grid]])
 {
-    if (any(q >= uint2(p.out_size.xy))) return;
+    if (any(q >= uint2(p.out_size.xy)) || AL_NONE) return;
     constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest);
     float2 uv = (float2(q) + 0.5) * p.out_size.zw; float dist = al_dist(depth.sample(near, uv).x, c); float3 ray = al_ray(uv, c); float4 v = -1.0;
     float j = (float(al_bayer[(q.y & 3u) * 4u + (q.x & 3u)]) + 0.5) / 16.0;
@@ -159,9 +178,9 @@ kernel void al_usual(texture2d<float, access::write> out [[texture(0)]], texture
 }
 // Its mean over a wide area. Beams are what differs from it, stretch by stretch: open land gets no veil, a wood gets shade between its beams, and a near leaf has the same
 // air before it as the view past it, so no edge comes between the two
-kernel void al_around(texture2d<float, access::write> out [[texture(0)]], texture2d<float> in [[texture(1)]], constant nst_params& p [[buffer(0)]], uint2 q [[thread_position_in_grid]])
+kernel void al_around(texture2d<float, access::write> out [[texture(0)]], texture2d<float> in [[texture(1)]], constant nst_params& p [[buffer(0)]] AL_SUN(1), uint2 q [[thread_position_in_grid]])
 {
-    if (any(q >= uint2(p.out_size.xy))) return;
+    if (any(q >= uint2(p.out_size.xy)) || AL_NONE) return;
     // Each look takes a block of 2x2: nearly the mean of the 4x4 pattern above, which would show through as a grid of dots
     int2 e = int2(p.out_size.xy) - 1; float2 far = float2(0.028, 0.05) * p.out_size.xy; float4 all = 1e-4, sum = 0.5e-4;
     for (int y = -4; y <= 4; y++) for (int x = -4; x <= 4; x++) {
@@ -173,9 +192,9 @@ kernel void al_around(texture2d<float, access::write> out [[texture(0)]], textur
 // x: how much more light than usual the air before this pixel holds, y: how much less, z: the distance. The two are kept apart, stretch by stretch: a beam before a leaf
 // lies over the leaf and over the view past it alike, and shade further back only darkens what is further back
 kernel void al_march(texture2d<float, access::write> out [[texture(0)]], texture2d<float> depth [[texture(1)]], AL_SHADOW shadow [[texture(2)]], texture2d<float> around [[texture(3)]],
-                     constant nst_params& p [[buffer(0)]], constant al_cam& c [[buffer(1)]] AL_BLOCK, uint2 q [[thread_position_in_grid]])
+                     constant nst_params& p [[buffer(0)]], constant al_cam& c [[buffer(1)]] AL_BLOCK AL_SUN(AL_LAST), uint2 q [[thread_position_in_grid]])
 {
-    if (any(q >= uint2(p.out_size.xy))) return;
+    if (any(q >= uint2(p.out_size.xy)) || AL_NONE) return;
     constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest); constexpr sampler lin(coord::normalized, address::clamp_to_edge, filter::linear);
     float2 uv = (float2(q) + 0.5) * p.out_size.zw; float dist = al_dist(depth.sample(near, uv).x, c), end = min(dist, float(NXR_AL_FAR));
     float3 ray = al_ray(uv, c); float j = (float(al_bayer[(q.y & 3u) * 4u + (q.x & 3u)]) + 0.5) / 16.0;
@@ -188,9 +207,9 @@ kernel void al_march(texture2d<float, access::write> out [[texture(0)]], texture
     out.write(float4(dot(max(net, 0.0), 1.0), dot(max(-net, 0.0), 1.0), min(dist, 60000.0), 0.0), q);
 }
 // The 4x4 pattern of the march is 4 pixels wide: a 4x4 mean of what lies at the same distance removes it
-kernel void al_smooth(texture2d<float, access::write> out [[texture(0)]], texture2d<float, access::read> in [[texture(1)]], constant nst_params& p [[buffer(0)]], uint2 q [[thread_position_in_grid]])
+kernel void al_smooth(texture2d<float, access::write> out [[texture(0)]], texture2d<float, access::read> in [[texture(1)]], constant nst_params& p [[buffer(0)]] AL_SUN(1), uint2 q [[thread_position_in_grid]])
 {
-    if (any(q >= uint2(p.out_size.xy))) return;
+    if (any(q >= uint2(p.out_size.xy)) || AL_NONE) return;
     float3 m = in.read(q).xyz; float2 sum = 0.0; float all = 0.0; int2 e = int2(p.out_size.xy) - 1;
     for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
         float3 v = in.read(uint2(clamp(int2(q) + int2(x, y), int2(0), e))).xyz; float w = 1.0 / (1e-3 + abs(min(v.z, 200.0) - min(m.z, 200.0)) / (0.5 + 0.05 * min(m.z, 200.0)) + 0.05);
@@ -202,11 +221,11 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
                        constant nst_params& p [[buffer(0)]], constant al_cam& c [[buffer(1)]], constant al_sun& s [[buffer(2)]])
 {
 #if NXR_AL_ONE
-    float3 haze = s.r[NXR_SUN_HAZE].xyz; float clear = smoothstep(NXR_ONE_CLEAR, max(haze.x, max(haze.y, haze.z)));
+    float3 haze = s.r[NXR_SUN_HAZE].xyz;
 #else
-    float most = max(s.r[NXR_SUN_LIGHT].x, max(s.r[NXR_SUN_LIGHT].y, s.r[NXR_SUN_LIGHT].z)), clear = smoothstep(0.65, 0.92, most / max(s.r[NXR_SUN_WAY].w, 1e-3));      // under cloud and in rain the sun's colour is weaker than the sun
+    float most = al_most(s);
 #endif
-    if (clear < 0.01) return float4(0.0, 0.0, 0.0, 1.0);
+    float clear = al_clear(s); if (clear < 0.01) return float4(0.0, 0.0, 0.0, 1.0);
     constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest);
     float2 uv = pos.xy * p.out_size.zw; float dist = al_dist(depth.sample(near, uv).x, c);
     // The four small pixels around, those at this pixel's distance first: distances in one look at the corner between them, their sum in one filtered look, or four where an edge runs aslant (see sl_add in soft_light.metal)

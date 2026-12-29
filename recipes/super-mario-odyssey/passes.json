@@ -124,7 +124,8 @@
     "NXR_UNIT": 0.01,
     "NXR_CAM_RANGE": 22,
     "NXR_CAM_VIEW": 23,
-    "NXR_SUN_HAZE": 0
+    "NXR_SUN_HAZE": 0,
+    "NXR_AL_IDLE": 1
    },
    "steps": [
     {
@@ -135,14 +136,16 @@
       "distance",
       "sun_shadow",
       "camera",
-      "sun_place"
+      "sun_place",
+      "air"
      ]
     },
     {
      "name": "air_around",
      "kernel": "al_around",
      "in": [
-      "air_usual"
+      "air_usual",
+      "air"
      ]
     },
     {
@@ -155,14 +158,16 @@
       "sun_shadow",
       "air_around",
       "camera",
-      "sun_place"
+      "sun_place",
+      "air"
      ]
     },
     {
      "name": "air_smooth",
      "kernel": "al_smooth",
      "in": [
-      "air_march"
+      "air_march",
+      "air"
      ]
     },
     {
