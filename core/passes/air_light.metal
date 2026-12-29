@@ -230,6 +230,12 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
     float clear = al_clear(s); if (clear < 0.01) return float4(0.0, 0.0, 0.0, 1.0);
     constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest);
     float2 uv = pos.xy * p.out_size.zw; float dist = al_dist(depth.sample(near, uv).x, c);
+#if !NXR_AL_ONE
+    bool sky = dist >= 24870.0; float day = smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), s.r[NXR_SUN_WAY].w);
+#if NXR_AL_SHOW == 0
+    if (sky && day <= 0.0) return float4(0.0, 0.0, 0.0, 1.0);   // no moonbeams on the sky
+#endif
+#endif
     // The four small pixels around, those at this pixel's distance first: distances in one look at the corner between them, their sum in one filtered look, or four where an edge runs aslant (see sl_add in soft_light.metal)
     constexpr sampler lin(coord::normalized, address::clamp_to_edge, filter::linear); float near_by = min(dist, 300.0);
     float2 sz = float2(air.get_width(), air.get_height()), g = uv * sz - 0.5, b = floor(g), f = g - b, h = 1.0 - f, v;
@@ -241,8 +247,8 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
 #else
     float3 l = -normalize(s.r[NXR_SUN_WAY].xyz);
 #endif
-    float3 look = normalize(al_ray(uv, c)); float mu = dot(look, l);
-    float phase = float(NXR_AL_BACK) + (1.0 - float(NXR_AL_BACK)) * pow(saturate(0.5 + 0.5 * mu), 4.0);
+    float3 look = normalize(al_ray(uv, c)); float to = saturate(0.5 + 0.5 * dot(look, l)); to *= to;
+    float phase = float(NXR_AL_BACK) + (1.0 - float(NXR_AL_BACK)) * to * to;
 #if NXR_AL_SHOW == 1
     return float4(float3(0.4 + 1.5 * (v.x - v.y)), 0.0);
 #endif
@@ -251,12 +257,11 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
 #else
     float3 gold = s.r[NXR_SUN_AIR].xyz; float lead = max(gold.x, max(gold.y, gold.z)); gold = lead > 1e-3 ? gold / lead : s.r[NXR_SUN_LIGHT].xyz / max(most, 1e-3);
     float3 haze = s.r[NXR_SUN_HAZE].xyz, hue = mix(haze, gold * max(max(haze.x, max(haze.y, haze.z)), most * float(NXR_AL_GLOW)), float(NXR_AL_SUN));                    // as bright as the game's own haze: dim by moonlight
-    bool sky = dist >= 24870.0;
 #endif
     float up = float(NXR_AL_COVER) * (1.0 - exp(-float(NXR_AL_STRENGTH) * 2.0 / float(NXR_AL_COVER) * clear * phase * v.x)), down = float(NXR_AL_SHADE) * clear * phase * v.y;
     // Toward the light's colour, never past it. The sky is brighter than the haze already: a beam may not dim it
 #if !NXR_AL_ONE
-    float day = smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), s.r[NXR_SUN_WAY].w), moon = mix(sky ? 0.0 : float(NXR_AL_NIGHT), 1.0, day);
+    float moon = mix(sky ? 0.0 : float(NXR_AL_NIGHT), 1.0, day);
     up *= moon; down *= moon;
 #endif
     float cover = sky ? 0.35 : 1.0; if (sky) down *= 0.5;

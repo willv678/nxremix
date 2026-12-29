@@ -256,7 +256,7 @@ fragment float4 ml_add(float4 pos [[position]], float4 now [[color(0)]], texture
 #if NXR_ML_SHOW == 1
     return float4(v.xyz, 0.0);
 #endif
-    float3 V = -normalize(ml_pos(uv, dist, c)), f0 = mix(float3(NXR_ML_STONE), a.xyz, metal); f0 = mix(max(f0, s.film * 0.10), float3(NXR_ML_WATER), s.pool); float graze = pow(1.0 - saturate(dot(s.n, V)), 5.0);
+    float3 V = -normalize(ml_pos(uv, dist, c)), f0 = mix(float3(NXR_ML_STONE), a.xyz, metal); f0 = mix(max(f0, s.film * 0.10), float3(NXR_ML_WATER), s.pool); float aside = 1.0 - saturate(dot(s.n, V)), graze = aside * aside; graze *= graze * aside;
     float3 F = (f0 + (max(float3(s.smooth), f0) - f0) * graze) * (shine * float(NXR_ML_STRENGTH));
     float water = max(s.film * 0.35, s.pool); float3 seen = v.xyz + (1.0 - v.w) * water * float(NXR_ML_SKY) * max(sun.r[NXR_SUN_HAZE].xyz, 0.0); float sure = v.w + (1.0 - v.w) * water;
     seen *= clamp(1.0 + 7.0 * s.tilt, 0.2, 4.0);   // the side of a ring that leans to the eye catches the light
