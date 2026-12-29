@@ -148,15 +148,6 @@
    "before": "3e8567da37eb28a1",
    "steps": [
     {
-     "name": "far_kept",
-     "kernel": "fl_keep",
-     "size": 2,
-     "format": "rg11b10f",
-     "in": [
-      "lit"
-     ]
-    },
-    {
      "name": "far_add",
      "fragment": "fl_add",
      "onto": "lit",
@@ -164,7 +155,6 @@
       "distance",
       "colour",
       "normals",
-      "far_kept",
       "camera",
       "sun"
      ]

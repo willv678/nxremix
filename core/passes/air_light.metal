@@ -101,11 +101,11 @@ kernel void al_usual(texture2d<float, access::write> out [[texture(0)]], texture
 kernel void al_around(texture2d<float, access::write> out [[texture(0)]], texture2d<float> in [[texture(1)]], constant nst_params& p [[buffer(0)]], uint2 q [[thread_position_in_grid]])
 {
     if (any(q >= uint2(p.out_size.xy))) return;
-    constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest);
-    float2 uv = (float2(q) + 0.5) * p.out_size.zw; float4 all = 1e-4, sum = 0.5e-4;
+    // Each look takes a block of 2x2: nearly the mean of the 4x4 pattern above, which would show through as a grid of dots
+    int2 e = int2(p.out_size.xy) - 1; float2 far = float2(0.028, 0.05) * p.out_size.xy; float4 all = 1e-4, sum = 0.5e-4;
     for (int y = -4; y <= 4; y++) for (int x = -4; x <= 4; x++) {
-        float2 o = float2(x, y); float4 v = in.sample(near, uv + o * float2(0.028, 0.05)), w = select(float4(0.0), float4(exp(-0.09 * dot(o, o))), v >= 0.0);
-        sum += w * v; all += w;
+        int2 at = int2(q) + int2(round(float2(x, y) * far)); float g = exp(-0.09 * float(x * x + y * y));
+        for (int i = 0; i < 4; i++) { float4 v = in.read(uint2(clamp(at + int2(i & 1, i >> 1), int2(0), e))), w = select(float4(0.0), float4(g), v >= 0.0); sum += w * v; all += w; }
     }
     out.write(sum / all, q);
 }

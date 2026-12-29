@@ -244,6 +244,6 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Breath of the Wild on the newer nxnative: 4K at 60, 1440p at about 100 fps, both changed while playing, and 16:10. Shadows flickered at first; the cause was our own change, in the order of two calls.
 - [x] Tears of the Kingdom had the same mistake, hidden: about 46 of 4,000 data blocks a frame were two frames old. Fixed; the installed copy is updated. On screen it was whole frames without ground: 6 of 108 before, 0 of 216 now.
 - [x] Tears of the Kingdom: shafts of sunlight. About 1 ms at 1440p with the sun in view. Seen at sunset, noon, on a cloudy night, in the Depths and in the sky.
-- [ ] The same light for Breath of the Wild. Its light passes are built differently, so it needs its own look at them.
+- [x] The same light for Breath of the Wild. Its number blocks have the same rows, so the passes run there as they are. Seen in nine places, at night and in storms. Costs about 2 ms at 1440p and 4.5 at 4K, so Normal is 1440p and 4K is for 30 fps.
 - [ ] In a real window on the 120 Hz screen: the panel, 61 to 119 fps, HDR with the new contrast. The screen was locked.
 - The Mac slept twice around 04:35 because it got hot with its screen off ("Dark Wake Thermal Emergency"). Long builds: `taskpolicy -b`, and wake the Mac first.

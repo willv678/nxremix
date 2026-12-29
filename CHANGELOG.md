@@ -18,9 +18,12 @@ The first version meant for someone else's Mac.
 - **Change resolution and frame rate while you play,** first in Tears of the Kingdom. Command-comma, or both sticks pressed, opens a small
   panel: 1080p to 4K, and 30, 60 or up to 120 fps, all from the next frame. What you pick is kept for next time.
 - **Tears of the Kingdom up to 120 fps,** at the game's own speed. The game used to leave the graphics chip idle for a sixth of every
-  frame; now it does not. On an M2 Pro in thick grass: 1080p about 100 fps, 1440p 80, 1800p 62, 4K 48.
+  frame; now it does not. On an M2 Pro in thick grass, with the new light: 1080p about 95 fps, 1440p 68, 4K 39.
   A game you added before is updated the first time you press Play, once, in about a minute.
-- **Breath of the Wild at 4K and 60 fps, or 1440p at about 100.** It was 1440p at 60. The same panel changes both while you play,
+- **Breath of the Wild has the light of Tears of the Kingdom.** Beams of sunlight, soft shade in grass and corners, a far view with its own colours,
+  and evenings of gold against cool shade. Nights and storms stay dark.
+- **Breath of the Wild from 1080p to 4K, and up to 120 fps.** On an M2 Pro with the new light: 1440p holds 60 (72 to 80 without a limit),
+  1080p reaches 83 to 102, and 4K is for 30. The same panel changes both while you play,
   and a 16:10 picture fills a MacBook's screen up to 3840x2400.
 - **Tears of the Kingdom fills a MacBook's screen.** Screen shape 16:10 shows more above and below; nothing is stretched. Menus, map and HUD move
   out to the new edges, from the game's own layout files, so other Nintendo games can use the same tool.

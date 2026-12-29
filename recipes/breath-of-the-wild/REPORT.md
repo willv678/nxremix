@@ -12,7 +12,7 @@
 | Status | `playable` |
 | Shader sets | `stock`, `remastered` |
 
-4K at 60 fps or 1440p at about 100, with 4096 sun shadows, changed while you play. The look itself (light, bump maps, grass) is still the game's.
+1440p at 60 fps with the light of Tears of the Kingdom: sun beams, soft shade and a clear distance. 4K at 30, or up to 120 fps, changed while you play. 4096 sun shadows.
 
 - Host: no published commit. Newer than the other recipes' host: up to 120 fps, the panel in the game, DM_SCREEN_WIDTH for 16:10, and the shader chain this game was built with.
 
@@ -24,21 +24,23 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 
 | row | state | note |
 |---|---|---|
-| `native_res` | **done** | 2560x1440, and 2560x1600 for a 16:10 screen. |
+| `native_res` | **done** | 1440p for 60 fps, 4K for 30; 2560x1600 and 3840x2400 for a 16:10 screen. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
 | `edge_aa` | **done** | Less shimmer on ropes, hair and railings |
 | `present_upscale` | **done** | Closer to 4K on a 4K screen at a lower render size |
 | `fps60` | **done** | The Switch runs at 30; nxnative's frame step. |
-| `fps120` | **possible** | The game steps by real time already. |
+| `fps120` | **done** | At the game's own speed. With the light: 83 to 102 fps at 1080p, 72 to 80 at 1440p. Cutscenes and physics above 60 not all looked at. |
 | `tall` | **done** | Up to 3840x2400. |
 | `shadow_res` | **done** | 896 to 4096. |
+| `ao` | **done** | The soft light: shade in grass, corners and rooms, and light from bright surfaces. |
+| `god_rays` | **done** | From the game's own sun shadows. Faint under the moon, none in storms. |
 | `draw_dist` | **done** | People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass distance not found yet. |
 | `shadow_dist` | **done** | Outdoors, 120 to 240. Shrines and other modes not looked at. |
 | `textures` | **possible** | Bump maps first: they make square blotches in the sun. |
 | `detail` | **done** | Ground, cliffs, rocks and the tower. Not on trees, or on ruins whose shaders are of another kind. |
 
-Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `ao`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `bounce`, `reflections`, `hdr_out`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 
@@ -65,6 +67,7 @@ Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_
 - **The light passes of Tears of the Kingdom run here unchanged: the number blocks have the same rows** (shaders). The effects' own test views on the Great Plateau at noon: open air evenly lit, shade between blades of grass, warm light from the bare ground onto Link. Found by: A pass dump with every draw (DM_NVN_PASSDUMP_ALL=1 and `passdump 1`) and DM_NVN_CBDUMP. The tone map f7ee6fe10b925543 reads the finished scene in slot 0. Nine light shaders draw onto that scene, one per kind of surface: colour in slot 0, normals 1, distances 3, camera block 0, light block 1. Camera rows 14 (near, far), 17 (view), 42 (shadow layers) and 58 (their ends), and the light block from offset 64, are those of Tears of the Kingdom, so the passes need no settings of their own for them. The sun's shadow map has three layers and is in slot 10 of 0eeb23f2b287a638. The soft light goes in before 3e8567da37eb28a1, a copy of the scene right after the light. Not before f84705cb4c5a46b8: that draw goes to an 8x8 picture. The strength of the light in clear weather (row 0, w) is 1.62 by moon, 5.9 in the evening and 8.1 at noon; in a storm row 1 is 0.43 of it.
 - **The light of every hour and weather is a table here too, and its values are shared** (shaders). 172 values changed, none outside the 16 palettes (checked by reading the new file back). The game starts from the changed pack and plays. Found by: WorldMgr/normal.bwinfo in Pack/TitleBG.pack (AAMP): EnvPalette_0 to 63, eight weathers of eight hours. 0 to 7 are clear fields, 8 to 15 cloudy ones; noon and evening have the same numbers as in Tears of the Kingdom. The file stores 13765 values in 995 places: the fog start of a palette is the same four bytes as the weather type of a region, so a plain edit in place breaks other things. core/assets/aamp.py gives a changed value a place of its own. The file grows a little: it moves to the end of its pack, and its number in ResourceSizeTable grows with it (core/assets/rstb.py). The pack itself has no number there. The rules are those of Tears of the Kingdom but for the sun: there it is a quarter stronger, here a tenth weaker, or grass and sand burn out at noon.
 - **A copy of a save can start at any place and hour, to look at light** (shaders). A save from inside a shrine showed 5:40 PM on the game's own clock outside, as set. Found by: `game_data.sav` is a list of pairs from byte 12: CRC-32 of a flag's name, then four bytes. `WM_Time` is the clock in degrees (15 an hour), `PlayerSavePos` three numbers, `PlayerSavePosMapName` (`E-6`) and `PlayerSavePosMapType` (`MainField`) texts cut into fours. Safe places to stand: the `StartPos` list in Pack/Bootup.pack, Map/MainField/Static.smubin. Early in the story the clock never gets past noon, whatever is written; take a later save. Only ever in a copy.
+- **What the light costs, and why Normal is 1440p** (fps). Kakariko at 18:00, 4K: 16.1 ms without, soft light +2.8, beams +1.4, far light +0.1, all three 20.7. All three at 1800p: 15.6 to 17.3 ms in three places, too close to 16.7 to hold 60. At 1440p 12.2 to 13.6 (10.0 to 11.5 without), at 1080p 9.6 to 11.8. Not worth it: a faster arc cosine and a half-size copy of the scene for the soft light gained 0.2 ms or nothing; a gather at a third of the size gained about 1 ms, picture not looked at. Found by: GPU time with the frame limit off (DM_FPS_TARGET=120, DM_PRESENT_LINK=2), one effect at a time, same place and hour, M2 Pro. With the limit on, a frame just over 16.7 ms falls to 30 fps and macOS changes the GPU clock, so numbers under a limit mislead.
 
 ## Candidates (not proven)
 
