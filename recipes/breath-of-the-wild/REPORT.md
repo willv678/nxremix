@@ -31,6 +31,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `present_upscale` | **done** | Closer to 4K on a 4K screen at a lower render size |
 | `fps60` | **done** | The Switch runs at 30; nxnative's frame step. |
 | `fps120` | **possible** | The game steps by real time already. |
+| `tall` | **done** | Up to 3840x2400. |
 | `shadow_res` | **done** | 896 to 4096. |
 | `draw_dist` | **done** | People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass distance not found yet. |
 | `shadow_dist` | **done** | Outdoors, 120 to 240. Shrines and other modes not looked at. |

@@ -83,7 +83,8 @@
    "shadows": "2048"
   },
   "live_res": true,
-  "fps120": "free"
+  "fps120": "free",
+  "tall": true
  },
  "romfs_edits": [
   {
@@ -111,6 +112,29 @@
     "Heaps/DynamicTextureAllocatorMem/Size": "{dyn_tex_kb}",
     "Heaps/Graphics/Size": "{gfx_heap_kb}"
    }
+  },
+  {
+   "file": "menus and HUD",
+   "layouts": "^UI/LayoutArchive/.*\\.blarc\\.zs$",
+   "dic": "Pack/ZsDic.pack.zs",
+   "leave": [
+    "PaMap_00",
+    "PaLargeDungeonMap_00",
+    "PaMapIcon_00",
+    "PaAppMapMaskMinus_00",
+    "Pa_AppMapOpenEf_00",
+    "Pa_AppMapOpenEfUnderGround_00",
+    "AppPictureBook_00/N_Title_00",
+    "SystemLoadList_00/P_MaskUp_00"
+   ],
+   "also": [
+    "MessageDialog_00/N_NameS_00",
+    "MessageDialog_00/N_BtnNum_00",
+    "AppMap_00_MiniMap/N_Cut_00",
+    "AppMap_00_MiniMap/N_Cut_01",
+    "AppMap_00_MiniMap/N_Cut_02",
+    "AppMap_00_MiniMap/N_Cut_03"
+   ]
   },
   {
    "sets": [
@@ -162,7 +186,7 @@
   "branch": "nxremaster-next",
   "note": "Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with."
  },
- "needs_cut": "wait for the last frame behind the hand-over [function match]",
+ "needs_cut": "screen shape: display textures, the height the host sets [function match]",
  "profile_set": {
   "fps_max": "120"
  }

@@ -46,7 +46,7 @@ SITES = (
 
 PROFILE = Profile(
     name='The Legend of Zelda: Tears of the Kingdom main.patched.bin',
-    file_size=(66860288, 66860376, 66860448),   # without, with today's and with the first version of the host's `frame handed over` stub
+    file_size=(66861084, 66860288, 66860376, 66860448),   # with the host's screen shape stubs (today's), then without, with and with the first version of its `frame handed over` stub
     memory=MEMORY,
     sites=SITES,
     groups=GROUPS,

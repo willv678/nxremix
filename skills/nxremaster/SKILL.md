@@ -75,6 +75,9 @@ Clouds, wind and weather differ between runs. Do not take credit for a cloud tha
    And **grain up close** (`detail_layers`).
 6. **Textures**, when the originals are the weak part: `playbooks/remake_textures.md`.
 
+7. **A MacBook's 16:10 screen.** Shipping only a taller size stretches everything. The cameras need the new ratio, and menus drawn from Nintendo layout
+   files are moved by `core/assets/layout.py`: name them under `layouts` in `romfs_edits`, and ask the tool which rows it tore (`torn`).
+
 Keep the game's own style. The aim is the picture its artists would have shipped with a faster machine, not another game.
 Things that sounded good and were not are listed as dead ends in each `REPORT.md`. Read them before repeating one.
 

@@ -29,6 +29,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `shaders_ahead` | **done** | No hitches in new areas |
 | `fps120` | **blocked** | No room: a fight fills a 60 fps frame on an M2 Pro. |
 | `ultrawide` | **done** | 16:10 only. Round HUD parts are about 11% taller than wide. Wider than 16:9 is not tried. |
+| `tall` | **done** | The world, the HUD and the round minimap. |
 | `temporal` | **done** | The game's own DLSS pass, drawn by MetalFX temporal. Now straight to the output size, without the fixed 2x pass after it. |
 | `tonemap` | **partial** | The grade ran on the old build and its shader chain. Not in `make_app.py`: the look here is the game's own. |
 | `shadow_res` | **done** | Every cascade doubled. |

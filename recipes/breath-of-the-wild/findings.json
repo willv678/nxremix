@@ -50,6 +50,10 @@
   "detail": {
    "state": "done",
    "note": "Ground, cliffs, rocks and the tower. Not on trees, or on ruins whose shaders are of another kind."
+  },
+  "tall": {
+   "state": "done",
+   "note": "Up to 3840x2400."
   }
  },
  "findings": [

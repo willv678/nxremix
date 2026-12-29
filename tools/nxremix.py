@@ -657,18 +657,22 @@ class Game:
             profile = merge_profile(Path(env['DM_GAME_PROFILE']).read_text(), self.cfg['profile_set']); env['DM_GAME_PROFILE'] = d / 'game_profile.tsv'
         overlays, edits = [], []
         base = tuple(self.profile.memory.base)
+        shape = next((float(kv.partition('=')[2]) for kv in extra_env if kv.startswith('DM_SCREEN_ASPECT=')), None)               # a screen that is not 16:9
         wanted = [e for e in self.cfg.get('romfs_edits', []) if shaders in e.get('sets', [shaders])       # `sets`: part of a look
-                  and (b['res'] and tuple(b['res']) != base if '{w}' in json.dumps(e.get('set', '')) + e.get('sized', '') else b['res'] or 'to' not in e)]
+                  and (b['res'] and tuple(b['res']) != base if '{w}' in json.dumps(e.get('set', '')) + e.get('sized', '') else b['res'] or 'to' not in e)
+                  and (shape or 'layouts' not in e)]
         if wanted:                                                               # a file of the game's, served with other numbers in it
             overlays.append(d / 'overlay'); w, h = b['res'] or base
+            if shape: h = round(w / shape / 8) * 8
             words = {'w': w, 'h': h, 'gc_scale': res_patcher.gc_scale(w)}
             room = (getattr(self.shadow_mod, 'POOL_HEADROOM', {}) or {}).get(str(b['shadows']), {})       # for larger shadow maps
             mem = self.profile.memory
             for k, v in res_tiers.memory_plan(mem, w, h, allow_aspect=True).sizes.items():
                 words[f'{k}_kb'] = (v + room.get(k, 0) + sum(room.get(p, 0) for p in mem.containers.get(k, ()))) // 1024
             fill = lambda v: re.sub(r'\{(\w+)\}', lambda m: str(words[m[1]]) if m[1] in words else m[0], v) if isinstance(v, str) else v
+            wanted = [{**e, 'shape': shape} if 'layouts' in e else e for e in wanted]
             edits = [{**e, 'to': fill(e['to'])} if 'to' in e else {**e, 'set': {k: fill(v) for k, v in e['set'].items()}} if 'set' in e else e for e in wanted]
-            notes.append('game files served changed: ' + ', '.join('{} ({})'.format(e['file'], e['to'] if 'to' in e else f'{len(e.get("set") or e["rules"])} settings') for e in edits))
+            notes.append('game files served changed: ' + ', '.join('{} ({})'.format(e['file'], e['to'] if 'to' in e else 'menus for this screen' if 'layouts' in e else f'{len(e.get("set") or e["rules"])} settings') for e in edits))
         tex = self.work / self.cfg['texture_overlay'] if self.cfg.get('texture_overlay') else None
         if tex and tex.is_dir(): overlays.append(tex); notes.append(f'remade textures: {tex} (move the folder away to see the original ones)')
         if self.set_env(shaders):
@@ -787,6 +791,24 @@ class Game:
             shutil.copy2(host, exe)
         return [str(exe), *cmd[1:]]
 
+    def write_layouts(self, e, read, index, out: Path) -> None:
+        """The game's menus and HUD for a screen of another shape: {file: what it is, layouts: pattern of the archives, dic, leave, also}
+        (core/assets/layout.py). Kept in the work folder: they take some seconds to make"""
+        from core.assets import byml, layout
+        names = [n for n in index if re.search(e['layouts'], n)]
+        if not names: raise RemixError(f'{e["file"]}: no layout archive fits `{e["layouts"]}`')
+        key = hashlib.sha256(json.dumps([e, [index[n] for n in names]], sort_keys=True).encode() + Path(layout.__file__).read_bytes()).hexdigest()[:16]
+        kept = self.guard(self.work / 'layouts' / key)
+        if not kept.is_dir():
+            try:
+                z = byml.Zstd(read(e['dic']) if e.get('dic') else None)
+                new, _ = layout.reshape({n: read(n) for n in names}, e['shape'], z, e.get('leave', ()), e.get('also', ()))
+            except (KeyError, ValueError, RuntimeError) as x: raise RemixError(f'{e["file"]}: {x.args[0] if x.args else x}') from None
+            part = kept.with_name(key + '.partial'); shutil.rmtree(part, ignore_errors=True)
+            for n, d in new.items(): f = part / n; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(d)
+            part.rename(kept)
+        for n in names: f = out / n; f.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(kept / n, f)
+
     @staticmethod
     def write_settings(e, read, out: Path) -> None:
         """A settings file (BYML or AAMP, in a pack or not) with the recipe's values: {file, member, dic, set: {path: value}}, or
@@ -814,6 +836,7 @@ class Game:
         def read(name):
             with open(img, 'rb') as f: f.seek(index[name][1]); return f.read(index[name][2])
         for e in edits:
+            if 'layouts' in e: self.write_layouts(e, read, index, out); continue
             if e['file'] not in index: raise RemixError(f'{e["file"]} is not in the game\'s files')
             if 'to' not in e: self.write_settings(e, read, out); continue
             _, at, size = index[e['file']]

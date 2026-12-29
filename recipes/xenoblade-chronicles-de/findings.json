@@ -43,6 +43,10 @@
   "draw_dist": {
    "state": "partial",
    "note": "Grass and plants. Doubling the distance of model detail changed nothing visible."
+  },
+  "tall": {
+   "state": "done",
+   "note": "The world, the HUD and the round minimap."
   }
  },
  "findings": [

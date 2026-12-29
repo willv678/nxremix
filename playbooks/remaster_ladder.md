@@ -34,6 +34,7 @@ Try these first. They need the least per-game work and every later row looks bet
 | `fps120` | Smoother and more responsive than 60 | The same | A per-game patch: `playbooks/fps120.md`, `tools/frame_timers.py` | Twice the frames | The same stopwatch test. Raw 120 Hz on a fixed-step game runs it at 2x speed |
 | `input_lag` | Snappier controls | Nothing | Host switches `DM_PRESENT_LATENCY`, `DM_PRESENT_DEPTH`. Measure before changing | none | Press to picture, filmed at 240 fps |
 | `ultrawide` | Fills wide monitors | Aspect ratio sites | `f32_aspect` / `f64_aspect` sites in `core/res_scaler` | Follows pixel count | Culling at the new screen edges, HUD anchors |
+| `tall` | A 16:10 MacBook screen filled, nothing stretched | The cameras' ratio, the output size, and menus in Nintendo layout files (`.bflyt` in `.blarc` / `.arc`) | `launcher.tall`, a `layouts` entry in `romfs_edits`, `core/assets/layout.py` (`python3 -m core.assets.layout` lists what it would move), host support for `DM_SCREEN_ASPECT` | Follows pixel count | Every kind of screen once: title, loading, map, inventory, dialogue. Rows of buttons that came apart, strips at the top and bottom |
 | `temporal` | No crawling edges; near-4K looks at 1440p cost | Motion vectors, camera jitter, a pass that can keep history | Not built. `temporal_reproject.metal` and `docs/temporal_pipeline_spec.md` are the groundwork | not measured | Ghosting behind moving characters |
 
 Frame generation is not on this list on purpose. It adds delay between the button and the picture, and that costs

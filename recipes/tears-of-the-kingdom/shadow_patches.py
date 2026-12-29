@@ -6,7 +6,7 @@ modes; the pass dump shows 800, the fourth entry of the first row, when docked. 
 Seen live in the field at 1440p on an M2 Pro: GPU 10.9 ms a frame at 800, 11.2 at 2048, 12.1 at 4096.
 Offsets and words only: no game code or data here.
 """
-SIZES = (66860288, 66860376, 66860448)
+SIZES = (66861084, 66860288, 66860376, 66860448)
 
 SHADOW = {
     0xb74548: ('docked sun shadow map size (movk x10, #size, lsl #16)', '0a64a0f2', {'2048': '0a00a1f2', '4096': '0a00a2f2'}),

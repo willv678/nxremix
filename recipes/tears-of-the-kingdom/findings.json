@@ -64,6 +64,10 @@
   "bounce": {
    "state": "done",
    "note": "`soft_light`: one bounce from what is on the screen."
+  },
+  "tall": {
+   "state": "done",
+   "note": "Up to 3840x2400; the menus come from reshaped layout files."
   }
  },
  "findings": [
@@ -137,11 +141,10 @@
   {
    "id": "screen-16-10",
    "area": "resolution",
-   "status": "candidate",
-   "title": "2560x1600 runs, but the picture is stretched",
-   "offsets": [],
-   "how": "All sizes set to 2560x1600. nxnative has no screen-shape stubs for this build.",
-   "evidence": "Fills the screen at 60 fps with everything 11 percent too tall, HUD and camera both. The camera shape and the HUD size have to be found."
+   "status": "confirmed",
+   "title": "A 16:10 screen needs four things: output size, cameras, world size, and the menu files",
+   "how": "DM_SCREEN_ASPECT in the host sets the output height, the cameras' ratio and a wider vertical angle (sides as at 16:9, more above and below), and the 26 places where the code knows the 1920 x 1080 menu space. The world's own height is BaseResolution in ModelSceneExtensionParam. The menus, HUD, map and loading screens are Nintendo layout files (UI/LayoutArchive/*.blarc.zs): core/assets/layout.py makes the space 1200 tall, moves what stands at the top and bottom out with the edge, and grows backgrounds and windows. The header size (lyt1) is what the menu camera and the blurred backdrops follow; without it they smear at the edges. A window's border has a height of its own beside the pane's. Changing only the sizes to 2560x1600 stretches everything by 11 percent.",
+   "evidence": "3840x2400 without a red line: title, save list, loading, field, wheels, bow, inventory pages, system page, all five Purah Pad pages, sky and surface map, fast travel to Lookout Landing. World at the same width scale as 16:9 (correlation 0.94). Shops, cooking and the game over screen follow the same rules and were not seen."
   },
   {
    "id": "ground-grain",

@@ -22,6 +22,8 @@ The first version meant for someone else's Mac.
   A game you added before is updated the first time you press Play, once, in about a minute.
 - **Breath of the Wild at 4K and 60 fps, or 1440p at about 100.** It was 1440p at 60. The same panel changes both while you play,
   and a 16:10 picture fills a MacBook's screen up to 3840x2400.
+- **Tears of the Kingdom fills a MacBook's screen.** Screen shape 16:10 shows more above and below; nothing is stretched. Menus, map and HUD move
+  out to the new edges, from the game's own layout files, so other Nintendo games can use the same tool.
 - **Tears of the Kingdom's sizes are real now.** The game drew its world at 80 percent of the chosen size all the time, so 1440p was 1152p.
   That step is off: 1440p is 1440p, and still 60 fps.
 - **Sunlight you can see in Tears of the Kingdom.** Real beams through trees and towers: each one follows the game's own sun shadows, so leaves cut it
