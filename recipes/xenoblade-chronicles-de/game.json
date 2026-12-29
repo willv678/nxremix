@@ -20,7 +20,10 @@
   "bundle": "~/Games/XenobladeChronicles/NXRemaster/Xenoblade Remastered.app",
   "bundle_id": "org.nxremaster.0400ff500e34a001",
   "settings": "settings.json",
-  "note": "NXRemaster opens this app (tools/player_app.py) with the player's own save, instead of a sandbox run. make_app.py builds it."
+  "note": "NXRemaster opens this app (tools/player_app.py) with the player's own save, instead of a sandbox run. make_app.py builds it. `passes`: the added passes (shaders.passes) make_app.py puts into it.",
+  "passes": [
+   "soft_light"
+  ]
  },
  "work": "~/Games/XenobladeChronicles/0400FF500E34A001-work/nxremix",
  "build": "~/Games/XenobladeChronicles/0400FF500E34A001_build",
@@ -30,9 +33,9 @@
  "host": "~/Games/XenobladeChronicles/0400FF500E34A001_build/tools/dmhost",
  "host_ref": {
   "repo": "https://github.com/willv678/nxnative",
-  "branch": "xc1-next",
-  "commit": "483f2e072",
-  "note": "For `make_app.py --host`. Ten commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), texture packs, and livelier colours. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`."
+  "branch": "xc1-steps",
+  "commit": "d23124f60",
+  "note": "For `make_app.py --host`. Eleven commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), texture packs, livelier colours, and added passes. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`."
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
@@ -58,7 +61,8 @@
   "labels": {
    "remastered": "Remastered (Filmic Grade)",
    "stock": "Original (Stock)"
-  }
+  },
+  "passes": "passes.json"
  },
  "env": {
   "DM_NVN_ANISO": "16"

@@ -49,6 +49,14 @@ class Words(unittest.TestCase):
         for bad in (bytes(data), bytes(data[:0x1000])):
             with self.assertRaises(SystemExit): app.check(bad, t)
 
+    def test_a_host_for_another_shader_library_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            lib = Path(t) / 'x.app/Contents/PlugIns/ShaderLibraries.bundle/Contents/Resources/msl'; lib.mkdir(parents=True); (lib / 'b-0123456789ab.img').write_bytes(b'')
+            host = Path(t) / 'dmhost'; host.write_bytes(b'x\0' + b'0123456789ab\0'); app.check_library(Path(t) / 'x.app', host)
+            host.write_bytes(b'x\0' + b'ba9876543210\0')
+            with self.assertRaises(SystemExit): app.check_library(Path(t) / 'x.app', host)
+
     def test_added_code_returns_after_its_call(self):
         new = choose()
         for site in (0x6a6f28, 0x69f860, 0x6a7110, 0x6a7430):

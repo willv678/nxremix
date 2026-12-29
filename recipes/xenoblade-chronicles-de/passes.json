@@ -1,0 +1,94 @@
+{
+ "how_to_read": "Effects of ours that run as passes of their own inside a frame (docs/added_passes.md). `watch` names what the game's own draws have bound: a texture slot or a piece of a number block, by fragment shader.",
+ "watch": {
+  "colour": {
+   "texture": 1,
+   "keys": [
+    "aa2d1574ba06516d",
+    "30ade778f30ee6cf",
+    "28c0ebc02a8c1eec",
+    "bb1c547666b7e7e0",
+    "2d30276db75119e9"
+   ]
+  },
+  "normals": {
+   "texture": 2,
+   "keys": [
+    "aa2d1574ba06516d",
+    "30ade778f30ee6cf",
+    "28c0ebc02a8c1eec",
+    "bb1c547666b7e7e0",
+    "2d30276db75119e9"
+   ]
+  },
+  "depth": {
+   "depth": true,
+   "keys": [
+    "275876ab14e220fd"
+   ]
+  },
+  "camera": {
+   "block": 0,
+   "offset": 224,
+   "bytes": 64,
+   "keys": [
+    "275876ab14e220fd"
+   ]
+  }
+ },
+ "passes": [
+  {
+   "id": "soft_light",
+   "module": "soft_light.metal",
+   "before": "275876ab14e220fd",
+   "defines": {
+    "NXR_CAM_PROJ": 0,
+    "NXR_CAM_ACROSS": 1,
+    "NXR_NORMALS": 3,
+    "NXR_CAM_GL": 1
+   },
+   "steps": [
+    {
+     "name": "soft_small",
+     "kernel": "sl_small",
+     "size": 2,
+     "in": [
+      "depth",
+      "normals",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_gather",
+     "kernel": "sl_gather",
+     "size": 2,
+     "in": [
+      "target",
+      "soft_small",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_smooth",
+     "kernel": "sl_smooth",
+     "in": [
+      "soft_gather",
+      "soft_small"
+     ]
+    },
+    {
+     "name": "soft_add",
+     "fragment": "sl_add",
+     "onto": "target",
+     "in": [
+      "soft_smooth",
+      "soft_small",
+      "depth",
+      "colour",
+      "camera"
+     ]
+    }
+   ]
+  }
+ ]
+}

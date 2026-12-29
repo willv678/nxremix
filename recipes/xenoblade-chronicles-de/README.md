@@ -11,6 +11,7 @@ found and what did not help.
 | Meadow grass | 50 m | 75 m |
 | Bushes and flowering grass | as authored | twice as far |
 | Corner shading | radius 1.0, strength 0.35 | 1.6 and 0.6 |
+| Soft shade | none | in grass, under roofs, behind crates |
 
 ## Play
 
@@ -22,6 +23,7 @@ Open NXRemaster, click the game, choose, Play. It opens one finished app with yo
 | Resolution | 1440p; 1080p for a cooler and quieter Mac |
 | Shadows, Grass & Plants | as in the table above, or original |
 | Creature Distance | creatures appear from twice as far (300 m in most areas), or original |
+| Lighting | soft shade and light that bounces between surfaces, for one step of 3D size at the same 60 fps; or original |
 | Sharpness | crisper edges and surfaces everywhere; menus and text unchanged |
 | Colour | Vibrant makes dull colours richer (greener grass, bluer sky); skin, menus and dark places hardly change. Or original, or extra |
 | Character Textures | everyone's textures at two to four times the size, from a pack made of your own game (`make_app.py --textures`), or original |

@@ -12,6 +12,7 @@ APFS disk the copy shares its data with the original and takes almost no space. 
   - the host switches of settings.json in Resources/dm/env.txt, and its choices in Resources/dm/launcher.json
   - the texture pack of --textures (core/assets/texpack.py makes one from your own game) as Resources/dm/characters.nxtp;
     without one the game draws its own textures
+  - the added passes of game.json's `player.passes` (docs/added_passes.md) as Resources/dm/steps.txt and its Metal files
   - the host given with --host (game.json's host_ref)
   - its own bundle ID, so its saved choices are separate
 It keeps the title ID, so it opens the same save as the original app. Run only one of them at a time.
@@ -91,6 +92,23 @@ def stock_ini(app: Path) -> str:
     raise SystemExit(f'no {INI} in the app\'s add-on images')
 
 
+def added_files() -> dict:
+    """{file name: text} of the added passes the app gets: our own code and shader keys, nothing of the game's."""
+    sys.path.insert(0, str(REPO))
+    from core import added_passes
+    game = json.loads((HERE / 'game.json').read_text())
+    text, files = added_passes.steps_file(added_passes.load(HERE / game['shaders']['passes']), game['player']['passes'])
+    return {'steps.txt': text, **files}
+
+
+def check_library(app: Path, host: Path):
+    """The host looks for the shader library of its own translation chain. With another one the game runs without shaders."""
+    libs = sorted(p.name[2:].split('.')[0] for p in app.glob('Contents/**/msl/b-*'))
+    data = host.read_bytes()
+    if libs and not any(b'\0' + v.encode() + b'\0' in data for v in libs):
+        raise SystemExit(f'{host} was built for another shader library than {app} holds ({", ".join(libs)}): pack the game with the nxnative this host comes from')
+
+
 def sign(*targets):
     for t in targets: subprocess.run(['codesign', '--force', '--sign', '-', str(t)], check=True, capture_output=True)
 
@@ -108,6 +126,7 @@ def build(app: Path, host: Path, out: Path, replace=False, textures: Path | None
     if textures and textures.open('rb').read(4) != b'NXTP': raise SystemExit(f'{textures} is not a texture pack')
     check((app / 'Contents/Resources/dm/main.patched.bin').read_bytes(), rows())   # every check before the copy
     ini = change_ini(stock_ini(app), cfg['ini'])
+    added = added_files(); check_library(app, host)
     launcher = add_options(json.loads((app / 'Contents/Resources/dm/launcher.json').read_text()), cfg['options'])
 
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -118,6 +137,7 @@ def build(app: Path, host: Path, out: Path, replace=False, textures: Path | None
     shutil.copy2(HERE / 'patches.tsv', c / 'Resources/dm/main.words.tsv')
     (c / 'Resources/dm/env.txt').write_text('# NXRemaster, recipes/xenoblade-chronicles-de/settings.json\n' + ''.join(f'{k}={v}\n' for k, v in cfg['env'].items()))
     (c / 'Resources/dm/launcher.json').write_text(json.dumps(launcher, indent=1, ensure_ascii=False) + '\n')
+    for n, text in added.items(): (c / 'Resources/dm' / n).write_text(text)
     if textures: subprocess.run(['cp', '-c', str(textures), str(c / 'Resources/dm/characters.nxtp')], check=True)
     shutil.copy2(host, c / 'MacOS/dmhost')
     mods = c / 'PlugIns/Mods.bundle'

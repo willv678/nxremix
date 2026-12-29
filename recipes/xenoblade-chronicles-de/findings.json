@@ -1,5 +1,5 @@
 {
- "summary": "Switch 2 Edition at 1440p, 60 fps in the field, in fights, in towns and in story scenes, with the spare GPU time spent on the picture: 3D drawn at up to 1920x1080 (stock 1280x720), sharper sun shadows, grass and plants that reach further, deeper corner shading. In 16:9, and in 16:10 for a MacBook screen. `make_app.py` makes a separate app out of your own.",
+ "summary": "Switch 2 Edition at 1440p, 60 fps in the field, in fights, in towns and in story scenes, with the spare GPU time spent on the picture: 3D drawn at up to 1920x1080 (stock 1280x720), sharper sun shadows, grass and plants that reach further, deeper corner shading, soft shade in grass and under roofs. In 16:9, and in 16:10 for a MacBook screen. `make_app.py` makes a separate app out of your own.",
  "ladder": {
   "native_res": {
    "state": "done",
@@ -34,7 +34,7 @@
   },
   "ao": {
    "state": "done",
-   "note": "The game's own, wider and stronger, by its settings file."
+   "note": "The game's own, wider and stronger, by its settings file, and `soft_light` on top."
   },
   "hdr_out": {
    "state": "possible",
@@ -47,6 +47,14 @@
   "tall": {
    "state": "done",
    "note": "The world, the HUD and the round minimap."
+  },
+  "bounce": {
+   "state": "done",
+   "note": "`soft_light`, an added pass. It costs one step of 3D size, not frame rate."
+  },
+  "god_rays": {
+   "state": "blocked",
+   "note": "Tried and left out: beams only muddy a picture whose air the game paints itself."
   }
  },
  "findings": [
@@ -286,6 +294,22 @@
    "title": "3D can be drawn at 2300x1296 instead of 1920x1080, for photos",
    "how": "The high half of the size factor at `0x6f78b8`: 0.898 (`72a7ecc8`) works, and the five factors at `0xa0d67c` set to 1.3333 hold it. 1.0 (`72a7f008`) crashes while loading: `nvnTextureGetWidth` gets a null texture.",
    "evidence": "Loads and draws Colony 9 correctly. Too slow for 60 fps play."
+  },
+  {
+   "id": "soft-light",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Soft shade and bounced light, from the shared `soft_light` pass",
+   "how": "Added pass before the fog draw `275876ab14e220fd`, which has the depth buffer and the camera (block 0: projection at +224, stored by columns, depth from -1 to 1). Surface colours are texture 1 and view normals texture 2 of the light draws `aa2d1574ba06516d`, `30ade778f30ee6cf`, `28c0ebc02a8c1eec`, `bb1c547666b7e7e0`, `2d30276db75119e9`; the normals are plain `2 * rgb - 1`.",
+   "evidence": "Swapped live at the same spot: Colony 9's field at 8:00, 17:30 and 22:00, its town, Tephra Cave and Satorl Marsh. Grass, awnings and corners get depth; dark places stay as they were. The game answers with a smaller 3D size, 1536x864 instead of 1680x948 before the upscale to 1440p, and holds 60 fps. A stronger, wider bounce made shade grey and left smudges round moving figures."
+  },
+  {
+   "id": "sun-beams",
+   "area": "shaders",
+   "status": "dead_end",
+   "title": "Beams of sunlight do not suit this game",
+   "how": "`air_light` with the 300 m sun shadow layer: texture 2 of the shadow draw `95616bf28cd76511`, its matrix in block 0 at +128, by columns. The fog draw's block has the way to the sun at row 5 and three colours of the air at rows 6 to 8.",
+   "evidence": "The beams were in the right places. In the morning they laid a pale veil over near leaves, at 17:30 a brown one over everything; with a third of the strength they only made the picture muddy. The game paints its own air."
   }
  ]
 }

@@ -62,6 +62,21 @@
    ]
   },
   {
+   "env": "DM_NVN_STEPS",
+   "label": "Lighting",
+   "default": "steps.txt",
+   "options": [
+    [
+     "0",
+     "Original"
+    ],
+    [
+     "steps.txt",
+     "Remastered"
+    ]
+   ]
+  },
+  {
    "env": "NXR_GRASS",
    "label": "Grass and plants",
    "default": "far",

@@ -53,7 +53,9 @@ class PlayerApp(unittest.TestCase):
             dm = Path(t) / 'Contents/Resources/dm'; dm.mkdir(parents=True)
             (Path(t) / 'Contents/Info.plist').write_text(''); (dm / 'main.words.tsv').write_bytes((self.g.dir / 'patches.tsv').read_bytes())
             have = [{'env': o['env']} for o in player_app.options(self.g)]
-            (dm / 'launcher.json').write_text(json.dumps({'settings': have})); self.assertEqual(player_app.problems(self.g), [])
+            (dm / 'launcher.json').write_text(json.dumps({'settings': have})); self.assertIn('has changed', player_app.problems(self.g)[0])
+            for n, text in player_app.added_files(self.g).items(): (dm / n).write_text(text)
+            self.assertEqual(player_app.problems(self.g), [])
             (dm / 'launcher.json').write_text(json.dumps({'settings': have[1:]})); self.assertIn('Screen shape', player_app.problems(self.g)[0])
 
     def test_the_original_app_blocks_a_start(self):

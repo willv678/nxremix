@@ -93,6 +93,14 @@ def original_running(g, procs=None) -> bool:
     return any(c.startswith(macos) for _, c in (processes() if procs is None else procs))
 
 
+def added_files(g) -> dict[str, str]:
+    """{file name: text} of the added passes the app holds (game.json `player.passes`, core/added_passes.py)."""
+    if not spec(g).get('passes'): return {}
+    from core import added_passes
+    text, files = added_passes.steps_file(g.passes, spec(g)['passes'], g.patches['patches'], g.shader_map)
+    return {'steps.txt': text, **files}
+
+
 def problems(g) -> list[str]:
     b = bundle(g)
     if not (b / 'Contents/Info.plist').is_file(): return [f'The remastered game is not built yet: {b} (see the recipe\'s README)']
@@ -102,6 +110,9 @@ def problems(g) -> list[str]:
     except (OSError, ValueError, KeyError): known = set()
     new = [o['label'] for o in options(g) if o['env'] not in known]
     if new: return [f"This build does not have {', '.join(new)} yet: run the recipe's make_app.py with --replace"]
+    for n, want in added_files(g).items():
+        f = b / 'Contents/Resources/dm' / n
+        if not f.is_file() or f.read_text() != want: return ['The recipe has changed since this game was built: run its make_app.py with --replace']
     return []
 
 

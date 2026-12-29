@@ -12,9 +12,9 @@
 | Status | `verified` |
 | Shader sets | `stock`, `remastered` |
 
-Switch 2 Edition at 1440p, 60 fps in the field, in fights, in towns and in story scenes, with the spare GPU time spent on the picture: 3D drawn at up to 1920x1080 (stock 1280x720), sharper sun shadows, grass and plants that reach further, deeper corner shading. In 16:9, and in 16:10 for a MacBook screen. `make_app.py` makes a separate app out of your own.
+Switch 2 Edition at 1440p, 60 fps in the field, in fights, in towns and in story scenes, with the spare GPU time spent on the picture: 3D drawn at up to 1920x1080 (stock 1280x720), sharper sun shadows, grass and plants that reach further, deeper corner shading, soft shade in grass and under roofs. In 16:9, and in 16:10 for a MacBook screen. `make_app.py` makes a separate app out of your own.
 
-- Host: `xc1-next` at `483f2e072` in https://github.com/willv678/nxnative. For `make_app.py --host`. Ten commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), texture packs, and livelier colours. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`.
+- Host: `xc1-steps` at `d23124f60` in https://github.com/willv678/nxnative. For `make_app.py --host`. Eleven commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), texture packs, livelier colours, and added passes. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -33,11 +33,13 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `temporal` | **done** | The game's own DLSS pass, drawn by MetalFX temporal. Now straight to the output size, without the fixed 2x pass after it. |
 | `tonemap` | **partial** | The grade ran on the old build and its shader chain. Not in `make_app.py`: the look here is the game's own. |
 | `shadow_res` | **done** | Every cascade doubled. |
-| `ao` | **done** | The game's own, wider and stronger, by its settings file. |
+| `ao` | **done** | The game's own, wider and stronger, by its settings file, and `soft_light` on top. |
+| `bounce` | **done** | `soft_light`, an added pass. It costs one step of 3D size, not frame rate. |
+| `god_rays` | **blocked** | Tried and left out: beams only muddy a picture whose air the game paints itself. |
 | `hdr_out` | **possible** | The game has no HDR mode. nxnative's BT.2446 mode (Window menu) brightens the finished picture; off by default. |
 | `draw_dist` | **partial** | Grass and plants. Doubling the distance of model detail changed nothing visible. |
 
-Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `shadow_dist`, `textures`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shadow_soft`, `contact_shadows`, `reflections`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `shadow_dist`, `textures`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 
@@ -45,6 +47,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shad
 - **Settings that were not worth it** (shaders). Full-size transparent effects (`trans_red_sclX/Y`) are hard to see and lower the 3D size. `shadowRaytraceDistance` does nothing. `lut=off` makes the world black.
 - **Doubling the detail distance of model parts** (culling). Stable, but the same draw count (about 1,555) and no visible change in the field.
 - **Ray tracing: possible to add, not worth it here** (shaders). Traced depth matches the game's. On an M2 Pro, which has no ray tracing hardware, at 768x432 and one ray a pixel: sun shadows 0.5 ms, corner shading 1.1 ms, bounce 3.9 ms, and 10 to 18 ms to build the scene. Replacing the game's light changed its colours and lost ground detail; keeping its colours left a difference that is hard to see. Never run live. Found by: The host saved every triangle after the vertex shaders (`DM_NVN_VSDUMP_SCENE`), and a separate Metal program traced sun, sky and bounce light over one Colony 9 frame.
+- **Beams of sunlight do not suit this game** (shaders). The beams were in the right places. In the morning they laid a pale veil over near leaves, at 17:30 a brown one over everything; with a third of the strength they only made the picture muddy. The game paints its own air. Found by: `air_light` with the 300 m sun shadow layer: texture 2 of the shadow draw `95616bf28cd76511`, its matrix in block 0 at +128, by columns. The fog draw's block has the way to the sun at row 5 and three colours of the air at rows 6 to 8.
 
 ## Confirmed
 
@@ -65,6 +68,7 @@ Not tried: `edge_aa`, `mip_bias`, `present_upscale`, `fps60`, `input_lag`, `shad
 - **Every character's textures, from the game's files** (textures). In a photo at arm's length from a townsperson the gain is small: a little cleaner eyes and buckles. The 3D picture is 1440x812 to 1920x1080, about the texture's own detail at that distance. It shows most in close-ups. 4,292 pictures, a 7.1 GB pack. The same GPU time as without it, standing in the field. Found by: core/assets/monolith.py reads chr/*.wismt and works out the running game's keys (50 of 50 party textures and all 337 captured ones that are characters match). Up to 512: 4 times as large; up to 1024: twice. ASTC 6x6.
 - **The picture is soft because it is upscaled and never sharpened** (shaders). Light sharpening after MetalFX does more for the whole picture than larger textures. No measurable GPU cost, frames still on time. At 0.85 hard diagonal edges begin to show steps, so 0.6 is the default. A finer mip bias is no use: the game sets -2 itself. Found by: Photos of one townsperson with old textures, new textures, and `DM_DLSS_SHARPEN` at 0.5 and 0.85.
 - **Richer colours in the sharpening pass suit this game; recolouring the light does not** (shaders). At 0.6 the grass goes from grey-green to green and the sky gets bluer. Looked at in the field by day and night, Colony 9, Tephra Cave, the Ether Mine, Satorl Marsh, a fight and two story scenes: dark places stay dark, faces keep their colour. 60 fps in fights with and without it. The setting `Extra` (1) was seen in the field and in Colony 9 only. Found by: `DM_DLSS_VIBRANCE` (host xc1-next): dull colours gain, strong ones and skin hardly, brightness stays, before the HUD is drawn. Event Theatre on the title screen replays story scenes identically, which gives exact before and after pairs.
+- **Soft shade and bounced light, from the shared `soft_light` pass** (shaders). Swapped live at the same spot: Colony 9's field at 8:00, 17:30 and 22:00, its town, Tephra Cave and Satorl Marsh. Grass, awnings and corners get depth; dark places stay as they were. The game answers with a smaller 3D size, 1536x864 instead of 1680x948 before the upscale to 1440p, and holds 60 fps. A stronger, wider bounce made shade grey and left smudges round moving figures. Found by: Added pass before the fog draw `275876ab14e220fd`, which has the depth buffer and the camera (block 0: projection at +224, stored by columns, depth from -1 to 1). Surface colours are texture 1 and view normals texture 2 of the light draws `aa2d1574ba06516d`, `30ade778f30ee6cf`, `28c0ebc02a8c1eec`, `bb1c547666b7e7e0`, `2d30276db75119e9`; the normals are plain `2 * rgb - 1`.
 
 ## Candidates (not proven)
 
