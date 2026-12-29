@@ -197,6 +197,18 @@
    "before": "3e8567da37eb28a1",
    "steps": [
     {
+     "name": "mirror_small",
+     "kernel": "ml_small",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "distance",
+      "normals",
+      "camera",
+      "weather"
+     ]
+    },
+    {
      "name": "mirror_trace",
      "kernel": "ml_trace",
      "size": 2,
@@ -214,9 +226,7 @@
      "kernel": "ml_smooth",
      "in": [
       "mirror_trace",
-      "distance",
-      "normals",
-      "camera",
+      "mirror_small",
       "weather"
      ]
     },
@@ -226,6 +236,7 @@
      "onto": "lit",
      "in": [
       "mirror_smooth",
+      "mirror_small",
       "distance",
       "normals",
       "colour",
