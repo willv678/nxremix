@@ -99,6 +99,16 @@ The last step runs for every pixel, so a texture look saved there counts nine ti
    A game that picks its own 3D size hides the cost as well: it draws smaller and the time stays. Read the size in the log's `DLSS input` line (Xenoblade: 1680x948
    without soft light, 1536x864 with it, both at 60 fps) and judge both pictures, not the milliseconds.
 
+## soft_light: two things a game can switch on
+
+- `NXR_SL_KEEP 1`: bounced light is held to a share of the light a surface has already, so dark stone beside sunlit ground keeps its darkness. `sl_gather` then takes the surface
+  colours as one more texture, after `soft_small`.
+- `NXR_SL_LAMPS 8`: the strongest glowing things on the screen light what stands around them, with a shadow from the strongest. `sl_tiles` (size 16, in: small, target, colours, room block)
+  finds what is brighter than its own colour explains, `sl_lamps` (size 2, in: tiles, camera) keeps the strongest, and `sl_gather` takes them as its last texture and the room block as its last
+  block. `NXR_SL_ROOM` names the row of that block whose x is 1 indoors. A lamp outside the picture gives nothing; it fades out at the edge.
+
+Both are off by default. A game that keeps its picture in gamma (`NXR_SL_GAMMA`) cannot use them yet.
+
 ## mirror_light: rain that wets the ground
 
 `mirror_light.metal` darkens wet ground, lays puddles on flat parts and mirrors the scene in them; metal and polished floors reflect in any weather. Beyond what `far_light`

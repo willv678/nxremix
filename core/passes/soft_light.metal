@@ -23,6 +23,39 @@ using namespace metal;
 #ifndef NXR_SL_TINT
 #define NXR_SL_TINT 1.0        // the same for its coloured part, what is over grey in it: higher than the other keeps hue and drops the veil
 #endif
+#ifndef NXR_SL_LAMPS
+#define NXR_SL_LAMPS 0         // how many glowing things (lamps, fires, Zonai blue) light what stands around them, 0 to 12: the strongest on the screen. Needs the steps sl_tiles and sl_lamps; sl_gather then takes the lamps as its last texture and the block with NXR_SL_ROOM as its last block
+#endif
+#ifndef NXR_SL_GLOW
+#define NXR_SL_GLOW 12.0       // how strong their light is: 1 is what a glowing thing of this size and brightness gives
+#endif
+#ifndef NXR_SL_GLOW_COOL
+#define NXR_SL_GLOW_COOL 8.0   // how much stronger blue and green ones are taken than warm ones: games give lamps and fires a light of their own already, a glowing pattern has none
+#endif
+#ifndef NXR_SL_GLOW_DARK
+#define NXR_SL_GLOW_DARK 0.35  // with NXR_SL_KEEP: a surface with this much light of its own takes half of theirs, a brighter one less. Blue on top of well-lit orange wood would only make it grey
+#endif
+#ifndef NXR_SL_GLOW_REACH
+#define NXR_SL_GLOW_REACH 7.0  // how far it reaches, in metres
+#endif
+#ifndef NXR_SL_GLOW_FROM
+#define NXR_SL_GLOW_FROM 4.0   // a surface glows by itself when it is this many times brighter than its colour: more than the light of a room explains
+#endif
+#ifndef NXR_SL_GLOW_FROM_OUT
+#define NXR_SL_GLOW_FROM_OUT 8.0       // the same outdoors, where the sun does more
+#endif
+#ifndef NXR_SL_GLOW_OUT
+#define NXR_SL_GLOW_OUT 0.4    // how much of it is left outdoors
+#endif
+#ifndef NXR_SL_GLOW_MOST
+#define NXR_SL_GLOW_MOST 0.8   // the most light lamps add to a surface, so that nothing burns out beside one
+#endif
+#ifndef NXR_SL_DEEP
+#define NXR_SL_DEEP 0.0        // with NXR_SL_LAMPS: deeper shade in corners indoors, 0 as outdoors, 1 twice as deep
+#endif
+#ifndef NXR_SL_ROOM
+#define NXR_SL_ROOM 1          // the row of that block whose x is 1 inside a building
+#endif
 #ifndef NXR_SL_FAR
 #define NXR_SL_FAR 220.0       // none beyond this distance
 #endif
@@ -79,6 +112,13 @@ using namespace metal;
 #define SL_COLOUR , texture2d<float> paint [[texture(3)]]
 #else
 #define SL_COLOUR
+#endif
+#if NXR_SL_LAMPS
+#define SL_LAMPS , texture2d<float, access::read> lamps [[texture(3 + NXR_SL_KEEP)]]
+#define SL_ROOM , constant sl_cam& o [[buffer(2)]]
+#else
+#define SL_LAMPS
+#define SL_ROOM
 #endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct sl_cam { float4 r[64]; };
@@ -141,16 +181,73 @@ kernel void sl_small(texture2d<float, access::write> out [[texture(0)]], texture
 static inline uint sl_sectors(float a, float b) { uint i = uint(floor(saturate(a) * 32.0)), n = uint(round(saturate(b - a) * 32.0)); return n ? (0xFFFFFFFFu >> (32u - min(n, 32u))) << min(i, 31u) : 0u; }
 #if NXR_SL_KEEP
 // Bounced light, held to what the surface has. The light it has is its picture over its colour; what comes on top of that fades out toward a share of it, the grey part sooner than the coloured one
-static inline float3 sl_kept(float3 light, float3 now, float3 paint)
+constant float3 sl_grey = float3(0.2126, 0.7152, 0.0722);
+static inline float3 sl_kept(float3 light, float has)
 {
-    const float3 Y = float3(0.2126, 0.7152, 0.0722); float has = dot(now, Y) / max(dot(paint, Y), 0.02);
-    float grey = min(light.x, min(light.y, light.z)); float3 hue = light - grey; float all = dot(light, Y) * float(NXR_SL_BOUNCE) + 1e-5;
+    float grey = min(light.x, min(light.y, light.z)); float3 hue = light - grey; float all = dot(light, sl_grey) * float(NXR_SL_BOUNCE) + 1e-5;
     return grey * (float(NXR_SL_LIFT) * has / (float(NXR_SL_LIFT) * has + all)) + hue * (float(NXR_SL_TINT) * has / (float(NXR_SL_TINT) * has + all));
 }
 #endif
+#if NXR_SL_LAMPS
+// What glows by itself, in tiles of 16x16 small pixels: the light of a tile, and the distance of what glows in it. Its light is what the surface's own colour cannot explain
+kernel void sl_tiles(texture2d<float, access::write> out [[texture(0)]], texture2d<float> small [[texture(1)]], texture2d<float> scene [[texture(2)]], texture2d<float> paint [[texture(3)]],
+                     constant nst_params& p [[buffer(0)]], constant sl_cam& o [[buffer(1)]], uint2 q [[thread_position_in_grid]])
+{
+    if (any(q >= uint2(p.out_size.xy))) return;
+    float from = mix(float(NXR_SL_GLOW_FROM_OUT), float(NXR_SL_GLOW_FROM), saturate(o.r[NXR_SL_ROOM].x)); float3 sum = 0.0; float far = 0.0, all = 0.0;
+    for (int y = 0; y < 12; y++) for (int x = 0; x < 12; x++) {
+        float2 u = (float2(q) + (float2(x, y) + 0.5) / 12.0) * p.out_size.zw; if (any(u >= 1.0)) continue;
+        u = (floor(u * p.in_size.xy) + 0.5) * p.in_size.zw;                     // where the small distance was taken: beside the sky, a mix of two pixels would glow
+        float3 s = min(scene.sample(sl_near, u, level(0)).xyz, 30.0), a = paint.sample(sl_near, u, level(0)).xyz; float most = max(s.x, max(s.y, s.z)), z = small.sample(sl_near, u).z;
+        float over = most - from * max(max(a.x, max(a.y, a.z)), 0.04); if (over <= 0.0 || z >= SL_SKY || z > 40.0) continue;
+        float2 rim = smoothstep(0.0, 0.05, min(u, 1.0 - u));                    // a lamp that leaves the picture fades out
+        s *= mix(1.0, float(NXR_SL_GLOW_COOL), saturate((max(s.y, s.z) - s.x) / most)) * over / most * rim.x * rim.y * min(1.0, 4.0 / most) * saturate(2.0 - z / 20.0); float w = s.x + s.y + s.z; sum += s; far += z * w; all += w;
+    }
+    out.write(float4(sum / 144.0, all > 0.0 ? far / all : 0.0), q);
+}
+// The strongest of them, 4x4 tiles taken as one lamp, side by side in the first row: colour times size, then place. The next one after the last is taken off all, so none comes or goes at once
+kernel void sl_lamps(texture2d<float, access::write> out [[texture(0)]], texture2d<float, access::read> tiles [[texture(1)]], constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]], uint2 q [[thread_position_in_grid]])
+{
+    if (q.y > 0 || q.x >= 2 * NXR_SL_LAMPS || q.x >= uint(p.out_size.x)) return;
+    float power[NXR_SL_LAMPS + 1]; float3 hue[NXR_SL_LAMPS + 1], place[NXR_SL_LAMPS + 1]; for (int i = 0; i <= NXR_SL_LAMPS; i++) { power[i] = 0.0; hue[i] = 0.0; place[i] = 0.0; }
+    uint2 n = uint2(p.in_size.xy); float2 v = abs(sl_half(c)); float size = 4.0 * v.x * v.y * p.in_size.z * p.in_size.w;            // of a tile, one metre away
+    for (uint y = 0; y < n.y; y += 4) for (uint x = 0; x < n.x; x += 4) {
+        float3 h = 0.0, at = 0.0; float w = 0.0;
+        for (uint j = y; j < min(y + 4, n.y); j++) for (uint i = x; i < min(x + 4, n.x); i++) {
+            float4 t = tiles.read(uint2(i, j)); t.xyz *= size * t.w * t.w; float k = t.x + t.y + t.z; if (k <= 0.0) continue;
+            h += t.xyz; at += sl_pos((float2(i, j) + 0.5) * p.in_size.zw, t.w, c) * k; w += k;
+        }
+        if (w <= power[NXR_SL_LAMPS]) continue;
+        at /= w; int i = NXR_SL_LAMPS; for (; i > 0 && power[i - 1] < w; i--) { power[i] = power[i - 1]; hue[i] = hue[i - 1]; place[i] = place[i - 1]; }
+        power[i] = w; hue[i] = h; place[i] = at;
+    }
+    uint i = q.x / 2; float left = power[i] > 0.0 ? saturate(2.0 - 2.0 * power[NXR_SL_LAMPS] / power[i]) : 0.0;
+    out.write(q.x & 1 ? float4(place[i], 0.0) : float4(hue[i] * left, 0.0), q);
+}
+// Their light on a surface at P that faces n. The strongest one here casts a shadow: a few looks along the way to it
+static inline float3 sl_lit(float3 P, float3 n, float j, float room, texture2d<float, access::read> lamps, texture2d<float> small, constant sl_cam& c)
+{
+    float3 sum = 0.0, best = 0.0, to = 0.0; float top = 0.0;
+    for (uint i = 0; i < NXR_SL_LAMPS && 2 * i + 1 < lamps.get_width(); i++) {
+        float3 h = lamps.read(uint2(2 * i, 0)).xyz; if (h.x + h.y + h.z <= 0.0) break;
+        float3 v = lamps.read(uint2(2 * i + 1, 0)).xyz - P; float d2 = dot(v, v), r = d2 / (float(NXR_SL_GLOW_REACH) * float(NXR_SL_GLOW_REACH)); if (r >= 1.0) continue;
+        float f = 1.0 - r * r; h *= f * f * saturate((dot(n, v) / sqrt(d2 + 1e-4) + 0.15) / 1.15) / (M_PI_F * (d2 + 0.12)); float k = h.x + h.y + h.z;
+        sum += h; if (k > top) { top = k; best = h; to = v; }
+    }
+    if (top <= 1e-4) return 0.0;
+    float2 half_ = abs(sl_half(c)); float seen = 1.0;
+    for (int i = 0; i < 6; i++) {
+        float3 a = P + n * 0.03 + to * ((float(i) + j) / 6.0 * 0.85); if (a.z > -0.1) break;
+        float2 u = float2(a.x / (-a.z * half_.x), a.y / (a.z * half_.y)) * 0.5 + 0.5; if (any(u != saturate(u))) break;
+        float in_front = -a.z - small.sample(sl_near, u).z; if (in_front > 0.04 - 0.015 * a.z && in_front < 0.6) { seen = 0.0; break; }
+    }
+    sum = max(sum - best * (1.0 - seen), 0.0) * (float(NXR_SL_GLOW) * mix(float(NXR_SL_GLOW_OUT), 1.0, room));
+    return sum / (1.0 + max(sum.x, max(sum.y, sum.z)) / float(NXR_SL_GLOW_MOST));
+}
+#endif
 
-kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], texture2d<float> scene [[texture(1)]], texture2d<float> small [[texture(2)]] SL_COLOUR,
-                      constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]], uint2 q [[thread_position_in_grid]])
+kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], texture2d<float> scene [[texture(1)]], texture2d<float> small [[texture(2)]] SL_COLOUR SL_LAMPS,
+                      constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]] SL_ROOM, uint2 q [[thread_position_in_grid]])
 {
     if (any(q >= uint2(p.out_size.xy))) return;
     float2 uv = (float2(q) + 0.5) * p.out_size.zw; float4 me = small.read(q); float dist = me.z;
@@ -185,7 +282,15 @@ kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], textur
     float open = 1.0 - float(popcount(mask)) / 32.0, far = smoothstep(0.55, 1.0, dist / float(NXR_SL_FAR));
     light *= 2.0;
 #if NXR_SL_KEEP
-    light = sl_kept(light, scene.sample(sl_lin, uv, level(0)).xyz, paint.sample(sl_lin, uv, level(0)).xyz);
+    float has = dot(scene.sample(sl_lin, uv, level(0)).xyz, sl_grey) / max(dot(paint.sample(sl_lin, uv, level(0)).xyz, sl_grey), 0.02); light = sl_kept(light, has);
+#endif
+#if NXR_SL_LAMPS
+    float room = saturate(o.r[NXR_SL_ROOM].x); open = pow(open, 1.0 + float(NXR_SL_DEEP) * room);
+    float3 lit = sl_lit(P, n, (float(k) + 0.5) / 16.0, room, lamps, small, c) * mix(1.0, open, 0.5);
+#if NXR_SL_KEEP
+    lit *= float(NXR_SL_GLOW_DARK) / (float(NXR_SL_GLOW_DARK) + has);
+#endif
+    light += lit / float(NXR_SL_BOUNCE);        // sl_add multiplies it again
 #endif
     out.write(float4(light * (1.0 - far), mix(open, 1.0, far)), q);
 }
