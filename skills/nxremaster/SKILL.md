@@ -34,7 +34,8 @@ python3 tools/nxremix.py check --game <game> --env 'DM_KEYS=20:A*6/4'
 ```
 
 `20:A*6/4` presses A six times from second 20, four seconds apart. `43:RRight~0.7` holds the right stick for 0.7 seconds. `check` says whether the game
-stays up, how fast it runs and what went wrong, and leaves a screenshot. Open the screenshot.
+stays up, how fast it runs and what went wrong, and leaves a screenshot. Open the screenshot. It expects 60 frames a second: for a
+game that runs at 30, add `--target 30`.
 
 ## 2. The loop
 
@@ -68,7 +69,8 @@ Clouds, wind and weather differ between runs. Do not take credit for a cloud tha
 4. **Haze and contrast.** Look for fog and colour settings in the game's own files before writing a shader. Then `clear_tone` in the
    tone curve pass: it costs next to nothing and shows in every picture. Give it the scene so it leaves dark places alone.
 5. **Light as passes of our own** (`docs/added_passes.md`): `air_light`, beams of sunlight through the game's own shadow map, and `soft_light`, shade
-   in corners with light that bounces; `far_light` brings what is far away out of the haze; `mirror_light` makes the ground wet in rain. This is the change people see at once. The code is done; a new game needs its inputs named in `passes.json`:
+   in corners with light that bounces; `far_light` brings what is far away out of the haze; `mirror_light` makes the ground wet in rain. This is the change people see at once. They need nxnative's branch
+   `nxremaster-next` (`host_ref` in `game.json`); `setup` fetches `nxremaster-host`, which ignores them. The code is done; a new game needs its inputs named in `passes.json`:
    the distances, the normals and colours, the sun's shadow map, the camera block and the sun block, and the two draws they run before.
    The guide says how to find each one in a pass dump and how to prove it with the `SHOW` settings before judging any picture.
    Then look at one save from rain through sunset into a rainy night. Beams at night or in rain mean the sun block is read wrong.

@@ -256,6 +256,9 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Bayonetta: the shared light runs with only a depth buffer, and a fair comparison showed no gain. Left out
 - [x] Puddles look like water: rings where drops fall, far cliffs and the grass at the edge mirrored
 - [x] The pink hill at 5 PM in Tears of the Kingdom: measured, it is golden now, as lit air should be
-- [ ] Wet ground: snow, a shrine, rain starting and stopping, roofs outdoors
+- [x] Wet ground in Breath of the Wild: none in snow, and it dries over 8 seconds when a storm ends
+- [ ] Wet ground: inside a shrine, rain starting, roofs outdoors
+- [x] The brown veil our sun rays laid over Breath of the Wild by day is gone. Tears of the Kingdom does not have it
+- [x] Our light costs less at 4K: draws share one pass, and its working size stops growing at 1800p. About 1.6 ms of 26.7 in Kakariko with rain forced on
 - [ ] Xenoblade: soft shade and bounced light are ready on the branch `xenoblade-light`. Will's app is only replaced when he says yes
 - [x] Three Houses keeps its own shade, bounced light and god rays. The shared passes would do the same again

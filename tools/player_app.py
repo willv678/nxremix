@@ -3,14 +3,18 @@
 
 The recipe's settings.json lists the choices (`options`). They are kept in the app's own preferences as `launcher.<env>`,
 where the app's settings window keeps them too, so both places always agree. Nothing here writes a save or a game file.
+
+The recipe's make_app.py makes the app. Adding the game runs it as the last step (`make`), and only when there is no app yet.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import plistlib
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -103,7 +107,7 @@ def added_files(g) -> dict[str, str]:
 
 def problems(g) -> list[str]:
     b = bundle(g)
-    if not (b / 'Contents/Info.plist').is_file(): return [f'The remastered game is not built yet: {b} (see the recipe\'s README)']
+    if not (b / 'Contents/Info.plist').is_file(): return [f'The remastered game is not built yet: {b} (add the game to NXRemaster again to make it)']
     table = b / 'Contents/Resources/dm/main.words.tsv'
     if not table.is_file() or table.read_bytes() != (g.dir / 'patches.tsv').read_bytes(): return ['The recipe has changed since this game was built: run its make_app.py with --replace']
     try: known = {s.get('env') for s in json.loads((b / 'Contents/Resources/dm/launcher.json').read_text())['settings']}
@@ -138,3 +142,62 @@ def stop(g) -> bool:
         if not running(g): return True
         time.sleep(0.1)
     return False                          # never SIGKILL: this is the player's own save
+
+
+# ---- making it, as the last step of adding the game (tools/nxremix.py import-nsp) --------------
+STEP, KEPT, FAILED = 'last step: ', 'left as it is: ', 'not finished: '     # how those lines start: tools/launcher.py shows them in the app
+WORDS = b'.words.tsv'                                                         # in every host that can write a recipe's words as the game starts
+
+
+OTHER_NXNATIVE = 'It was made with a version of nxnative that this remaster cannot use.'
+
+
+class NotMade(Exception):
+    """Why there is no finished app, in one line for the player."""
+
+
+def target(cfg: dict) -> Path | None:
+    """Where the finished app goes, or None for a recipe that is run in the sandbox."""
+    p = cfg.get('player')
+    return Path(p['bundle']).expanduser() if isinstance(p, dict) else None
+
+
+def kept(out: Path) -> str: return f'{out.stem} is already on this Mac, so nothing was changed: {out}'
+
+
+def own_host(app: Path) -> Path:
+    """The host inside a packed app: the one nxnative built together with the app's shader library."""
+    return app / 'Contents/MacOS/dmhost'
+
+
+def unfit(cfg: dict, app: Path) -> str | None:
+    """Why the finished app cannot be made from this packed one, or None."""
+    try: info, host = plistlib.loads((app / 'Contents/Info.plist').read_bytes()), own_host(app).read_bytes()
+    except (OSError, ValueError, plistlib.InvalidFileException): return 'It is not a complete game app.'
+    title = info.get('DMTitleID') or str(info.get('CFBundleIdentifier', '')).split('.')[-1]
+    if title.upper() != cfg['title_id'].upper(): return 'It is another game.'
+    libs = {f.name[2:].split('.')[0] for d in ('Contents/Resources/msl', 'Contents/PlugIns/*/Contents/Resources/msl') for f in app.glob(f'{d}/b-*')}
+    if not any(b'\0' + v.encode() + b'\0' in host for v in libs): return 'Its player and its graphics do not belong together.'
+    if WORDS not in host: return OTHER_NXNATIVE
+    from nxremix_init import main_build_id
+    have = main_build_id(app)
+    if cfg.get('build_id') and have != cfg['build_id']: return f'It is another version of the game: the remaster is made for {cfg.get("game_version") or "one version only"}.'
+    return None
+
+
+def make(folder: Path, cfg: dict, app: Path, nxn: Path) -> str:
+    """Run the recipe's make_app.py on the app just packed, with that app's own host. It never replaces an app."""
+    if why := unfit(cfg, app):
+        if why == OTHER_NXNATIVE: why += f' Put [{cfg["title_id"]}] in the name of the game file, so it is recognised before it is built, and add the game again.'
+        raise NotMade(f'The game was packed, but the remaster was not made. {why}')
+    from core import nxn as where
+    where.NXN = Path(nxn)                                                     # make_app.py reads the game's files with nxnative's tools
+    try:
+        spec = importlib.util.spec_from_file_location('nxremix_make_app', folder / 'make_app.py')
+        maker = importlib.util.module_from_spec(spec); spec.loader.exec_module(maker)
+        return maker.build(app, own_host(app), target(cfg), replace=False)
+    except (Exception, SystemExit) as e:                                      # make_app.py says what is wrong with SystemExit
+        said = getattr(e, 'stderr', None)
+        print(said.decode(errors='replace') if isinstance(said, bytes) else said or e, file=sys.stderr)
+        why = f'{e.cmd[0]} did not work' if isinstance(e, subprocess.CalledProcessError) else str(e).strip().split('\n')[0].rstrip(':.') or type(e).__name__
+        raise NotMade(f'The game was packed, but the remaster was not made: {why}. Add the game again to try this step again.') from e

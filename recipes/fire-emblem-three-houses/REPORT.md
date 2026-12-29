@@ -43,13 +43,13 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `bounce` | **done** | A red carpet tints the wall beside it |
 | `god_rays` | **done** | Shafts of light through windows and trees; bloom only where it should be |
 | `reflections` | **done** | Polished floors, from the G-buffer gloss. |
-| `hdr_out` | **blocked** | nxnative has no HDR display path yet. |
+| `hdr_out` | **possible** | Offered as a switch, off by default: nxnative widens the finished picture (`DM_HDR`). Nobody has judged it on an HDR screen. |
 | `raytrace` | **blocked** | The Mac used here (M2 Pro) has no ray tracing hardware. |
 | `draw_dist` | **partial** | NPC and grass distances are raised in the applied binary. No before/after walk is on record, and props and buildings are not covered. |
 | `textures` | **partial** | 191 world materials rebuilt, 33 of them from generated images, plus 64 upscaled character textures. The rest of the game keeps its own. |
 | `relief` | **done** | Cobbles have height; no visible tile grid |
 | `grass` | **partial** | Blades show in the monastery. They do not read on battle maps: the camera is too steep. |
-| `water_sky` | **partial** | Water was seen on Lake Teutates only. The sky cloud patch does not apply at the moment (see Confirmed). |
+| `water_sky` | **partial** | Water was seen on Lake Teutates only. The sky cloud patch applies again but was not seen in the game since (see Confirmed). |
 | `char_light` | **done** | Characters stand out from the background |
 | `char_materials` | **possible** | `char_tag` and `char_nextgen` are written; not judged live. |
 | `portraits_ui` | **untried** | The texture tools export UI and portraits by class. |

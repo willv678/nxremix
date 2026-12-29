@@ -131,4 +131,5 @@ struct ActionResult: Codable, Sendable {
   let error: String?
   let url: String?
   let text: String?
+  var pid: Int? = nil   // of the game that was started
 }

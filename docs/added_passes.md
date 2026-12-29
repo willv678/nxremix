@@ -3,7 +3,7 @@
 A shader patch changes one pass of a game and sees only what that pass has bound. Some effects need more: the finished sky, the distances and the
 sun's shadow map at once, a blur of their own, half the picture's size, or the frame before. For those, a recipe can add passes of its own.
 
-The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc`) watches the shaders a recipe names, remembers what they have bound in this frame,
+The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc` on the branch `nxremaster-next`; `nxremaster-host` does not have it) watches the shaders a recipe names, remembers what they have bound in this frame,
 and runs our steps right before a draw the recipe names. Nothing in the game's code changes. When a scene does not draw one of the watched passes
 (a menu, a cave without sun), the steps that need it are left out and the game's own picture stays.
 
@@ -18,6 +18,8 @@ and runs our steps right before a draw the recipe names. Nothing in the game's c
 `tools/nxremix.py apply` checks all of it (`core/added_passes.py`) and writes the host's file beside the look's shaders.
 
 ## passes.json
+
+Shortened: a real one names every input it uses under `watch`. Full ones: `recipes/*/passes.json`.
 
 ```json
 {"watch": {"distance": {"texture": 1, "keys": ["<fragment shader>"]},
@@ -37,13 +39,22 @@ and runs our steps right before a draw the recipe names. Nothing in the game's c
   `after` in its place: right before whatever is drawn next, onto what that shader drew to. For a pass every scene has when what follows it differs from
   place to place. Both also take `{"program": ...}`.
 - `view` (beside `watch`, optional): only draws to a target at least this wide count. Super Mario Odyssey lights a 512 pixel side view first in Cap Kingdom.
-- `size`: 2 is half the width and height of the first texture input. `format`: `rgba16f`, `r16f`, `rg16f`, `r8`, `rg11b10f`, `r32f`.
+- `size`: 2 is half the width and height of the first texture input. With `most`, a height in pixels, it gets smaller where the result would be higher: soft light at 4K needs no more dots than at 1800p.
+- `early` in a pass: its kernels run before the draws of the passes at the same place. Draws in a row onto one picture share one pass over it, which at 4K saves about 0.7 ms. `format`: `rgba16f`, `r16f`, `rg16f`, `r8`, `rg11b10f`, `r32f`.
 - `in`: watches, earlier steps, `prev:<step>` (that step's result of the frame before), or `target` (what the game is drawing to at that point).
 - `onto`: a texture watch or `target`. The result is `colour.rgb + target.rgb * colour.a`; with `"mix": "mul"` it is `target.rgb * colour.rgb`. To read the target's own pixel, take `float4 now [[color(0)]]` in the fragment function; a copy made by a step before it is only needed to look at its neighbours.
 
 A kernel gets its output as `texture(0)`, its texture inputs from `texture(1)`, `nst_params` as `buffer(0)` and the number blocks from `buffer(1)`.
 What moves goes by `time` in `nst_params` (seconds), never by `frame`: games run at 30, 60 or 120. An older host gives 0 there, so a pass has to look right standing still.
 A fragment gets its textures from `texture(0)`.
+
+## Keeping a pass cheap at 4K
+
+The last step runs for every pixel, so a texture look saved there counts nine times one in a step with `most` 900.
+
+- Join small and full size with one `gather` for the four small distances and one filtered look for their sum, as `sl_add`, `al_add` and `ml_add` do. `NXR_…_ASLANT` 0 reads the four one by one.
+- Leave before the reads when the answer is known: sky, too far, dry, cloudy. `NXR_AL_IDLE` 1 hands the sun's block to the kernels of `air_light.metal` too, as their last input, so that they rest in rain.
+- A wide mean (`al_around`) needs few dots: a `size` of 4 on top of its input's.
 
 ## Finding the inputs in a new game
 
@@ -96,6 +107,8 @@ places and keep the values only rain changes; `NXR_WEATHER_WET` and `NXR_CAM_TO_
 A blade of grass is lit as if it faced up; the pass takes the real slope from the distances, or close grass turns grey. Set `NXR_ML_GLOSS` and `NXR_ML_METAL` to 0 when
 `NXR_ML_SHOW 3` shows that the game keeps something else there: then the pass costs next to nothing in dry weather.
 It only mirrors what is on the screen, and ground under a roof outdoors gets wet too.
+
+Its first step, `ml_small`, keeps distances, directions and gloss at the small size for the steps after it. Give it the same `size` and `most` as `ml_trace`.
 
 Three things made puddles look like water:
 

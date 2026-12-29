@@ -85,10 +85,10 @@ def checks(nxn: Path | None = None) -> list[dict]:
     major = int((platform.mac_ver()[0] or '0').split('.')[0])
     row('macos', 'macOS 26 or later', major >= 26, f'This Mac has macOS {platform.mac_ver()[0]}.', 'Update macOS in System Settings.')
     xcode = 'Xcode.app' in out(['xcode-select', '-p']) or ok(['xcodebuild', '-version'])
-    row('xcode', 'Xcode', xcode, 'Xcode builds the games\' graphics.', 'Install Xcode from the App Store, open it once, then run this again.')
+    row('xcode', 'Xcode', xcode, 'Xcode builds the games\' graphics.', 'Install Xcode from the App Store and open it once, then check again.')
     row('metal', 'Metal Toolchain', xcode and ok(['xcrun', 'metal', '--version']), 'A part of Xcode that is a separate download.', '' if xcode else 'Install Xcode first.', [['xcodebuild', '-downloadComponent', 'MetalToolchain']] if xcode else [])
     b = brew()
-    row('brew', 'Homebrew', b, 'It installs three small tools.', 'Install it from https://brew.sh, then run this again.')
+    row('brew', 'Homebrew', b, 'It installs three small tools.', 'Install it from https://brew.sh, then check again.')
     lack = [t for t in BREW if not (shutil.which(t) or Path('/opt/homebrew/bin', t).is_file())]
     row('tools', 'Build tools', not lack, f'Missing: {", ".join(lack)}.', '' if b else 'Install Homebrew first.', [[b, 'install', *lack]] if b else [])
     py = python_for_venv()
@@ -145,16 +145,16 @@ def base_title(t: str) -> str:
     return f'{int(t, 16) & ~0x1fff:016X}'
 
 
-PACKAGES = ('.nsp', '.nsz', '.xci', '.xcz')
+GAME_FILES = ('.nsp', '.nsz', '.xci', '.xcz')
 
 
 def packages_in(folder: Path, title: str | None = None) -> list[Path]:
     """The game files in a folder and the folders inside it; with a title ID, without those that name another game."""
     out = {}
     for f in sorted(folder.rglob('*')):
-        if f.suffix.lower() not in PACKAGES or f.name.startswith('.') or not f.is_file(): continue
+        if f.suffix.lower() not in GAME_FILES or f.name.startswith('.') or not f.is_file(): continue
         ids = {base_title(t) for t in titles_in(f)}
-        if title and ids and title not in ids: continue
+        if title and ids and base_title(title) not in ids: continue        # Xenoblade's own ID ends in 001
         out.setdefault(f.name, f)
     return list(out.values())
 

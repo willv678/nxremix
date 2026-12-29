@@ -32,8 +32,12 @@ Every recipe in `recipes/<slug>/` must contain **only** metadata, shader keys, b
    python3 -m unittest discover -s core/scanner/tests -t .
    python3 -m unittest discover -s tools/tests -p "test_nxremix.py"
    python3 -m unittest discover -s tools/tests -p "test_validate_recipes.py"
-   python3 -m unittest discover -s tools/tests -p "test_texture_pack.py"
    ```
+   `test_texture_pack.py` needs numpy and Pillow. `sh core/assets/setup_venv.sh --minimal` puts them in a folder of their own:
+   ```zsh
+   core/assets/.venv/bin/python -m unittest discover -s tools/tests -p "test_texture_pack.py"
+   ```
+   The full list is in `.github/workflows/ci.yml`.
 
 ## Optional Texture Packs
 Do not PR copyrighted textures or upscaled PNGs/KTX2s. Share only `texture_rules.yaml` and prompt templates; users generate their own pack locally with:

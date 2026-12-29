@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """nxremix: apply a game's recipe to a copy of its app's game code, and start it.
 
-  nxremix.py apply  --game <recipe> [--res 1080p|1440p|1800p|4k] [--shadows 1024|2048|4096] [--draw-dist stock|far]
+  nxremix.py setup  [--check]                                             (what this Mac still needs; asks before it installs)
+  nxremix.py check  --game <recipe> [--target 60]                         (run it for a minute and say whether it is fine)
+  nxremix.py compare --game <recipe> --b <look> [--a <look>] ...          (is a change worth it: pictures and cost of two looks)
+  nxremix.py apply  --game <recipe> [--res 1080p|1152p|1440p|1800p|4k] [--shadows 1024|2048|4096] [--draw-dist stock|far]
                                     [--shaders stock|agx|phase1|phase2|...] [--patches FILE] [--dry-run]
   nxremix.py run    --game <recipe> [--dry-run] [--name RUN] [--host DMHOST] [--cache DIR] [--env K=V]...
   nxremix.py status --game <recipe> [--json]
@@ -62,6 +65,7 @@ from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
 from core import added_passes                                          # noqa: E402
 from core.res_scaler import tiers as res_tiers                          # noqa: E402
+import player_app                                                      # noqa: E402
 import report                                                          # noqa: E402
 import setup_mac                                                       # noqa: E402
 
@@ -98,6 +102,19 @@ def alive(pid: int) -> bool:
     except (ChildProcessError, OSError): pass                          # not a child of this process
     try: os.kill(pid, 0); return True
     except OSError: return False
+
+
+def run_pid(d: Path) -> int | None:
+    """The process a run folder's `pid` names while it runs. After a restart of the Mac that number can belong to another
+    program: one that began after the file was written is not the game, and must not be called that or stopped."""
+    f = d / 'pid'
+    try: pid, written = int(f.read_text()), f.stat().st_mtime
+    except (OSError, ValueError): return None
+    if pid <= 0 or not alive(pid): return None
+    said = subprocess.run(['/bin/ps', '-o', 'lstart=', '-p', str(pid)], capture_output=True, text=True, env={'LC_ALL': 'C'}).stdout.strip()
+    try: began = time.mktime(time.strptime(said, '%a %b %d %H:%M:%S %Y'))
+    except ValueError: return pid
+    return pid if began <= written + 5 else None
 
 
 class Game:
@@ -876,7 +893,7 @@ class Game:
         plan = self.run_plan(name, **kw)
         if plan['problems']: raise RemixError('not started:\n  ' + '\n  '.join(plan['problems']))
         d = self.guard(self.run_dir(name))
-        if (d / 'pid').is_file() and alive(int((d / 'pid').read_text())): raise RemixError(f'run `{name}` is already running (nxremix.py stop)')
+        if run_pid(d): raise RemixError(f'run `{name}` is already running (nxremix.py stop)')
         seed = self.work / 'seed/save'
         kept = self.guard(d.with_name(name + '.save'))
         if (d / 'save').is_dir() and (d / 'played').is_file():          # left by Play: kept whatever kind of run comes next
@@ -909,10 +926,8 @@ class Game:
         return p.pid
 
     def stop(self, name='nxremix') -> bool:
-        f = self.run_dir(name) / 'pid'
-        if not f.is_file(): return False
-        pid = int(f.read_text())
-        if not alive(pid): return False
+        pid = run_pid(self.run_dir(name))
+        if not pid: return False
         os.killpg(pid, signal.SIGTERM)
         for _ in range(50):
             if not alive(pid): return True
@@ -1063,10 +1078,6 @@ def cmd_compare(g, a) -> int:
 
 def cmd_ui(a) -> int:
     import launcher
-    if a.install_app:
-        bundle = launcher.install_app_bundle(a.app_dir, game=a.game)
-        print(f'installed {bundle}')
-        return 0
     return launcher.run_gui(a.game)
 
 
@@ -1272,6 +1283,21 @@ def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build
     return 0
 
 
+def finish_app(slug: str, app: Path, nxn: Path) -> int:
+    """The last step for a recipe whose game is one finished app (game.json `player`): make it from the app just packed."""
+    folder = REPO / 'recipes' / slug
+    cfg, _ = report.load(folder)
+    out = player_app.target(cfg)
+    if not out: return 0
+    if os.path.lexists(out): print(player_app.KEPT + player_app.kept(out)); return 0
+    print(f'{player_app.STEP}making {out.stem}…', flush=True)
+    try: print(player_app.make(folder, cfg, app, nxn))
+    except player_app.NotMade as e:
+        sys.stdout.flush(); print(f'{player_app.FAILED}{e}', file=sys.stderr); return 1
+    print(f'Made {out}. Open NXRemaster and press Play. macOS checks an app this large before its first start: that takes some minutes, once.')
+    return 0
+
+
 def _built_title(app: Path, build: Path) -> str | None:
     """The title ID of a game nxnative just built: from its profile, or the app's bundle ID."""
     names = [p.name for p in (build / 'profile').glob('0*')]
@@ -1286,6 +1312,9 @@ def cmd_import_nsp(a) -> int:
         print(f'nxremix import-nsp: not found: {src}', file=sys.stderr); return 1
     main_nxn = nxn = Path(a.nxnative).expanduser()
     known_file = setup_mac.recipe_for(src, a.title_id)                    # which game it is, before building: its recipe may need another nxnative
+    finished = player_app.target(known_file[1]) if known_file else None    # a game that ends as one finished app: one that is there is never replaced
+    if finished and os.path.lexists(finished):
+        print(player_app.KEPT + player_app.kept(finished)); return 0
     if known_file:
         a.slug = a.slug or known_file[0]
         a.name = a.name or known_file[1]['name']
@@ -1299,6 +1328,15 @@ def cmd_import_nsp(a) -> int:
         print(f'nxremix import-nsp: nxnative is not at {nxn}. Run: python3 tools/nxremix.py setup', file=sys.stderr); return 1
     slug = a.slug or nxremix_init.slugify(a.name or src.stem)
     work_dir = Path(a.work_dir).expanduser() if a.work_dir else Path.home() / 'games' / f'{slug}-nxnative'
+    app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
+    build_dir = work_dir / 'build'                                       # beside the recipe's work folder, not around it: that one is written to
+    if finished and os.path.lexists(app_out):                            # packed before, by hand or by an import whose last step failed
+        if why := player_app.unfit(known_file[1], app_out):
+            print(f'{player_app.FAILED}{app_out} is already there and is not replaced. {why} Move it to another folder, then add the game again.', file=sys.stderr); return 1
+        print(f'{app_out} is packed already: using it')
+        if a.dry_run: print(f'dry run: would make {finished} from it'); return 0
+        if (build_dir / 'shader').is_dir(): use_existing(known_file[0], app_out, build_dir, work_dir / 'work', nxn, nxremix_init.main_build_id(app_out))
+        return finish_app(known_file[0], app_out, nxn)
     nsp_arg = src
     if src.is_file() and src.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz'):
         nsp_dir = work_dir / 'nsp'
@@ -1317,10 +1355,9 @@ def cmd_import_nsp(a) -> int:
                 for old in nsp_arg.iterdir():
                     if old.is_symlink(): old.unlink()
                 for f in files: (nsp_arg / f.name).symlink_to(f)
-    app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
     cmd = [py, str(script), str(nsp_arg), '--platform', 'mac-app', '--keep-extracted',
            '--allow-other-metal',                                         # Apple's current Xcode is often newer than the one nxnative was tested with
-           '--progress', 'lines', '--work-dir', str(work_dir / 'build'), '-o', str(app_out)]
+           '--progress', 'lines', '--work-dir', str(build_dir), '-o', str(app_out)]
     if known_file and known_file[1].get('provisional'): cmd.append('--provisional')     # the recipe was made on guessed settings; otherwise nxnative's own, tested ones where it has them
     if a.title_id: cmd += ['--title-id', a.title_id]
     if a.name: cmd += ['--app-name', a.name]
@@ -1336,13 +1373,13 @@ def cmd_import_nsp(a) -> int:
         known = report.lookup(named, nxnative=nxn)['exact'] if named else []
         if known: print(f'         then use the recipe that exists for {named}: recipes/{known[0]}/')
         else: print(f'         then look the title ID up, and scaffold recipes/{slug}/ via nxremix_init.py new-game if no recipe has it')
+        if finished: print(f'         then make {finished} from it')
         return 0
     if shutil.which('caffeinate'): cmd = ['caffeinate', '-i', *cmd]        # a Mac that falls asleep stops the build
     # nxnative's own app offers its pipeline lists to nxnative's author when opened directly. Off here: nothing leaves this Mac unasked
     rc = subprocess.run(cmd, env={'DM_PREWARM_UPLOAD_URL': '', **os.environ}).returncode
     if rc != 0:
         return rc
-    build_dir = work_dir / 'build'                                       # beside the recipe's work folder, not around it: that one is written to
     title = a.title_id or (known_file[1]['title_id'] if known_file else None) or _built_title(app_out, build_dir)
     if not title or not (build_dir / 'shader').is_dir():
         print(f'nxremix import-nsp: the build finished, but {build_dir} does not hold it', file=sys.stderr); return 1
@@ -1352,7 +1389,8 @@ def cmd_import_nsp(a) -> int:
     if known['exact']:
         try: finish_host(report.load(REPO / 'recipes' / known['exact'][0])[0], build_dir, nxn)
         except subprocess.CalledProcessError: print('nxremix import-nsp: the game was built, but not its player with the recipe\'s settings', file=sys.stderr); return 1
-        return use_existing(known['exact'][0], app_out, build_dir, work, nxn, build_id)
+        rc = use_existing(known['exact'][0], app_out, build_dir, work, nxn, build_id)
+        return rc or finish_app(known['exact'][0], app_out, nxn)
     shaders = _find_built_shaders(build_dir)
     if shaders is None:
         print(f'nxremix import-nsp: no shader cache found under {build_dir / "shader"}', file=sys.stderr); return 1
@@ -1375,63 +1413,61 @@ def main(argv=None) -> int:
     sp = ap.add_subparsers(dest='cmd', required=True)
     nxremix_init.add_subcommand(sp)
 
-    def sub(name, f):
-        s = sp.add_parser(name); s.set_defaults(f=f)
+    def sub(name, f, help):
+        s = sp.add_parser(name, help=help); s.set_defaults(f=f)
         s.add_argument('--game', required=True, help='recipe folder name under recipes/')
         s.add_argument('--work', help='work folder (default: game.json `work`, or $NXREMIX_WORK)')
         s.add_argument('--app', help='the installed .app (default: game.json `app`)')
         s.add_argument('--host', help='dmhost to start (default: game.json `host`)')
         s.add_argument('--cache', help='texture override cache folder (default: <work>/<game.json pbr_cache>)')
         return s
-    s = sub('apply', cmd_apply)
+    s = sub('apply', cmd_apply, 'set resolution, shadows and look on the working copy')
     s.add_argument('--res', choices=RES_CHOICES); s.add_argument('--shadows', type=int, choices=(1024, 2048, 4096))
     s.add_argument('--clouds', type=int, choices=(768, 2048)); s.add_argument('--grass-dist', choices=('stock', 'far'))
     s.add_argument('--fps', choices=('stock', '120'), help='the patch that keeps the game at its speed at 120 fps')
     s.add_argument('--draw-dist', choices=('stock', 'far'), help='how far away things are drawn and keep their detail')
     s.add_argument('--shaders'); s.add_argument('--dry-run', action='store_true')
     s.add_argument('--patches', help='with --shaders: a shader_patches.json to use instead of the recipe\'s (a Studio preset); the recipe is not changed')
-    s = sub('run', cmd_run)
+    s = sub('run', cmd_run, 'start the game from a copy of the save')
     s.add_argument('--dry-run', action='store_true'); s.add_argument('--name', default='nxremix'); s.add_argument('--env', action='append', default=[])
     s.add_argument('--new-save', action='store_true', help='start with an empty save instead of a copy of the seed save')
     s.add_argument('--headless', action='store_true'); s.add_argument('--detclock', action='store_true'); s.add_argument('--mute', action='store_true')
     s.add_argument('--fps', action='store_true', help='show live FPS and GPU frame time overlay (DM_METAL_HUD=1, MTL_HUD_ENABLED=1)')
     s.add_argument('--grass', '--experimental-grass', dest='experimental_grass', action='store_true', help='shell grass (DM_SHELL_GRASS=1): painted 3D blades on lawns, about 4 ms at 4K; needs shader set phase3g (docs/phase3.md)')
-    s = sub('status', cmd_status); s.add_argument('--json', action='store_true')
-    s = sub('revert', cmd_revert)
+    s = sub('status', cmd_status, 'what is applied now, and what `run` would start'); s.add_argument('--json', action='store_true')
+    s = sub('revert', cmd_revert, 'go back to the original game code and look')
     s.add_argument('--binary', action='store_true'); s.add_argument('--shaders', action='store_true'); s.add_argument('--purge', action='store_true')
-    s = sub('stop', cmd_stop); s.add_argument('--name', default='nxremix')
-    s = sub('check', cmd_check); s.description = 'Start the game for a minute from a copy of its test save and say whether it is fine: stays up, frame rate, errors, screenshot, real save untouched'
+    s = sub('stop', cmd_stop, 'stop a game that `run` started'); s.add_argument('--name', default='nxremix')
+    s = sub('check', cmd_check, 'run the game for a minute and say whether it is fine'); s.description = 'Start the game for a minute from a copy of its test save and say whether it is fine: stays up, frame rate, errors, screenshot, real save untouched'
     s.add_argument('--secs', type=float, default=60, help='how long to run'); s.add_argument('--over', type=float, default=20, help='measure the last this many seconds')
     s.add_argument('--target', type=float, default=60, help='the frame rate it should hold'); s.add_argument('--window', action='store_true', help='in a window, as when playing (default: without one)')
     s.add_argument('--env', action='append', default=[], help='KEY=VALUE for the host, e.g. DM_KEYS="20:A*6/4" to press buttons'); s.add_argument('--name', default='check')
     s.add_argument('--new-save', action='store_true'); s.add_argument('--json', action='store_true')
     import compare
-    compare.add_args(sub('compare', cmd_compare))
-    u = sp.add_parser('ui', help='open the desktop launcher UI (or --install-app for a macOS .app shortcut)')
+    compare.add_args(sub('compare', cmd_compare, 'play the same route with two looks: pictures and cost'))
+    u = sp.add_parser('ui', help='the older launcher window; the app is built with app/mac/build.sh')
     u.set_defaults(f=cmd_ui)
     u.add_argument('--game', default='fire-emblem-three-houses')
-    u.add_argument('--install-app', action='store_true', help='create /Applications/NXRemaster.app')
-    u.add_argument('--app-dir', type=Path, help='target folder for --install-app (default /Applications)')
     import upscale_anime_char
-    uc = sub('upscale-char', cmd_upscale_char)
+    uc = sub('upscale-char', cmd_upscale_char, 'enlarge character textures with Real-ESRGAN')
     upscale_anime_char.add_args(uc)
-    ep = sub('export-prompts', cmd_export_prompts)
+    ep = sub('export-prompts', cmd_export_prompts, 'write textures and prompts for repainting them')
     ep.add_argument('--out', type=Path, required=True, help='output folder for source PNGs, replacements/, and prompts.md (outside repo)')
     ep.add_argument('--classes', default='ENV_PBR,ANIME_CHAR', help='comma-separated texture classes to export')
     ep.add_argument('--limit', type=int, help='export at most N textures')
     ep.add_argument('--json', action='store_true')
-    ip = sub('import-pack', cmd_import_pack)
+    ip = sub('import-pack', cmd_import_pack, 'check repainted textures and put them in the game')
     ip.add_argument('--pack', type=Path, required=True, help='pack folder containing manifest.json and replacements/')
     ip.add_argument('--max-size', type=int, default=2048)
     ip.add_argument('--pbr-mode', choices=('sobel', 'learned'), default='sobel')
     ip.add_argument('--no-qa', action='store_true')
     ip.add_argument('--dry-run', action='store_true')
     ip.add_argument('--json', action='store_true')
-    bh = sub('build-host', cmd_build_host)
+    bh = sub('build-host', cmd_build_host, 'build a player with more memory')
     bh.add_argument('--app-pool-mb', type=int, default=6144, help='guest application pool size in MiB (default 6144)')
     bh.add_argument('--mem-reserve-mb', type=int, help='guest memory reserve in MiB (default max(app_pool + 2048, 8192))')
     bh.add_argument('--dry-run', action='store_true')
-    au = sub('auto', cmd_auto)
+    au = sub('auto', cmd_auto, 'a first colour grade, from a pass dump')
     au.add_argument('--passdump', action='append', required=True, help='log.txt of a run that took a pass dump in a 3D scene (repeat for more scenes)')
     au.add_argument('--dry-run', action='store_true')
     setup_mac.add_parser(sp)

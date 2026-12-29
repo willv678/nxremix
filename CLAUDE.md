@@ -27,7 +27,8 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
   calls into Metal, with every shader translated to readable Metal source. Read its `AGENTS.md` before touching it.
 - **This repo** changes what nxnative runs. It patches a copy of the game's binary, rewrites shaders, swaps textures,
   and starts the host in a sandbox. It never changes the installed app. A recipe with a `player` block in `game.json` is a finished
-  app instead: NXRemaster saves the choices of its `settings.json` in the app's preferences and opens it. Will plays that one
+  app instead: NXRemaster saves the choices of its `settings.json` in the app's preferences and opens it. `import-nsp` makes it as its last step
+  (`player_app.make`) and never replaces one. Will plays that one
   with his real save, so test it only in a throwaway home (`HOME`, `CFFIXED_USER_HOME`), never through Play.
 
 | Path | What |
@@ -38,7 +39,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | `core/shader_patcher/`, `core/shaders/` | The patchers and the Metal code they insert |
 | `core/assets/`, `core/critic/` | Texture pipeline; before/after frame checks |
 | `playbooks/` | How to do one kind of job on any game |
-| `tools/nxremix.py` | The CLI: `lookup`, `import-nsp`, `new-game`, `auto`, `apply`, `run`, `status`, `revert`, `stop` |
+| `tools/nxremix.py` | The CLI: `setup`, `lookup`, `import-nsp`, `new-game`, `auto`, `apply`, `run`, `check`, `compare`, `status`, `revert`, `stop` |
 | `tools/nxr.py` | Drives a run: buttons, screenshots, waits |
 | `app/mac/` | The SwiftUI app. Build and install: `bash app/mac/build.sh` |
 
@@ -61,6 +62,9 @@ never an older remaster. The pictures show the game: they stay out of git.
 Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `docs/phase6.md`.
 
 ## Which host a recipe needs
+
+The paths below are Will's Mac. On another Mac `nxremix.py setup` puts nxnative beside this folder, `import-nsp` puts another branch
+in `nxnative-<branch>` next to it, and `recipes/<game>/local.json` (not in git) holds that Mac's paths in place of those in `game.json`.
 
 `host_ref` in each `game.json` names the branch and commit. They are branches of `willv678/nxnative`; none is upstream.
 
@@ -94,7 +98,8 @@ switches. Shader libraries belong to one chain version (`chain` in `game.json`);
 
 - **Frame generation is parked** (local nxnative branch `parked/frame-gen`). It hurts responsiveness, which comes first.
   Maybe later for slow, turn-based games.
-- **120 fps:** raw 120 Hz runs fixed-step games at 2x speed. The app offers 120 only when a recipe lists `fps_unlock`;
+- **120 fps:** raw 120 Hz runs fixed-step games at 2x speed. The app offers 120 only when a recipe says so
+  (`launcher.fps120`: `"free"` or `"testing"`, or the feature `fps_unlock`);
   prove it with an in-game timer against a real one.
 - **The composite cannot be found from shader text alone.** Mario has 5,027 shaders that look like one. Take a pass dump
   in a 3D scene and use `nxremix.py auto --passdump`.
@@ -112,8 +117,8 @@ switches. Shader libraries belong to one chain version (`chain` in `game.json`);
 `python3 tools/validate_recipes.py --strict` and the test list in `.github/workflows/ci.yml`. The texture tests need
 numpy: use a venv (`<work>/venv` has it). Game-dependent shader checks: `python3 -m core.shader_patcher.verify_sets`.
 
-`core/tests` needs FE3H's build and takes three minutes. Six of its 405 tests fail as of 2026-12-22, not from recent
-work: five because the sky cloud patch no longer applies (see FE3H's `REPORT.md`), one because a patcher list in the test is old.
+`core/tests` needs FE3H's build and takes three minutes. The six failures of 2026-12-22 (sky clouds, an old patcher list) were
+fixed in `9b2681c`: a failure now is new.
 
 ## Useful host switches
 

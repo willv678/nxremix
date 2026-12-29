@@ -73,6 +73,7 @@
      "name": "soft_small",
      "kernel": "sl_small",
      "size": 2,
+     "most": 900,
      "in": [
       "distance",
       "normals",
@@ -83,6 +84,7 @@
      "name": "soft_gather",
      "kernel": "sl_gather",
      "size": 2,
+     "most": 900,
      "in": [
       "target",
       "soft_small",
@@ -122,7 +124,8 @@
     "NXR_UNIT": 0.01,
     "NXR_CAM_RANGE": 22,
     "NXR_CAM_VIEW": 23,
-    "NXR_SUN_HAZE": 0
+    "NXR_SUN_HAZE": 0,
+    "NXR_AL_IDLE": 1
    },
    "steps": [
     {
@@ -133,33 +136,39 @@
       "distance",
       "sun_shadow",
       "camera",
-      "sun_place"
+      "sun_place",
+      "air"
      ]
     },
     {
      "name": "air_around",
      "kernel": "al_around",
+     "size": 4,
      "in": [
-      "air_usual"
+      "air_usual",
+      "air"
      ]
     },
     {
      "name": "air_march",
      "kernel": "al_march",
      "size": 3,
+     "most": 600,
      "in": [
       "distance",
       "sun_shadow",
       "air_around",
       "camera",
-      "sun_place"
+      "sun_place",
+      "air"
      ]
     },
     {
      "name": "air_smooth",
      "kernel": "al_smooth",
      "in": [
-      "air_march"
+      "air_march",
+      "air"
      ]
     },
     {

@@ -57,11 +57,7 @@ struct HomeView: View {
     .onExitCommand { model.move(.back) }
     .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: drop)
     .sheet(isPresented: $model.showingAddGame, onDismiss: { keysHere = true }) { AddGameSheet(model: model) }
-    .alert(model.errorTitle, isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-      Button("OK") { model.errorMessage = nil }.keyboardShortcut(.defaultAction)
-    } message: {
-      Text(model.errorDetail)
-    }
+    .modifier(ErrorAlert(model: model, active: !model.showingAddGame))
     .confirmationDialog("Close \(model.focused?.displayTitle ?? "the game")?", isPresented: $model.confirmingClose, titleVisibility: .visible) {
       Button("Close Game", role: .destructive) { if let game = model.focused { model.close(game) } }
       Button("Keep Playing", role: .cancel) {}
@@ -130,7 +126,7 @@ struct HomeView: View {
     .padding(.bottom, 22)
     .frame(maxWidth: .infinity, alignment: .leading)
     .frame(height: height)
-    .background { HeroArt(game: game).ignoresSafeArea(edges: .top) }
+    .background { HeroArt(game: game, picture: IconCache.hero(for: game)).ignoresSafeArea(edges: .top) }
     .foregroundStyle(.white)
   }
 
@@ -176,18 +172,25 @@ struct HomeView: View {
   /// Adding a game, and short messages, over the bottom of the window.
   @ViewBuilder private var status: some View {
     let adding = model.isBusy && model.busySlug == nil
-    if adding || model.toastMessage != nil {
-      HStack(spacing: 12) {
-        if adding {
+    VStack(spacing: 8) {
+      if let message = model.toastMessage { capsule { Text(message) } }
+      if adding {
+        capsule {
           if let fraction = model.busyProgress { ProgressView(value: min(1, max(0, fraction))).frame(width: 180) } else { ProgressView().controlSize(.small) }
+          Text(model.busyText ?? "Working…").truncationMode(.middle)
         }
-        Text(adding ? model.busyText ?? "Working…" : model.toastMessage ?? "").font(.callout)
       }
+    }
+    .padding(.horizontal, Self.margin)
+  }
+
+  private func capsule(@ViewBuilder _ content: () -> some View) -> some View {
+    HStack(spacing: 12, content: content)
+      .font(.callout).lineLimit(1)
       .padding(.horizontal, 18).padding(.vertical, 10)
       .background(.regularMaterial, in: Capsule())
       .shadow(color: .black.opacity(0.4), radius: 12, y: 4)
       .transition(.opacity)
-    }
   }
 
   private func library(_ shelf: Shelf) -> some View {
@@ -197,7 +200,8 @@ struct HomeView: View {
           ForEach(model.shelf) { game in
             Button {
               model.focusedSlug = game.slug
-              if NSApplication.shared.currentEvent?.clickCount == 2 { if game.isRunning { model.returnToGame(game) } else { model.play(game) } }
+              // Only a mouse event has a click count: asking a key press for it ends the app.
+              if let event = NSApplication.shared.currentEvent, [.leftMouseDown, .leftMouseUp].contains(event.type), event.clickCount == 2 { if game.isRunning { model.returnToGame(game) } else { model.play(game) } }
             } label: { CoverTile(game: game, size: shelf.cover, focused: game.slug == model.focused?.slug) }
               .buttonStyle(.plain)
               .opacity(dragged?.slug == game.slug ? 0 : 1)
@@ -206,6 +210,7 @@ struct HomeView: View {
               .contextMenu { menu(game) }
               .help(game.displayTitle)
               .accessibilityLabel(game.displayTitle)
+              .accessibilityValue(game.isRunning ? "Playing now" : game.blocker ?? "")
               .accessibilityAddTraits(game.slug == model.focused?.slug ? .isSelected : [])
               .accessibilityAction(named: "Move Left") { model.place(game, by: -1) }
               .accessibilityAction(named: "Move Right") { model.place(game, by: 1) }
@@ -252,7 +257,7 @@ struct HomeView: View {
   @ViewBuilder private func actions(_ game: GameEntry) -> some View {
     if model.isBusy && model.busySlug == game.slug {
       progress
-    } else if let blocker = game.blocker {
+    } else if let blocker = game.blocker, !game.isRunning {
       Label(blocker, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).lineLimit(2)
       if !game.appFound {
         Button("Add Its Files…") { model.showingAddGame = true }.buttonStyle(BigButton(prominent: true)).fixedSize()
@@ -314,7 +319,7 @@ struct HomeView: View {
     Button("Copy AI Instructions") { model.copyPrompt(for: game) }
     Divider()
     if !model.order.isEmpty { Button("Sort Games by Last Played") { model.sortByLastPlayed() } }
-    Button("Show Work Folder") { model.openWorkFolder(for: game) }
+    Button("Show Remaster Folder") { model.openWorkFolder(for: game) }
     if game.appFound {
       Button("Show Game in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: game.app)]) }
     }
@@ -322,7 +327,7 @@ struct HomeView: View {
 
   /// No games yet: the same screen with empty places, the first of which adds one.
   @ViewBuilder private func emptyState(_ size: CGSize) -> some View {
-    if !model.hasLoadedOnce {
+    if !model.hasLoadedOnce || !model.setupChecked {
       ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if let setup = model.setup, !setup.ready {
       VStack(spacing: 14) {
@@ -373,11 +378,12 @@ struct HomeView: View {
   }
 
   private func drop(_ providers: [NSItemProvider]) -> Bool {
+    guard providers.count == 1 else { model.errorMessage = GameFiles.tooMany; return true }
     guard let provider = providers.first, provider.canLoadObject(ofClass: URL.self) else { return false }
     _ = provider.loadObject(ofClass: URL.self) { url, _ in
       guard let url else { return }
       Task { @MainActor in
-        if GameFiles.accepts(url) { model.importGame(source: url) } else { model.errorMessage = GameFiles.refusal }
+        if let problem = GameFiles.problem([url]) { model.errorMessage = problem } else { model.importGame(source: url) }
       }
     }
     return true
@@ -391,6 +397,20 @@ private struct Search: ViewModifier {
 
   func body(content: Content) -> some View {
     if shown { content.searchable(text: $model.search, placement: .toolbar, prompt: "Find a game") } else { content }
+  }
+}
+
+/// What went wrong, with its first line as the title. Only the front one of the window and its sheet shows it.
+struct ErrorAlert: ViewModifier {
+  @ObservedObject var model: AppModel
+  let active: Bool
+
+  func body(content: Content) -> some View {
+    content.alert(model.errorTitle, isPresented: Binding(get: { active && model.errorMessage != nil }, set: { if !$0, active { model.errorMessage = nil } })) {
+      Button("OK") { model.errorMessage = nil }.keyboardShortcut(.defaultAction)
+    } message: {
+      Text(model.errorDetail)
+    }
   }
 }
 
@@ -445,6 +465,11 @@ enum GameFiles {
   static let extensions = ["nsp", "nsz", "xci", "xcz", "nup"]
   static let refusal = "That is not a game file.\n\nUse an .nsp, .xci or .nup file, or a folder with them."
 
+  static let tooMany = "Add one thing at a time.\n\nPut a game, its update and its DLC in one folder, and drop the folder."
+
+  /// Why these cannot be added, or nil when they can.
+  static func problem(_ urls: [URL]) -> String? { urls.count > 1 ? tooMany : urls.allSatisfy(accepts) ? nil : refusal }
+
   static func accepts(_ url: URL) -> Bool {
     var folder: ObjCBool = false
     guard FileManager.default.fileExists(atPath: url.path, isDirectory: &folder) else { return false }
@@ -455,11 +480,12 @@ enum GameFiles {
 /// A picture of the game itself, fading into the window; its cover, out of focus, when there is none yet.
 struct HeroArt: View {
   let game: GameEntry
+  let picture: NSImage?   // given, not read here: a new picture has the old one's path, so the game alone would look unchanged
 
   var body: some View {
     GeometryReader { geo in
       ZStack {
-        if let picture = IconCache.hero(for: game) {
+        if let picture {
           Image(nsImage: picture).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
             .frame(width: geo.size.width, height: geo.size.height).clipped()
         } else if let cover = IconCache.image(for: game) {
@@ -501,6 +527,7 @@ struct ModePicker: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel([choice.label, detail(choice.id).replacingOccurrences(of: "@", with: " at ")].filter { !$0.isEmpty }.joined(separator: ", "))
         .onHover { hovered = $0 ? choice.id : hovered == choice.id ? nil : hovered }
         .accessibilityAddTraits(on ? .isSelected : [])
       }
@@ -508,6 +535,8 @@ struct ModePicker: View {
     .padding(3)
     .background { Pill() }
     .fixedSize()
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("Mode")
   }
 }
 

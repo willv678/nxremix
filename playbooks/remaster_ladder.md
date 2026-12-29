@@ -55,7 +55,7 @@ The biggest jump in looks. All of these are Metal shader patches, so they need c
 | `bounce` | A red carpet tints the wall beside it | G-buffer and last frame's light, a camera block | `soft_light` (added pass, with `ao`); `ssgi_bounce`, half size | not measured alone; all of phase 6 adds 2 to 4 ms at 1800p | Colour near bright surfaces; no speckle on dark pillars |
 | `god_rays` | Shafts of light through windows and trees; bloom only where it should be | The bloom chain, sun direction | **`air_light` (added pass)** when the game has a sun shadow map: see `volumetric`. Without one `sun_post`, `bloom_bright`, `post_light.metal`; `god_rays_fx` is the generic one. Shafts guessed from the bright sky on the screen (`sun_rays`) appear at night and in rain: do not use them | not measured | Shafts stay behind objects; interiors do not glow |
 | `reflections` | Marble and lakes mirror the scene | Normal and gloss in the G-buffer (`DM_EXPOSE_SCENE_GBUF`) | `post_light.metal`; `mirror_light` is the one that runs as an added pass; `ssr_fx` is an older generic one | not measured | Only glossy floors; nothing on skin or cloth |
-| `hdr_out` | Sun, fire and magic really glow on an HDR screen | A composite that still holds bright values | Not built: needs a host display path | not measured | On an HDR display, with a UI that stays at normal white |
+| `hdr_out` | Sun, fire and magic really glow on an HDR screen | Nothing | `"hdr": true` in `launcher`: nxnative widens the finished picture (`DM_HDR`, `DM_HDR_GLOW`). Nobody has judged it on a screen yet | not measured | On an HDR display, with a UI that stays at normal white |
 | `volumetric` | Light and mist with real depth | Distances, the camera block with its shadow matrices, the sun block and the shadow map, each bound in any draw of the frame | `air_light`, an added pass (`docs/added_passes.md`); in Tears of the Kingdom | 2.0 ms at 1440p on an M2 Pro with `soft_light` | One save from rain through sunset into a rainy night. Beams only while the sun is out; near leaves and trunks keep their colour; no veil over open land |
 | `far_view` | Mountains, castles and islands far away have their own colours and shape, not one flat blue | Distances, colours, normals, the camera and sun blocks | `far_light`, an added pass (`docs/added_passes.md`); in Tears of the Kingdom | 0.1 to 0.2 ms at 1440p on an M2 Pro | Near things unchanged; some haze must stay, or the far looks near. Check something that glows by itself: it must not lose its colour |
 | `shadow_lights` | Torches and spells cast shadows | The engine's light list | Not built, hard | not measured | Night scenes |
@@ -104,7 +104,7 @@ A patch that compiles, runs and changes the picture is not done. It is done when
    textures are the problem, textures come before any row in section B.
 4. **One change at a time**, so a bad one can be removed. Never add a full-screen effect to hide a lack of detail.
 5. **At least three scenes**: bright, dark and indoors. A grade tuned on one picture is wrong in the others.
-6. **Will decides.** Show him the pair blind (A or B). Until he has picked it, the state is `partial`, not `done`.
+6. **The player decides.** Show them the pair blind (A or B). Until they have picked it, the state is `partial`, not `done`.
 
 What the textures need depends on the game:
 
@@ -119,8 +119,8 @@ Judge the first five surfaces in the game before making fifty.
 
 ## Before calling a game done
 
-- **Presets.** Faithful, Remastered and Showcase, so a game keeps its own art direction. Mario should not look
-  like Three Houses.
+- **Modes.** Quality, Normal and Performance, only those the game holds. Keep the game's own art direction: Mario should not
+  look like Three Houses.
 - **A switch for every feature**, and a before/after pair from the same frame.
 - **Speed.** Hold the game's frame rate in its heaviest scene, not only in a quiet one.
 - **Motion.** Judge a moving clip too: stills hide shimmer.

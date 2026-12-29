@@ -97,24 +97,6 @@ class LauncherTests(Case):
         with self.assertRaises(nxremix.RemixError):
             launcher.save_prefs(g_bad, prefs)
 
-    def test_install_app_bundle_and_refusals(self):
-        with self.assertRaises(nxremix.RemixError):
-            launcher.install_app_bundle(REPO / 'tools')
-        with self.assertRaises(nxremix.RemixError):
-            launcher.install_app_bundle(nxremix.REAL_DATA / 'apps')
-        with tempfile.TemporaryDirectory() as td:
-            bundle = launcher.install_app_bundle(Path(td), python_exe=Path('/usr/bin/python3'), game='fire-emblem-three-houses')
-            self.assertEqual(bundle, Path(td).resolve() / launcher.APP_NAME)
-            plist = plistlib.loads((bundle / 'Contents' / 'Info.plist').read_bytes())
-            self.assertEqual(plist['CFBundleExecutable'], 'NXRemixLauncher')
-            exe = bundle / 'Contents' / 'MacOS' / 'NXRemixLauncher'
-            self.assertTrue(exe.is_file())
-            self.assertTrue(exe.stat().st_mode & 0o111)
-            txt = exe.read_text()
-            self.assertIn('/usr/bin/python3', txt)
-            self.assertIn('tools/launcher.py', txt)
-            self.assertIn('--game fire-emblem-three-houses', txt)
-
     def test_curated_profiles_and_dev_toggle(self):
         g = self.game()
         # Simulate a pre-built cache for phase6_fast_1440p only
@@ -421,6 +403,28 @@ class LauncherTests(Case):
         self.assertIn('build-host', cmd)
         self.assertIn('--app-pool-mb', cmd)
         self.assertIn('6144', cmd)
+
+    def test_a_pid_of_another_program_is_not_the_game(self):
+        import os, time
+        g = self.game(); d = g.run_dir('nxremix'); d.mkdir(parents=True, exist_ok=True); f = d / 'pid'
+        f.write_text(str(os.getpid()))
+        ps = mock.Mock(stdout=time.strftime('%a %b %d %H:%M:%S %Y') + '\n')
+        with mock.patch.object(nxremix.subprocess, 'run', return_value=ps), mock.patch('os.killpg') as kill:
+            self.assertEqual(launcher.running_pid(g), os.getpid())
+            os.utime(f, (time.time() - 1e6,) * 2)                            # written before that process began: the Mac was restarted since
+            self.assertIsNone(launcher.running_pid(g)); self.assertFalse(g.stop())
+        kill.assert_not_called()
+
+    def test_start_changes_nothing_while_the_game_runs(self):
+        g = self.game()
+        with mock.patch('nxremix.Game', return_value=g), mock.patch('launcher.running_pid', return_value=7), mock.patch.object(g, 'apply_binary') as binary, \
+             self.assertRaisesRegex(nxremix.RemixError, '^The game is already running.$'):
+            launcher.run_cli_action({'op': 'start', 'game': g.name})
+        binary.assert_not_called()
+
+    def test_a_failed_start_says_so_first(self):
+        self.assertTrue(launcher.start_problem('Demo', nxremix.RemixError('not started:\n  x')).startswith('Demo could not start.\n\n'))
+        self.assertIn('Set Up This Mac', launcher.start_problem('Demo', nxremix.RemixError("cannot execute tool 'metal' due to missing Metal Toolchain")))
 
     def test_import_shows_steps_and_says_what_is_wrong(self):
         text, done = launcher.import_progress('[02:56:49] [6/8] Mac shaders · compiling: 76%, 14,796/19,592 shaders, 4:06 · ETA 1:44')

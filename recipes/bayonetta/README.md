@@ -1,8 +1,12 @@
-# Bayonetta (010076F0049A2000): starter recipe
+# Bayonetta (010076F0049A2000)
 
-Written by `tools/nxremix_init.py new-game`. Everything here is a draft. Nothing in this folder was
-run against the game, and nothing is game data: shader keys (hashes), offsets, 4- or 8-byte words and
-labels only.
+Version 1.0 of the game, at 1440p and 60 fps on an M2 Pro. 4K at 60 also works, and 120 fps is there to test.
+[REPORT.md](REPORT.md) has what was found, what was measured and what did not help.
+
+- **Picture:** the host draws the game's 720p picture larger (`DM_TARGET_SCALE`), with the HUD at its right size. Edges are
+  smoothed, and floors and walls are sharp at a low angle. Colours, shadows and textures are the original ones.
+- **Seen:** Chapter II's fight for 6 minutes at 1440p and 120 fps, and the opening of every chapter. These runs had no window.
+- **Not seen:** a chapter played from start to finish at 120 fps, and its speed in a real window.
 
 ## What was read
 
@@ -10,7 +14,7 @@ labels only.
 - shader dump: 458 shaders, chain `ac039319bdb1`
 - binary: `main.patched.bin`
 
-## Draft roles (`shader_roles.json`)
+## Shader roles (`shader_roles.json`, a first sort, not checked one by one)
 
 | role | shaders |
 |---|---|
@@ -35,19 +39,6 @@ confirm (`--passdump` on a rerun of the scanner).
 | aspect | 1 | 1 |
 
 Candidates are places to look. A size in a table can be a UI design size that must not change.
-
-## Order of work
-
-1. Check every path in `game.json` (`app`, `build`, `work`, `nxnative`, `host`, `chain`, `binary`).
-   `python3 tools/nxremix.py status --game bayonetta` must print no PROBLEM line.
-2. One repeatable scene: a seed save in the work folder, a scene script, a stock capture with
-   `DM_DETCLOCK`. Take a pass dump of the arrival frame and rerun the scanner with `--passdump`.
-3. Draw the HUD boxes of that scene into `ui_masks.json`; a stock-vs-stock strict run must report 0.
-4. Complete one patch in `shader_patches.json` (start with `agx_hdr`: one composite, easiest to judge):
-   fill in what its `todo` names, add a set to `game.json` `shaders.sets`, then
-   `python3 tools/nxremix.py apply --game bayonetta --shaders <set>`.
-5. Confirm render-size sites one at a time on the work-folder clone and move them into `res_profile.py`.
-6. Dump the scene's textures, classify them into `texture_rules.yaml`, build the PBR cache.
 
 Rules that hold for every game: never save in the game, never write to the real save folder, never
 commit anything dumped or captured from the game.
@@ -76,4 +67,4 @@ commit anything dumped or captured from the game.
 
 - `0x00F008B8/BC` (`1280, 720`) + `0x01039E78..0x01039E8C` (four consecutive `1280, 720` `u32` pairs) lift the **swapchain** cleanly to `2560×1440` (`screenshot 2560x1440 format 80 ok`).
 - Scaling the `210` `1280×720` `mov32` pairs from `res_candidates.tsv` lifts internal attachment bandwidth **exact `4.00×`** (`153 MB → 623 MB/frame`, zero crashes).
-- `0x00C99998/9C` is a single shared `.rodata` `(1280.0f, 720.0f)` pair read by both the 3D viewport (`0x000368BC`) and 2D HUD/refraction effects (`0x10e0f4`, `0x863a64`, etc.). Patching `0x00C99998` directly fills the full `2560×1440` frame but introduces a half-size refraction/HUD overlay; leaving it at stock `1280×720` keeps the image artifact-free in the top-left `1280×720` quadrant. Next step: redirect only the 3D viewport/present references (`0x000368C8/CC`) to `2560.0f × 1440.0f` instead of modifying `.rodata` `0x00C99998`.
+- `0x00C99998/9C` is a single shared `.rodata` `(1280.0f, 720.0f)` pair read by both the 3D viewport (`0x000368BC`) and 2D HUD/refraction effects (`0x10e0f4`, `0x863a64`, etc.). Patching `0x00C99998` directly fills the full `2560×1440` frame but introduces a half-size refraction/HUD overlay; leaving it at stock `1280×720` keeps the image artifact-free in the top-left `1280×720` quadrant. Not tried, and no longer needed: redirect only the 3D viewport/present references (`0x000368C8/CC`) to `2560.0f × 1440.0f` instead of modifying `.rodata` `0x00C99998`.

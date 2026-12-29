@@ -33,6 +33,14 @@ class AddedPasses(unittest.TestCase):
                                       f'draw beams before {K2} air_light.metal al_add onto scene in smooth distance'])
         self.assertTrue(files['air_light.metal'].startswith('#define NXR_AL_STRENGTH 0.3\n'))
 
+    def test_early_and_most(self):
+        doc = copy.deepcopy(DOC); b = copy.deepcopy(doc['passes'][0]); b['id'] = 'second'; b['early'] = True; b['steps'][0]['most'] = 900
+        for s in b['steps']:
+            s['in'] = [i.replace('march', 'march2').replace('smooth', 'smooth2') for i in s['in']]; s['name'] += '2'
+        doc['passes'].append(b); text, _ = ap.steps_file(doc, ['air_light', 'second'], PATCHES)
+        self.assertEqual([l.split()[1] for l in text.splitlines() if l.startswith(('step ', 'draw '))], ['march', 'smooth', 'march2', 'smooth2', 'beams', 'beams2'])
+        self.assertIn(' size 2 most 900 fmt ', text)
+
     def test_a_whole_program(self):
         m = {K1: {'stage': 'pixel', 'source': '/a/light.szs/light.sharcb#x'}, K2: {'stage': 'pixel', 'source': '/a/haze.szs/haze.sharcb#x'},
              '3' * 16: {'stage': 'vertex', 'source': '/a/light.szs/light.sharcb#x'}}

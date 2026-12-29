@@ -141,13 +141,13 @@ to 16 MB. The main heap and region 1 grow by the sum.
 | tier | pool A `0x4c880c` | pool B `0x4c882c` | main heap `0x50d844` | region 1 `0x1a38fb8` | added | `DM_APP_POOL_MB` |
 |---|---|---|---|---|---|---|
 | 1080p | 0x13600000 | 0x60800000 | 0x8c800000 | 0x8ce00000 | 0 | unset |
-| 1440p | 0x18600000 (+80 MB) | 0x71800000 (+272 MB) | 0xa2800000 | 0xa2e00000 | 352 MB | 4096 (computed) |
-| 1800p | 0x1d600000 (+160 MB) | 0x86800000 (+608 MB) | 0xbc800000 | 0xbce00000 | 768 MB | 4352 (computed) |
+| 1440p | 0x18600000 (+80 MB) | 0x71800000 (+272 MB) | 0xa2800000 | 0xa2e00000 | 352 MB | 4096 (run live) |
+| 1800p | 0x1d600000 (+160 MB) | 0x86800000 (+608 MB) | 0xbc800000 | 0xbce00000 | 768 MB | 6144 (run live; the computed 4352 crashes at start) |
 | 4K | 0x23600000 (+256 MB) | 0xa0800000 (+1024 MB) | 0xdc800000 | 0xdce00000 | 1280 MB | 6144 (run live) |
 
 `DM_APP_POOL_MB` = the profile's 3285 MB + the added memory + 256 MB of slack, rounded up to
 256 MB. For 4K that formula gives 4864; only 6144 has been run, so 6144 stays the recommendation
-until 4864 is tried. The 1440p and 1800p rows are computed and have not been run. `--tiers` prints
+until 4864 is tried. At 1800p the formula's 4352 crashed at start and 6144 runs: try the computed value, do not trust it. `--tiers` prints
 this table.
 
 ## Not covered

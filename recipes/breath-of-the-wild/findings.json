@@ -36,7 +36,7 @@
   },
   "draw_dist": {
    "state": "done",
-   "note": "People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass distance not found yet."
+   "note": "People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass reaches further too (`grass-distance`)."
   },
   "ao": {
    "state": "done",
@@ -45,6 +45,10 @@
   "god_rays": {
    "state": "done",
    "note": "From the game's own sun shadows. Faint under the moon, none in storms."
+  },
+  "far_view": {
+   "state": "done",
+   "note": "`far_light`, an added pass, in the `remastered` look."
   },
   "edge_aa": {
    "state": "done"
@@ -318,7 +322,7 @@
    "title": "What the light costs, and why Normal is 1440p",
    "offsets": [],
    "how": "GPU time with the frame limit off (DM_FPS_TARGET=120, DM_PRESENT_LINK=2), one effect at a time, same place and hour, M2 Pro. With the limit on, a frame just over 16.7 ms falls to 30 fps and macOS changes the GPU clock, so numbers under a limit mislead.",
-   "evidence": "Kakariko at 18:00, 4K: 16.1 ms without, soft light +2.8, beams +1.4, far light +0.1, all three 20.7. All three at 1800p: 15.6 to 17.3 ms in three places, too close to 16.7 to hold 60. At 1440p 12.2 to 13.6 (10.0 to 11.5 without), at 1080p 9.6 to 11.8. Not worth it: a faster arc cosine and a half-size copy of the scene for the soft light gained 0.2 ms or nothing; a gather at a third of the size gained about 1 ms, picture not looked at."
+   "evidence": "Kakariko at 18:00, 4K: 16.1 ms without, soft light +2.8, beams +1.4, far light +0.1, all three 20.7. All three at 1800p: 15.6 to 17.3 ms in three places, too close to 16.7 to hold 60. At 1440p 12.2 to 13.6 (10.0 to 11.5 without), at 1080p 9.6 to 11.8. Not worth it: a faster arc cosine and a half-size copy of the scene for the soft light gained 0.2 ms or nothing; a gather at a third of the size gained about 1 ms, picture not looked at. 2026-12-29, 4K in Kakariko, uncapped, two runs with old and new swapped twice in each: about 19.5 ms without our light; cheaper last steps, an early way out for dry ground and a quarter-size mean took 0.3 to 0.4 ms off in dry weather in three of four pairs (one was 0.3 slower), and 0.9 to 2.5 ms with rain forced on in three of four (one was 0.2 slower). Pictures side by side look the same in Kakariko, on the plateau at sunrise and in a storm."
   },
   {
    "id": "plain-normals",
@@ -337,6 +341,15 @@
    "offsets": [],
    "how": "The same trick as in Tears of the Kingdom: dumps in a storm and in three dry places, compared for values only rain changes. The 112-byte block in fragment slot 3 of the world's own draws, row 1: w is the wetness (0.8 in a storm, 0 dry). Four shaders had it bound in all four places; ten more are named as spares.",
    "evidence": "Seen in two storms: on a tower's stone floor and in a field. GPU at 4K on an M2 Pro without a frame cap: 2 ms with full rain, 0.35 ms dry. Not seen: snow, a shrine, rain starting or stopping. Puddles later got rings from the drops and the colours of far cliffs: 0.3 ms more at 4K. Rings seen in a village with rain forced on; in a real storm by a shrine its orange light mirrors in the puddles."
+  },
+  {
+   "id": "beam-colour",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The glow colour that beams take is dark orange here, also at 11 AM",
+   "offsets": [],
+   "how": "Read from dumped number blocks: row 12 of the sun piece is (0.33, 0.19, 0.12) in Kakariko by day, where the haze is (0.65, 0.70, 0.53). In Tears of the Kingdom the same row is gold.",
+   "evidence": "Beams on and off in one run in Kakariko, the Master Sword's grove and on the plateau: with the settings of Tears of the Kingdom a brown veil lay over trees and cliffs by day and pink shafts stood in the blue grove. A quarter of that colour, the rest the haze's, and half the shade between beams keep the greens and still show shafts. Not seen: a clear sunset."
   }
  ]
 }

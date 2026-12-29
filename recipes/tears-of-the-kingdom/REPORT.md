@@ -24,7 +24,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 
 | row | state | note |
 |---|---|---|
-| `native_res` | **done** | 2560x1440. 16:10 stretches the picture; see below. |
+| `native_res` | **done** | 1440p for 60 fps, 4K for 30; 16:10 up to 3840x2400. |
 | `aniso` | **done** | Sharp floors and walls at a low angle |
 | `shaders_ahead` | **done** | No hitches in new areas |
 | `edge_aa` | **untried** | Our filter in the game's place gained nothing at 1440p (see the dead ends). Smoothing over time was not tried. |
@@ -39,7 +39,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `reflections` | **done** | The same pass, from the game's own gloss and metal channels. In dry weather it is hardly visible: the game has few smooth surfaces. |
 | `volumetric` | **done** | The same pass: 20 looks along each view ray through the four shadow layers, to 160 m. |
 | `far_view` | **done** | `far_light`, an added pass: from 200 m on, up to 45 percent of the haze goes, all of it from 2 km. The game mixes haze in while it lights, so far surfaces are lit again from their own colour and normal. Red gloom keeps its glow. |
-| `draw_dist` | **untried** | Component/LODParam. For grass see the candidate below. |
+| `draw_dist` | **partial** | Trees, plants and enemies appear 60 percent farther out (`actor-distance`); how that looks while walking was not judged. The detail distance (Component/LODParam) is untried. For grass see the candidate below. |
 | `textures` | **possible** | Stone looks like stone up close |
 | `detail` | **done** | Ground only: `detail_layers` with 121 layers. Rocks and walls that are models are untouched. |
 | `weather` | **done** | `mirror_light`: in rain the ground turns dark and wet, with puddles that mirror what stands around them. Rain only; no snow. |

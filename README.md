@@ -34,11 +34,13 @@ NXRemaster is for a few games, done properly:
 | **The Legend of Zelda: Tears of the Kingdom** (1.4.3, new) | up to 900p, 30 fps | 1440p, 60 fps. Up to 4K, or up to 120 fps, changed while you play. Sharper sun shadows, shafts of light when the sun is low, real contrast and clear air where the Switch puts a grey haze. Sharper ground, and grass and rocks with real depth. Tried on a four-minute walk, and in the sky and the Depths |
 | **Super Mario Odyssey** (1.0.0) | 900p, 60 fps | 1440p or 4K, 60 fps. Sharper shadows, soft shade, clean edges and richer colour in every kingdom. Known: a rare crash in Cap Kingdom |
 | **Fire Emblem: Three Houses** (1.2.0) | 30 fps | 60 fps. New lighting, corner shading, light shafts, sharper shadows, a longer view. The redrawn textures in our pictures are made from the game's own, so they cannot be included |
-| **Xenoblade Chronicles** (Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away |
-| **Pikmin 1** | 30 fps | 1440p or 4K, still 30 fps. Real sun shadows and corner shading, which the game never had |
-| **Bayonetta** (early) | 720p, 60 fps | 1440p, 60 fps with smooth edges and sharper floors and walls. 120 fps at the right speed is there to test |
+| **Xenoblade Chronicles** (2.0.0, Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away. A finished app of its own, made when you add the game |
+| **Pikmin 1** (1.0.0) | 30 fps | 1440p or 4K, still 30 fps. Real sun shadows and corner shading, which the game never had |
+| **Bayonetta** (1.0, early) | 720p, 60 fps | 1440p, 60 fps with smooth edges and sharper floors and walls. 120 fps at the right speed is there to test |
 
-Measured on an M2 Pro. Each game's page says what was tested and what was not. Every game also has an HDR switch for HDR screens, such as a
+A remaster fits the version in brackets. If yours is another version, its changes to the game's code do not apply.
+
+Measured on an M2 Pro. Each game's page (`recipes/<game>/REPORT.md`) says what was tested and what was not. Every game also has an HDR switch for HDR screens, such as a
 MacBook Pro's: the sun, fire and magic glow. It is new, and off until you turn it on.
 
 Other games that nxnative can run may work too: no remaster, but often a sharper picture (1.5 to 3 times the original size).
@@ -64,6 +66,8 @@ is rebuilt for your Mac. A small game takes a few minutes, a big one like Super 
 
 Keep the `nxremix` folder: the app uses it.
 
+Xenoblade Chronicles becomes a finished app of its own. Adding the game makes that app too, as the last step. An app that is already there is left as it is.
+
 ## Add a game, or make one better
 
 Pick a game in the app and choose **Remaster with AI**. It copies instructions for Claude Code, Codex or another AI that can work on your Mac. The AI
@@ -81,7 +85,7 @@ NXRemaster stays in NXRemaster. The one exception is Xenoblade Chronicles, a fin
 
 Open an [issue](https://github.com/willv678/nxremix/issues/new/choose) with the game, your Mac and what happened. Never attach
 game files, keys or saves. `python3 tools/nxremix.py setup --check` and `python3 tools/nxremix.py check --game <game>` (it runs
-the game for a minute) say a lot; add what they print.
+the game for a minute) say a lot; add what they print. `<game>` is the name of its folder in `recipes`, such as `super-mario-odyssey`.
 
 ## More
 

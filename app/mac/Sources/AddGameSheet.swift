@@ -23,7 +23,7 @@ struct AddGameSheet: View {
         if model.setup?.keys == false {
           notice("Game files are locked. Add prod.keys from your own Switch once to open them.") { Button("Choose prod.keys…", action: chooseKeys) }
         }
-        Text("Takes 5 to 20 minutes. If there is no remaster for a game yet, it still plays, and your own AI can make one.")
+        Text("Takes 5 to 20 minutes. A game without a remaster may still play, looking as it does on the Switch.")
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
@@ -33,6 +33,7 @@ struct AddGameSheet: View {
     }
     .padding(24)
     .frame(width: 460)
+    .modifier(ErrorAlert(model: model, active: true))   // the home screen cannot show one while this is open
   }
 
   private var dropArea: some View {
@@ -47,8 +48,8 @@ struct AddGameSheet: View {
     .background(targeted ? Color.accentColor.opacity(0.15) : .white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
     .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(targeted ? Color.accentColor : .white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])) }
     .dropDestination(for: URL.self) { urls, _ in
-      guard let url = urls.first else { return false }
-      add(url)
+      guard !urls.isEmpty else { return false }
+      add(urls)
       return true
     } isTargeted: { targeted = $0 }
   }
@@ -63,9 +64,10 @@ struct AddGameSheet: View {
     .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
   }
 
-  private func add(_ url: URL) {
+  private func add(_ urls: [URL]) {
+    if let problem = GameFiles.problem(urls) { model.errorMessage = problem; return }
     dismiss()
-    if GameFiles.accepts(url) { model.importGame(source: url) } else { model.errorMessage = GameFiles.refusal }
+    model.importGame(source: urls[0])
   }
 
   private func chooseKeys() {
@@ -82,6 +84,6 @@ struct AddGameSheet: View {
     panel.canChooseDirectories = true
     panel.allowedContentTypes = [.folder] + GameFiles.extensions.compactMap { UTType(filenameExtension: $0) }
     guard panel.runModal() == .OK, let url = panel.url else { return }
-    add(url)
+    add([url])
   }
 }

@@ -7,6 +7,7 @@ The first version meant for someone else's Mac.
 - **Setup in one command.** `nxremix.py setup` says what is missing, asks, and gets it. The app shows the same list.
 - **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
+- **Xenoblade Chronicles is ready after adding it.** Its finished app is made as the last step; before, you had to run a script. An app you already have is never replaced.
 - **The app is a launcher.** A picture of the chosen game with Play and its mode on top, your games below, settings in the same window.
   Keyboard and controller work.
   Add Game is in the top bar; Change Picture in the menu beside it puts your own picture behind a game.
@@ -34,6 +35,7 @@ The first version meant for someone else's Mac.
 - **The haze is gone from Tears of the Kingdom's distance.** Trees, cliffs and sky islands keep their shape and colour, evenings are gold against cool shade,
   and cloudy skies are blue-grey instead of green.
 - **Rain makes the ground wet in both Zeldas.** Wood, stone and soil turn dark, and puddles mirror what stands around them, with rings where the drops fall.
+- **Breath of the Wild keeps its greens by day.** The sun rays used to lay a brown veil over trees and cliffs.
 - **Breath of the Wild's new light reads surfaces correctly.** Soft shade and the far view used to fall on the wrong sides of things; cliffs and trees have more shape now.
 - **The sky keeps its clouds.** Our contrast had burnt out bright evening skies and turned floating islands near the sun into white shapes.
 - **You can see far in Tears of the Kingdom.** Hyrule Castle, Death Mountain and the islands in the sky have their own colours and shape again
@@ -68,9 +70,9 @@ The first version meant for someone else's Mac.
 - **Games nobody has worked on.** Two were tried straight from their files: Shantae (to its title screen) and Downwell (its first
   scene, walking about). The app says plainly when a game has not been tried. These two draw with OpenGL, so they get no
   resolution choice.
-- **Zelda's ground and cliffs stay sharp up close**, with stones and cracks where there was a smear. It also has cleaner edges, and grass that is thicker and reaches further, all at almost no cost. The game's own edge smoothing left speckles on faces; ours
+- **Breath of the Wild's ground and cliffs stay sharp up close**, with stones and cracks where there was a smear. It also has cleaner edges, and grass that is thicker and reaches further, all at almost no cost. The game's own edge smoothing left speckles on faces; ours
   takes its place. People, animals and items appear from 1.5 times as far. That used to drop walks into new areas to 30 fps; it no longer does.
-- **Zelda no longer drops to 30 fps when you stand still.** macOS was slowing the graphics chip down. Tested without a window so far.
+- **Breath of the Wild no longer drops to 30 fps when you stand still.** macOS was slowing the graphics chip down. Tested without a window so far.
 - **Xenoblade has a Colour setting.** Vibrant, the default, makes the fields greener and the sky bluer and leaves skin and menus alone. Original is one click away.
 - **HDR** as a setting in every game, for HDR screens such as a MacBook Pro's: the sun, fire and magic glow, the rest stays as it is. Off by default:
   it runs at full speed, but nobody has judged the picture yet.

@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Title ID | `010076F0049A2000` |
-| Version | not recorded |
+| Version | 1.0 |
 | Build ID (`main`) | `7ae22ddabce854f51e76ed76a773cdd3` |
 | Engine | PlatinumGames' engine |
 | Graphics | NVN |
