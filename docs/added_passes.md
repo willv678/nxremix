@@ -86,6 +86,7 @@ Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"s
 | Question | Seen so far | How to tell |
 |---|---|---|
 | How are directions packed? `NXR_NORMALS` | 0: packed, towards the camera (Tears of the Kingdom). 1: two channels, in the world, turned by the rows from `NXR_CAM_TURN` (Mario). 2: none, from the depth's slope. 3: plain, `2 * rgb - 1` (Breath of the Wild, Xenoblade) | Read the light shader's Metal source where it samples the slot. Then `NXR_SL_SHOW 3`, or `NXR_ML_SHOW 4`: the ground stays green while the camera turns and tilts. A sequel may differ: Breath of the Wild was wrong for days |
+| Do flat walls shade themselves? `NXR_SL_LEVEL` | 0 in the games tuned before it existed; 1 in Bayonetta | `NXR_SL_SHOW 1`: with 0 a flat wall facing the camera is grey instead of white, about 0.7. With 1 only corners and contacts are dark, so `NXR_SL_SHADE` can be higher |
 | Does depth run from -1 to 1? `NXR_CAM_GL` | 1 in Xenoblade; the matrices of both Zeldas and Mario are of that kind too. 0 in Bayonetta | `dump` says it when the block also holds near. Wrong, every distance is double or half |
 | Does the matrix lie across? `NXR_CAM_ACROSS`, `NXR_ONE_ACROSS` | Xenoblade only | `dump` tries both |
 | Is depth reversed (1 near, 0 far)? | In no game yet. The formula from `NXR_CAM_PROJ` follows the matrix; looks for the sky have never run on one | `dump` says "reversed depth" |

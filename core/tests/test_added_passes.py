@@ -93,7 +93,7 @@ class AddedPasses(unittest.TestCase):
     @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
     def test_modules_compile(self):
         with tempfile.TemporaryDirectory() as d:
-            forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1']   # soft_light in a game with only a depth buffer
+            forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1', '-DNXR_SL_LEVEL=1', '-DNXR_SL_PALE=0.25']   # soft_light in a game with only a depth buffer
             across = ['-DNXR_CAM_PROJ=0', '-DNXR_CAM_ACROSS=1', '-DNXR_CAM_GL=1', '-DNXR_AL_ONE=1', '-DNXR_ONE_ACROSS=1']   # air_light with matrices the other way round
             for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', forward), (ap.MODULES / 'air_light.metal', across)]:
                 r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', *more, '-c', str(f), '-o', f'{d}/x.air'], capture_output=True, text=True)
