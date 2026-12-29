@@ -322,7 +322,7 @@
    "title": "What the light costs, and why Normal is 1440p",
    "offsets": [],
    "how": "GPU time with the frame limit off (DM_FPS_TARGET=120, DM_PRESENT_LINK=2), one effect at a time, same place and hour, M2 Pro. With the limit on, a frame just over 16.7 ms falls to 30 fps and macOS changes the GPU clock, so numbers under a limit mislead.",
-   "evidence": "Kakariko at 18:00, 4K: 16.1 ms without, soft light +2.8, beams +1.4, far light +0.1, all three 20.7. All three at 1800p: 15.6 to 17.3 ms in three places, too close to 16.7 to hold 60. At 1440p 12.2 to 13.6 (10.0 to 11.5 without), at 1080p 9.6 to 11.8. Not worth it: a faster arc cosine and a half-size copy of the scene for the soft light gained 0.2 ms or nothing; a gather at a third of the size gained about 1 ms, picture not looked at."
+   "evidence": "Kakariko at 18:00, 4K: 16.1 ms without, soft light +2.8, beams +1.4, far light +0.1, all three 20.7. All three at 1800p: 15.6 to 17.3 ms in three places, too close to 16.7 to hold 60. At 1440p 12.2 to 13.6 (10.0 to 11.5 without), at 1080p 9.6 to 11.8. Not worth it: a faster arc cosine and a half-size copy of the scene for the soft light gained 0.2 ms or nothing; a gather at a third of the size gained about 1 ms, picture not looked at. 2026-12-29, 4K in Kakariko, uncapped, two runs with old and new swapped twice in each: about 19.5 ms without our light; cheaper last steps, an early way out for dry ground and a quarter-size mean took 0.3 to 0.4 ms off in dry weather in three of four pairs (one was 0.3 slower), and 0.9 to 2.5 ms with rain forced on in three of four (one was 0.2 slower). Pictures side by side look the same in Kakariko, on the plateau at sunrise and in a storm."
   },
   {
    "id": "plain-normals",
