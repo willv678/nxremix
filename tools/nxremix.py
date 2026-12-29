@@ -103,6 +103,19 @@ def alive(pid: int) -> bool:
     except OSError: return False
 
 
+def run_pid(d: Path) -> int | None:
+    """The process a run folder's `pid` names while it runs. After a restart of the Mac that number can belong to another
+    program: one that began after the file was written is not the game, and must not be called that or stopped."""
+    f = d / 'pid'
+    try: pid, written = int(f.read_text()), f.stat().st_mtime
+    except (OSError, ValueError): return None
+    if pid <= 0 or not alive(pid): return None
+    said = subprocess.run(['/bin/ps', '-o', 'lstart=', '-p', str(pid)], capture_output=True, text=True, env={'LC_ALL': 'C'}).stdout.strip()
+    try: began = time.mktime(time.strptime(said, '%a %b %d %H:%M:%S %Y'))
+    except ValueError: return pid
+    return pid if began <= written + 5 else None
+
+
 class Game:
     """One recipe folder plus the places on this machine it points at."""
 
@@ -879,7 +892,7 @@ class Game:
         plan = self.run_plan(name, **kw)
         if plan['problems']: raise RemixError('not started:\n  ' + '\n  '.join(plan['problems']))
         d = self.guard(self.run_dir(name))
-        if (d / 'pid').is_file() and alive(int((d / 'pid').read_text())): raise RemixError(f'run `{name}` is already running (nxremix.py stop)')
+        if run_pid(d): raise RemixError(f'run `{name}` is already running (nxremix.py stop)')
         seed = self.work / 'seed/save'
         kept = self.guard(d.with_name(name + '.save'))
         if (d / 'save').is_dir() and (d / 'played').is_file():          # left by Play: kept whatever kind of run comes next
@@ -912,10 +925,8 @@ class Game:
         return p.pid
 
     def stop(self, name='nxremix') -> bool:
-        f = self.run_dir(name) / 'pid'
-        if not f.is_file(): return False
-        pid = int(f.read_text())
-        if not alive(pid): return False
+        pid = run_pid(self.run_dir(name))
+        if not pid: return False
         os.killpg(pid, signal.SIGTERM)
         for _ in range(50):
             if not alive(pid): return True

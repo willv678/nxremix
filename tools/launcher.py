@@ -501,14 +501,7 @@ def running_pid(g: nxremix.Game, run_name: str = 'nxremix') -> int | None:
     """Return PID of an active nxremix run, or None if not running."""
     if player_app.spec(g):
         return player_app.running(g)
-    pid_file = g.run_dir(run_name) / 'pid'
-    if not pid_file.is_file():
-        return None
-    try:
-        pid = int(pid_file.read_text().strip())
-    except ValueError:
-        return None
-    return pid if nxremix.alive(pid) else None
+    return nxremix.run_pid(g.run_dir(run_name))
 
 
 def install_app_bundle(app_dir: Path | None = None, python_exe: Path | None = None,
@@ -580,6 +573,8 @@ def _apply_and_maybe_launch(
     """Persist prefs/profile, apply dirty binary or shader changes, and optionally start the game."""
     if player_app.spec(g):
         return _play_app(g, want, prof_name, launch_after)
+    if launch_after and running_pid(g):                                     # before anything of the running game is changed
+        raise nxremix.RemixError('The game is already running.')
     clean_want = normalize_prefs(g, want, recommended_profile(g))
     save_prefs(g, clean_want)
     updated_profiles = None
@@ -618,8 +613,6 @@ def _apply_and_maybe_launch(
         _notify_progress(progress_cb, 'Starting…')
 
     if launch_after:
-        if running_pid(g):
-            raise nxremix.RemixError('The game is already running.')
         _notify_progress(progress_cb, f'Starting {display_title(g)}…')
         pid = g.run(name='nxremix', keep_save=True, **build_run_kwargs(g, clean_want))
         mark_played(g)
@@ -702,14 +695,12 @@ def set_options(g: nxremix.Game, chosen: dict, reset: bool = False) -> dict:
     if player_app.spec(g):
         before = player_app.read_choices(g)
         after = player_app.write_choices(g, {**before, **chosen})
-        if reset: game_settings.forget_custom(g)
-        else: game_settings.keep_custom(g, player_app.modes(g), before, after)
+        (game_settings.reset_custom if reset else game_settings.keep_custom)(g, player_app.modes(g), before, after)
         return {'ok': True}
     active, have = load_profiles(g)
     prefs = normalize_prefs(g, game_settings.prefs(g, chosen, have[active], sys.modules[__name__]), have[active])
     me = sys.modules[__name__]
-    if reset: game_settings.forget_custom(g)
-    else: game_settings.keep_custom(g, game_settings.modes(g, me), game_settings.values(g, have[active], me), game_settings.values(g, prefs, me))
+    (game_settings.reset_custom if reset else game_settings.keep_custom)(g, game_settings.modes(g, me), game_settings.values(g, have[active], me), game_settings.values(g, prefs, me))
     if prefs == have['Recommended']: set_active_profile(g, 'Recommended')
     else: save_profile(g, 'Current', prefs, active=True)
     return {'ok': True}
@@ -861,6 +852,15 @@ def import_progress(line: str) -> tuple[str, float] | None:
     return f'Step {step} of {steps}: {words}…', min(done, 0.99)
 
 
+def start_problem(title: str, error: Exception) -> str:
+    """Why a game did not start: what to do where that is known, else the reason as the tools gave it, under a plain first line."""
+    text = str(error)
+    if 'metal toolchain' in text.lower() or 'MetalToolchain' in text:
+        return 'A part of Xcode is missing.\n\nChoose Set Up This Mac in the NXRemaster menu, then try again.'
+    if text.startswith('The game is') and '\n' not in text: return text
+    return f'{title} could not start.\n\n{text or type(error).__name__}'
+
+
 def import_problem(lines: list[str]) -> str:
     """Why an import failed, in words that say what to do."""
     text = '\n'.join(lines)
@@ -912,7 +912,7 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
         if payload.get('dry_run'):
             cmd.append('--dry-run')
         _import_with_progress(cmd, progress_cb)
-        return {'ok': True, 'message': f'{src_path.stem} is on your shelf.'}
+        return {'ok': True, 'message': 'Game added.'}
 
     if op == 'open_setup':                                              # in Terminal: it asks before it installs, and Homebrew may want a password
         script = Path(tempfile.mkdtemp(prefix='nxremaster-')) / 'NXRemaster Setup.command'
@@ -948,7 +948,8 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
     if op == 'start':                                                   # play with the saved choices
         if player_app.spec(g): want = {'options': player_app.read_choices(g)}
         else: active, have = load_profiles(g); want = have[active]
-        res = _apply_and_maybe_launch(g, want, None, launch_after=True, progress_cb=progress_cb)
+        try: res = _apply_and_maybe_launch(g, want, None, launch_after=True, progress_cb=progress_cb)
+        except Exception as e: raise nxremix.RemixError(start_problem(display_title(g), e)) from e
         res.pop('profiles', None)
         return res
     if op in ('apply', 'play'):
@@ -1473,7 +1474,8 @@ def main(argv=None) -> int:
             print(json.dumps(result), file=real_stdout, flush=True)
             return 0
         except Exception as exc:
-            print(json.dumps({'ok': False, 'error': str(exc)}), file=real_stdout, flush=True)
+            known = isinstance(exc, nxremix.RemixError) and str(exc)         # anything else was not written for a player
+            print(json.dumps({'ok': False, 'error': known or f'That did not work.\n\n{type(exc).__name__}: {exc}'}), file=real_stdout, flush=True)
             return 1
     if a.install_app:
         bundle = install_app_bundle(a.app_dir, game=a.game)

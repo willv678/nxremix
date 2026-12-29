@@ -161,6 +161,14 @@ def forget_custom(g) -> None:
     if custom_path(g).is_file(): g.guard(custom_path(g)).unlink()
 
 
+def reset_custom(g, found: list[dict], before: dict, after: dict) -> None:
+    """Reset to Default. A change made in the same moment is a new mix, which starts from the mode the reset went to."""
+    base = next((m for m in found if all(before.get(k) == v for k, v in m['values'].items())), None) \
+        or next((m for m in found if m['id'] == _read_custom(g).get('base')), None) or next((m for m in found if m['id'] == 'normal'), None)
+    forget_custom(g)
+    if base: keep_custom(g, found, base['values'], after)
+
+
 def custom_path(g): return g.work / 'launcher_custom.json'
 
 

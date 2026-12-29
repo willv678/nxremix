@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import SwiftUI
 
 /// Caches game icon images on the main actor so grid scrolling stays smooth.
 @MainActor
@@ -56,7 +57,10 @@ enum LauncherBridgeError: LocalizedError {
     case .invalidJSONPayload:
       return "That did not work. Try again."
     case .processFailed(let code, let detail):
-      let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+      // The tool's own progress lines are not a reason, and of a Python traceback only the last line is.
+      var lines = detail.components(separatedBy: "\n").filter { !$0.hasPrefix("NXR_STATUS:") && !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+      if let last = lines.last, lines.contains(where: { $0.hasPrefix("Traceback") }) { lines = ["That did not work.", "", last] }
+      let clean = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
       if clean.contains("Metal Toolchain") || (clean.contains("metallib") && clean.contains("exit status 72")) {
         return "A part of Xcode is missing.\n\nPaste this into Terminal, then try again:\nxcodebuild -downloadComponent MetalToolchain"
       }
@@ -97,6 +101,8 @@ final class AppModel: ObservableObject {
 
   /// nil until it was checked.
   @Published private(set) var setup: SetupState?
+  /// The first look at what this Mac needs is over, also when it failed.
+  @Published private(set) var setupChecked = false
 
   @Published var toastMessage: String?
   @Published var errorMessage: String?
@@ -104,14 +110,17 @@ final class AppModel: ObservableObject {
   @Published var showingAddGame = false
 
   /// A drawn or tested screen: nothing is read from this Mac, saved or started.
-  var dry = false { didSet { if dry { order = [] } } }
+  var dry = false { didSet { if dry { order = []; setupChecked = true } } }
   private(set) var asked: [String] = []   // what a dry one would have done
 
   let repoPath: String
-  private var isRefreshing = false
+  private var refreshing: Task<Void, Never>?
   private var pollTask: Task<Void, Never>?
   private var toastTask: Task<Void, Never>?
   private var saveTask: Task<Void, Never>?
+  private var saving: Task<Bool, Never>?
+  /// The game the player asked to close, so its end is no surprise.
+  private var closing: String?
 
   init() {
     self.repoPath = Self.resolveRepoPath()
@@ -173,7 +182,7 @@ final class AppModel: ObservableObject {
     pollTask = Task { [weak self] in
       while !Task.isCancelled {
         guard let self else { break }
-        if !self.isBusy { await self.refresh() }
+        if self.mayRefresh { await self.refresh() }
         // Each look costs half a second of one processor core, which a game being played can use better.
         try? await Task.sleep(for: .seconds(NSApplication.shared.isActive ? 2 : 15))
       }
@@ -181,17 +190,32 @@ final class AppModel: ObservableObject {
   }
 
   /// Coming back to the app: show at once what changed meanwhile.
-  func becameActive() { if pollTask != nil, !isBusy { Task { await refresh() } } }
+  func becameActive() {
+    guard pollTask != nil else { return }
+    if mayRefresh { Task { await refresh() } }
+    if setup?.ready == false || setup?.keys == false { Task { await checkSetup() } }   // setup runs in Terminal
+  }
+
+  /// Not while a game starts or closes. Adding one takes minutes, in which others can start and end.
+  private var mayRefresh: Bool { !isBusy || busySlug == nil }
 
   func stopPolling() {
     pollTask?.cancel()
     pollTask = nil
   }
 
-  func refresh() async {
-    if isRefreshing { return }
-    isRefreshing = true
-    defer { isRefreshing = false }
+  /// `fresh`: what is shown afterwards was read after this call. A look already under way may have read the state from before a change.
+  func refresh(fresh: Bool = false) async {
+    while let running = refreshing {
+      await running.value
+      if !fresh { return }
+    }
+    let look = Task { await readState(); refreshing = nil }
+    refreshing = look
+    await look.value
+  }
+
+  private func readState() async {
     do {
       let data = try await Self.runLauncher(repo: repoPath, arguments: ["tools/launcher.py", "--dump-state"])
       show(try JSONDecoder().decode(DumpState.self, from: data).games)
@@ -202,6 +226,7 @@ final class AppModel: ObservableObject {
   }
 
   func checkSetup() async {
+    defer { setupChecked = true }
     guard let data = try? await Self.runLauncher(repo: repoPath, arguments: ["tools/nxremix.py", "setup", "--json"]) else { return }
     setup = try? JSONDecoder().decode(SetupState.self, from: data)
   }
@@ -223,7 +248,7 @@ final class AppModel: ObservableObject {
         : $0.displayTitle.localizedCaseInsensitiveCompare($1.displayTitle) == .orderedAscending
     }
     if sorted != games { games = sorted }
-    if focusedSlug == nil || !games.contains(where: { $0.slug == focusedSlug }) { focusedSlug = games.first?.slug }
+    if focusedSlug == nil || !games.contains(where: { $0.slug == focusedSlug }) { focusedSlug = games.first?.slug; showSettings = false }
     hasLoadedOnce = true
   }
 
@@ -263,6 +288,7 @@ final class AppModel: ObservableObject {
   func move(_ m: Move) {
     // A controller answers the two dialogs as well: confirm is their main button.
     if errorMessage != nil { if m == .confirm || m == .back { errorMessage = nil }; return }
+    if showingAddGame { if m == .back { showingAddGame = false }; return }   // nothing behind the sheet moves or starts
     guard let game = focused else { return }
     if confirmingClose {
       if m == .confirm || m == .back { confirmingClose = false }
@@ -342,6 +368,7 @@ final class AppModel: ObservableObject {
   }
 
   func openSettings() {
+    guard let game = focused, !game.options.isEmpty else { return }
     focusedRow = -1
     showSettings = true
   }
@@ -387,12 +414,19 @@ final class AppModel: ObservableObject {
     saveTask = Task { [weak self] in
       try? await Task.sleep(for: .milliseconds(250))
       guard !Task.isCancelled else { return }
-      await self?.save()
+      _ = await self?.save()
     }
   }
 
-  @discardableResult
+  /// One save after the other: two at once could leave the older choice on disk.
   private func save() async -> Bool {
+    let before = saving
+    let task = Task { _ = await before?.value; return await savePending() }
+    saving = task
+    return await task.value
+  }
+
+  private func savePending() async -> Bool {
     var saved = true
     for (slug, choices) in pending {
       if await perform(["op": "set_options", "game": slug, "options": choices, "reset": forgotten.contains(slug)], text: nil, slug: nil) == nil {
@@ -416,9 +450,28 @@ final class AppModel: ObservableObject {
     }
     showSettings = false
     saveTask?.cancel()
+    closing = nil
+    let text = "Starting \(game.displayTitle)…"
+    begin(text, slug: game.slug)   // at once, so a second press does nothing while the settings are saved
     Task {
-      guard await save() else { return }
-      await perform(["op": "start", "game": game.slug], text: "Starting \(game.displayTitle)…", slug: game.slug)
+      defer { end() }
+      guard await save(), let started = await perform(["op": "start", "game": game.slug], text: text, slug: game.slug) else { return }
+      if let pid = started.pid { watchStart(of: game, pid: pid_t(pid)) }
+    }
+  }
+
+  /// A game that ends in its first ten seconds says so; without this the screen only goes back to Play.
+  private func watchStart(of game: GameEntry, pid: pid_t) {
+    Task {
+      for _ in 0..<20 {
+        if kill(pid, 0) != 0, errno == ESRCH {
+          await refresh(fresh: true)
+          guard closing != game.slug, games.first(where: { $0.slug == game.slug })?.isRunning == false else { return }
+          errorMessage = "\(game.displayTitle) closed right after it started.\n\nPress Play to try again. If it keeps closing, open Settings and choose Reset to Default."
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(500))
+      }
     }
   }
 
@@ -434,6 +487,7 @@ final class AppModel: ObservableObject {
   }
 
   func close(_ game: GameEntry) {
+    closing = game.slug
     Task { await perform(["op": "stop", "game": game.slug], text: "Closing \(game.displayTitle)…", slug: game.slug) }
   }
 
@@ -485,25 +539,14 @@ final class AppModel: ObservableObject {
       errorMessage = LauncherBridgeError.invalidJSONPayload.localizedDescription
       return nil
     }
-    if text != nil {
-      isBusy = true
-      busyText = text
-      busySlug = slug
-      busyProgress = nil
-    }
-    defer {
-      if text != nil {
-        isBusy = false
-        busyText = nil
-        busySlug = nil
-        busyProgress = nil
-      }
-    }
+    let mine = text != nil && !isBusy   // closing a game while another is added leaves that one's progress alone
+    if mine, let text { begin(text, slug: slug) }
+    defer { if mine { end() } }
     do {
       let data = try await Self.runLauncher(repo: repoPath, arguments: ["tools/launcher.py", "--cli-action", argument]) { [weak self] message, fraction in
-        guard text != nil else { return }
-        self?.busyText = message
-        self?.busyProgress = fraction
+        guard text != nil, let self, self.isBusy, self.busySlug == slug else { return }
+        self.busyText = message
+        self.busyProgress = fraction
       }
       let result = try JSONDecoder().decode(ActionResult.self, from: data)
       guard result.ok else {
@@ -511,15 +554,33 @@ final class AppModel: ObservableObject {
         return nil
       }
       if text != nil, let message = result.message, !message.isEmpty { toast(message) }
-      await refresh()
+      await refresh(fresh: true)
       return result
+    } catch is DecodingError {
+      errorMessage = LauncherBridgeError.invalidJSONPayload.localizedDescription
+      return nil
     } catch {
       errorMessage = error.localizedDescription
       return nil
     }
   }
 
+  private func begin(_ text: String, slug: String?) {
+    isBusy = true
+    busyText = text
+    busySlug = slug
+    busyProgress = nil
+  }
+
+  private func end() {
+    isBusy = false
+    busyText = nil
+    busySlug = nil
+    busyProgress = nil
+  }
+
   private func toast(_ message: String) {
+    if !dry { AccessibilityNotification.Announcement(message).post() }
     toastTask?.cancel()
     toastMessage = message
     toastTask = Task { [weak self] in
