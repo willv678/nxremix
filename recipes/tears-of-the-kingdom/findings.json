@@ -307,6 +307,15 @@
    "offsets": [],
    "how": "In a dumped room the blue ring on the floor is 7 to 24 times brighter than its surface colour, most of the room 0.6 to 1.6 times. `soft_light` takes what is over 4 times as a lamp of its own (NXR_SL_LAMPS), in tiles, and lights surfaces up to 7 m away. Blue and green count 8 times, because lamps already light the walls in the game. Row 1 x of the 880-byte block tells indoors from outdoors: 1 in two dumps of the room, 0 in four outdoors. Nobody has dumped it in a cave or a shrine: if it is 0 there, set NXR_SL_GLOW_OUT to 1.",
    "evidence": "Not seen in the game yet. Offline on the dumped room (distances worked out from its normals) and the same room made dark and grey like a shrine: blue light on the rim, the walls and the legs of the table. The room in its own warm light hardly changes. Moved sideways 6 pixels at a time, the light at three places drifts by up to a quarter over 70 pixels."
+  },
+  {
+   "id": "cave-haze",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "Caves and shrines have palettes of their own, and theirs are the thickest haze in the game",
+   "offsets": [],
+   "how": "Cave_Normal starts its fog 40 m behind the camera and ends it at 150 m; CDungeon (shrines) goes from 15 to 80 m with a fourth power. The clear air rules name only the fields, the sky and the castle. Two more rules in game.json (`romfs_edits`) start it later and end it farther. The formula, read from 956c2c073ac2bfd4: share = alpha * (1 - (1 - (distance - start) / (end - start))^AfParam_attenuationForGrd). The game keeps the result as two half-size textures, slot 17 (haze) and slot 18 w (what is left of the surface) of the last light passes, and lights as surface * w + haze. An added pass could undo that, but would have to divide 11-bit colours by as little as 0.14, which shows as bands; the palette costs nothing. Houses in the field use the field palette and have no haze to take: slot 17 is black in the dumped room.",
+   "evidence": "Not seen in the game yet. The rules were run on the real file: 1 and 3 palettes change. Haze in front of a wall by the formula: cave at 10 m 22 percent before and 1 after, at 40 m 36 and 8; shrine at 20 m 24 and 0, at 40 m 75 and 22. The Depths and the big dungeons are left alone."
   }
  ]
 }

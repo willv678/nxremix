@@ -181,6 +181,34 @@
   },
   {
    "sets": [
+    "remastered"
+   ],
+   "file": "Pack/EnvPalette.pack.zs",
+   "dic": "Pack/ZsDic.pack.zs",
+   "count": 1,
+   "where": "/Cave_Normal[.]",
+   "rules": {
+    "FogStart": "5",
+    "FogEnd": "x * 2.5",
+    "VolumeMaskIntensity": "x * 0.5"
+   }
+  },
+  {
+   "sets": [
+    "remastered"
+   ],
+   "file": "Pack/EnvPalette.pack.zs",
+   "dic": "Pack/ZsDic.pack.zs",
+   "count": 3,
+   "where": "/(CDungeon(_Blessing|_Darkness)?|Gerudo_Cave)[.]",
+   "rules": {
+    "FogStart": "x + 10",
+    "FogEnd": "x * 3",
+    "VolumeMaskIntensity": "x * 0.5"
+   }
+  },
+  {
+   "sets": [
     "clear_air",
     "remastered"
    ],
