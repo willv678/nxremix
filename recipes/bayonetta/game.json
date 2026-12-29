@@ -34,9 +34,14 @@
  "shaders": {
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
+  "passes": "passes.json",
   "sets": {
    "stock": [],
-   "remastered": ["bay_edges"]
+   "remastered": ["bay_edges"],
+   "light_trial": []
+  },
+  "set_passes": {
+   "light_trial": ["soft_light", "finish"]
   }
  },
  "env": {

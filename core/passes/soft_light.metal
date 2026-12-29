@@ -102,6 +102,12 @@ using namespace metal;
 #ifndef NXR_SL_DARK
 #define NXR_SL_DARK 0.004      // with NXR_SL_GAMMA: a place whose surroundings are darker than this counts as black, not as badly lit
 #endif
+#ifndef NXR_SL_LEVEL
+#define NXR_SL_LEVEL 0         // 1: what lies behind a surface's own plane does not shade it. With 0 a flat wall that faces the camera counts as a third covered by itself; the games tuned that way keep it
+#endif
+#ifndef NXR_SL_PALE
+#define NXR_SL_PALE 1.0        // with NXR_SL_GAMMA: how much of the grey part of bounced light is kept. Below 1 its hue stays and the pale veil on black clothes and dark stone goes
+#endif
 #ifndef NXR_NORMALS
 #define NXR_NORMALS 0          // 0: Tears of the Kingdom's packed view normals. 3: plain ones, 2 * rgb - 1 (Breath of the Wild). 1: world normals folded into two channels, turned into the view by the rows from NXR_CAM_TURN. 2: none kept, taken from the depth's slope
 #endif
@@ -178,7 +184,11 @@ kernel void sl_small(texture2d<float, access::write> out [[texture(0)]], texture
 #endif
     out.write(float4(sl_fold(n), sl_sky(d, c) ? 60000.0 : sl_dist(d, c), 0.0), q);
 }
-static inline uint sl_sectors(float a, float b) { uint i = uint(floor(saturate(a) * 32.0)), n = uint(round(saturate(b - a) * 32.0)); return n ? (0xFFFFFFFFu >> (32u - min(n, 32u))) << min(i, 31u) : 0u; }
+static inline uint sl_sectors(float a, float b) {
+#if NXR_SL_LEVEL
+    a = saturate(a); b = saturate(b);
+#endif
+    uint i = uint(floor(saturate(a) * 32.0)), n = uint(round(saturate(b - a) * 32.0)); return n ? (0xFFFFFFFFu >> (32u - min(n, 32u))) << min(i, 31u) : 0u; }
 #if NXR_SL_KEEP
 // Bounced light, held to what the surface has. The light it has is its picture over its colour; what comes on top of that fades out toward a share of it, the grey part sooner than the coloured one
 constant float3 sl_grey = float3(0.2126, 0.7152, 0.0722);
@@ -347,6 +357,8 @@ fragment float4 sl_add(float4 pos [[position]], texture2d<float> soft [[texture(
     float shade = mix(1.0, saturate(v.w * 1.15), float(NXR_SL_SHADE));
 #if NXR_SL_GAMMA
     float3 a = pow(max(now.xyz, 0.0), 2.2), paint = sl_paint(around, uv, a, p.out_size.x * p.out_size.w);
+    shade = max(shade, 0.0);   // NXR_SL_SHADE may be over 1
+    v.xyz -= min(v.x, min(v.y, v.z)) * (1.0 - float(NXR_SL_PALE));
 #else
     float3 a = colour.sample(sl_near, uv).xyz;
 #endif
