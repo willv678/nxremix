@@ -1,0 +1,181 @@
+// nxr mirror_light: in the rain the ground gets wet: darker and richer, with puddles that show the lamps, walls and sky around them. In any weather smooth floors and
+// metal reflect the scene. From the finished light pass, before haze. An added pass (docs/added_passes.md).
+// Half size, one look a pixel along the reflected ray through the picture of distances. What the ray does not find on the screen keeps the game's own shine.
+#include <metal_stdlib>
+using namespace metal;
+#ifndef NXR_ML_STRENGTH
+#define NXR_ML_STRENGTH 1.0    // how much of what a real surface would reflect
+#endif
+#ifndef NXR_ML_SMOOTH0
+#define NXR_ML_SMOOTH0 0.25    // from this smoothness (0 to 1, the normals' fourth channel) on a surface reflects
+#endif
+#ifndef NXR_ML_SMOOTH1
+#define NXR_ML_SMOOTH1 0.75    // and from this one it does fully
+#endif
+#ifndef NXR_ML_STONE
+#define NXR_ML_STONE 0.06      // what anything but metal reflects seen straight on
+#endif
+#ifndef NXR_ML_REACH
+#define NXR_ML_REACH 40.0      // how far a ray goes, in metres
+#endif
+#ifndef NXR_ML_STEPS
+#define NXR_ML_STEPS 14
+#endif
+#ifndef NXR_ML_FAR
+#define NXR_ML_FAR 90.0        // no reflections beyond this distance
+#endif
+#ifndef NXR_ML_MOST
+#define NXR_ML_MOST 6.0        // the brightest thing a surface shows, in the scene's numbers
+#endif
+#ifndef NXR_ML_SHOW
+#define NXR_ML_SHOW 0          // for tuning: 1 what is reflected, 2 how smooth surfaces are, 5 on and off by turns, a mark in the corner while on
+#endif
+#ifndef NXR_ML_WET
+#define NXR_ML_WET 1.0         // how wet rain makes the ground, 0 for not at all
+#endif
+#ifndef NXR_ML_PUDDLES
+#define NXR_ML_PUDDLES 0.45    // the share of flat ground under puddles in full rain
+#endif
+#ifndef NXR_ML_WATER
+#define NXR_ML_WATER 0.28     // what a puddle reflects seen straight on. Real water has 0.02 and the eye makes up for it
+#endif
+#ifndef NXR_ML_DARK
+#define NXR_ML_DARK 1.0       // how far wet ground turns to its darker, richer colour
+#endif
+// Where the game keeps the weather and the camera's turn (rows of four numbers); these are Tears of the Kingdom's
+#ifndef NXR_WEATHER_WET
+#define NXR_WEATHER_WET 1      // in the block `weather`: w how wet the world is, x 1 inside buildings
+#endif
+#ifndef NXR_CAM_TO_WORLD
+#define NXR_CAM_TO_WORLD 11    // three rows from the view to the world, the camera's place in w
+#endif
+#ifndef NXR_SUN_HAZE
+#define NXR_SUN_HAZE 26        // the haze's colour in the block `sun`: what a puddle shows where the screen has no answer
+#endif
+#ifndef NXR_ML_SKY
+#define NXR_ML_SKY 0.6         // how bright the sky is in a puddle, against the haze: all of it looks like milk
+#endif
+#ifndef NXR_ML_RAIN
+#define NXR_ML_RAIN -1.0       // for tuning, with NXR_ML_SHOW 5 (on and off in turn) or 6 (always on): this wet whatever the weather, to look at dry places
+#endif
+#ifndef NXR_CAM_RANGE
+#define NXR_CAM_RANGE 14       // the camera's rows, as in soft_light.metal
+#endif
+#ifndef NXR_CAM_VIEW
+#define NXR_CAM_VIEW 17
+#endif
+#ifndef NXR_UNIT
+#define NXR_UNIT 1.0
+#endif
+struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
+struct ml_cam { float4 r[64]; };
+constexpr sampler ml_near(coord::normalized, address::clamp_to_edge, filter::nearest);
+constexpr sampler ml_lin(coord::normalized, address::clamp_to_edge, filter::linear);
+static inline float ml_dist(float d, constant ml_cam& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
+static inline float3 ml_pos(float2 uv, float dist, constant ml_cam& c) { float2 v = abs(c.r[NXR_CAM_VIEW].xy); return float3((uv * 2.0 - 1.0) * float2(v.x, -v.y), -1.0) * dist; }
+static inline float2 ml_uv(float3 P, constant ml_cam& c) { float2 v = abs(c.r[NXR_CAM_VIEW].xy); return P.xy / (-P.z) / float2(v.x, -v.y) * 0.5 + 0.5; }
+static inline float3 ml_normal(float4 g)   // the size of x and y, their signs in the third channel's lowest bits
+{
+    uint b = uint(g.z * 255.0 + 0.5); float l = saturate(dot(g.xy, g.xy)); float2 e = g.xy * (2.0 * sqrt(1.0 - l));
+    return normalize(float3(b & 2u ? e.x : -e.x, b & 1u ? e.y : -e.y, 1.0 - 2.0 * l) + float3(0.0, 0.0, 1e-5));
+}
+static inline float ml_shine(float s) { return smoothstep(float(NXR_ML_SMOOTH0), float(NXR_ML_SMOOTH1), s); }
+
+// One surface: which way it faces (in the view), how smooth it is, how much water lies on it (film) and in it (pool)
+struct ml_face { float3 n; float smooth, film, pool; };
+static inline float ml_hash(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+static inline float ml_noise(float2 p) { float2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(ml_hash(i), ml_hash(i + float2(1, 0)), f.x), mix(ml_hash(i + float2(0, 1)), ml_hash(i + 1.0), f.x), f.y); }
+static inline float ml_wetness(constant ml_cam& weather) {
+    if (NXR_ML_SHOW >= 5 && float(NXR_ML_RAIN) >= 0.0) return float(NXR_ML_RAIN);
+    float4 w = weather.r[NXR_WEATHER_WET]; return saturate(w.w * 1.3) * saturate(1.0 - w.x) * float(NXR_ML_WET); }
+static inline ml_face ml_surface(texture2d<float> depth, float2 uv, float2 px, float dist, float4 g, float wet, constant ml_cam& c)
+{
+    ml_face s = {ml_normal(g), saturate(g.w), 0.0, 0.0}; if (wet <= 0.0) return s;
+    constant float4* m = c.r + NXR_CAM_TO_WORLD; float3 up = float3(m[1].xyz); float rise = dot(up, s.n);   // the world's up as the view sees it
+    if (rise < 0.2) return s;
+    // Grass and leaves are a mess of distances, ground and planks are not. On a plane 1 / distance is a straight line on the screen
+    float bend = 0.0; for (int k = 0; k < 6; k++) { float far = k < 2 ? 2.5 : (k < 4 ? 9.0 : 24.0); float2 o = (k & 1) ? float2(0.0, far * px.y) : float2(far * px.x, 0.0);   // near and wide: one blade is flat, a field of them is not
+        bend = max(bend, (k < 2 ? 1.0 : (k < 4 ? 0.6 : 0.35)) * abs(dist / ml_dist(depth.sample(ml_near, uv - o).x, c) + dist / ml_dist(depth.sample(ml_near, uv + o).x, c) - 2.0)); }
+    float calm = smoothstep(0.03, 0.008, bend);
+    float3 P = ml_pos(uv, dist, c); float2 w = float2(dot(m[0], float4(P, 1.0)), dot(m[2], float4(P, 1.0)));
+    float lie = ml_noise(w * 0.55) * 0.65 + ml_noise(w * 1.7 + 7.3) * 0.25 + ml_noise(w * 6.1 + 3.1) * 0.10;
+    s.film = wet * smoothstep(0.2, 0.75, rise) * mix(0.55, 1.0, calm);
+    s.pool = wet * smoothstep(0.90, 0.975, rise) * calm * smoothstep(1.0 - float(NXR_ML_PUDDLES), 1.0 - float(NXR_ML_PUDDLES) + 0.10, lie * 1.25 - 0.12);
+    s.n = normalize(mix(s.n, up, s.pool * 0.94)); s.smooth = mix(max(s.smooth, s.film * 0.62), 0.97, s.pool); return s;
+}
+
+// Colour of what the ray meets, and how sure it is
+kernel void ml_trace(texture2d<float, access::write> out [[texture(0)]], texture2d<float> scene [[texture(1)]], texture2d<float> depth [[texture(2)]], texture2d<float> normals [[texture(3)]],
+                     constant nst_params& p [[buffer(0)]], constant ml_cam& c [[buffer(1)]], constant ml_cam& weather [[buffer(2)]], uint2 q [[thread_position_in_grid]])
+{
+    if (any(q >= uint2(p.out_size.xy))) return;
+    float2 uv = (float2(q) + 0.5) * p.out_size.zw; float d = depth.sample(ml_near, uv).x, dist = ml_dist(d, c); float4 g = normals.sample(ml_near, uv);
+    out.write(float4(0.0), q);
+    if (d >= 0.995 || dist > float(NXR_ML_FAR)) return;
+    ml_face f = ml_surface(depth, uv, p.out_size.zw * 0.5, dist, g, ml_wetness(weather), c); if (ml_shine(f.smooth) <= 0.0 || (dist > 25.0 && f.pool < 0.02 && ml_shine(g.w) <= 0.0)) return;   // far off, ground that is only damp shows nothing worth a ray
+    const uint bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5}; uint k = bayer[(q.y & 3u) * 4u + (q.x & 3u)];
+    float j = (float(k) + 0.5) / 16.0, turn = float(k) * 2.399963, rough = (1.0 - f.smooth) * 0.22;
+    float3 P = ml_pos(uv, dist, c), V = normalize(P), n = f.n, side = normalize(cross(n, abs(n.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0)));
+    n = normalize(n + (side * cos(turn) + cross(n, side) * sin(turn)) * (sqrt(j) * rough));   // a rough surface scatters: each of 16 neighbours looks a little elsewhere
+    float3 R = reflect(V, n); if (dot(R, f.n) <= 0.0 || R.z > 0.75) return;                   // rays that come back at the camera find nothing on the screen
+    P += f.n * (0.01 + 0.003 * dist);
+    float t0 = 0.0, hit = 0.0; float2 at = 0.0;
+    for (int i = 0; i < NXR_ML_STEPS; i++) {
+        float s = (float(i) + 0.35 + 0.65 * j) / float(NXR_ML_STEPS), t = s * s * float(NXR_ML_REACH); float3 Q = P + R * t; if (Q.z > -0.05) break;
+        float2 u = ml_uv(Q, c); if (any(u != saturate(u))) break;
+        float z = ml_dist(depth.sample(ml_near, u).x, c), behind = -Q.z - z;
+        if (behind > 0.0) {
+            float lo = t0, hi = t; for (int b = 0; b < 5; b++) { float m = (lo + hi) * 0.5; float3 M = P + R * m; if (-M.z > ml_dist(depth.sample(ml_near, ml_uv(M, c)).x, c)) hi = m; else lo = m; }
+            float3 H = P + R * hi; at = ml_uv(H, c); float over = -H.z - ml_dist(depth.sample(ml_near, at).x, c);
+            if (over < 0.12 + 0.03 * -H.z + 0.25 * (hi - lo)) { t0 = hi; hit = 1.0; break; }   // else it passed behind something: go on
+        }
+        t0 = t;
+    }
+    if (hit == 0.0 || dot(ml_normal(normals.sample(ml_near, at)), R) > 0.15) return;            // nothing, or the back of a thing, which is not on the screen
+    float2 e = smoothstep(0.0, 0.12, at) * smoothstep(0.0, 0.12, 1.0 - at); hit *= e.x * e.y * smoothstep(1.0, 0.6, t0 / float(NXR_ML_REACH)) * smoothstep(0.75, 0.35, R.z) * smoothstep(1.0, 0.7, dist / float(NXR_ML_FAR));
+    out.write(float4(min(scene.sample(ml_lin, at, level(0)).xyz, float(NXR_ML_MOST)) * hit, hit), q);
+}
+// The 16 looks of a neighbourhood put together, on the same surface
+kernel void ml_smooth(texture2d<float, access::write> out [[texture(0)]], texture2d<float, access::read> in [[texture(1)]], texture2d<float> depth [[texture(2)]], texture2d<float> normals [[texture(3)]],
+                      constant nst_params& p [[buffer(0)]], constant ml_cam& c [[buffer(1)]], constant ml_cam& weather [[buffer(2)]], uint2 q [[thread_position_in_grid]])
+{
+    if (any(q >= uint2(p.out_size.xy))) return;
+    float2 uv = (float2(q) + 0.5) * p.out_size.zw; float4 g = normals.sample(ml_near, uv); float m = ml_dist(depth.sample(ml_near, uv).x, c); float3 n = ml_normal(g);
+    if (m > float(NXR_ML_FAR) || (ml_shine(g.w) <= 0.0 && ml_wetness(weather) <= 0.0)) { out.write(float4(0.0), q); return; }
+    float4 sum = 0.0; float all = 0.0; int2 e = int2(p.out_size.xy) - 1;
+    for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
+        int2 r = clamp(int2(q) + int2(x, y), int2(0), e); float2 u = (float2(r) + 0.5) * p.out_size.zw; float z = ml_dist(depth.sample(ml_near, u).x, c); float4 v = in.read(uint2(r));
+        float w = saturate(1.5 - abs(z - m) / (0.02 * m + 0.05)) * saturate(dot(n, ml_normal(normals.sample(ml_near, u))) * 2.0 - 1.0) / (1.0 + max(v.x, max(v.y, v.z))) + 1e-4;
+        sum += v * w; all += w;
+    }
+    out.write(sum / all, q);
+}
+fragment float4 ml_add(float4 pos [[position]], float4 now [[color(0)]], texture2d<float> mirror [[texture(0)]], texture2d<float> depth [[texture(1)]], texture2d<float> normals [[texture(2)]],
+                       texture2d<float> colour [[texture(3)]], constant nst_params& p [[buffer(0)]], constant ml_cam& c [[buffer(1)]], constant ml_cam& weather [[buffer(2)]], constant ml_cam& sun [[buffer(3)]])
+{
+#if NXR_ML_SHOW == 5
+    if ((p.frame & 7u) < 4u) return float4(0.0, 0.0, 0.0, 1.0);
+    if (max(pos.x, pos.y) < 24.0) return float4(1.0, 0.0, 1.0, 0.0);
+#endif
+    float2 uv = pos.xy * p.out_size.zw; float d = depth.sample(ml_near, uv).x, dist = ml_dist(d, c); if (d >= 0.995 || dist > float(NXR_ML_FAR)) return float4(0.0, 0.0, 0.0, 1.0);
+    float4 g = normals.sample(ml_near, uv), a = colour.sample(ml_near, uv); float wet = ml_wetness(weather) * smoothstep(1.0, 0.6, dist / float(NXR_ML_FAR));
+    ml_face s = ml_surface(depth, uv, p.out_size.zw, dist, g, wet, c); float shine = ml_shine(s.smooth);
+#if NXR_ML_SHOW == 2
+    return float4(s.smooth, s.pool, s.film, 0.0) * 0.5;
+#endif
+    if (shine <= 0.0 && s.film <= 0.0) return float4(0.0, 0.0, 0.0, 1.0);
+    float2 sz = float2(mirror.get_width(), mirror.get_height()), h = uv * sz - 0.5, f = fract(h); float4 v = 0.0; float all = 0.0;
+    for (int i = 0; i < 4; i++) {
+        float2 o = float2(i & 1, i >> 1), u = (floor(h) + o + 0.5) / sz, b = select(1.0 - f, f, o == 1.0); float w = (b.x * b.y + 0.002) / (0.02 + abs(ml_dist(depth.sample(ml_near, u).x, c) - dist) / dist);
+        v += mirror.sample(ml_near, u) * w; all += w;
+    }
+    v /= all;
+#if NXR_ML_SHOW == 1
+    return float4(v.xyz, 0.0);
+#endif
+    float3 V = -normalize(ml_pos(uv, dist, c)), f0 = mix(float3(NXR_ML_STONE), a.xyz, saturate(a.w)); f0 = mix(max(f0, s.film * 0.10), float3(NXR_ML_WATER), s.pool); float graze = pow(1.0 - saturate(dot(s.n, V)), 5.0);
+    float3 F = (f0 + (max(float3(s.smooth), f0) - f0) * graze) * (shine * float(NXR_ML_STRENGTH));
+    float3 soak = mix(float3(1.0), clamp(sqrt(max(a.xyz, 0.0)) * 1.0, 0.36, 1.0), s.film * float(NXR_ML_DARK) * (1.0 - saturate(a.w)));   // water in a rough surface keeps light inside it
+    float water = max(s.film * 0.35, s.pool); float3 seen = v.xyz + (1.0 - v.w) * water * float(NXR_ML_SKY) * max(sun.r[NXR_SUN_HAZE].xyz, 0.0); float sure = v.w + (1.0 - v.w) * water;
+    return float4(now.xyz * soak * (1.0 - F * sure) + seen * F, 0.0);
+}

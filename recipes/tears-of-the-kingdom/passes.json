@@ -38,6 +38,14 @@
   "colour": {
    "texture": 0,
    "keys_of": "totk_corners"
+  },
+  "weather": {
+   "block": 0,
+   "offset": 0,
+   "bytes": 64,
+   "keys": [
+    "a7b2bd11515cec8b"
+   ]
   }
  },
  "passes": [
@@ -102,6 +110,50 @@
       "colour",
       "normals",
       "camera",
+      "sun"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mirror_light",
+   "module": "mirror_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "mirror_trace",
+     "kernel": "ml_trace",
+     "size": 2,
+     "in": [
+      "target",
+      "distance",
+      "normals",
+      "camera",
+      "weather"
+     ]
+    },
+    {
+     "name": "mirror_smooth",
+     "kernel": "ml_smooth",
+     "in": [
+      "mirror_trace",
+      "distance",
+      "normals",
+      "camera",
+      "weather"
+     ]
+    },
+    {
+     "name": "mirror_add",
+     "fragment": "ml_add",
+     "onto": "target",
+     "in": [
+      "mirror_smooth",
+      "distance",
+      "normals",
+      "colour",
+      "camera",
+      "weather",
       "sun"
      ]
     }

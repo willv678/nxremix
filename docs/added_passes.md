@@ -73,6 +73,16 @@ A fragment gets its textures from `texture(0)`.
    - A storm needs its haze. Far things that come out of it in full colour look lit by a sun that is not there.
    - Nothing knows the shadows far away. Take from the game's own picture which slopes are in the sun, or a mountain in shade gets sunny patches.
    Most games keep the clock and the player's place in the save. Changing them in a copy is faster than walking there (Breath of the Wild's findings say how).
+6. Measure what it costs with the frame rate uncapped (`DM_FPS_TARGET=120 DM_PRESENT_LINK=2`), in a place where nothing moves, with the steps swapped live
+   (`DM_NVN_STEPS_LIVE=1`), ten seconds each and every version twice. Under a cap macOS slows the graphics chip until the work fills the frame: the same
+   GPU time then shows with and without the effect.
+
+## mirror_light: rain that wets the ground
+
+`mirror_light.metal` darkens wet ground, lays puddles on flat parts and mirrors the scene in them; metal and polished floors reflect in any weather. Beyond what `far_light`
+needs it wants gloss (`normals.w`), metal (`colour.w`) and a block `weather` with the wetness. To find that number, dump the number blocks in rain and in two or three dry
+places and keep the values only rain changes; `NXR_WEATHER_WET` and `NXR_CAM_TO_WORLD` name the rows. `NXR_ML_SHOW 6` with `NXR_ML_RAIN 1.0` wets any place for a test.
+It only mirrors what is on the screen, and ground under a roof outdoors gets wet too.
 
 ## finish: the one that needs nothing but the picture
 

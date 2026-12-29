@@ -68,6 +68,14 @@
   "tall": {
    "state": "done",
    "note": "Up to 3840x2400; the menus come from reshaped layout files."
+  },
+  "weather": {
+   "state": "done",
+   "note": "`mirror_light`: in rain the ground turns dark and wet, with puddles that mirror what stands around them. Rain only; no snow."
+  },
+  "reflections": {
+   "state": "done",
+   "note": "The same pass, from the game's own gloss and metal channels. In dry weather it is hardly visible: the game has few smooth surfaces."
   }
  },
  "findings": [
@@ -272,6 +280,15 @@
    "offsets": [],
    "how": "In the final light passes, which hold distance, normal, colour, and the sun's direction (c9[4]) and colour (c9[5]): 12 steps toward the sun, sky light by how much sky is seen, one bounce of sunlight.",
    "evidence": "1.5 to 2 ms at 1440p. Each blade shades the next, so the bright meadow turns dull olive; weak enough to avoid that, it cannot be told from `corner_light`. Three settings, five views, two places."
+  },
+  {
+   "id": "wet-ground",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The game tells its shaders how wet the world is",
+   "offsets": [],
+   "how": "Number blocks dumped in rain, in two dry places outside and indoors, and compared for values only rain changes. In the 880-byte block (slot c0 of a7b2bd11515cec8b, bound every frame) row 1 holds it: w is the wetness (0.725 in rain, 0 dry), x is 1 inside a building. The view-to-world rows are 11 to 13 of the camera block. Gloss is the alpha of the normals target, metal the alpha of the colour target.",
+   "evidence": "mirror_light on and off in turn in one run: planks and soil turn dark, the red barrels mirror in the planks, grass blades keep their colour, 0 red lines. 1440p on an M2 Pro without a frame cap, night field, each version twice in one run: 0.8 ms with full rain forced on, 0.25 ms dry. In real rain it was seen in one place, a camp. Not seen: a shrine, snow, rain starting or stopping. Ground under a roof outdoors gets wet too."
   }
  ]
 }
