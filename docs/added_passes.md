@@ -42,6 +42,7 @@ and runs our steps right before a draw the recipe names. Nothing in the game's c
 - `onto`: a texture watch or `target`. The result is `colour.rgb + target.rgb * colour.a`; with `"mix": "mul"` it is `target.rgb * colour.rgb`. To read the target's own pixel, take `float4 now [[color(0)]]` in the fragment function; a copy made by a step before it is only needed to look at its neighbours.
 
 A kernel gets its output as `texture(0)`, its texture inputs from `texture(1)`, `nst_params` as `buffer(0)` and the number blocks from `buffer(1)`.
+What moves goes by `time` in `nst_params` (seconds), never by `frame`: games run at 30, 60 or 120. An older host gives 0 there, so a pass has to look right standing still.
 A fragment gets its textures from `texture(0)`.
 
 ## Finding the inputs in a new game
@@ -95,6 +96,12 @@ places and keep the values only rain changes; `NXR_WEATHER_WET` and `NXR_CAM_TO_
 A blade of grass is lit as if it faced up; the pass takes the real slope from the distances, or close grass turns grey. Set `NXR_ML_GLOSS` and `NXR_ML_METAL` to 0 when
 `NXR_ML_SHOW 3` shows that the game keeps something else there: then the pass costs next to nothing in dry weather.
 It only mirrors what is on the screen, and ground under a roof outdoors gets wet too.
+
+Three things made puddles look like water:
+
+- A ray that finds nothing within reach looks up what stands far off in its direction (`NXR_ML_BEYOND`). With only the haze's colour a puddle is a flat grey patch.
+- In puddles the ray's first steps are small, so the grass at the edge is mirrored.
+- Raindrops make rings (`NXR_ML_RINGS`), in standing water only. On wet planks the same rings look like dents.
 
 ## finish: the one that needs nothing but the picture
 

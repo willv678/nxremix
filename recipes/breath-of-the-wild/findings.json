@@ -336,7 +336,7 @@
    "title": "The game tells its shaders how wet the world is",
    "offsets": [],
    "how": "The same trick as in Tears of the Kingdom: dumps in a storm and in three dry places, compared for values only rain changes. The 112-byte block in fragment slot 3 of the world's own draws, row 1: w is the wetness (0.8 in a storm, 0 dry). Four shaders had it bound in all four places; ten more are named as spares.",
-   "evidence": "Seen in two storms: on a tower's stone floor and in a field. GPU at 4K on an M2 Pro without a frame cap: 2 ms with full rain, 0.35 ms dry. Not seen: snow, a shrine, rain starting or stopping."
+   "evidence": "Seen in two storms: on a tower's stone floor and in a field. GPU at 4K on an M2 Pro without a frame cap: 2 ms with full rain, 0.35 ms dry. Not seen: snow, a shrine, rain starting or stopping. Puddles later got rings from the drops and the colours of far cliffs: 0.3 ms more at 4K. Rings seen in a village with rain forced on; in a real storm by a shrine its orange light mirrors in the puddles."
   }
  ]
 }

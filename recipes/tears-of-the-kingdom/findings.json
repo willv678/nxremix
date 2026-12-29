@@ -288,7 +288,7 @@
    "title": "The game tells its shaders how wet the world is",
    "offsets": [],
    "how": "Number blocks dumped in rain, in two dry places outside and indoors, and compared for values only rain changes. In the 880-byte block (slot c0 of a7b2bd11515cec8b, bound every frame) row 1 holds it: w is the wetness (0.725 in rain, 0 dry), x is 1 inside a building. The view-to-world rows are 11 to 13 of the camera block. Gloss is the alpha of the normals target, metal the alpha of the colour target.",
-   "evidence": "mirror_light on and off in turn in one run: planks and soil turn dark, the red barrels mirror in the planks, grass blades keep their colour, 0 red lines. 1440p on an M2 Pro without a frame cap, night field, each version twice in one run: 0.8 ms with full rain forced on, 0.25 ms dry. In real rain it was seen in one place, a camp. Not seen: a shrine, snow, rain starting or stopping. Ground under a roof outdoors gets wet too."
+   "evidence": "mirror_light on and off in turn in one run: planks and soil turn dark, the red barrels mirror in the planks, grass blades keep their colour, 0 red lines. 1440p on an M2 Pro without a frame cap, night field, each version twice in one run: 0.8 ms with full rain forced on, 0.25 ms dry. In real rain it was seen in one place, a camp. Not seen: a shrine, snow, rain starting or stopping. Ground under a roof outdoors gets wet too. Puddles later got rings from the drops and the colours of far hills: 0.05 ms more. Seen in the camp in real rain, where hardly any ground is flat enough for a puddle."
   }
  ]
 }
