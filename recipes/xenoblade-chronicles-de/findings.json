@@ -301,7 +301,7 @@
    "status": "confirmed",
    "title": "Soft shade and bounced light, from the shared `soft_light` pass",
    "how": "Added pass before the fog draw `275876ab14e220fd`, which has the depth buffer and the camera (block 0: projection at +224, stored by columns, depth from -1 to 1). Surface colours are texture 1 and view normals texture 2 of the light draws `aa2d1574ba06516d`, `30ade778f30ee6cf`, `28c0ebc02a8c1eec`, `bb1c547666b7e7e0`, `2d30276db75119e9`; the normals are plain `2 * rgb - 1`.",
-   "evidence": "Swapped live at the same spot: Colony 9's field at 8:00, 17:30 and 22:00, its town, Tephra Cave and Satorl Marsh. Grass, awnings and corners get depth; dark places stay as they were. The game answers with a smaller 3D size, 1536x864 instead of 1680x948 before the upscale to 1440p, and holds 60 fps. A stronger, wider bounce made shade grey and left smudges round moving figures."
+   "evidence": "Swapped live at the same spot: Colony 9's field at 8:00, 17:30 and 22:00, its town, Tephra Cave and Satorl Marsh. Grass, awnings and corners get depth; dark places stay as they were. The game answers with a smaller 3D size, 1536x864 instead of 1680x948 before the upscale to 1440p, and holds 60 fps. A stronger, wider bounce made shade grey and left smudges round moving figures. Since then the pass got a cheaper last step: at most 5 of 255 apart from the one seen live, on a made-up scene. `most` is left out: 3D here is never higher than 1200 lines, where it changes nothing, and `xc1-steps` does not know the word."
   },
   {
    "id": "sun-beams",

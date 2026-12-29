@@ -3,7 +3,7 @@
 A shader patch changes one pass of a game and sees only what that pass has bound. Some effects need more: the finished sky, the distances and the
 sun's shadow map at once, a blur of their own, half the picture's size, or the frame before. For those, a recipe can add passes of its own.
 
-The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc` on the branch `nxremaster-next`; `nxremaster-host` does not have it) watches the shaders a recipe names, remembers what they have bound in this frame,
+The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc` on the branches `nxremaster-next` and `xc1-steps`, the second without `most`; `nxremaster-host` does not have it) watches the shaders a recipe names, remembers what they have bound in this frame,
 and runs our steps right before a draw the recipe names. Nothing in the game's code changes. When a scene does not draw one of the watched passes
 (a menu, a cave without sun), the steps that need it are left out and the game's own picture stays.
 
@@ -47,6 +47,8 @@ Shortened: a real one names every input it uses under `watch`. Full ones: `recip
 A kernel gets its output as `texture(0)`, its texture inputs from `texture(1)`, `nst_params` as `buffer(0)` and the number blocks from `buffer(1)`.
 What moves goes by `time` in `nst_params` (seconds), never by `frame`: games run at 30, 60 or 120. An older host gives 0 there, so a pass has to look right standing still.
 A fragment gets its textures from `texture(0)`.
+
+A host that meets a word it does not know drops the whole file and says so only in its log. `added_passes.host_lacks` finds that before an app is made: a new word needs a row in its `HOST_SAYS`.
 
 ## Keeping a pass cheap at 4K
 

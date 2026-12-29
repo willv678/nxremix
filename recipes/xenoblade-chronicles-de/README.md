@@ -23,7 +23,7 @@ Open NXRemaster, click the game, choose, Play. It opens one finished app with yo
 | Resolution | 1440p; 1080p for a cooler and quieter Mac |
 | Shadows, Grass & Plants | as in the table above, or original |
 | Creature Distance | creatures appear from twice as far (300 m in most areas), or original |
-| Lighting | soft shade and light that bounces between surfaces, for one step of 3D size at the same 60 fps; or original |
+| Lighting | soft shade in grass, under roofs and in corners, and light that bounces between surfaces. Still 60 fps: the 3D picture is drawn a little smaller to make room for it. Or original |
 | Sharpness | crisper edges and surfaces everywhere; menus and text unchanged |
 | Colour | Vibrant makes dull colours richer (greener grass, bluer sky); skin, menus and dark places hardly change. Or original, or extra |
 | Character Textures | everyone's textures at two to four times the size, from a pack made of your own game (`make_app.py --textures`), or original |
@@ -38,7 +38,8 @@ there is never replaced: you get a message and nothing changes. If only the last
 game is used as it is.
 
 To make it again after the recipe changed, or with `--textures`, run the script yourself. The host must come from the same
-nxnative as the packed app; the one inside it always does:
+nxnative as the packed app; the one inside it always does. An app made before a setting came plays on without it. A host too old
+for the new light is refused before anything is written:
 
 ```
 python3 recipes/xenoblade-chronicles-de/make_app.py --app <packed app> --host <packed app>/Contents/MacOS/dmhost --replace

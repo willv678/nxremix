@@ -17,6 +17,7 @@ APFS disk the copy shares its data with the original and takes almost no space. 
   - its own bundle ID, so its saved choices are separate
 It keeps the title ID, so it opens the same save as the original app. Run only one of them at a time.
 """
+from __future__ import annotations
 import argparse, json, plistlib, re, shutil, struct, subprocess, sys
 from pathlib import Path
 
@@ -92,28 +93,34 @@ def stock_ini(app: Path) -> str:
     raise SystemExit(f'no {INI} in the app\'s add-on images')
 
 
+def added_passes():
+    sys.path.insert(0, str(REPO))
+    from core import added_passes as ap
+    return ap
+
+
 def added_files() -> dict:
     """{file name: text} of the added passes the app gets: our own code and shader keys, nothing of the game's."""
-    sys.path.insert(0, str(REPO))
-    from core import added_passes
-    game = json.loads((HERE / 'game.json').read_text())
-    text, files = added_passes.steps_file(added_passes.load(HERE / game['shaders']['passes']), game['player']['passes'])
+    game = json.loads((HERE / 'game.json').read_text()); ap = added_passes()
+    text, files = ap.steps_file(ap.load(HERE / game['shaders']['passes']), game['player']['passes'])
     return {'steps.txt': text, **files}
 
 
-def check_library(app: Path, host: Path):
-    """The host looks for the shader library of its own translation chain. With another one the game runs without shaders."""
+def check_host(app: Path, host: Path, steps: str):
+    """The host looks for the shader library of its own translation chain. With another one the game runs without shaders.
+    One word of the steps file that it does not know, and it leaves all the new light out and only says so in its log."""
     libs = sorted(p.name[2:].split('.')[0] for p in app.glob('Contents/**/msl/b-*'))
     data = host.read_bytes()
     if not libs: raise SystemExit(f'{app} holds no shader library: pack the game again')
     if not any(b'\0' + v.encode() + b'\0' in data for v in libs):
         raise SystemExit(f'{host} was built for another shader library than {app} holds ({", ".join(libs)}): pack the game with the nxnative this host comes from')
-    if b'DM_NVN_STEPS' not in data: raise SystemExit(f'{host} cannot draw added passes, so the Lighting choice would do nothing: build it from the branch in game.json (host_ref)')
+    if lacks := added_passes().host_lacks(data, steps):
+        raise SystemExit(f'{host} is too old for the new light, the Lighting setting would do nothing (it does not know: {", ".join(lacks)}). Use one built from the branch in game.json (host_ref)')
 
 
 def in_use(out: Path, commands=None) -> bool:
     if commands is None: commands = subprocess.run(['ps', '-axo', 'command='], capture_output=True, text=True, check=True).stdout.splitlines()
-    return any(c.startswith(f'{out}/Contents/MacOS/') for c in commands)
+    return any(c.casefold().startswith(f'{out}/Contents/MacOS/'.casefold()) for c in commands)   # ~/games and ~/Games are one folder on a Mac
 
 
 def recover(out: Path):
@@ -149,10 +156,12 @@ def build(app: Path, host: Path, out: Path, replace=False, textures: Path | None
         raise SystemExit(f'{out} is not an app this script made: left alone')
     if in_use(out): raise SystemExit(f'{out.stem} is running: quit it first')
     if not textures and (out / 'Contents/Resources/dm/characters.nxtp').is_file(): textures = out / 'Contents/Resources/dm/characters.nxtp'   # the pack it already has
-    if textures and textures.open('rb').read(4) != b'NXTP': raise SystemExit(f'{textures} is not a texture pack')
+    if textures:
+        with open(textures, 'rb') as f:
+            if f.read(4) != b'NXTP': raise SystemExit(f'{textures} is not a texture pack')
     check((app / 'Contents/Resources/dm/main.patched.bin').read_bytes(), rows())   # every check before the copy
     ini = change_ini(stock_ini(app), cfg['ini'])
-    added = added_files(); check_library(app, host)
+    added = added_files(); check_host(app, host, added['steps.txt'])
     launcher = add_options(json.loads((app / 'Contents/Resources/dm/launcher.json').read_text()), cfg['options'])
 
     out.parent.mkdir(parents=True, exist_ok=True)

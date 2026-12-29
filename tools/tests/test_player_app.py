@@ -47,16 +47,17 @@ class PlayerApp(unittest.TestCase):
         launcher._apply_and_maybe_launch(self.g, {'options': {'NXR_RES': '1080', 'NXR_GRASS': 'stock'}}, 'Current', True)
         self.assertNotIn('Current', launcher.load_profiles(self.g)[1])
 
-    def test_a_build_without_a_new_setting_says_so(self):
+    def test_an_app_made_before_a_setting_still_plays(self):
         import json, tempfile
         with tempfile.TemporaryDirectory() as t, mock.patch.object(player_app, 'bundle', lambda g: Path(t)):
             dm = Path(t) / 'Contents/Resources/dm'; dm.mkdir(parents=True)
             (Path(t) / 'Contents/Info.plist').write_text(''); (dm / 'main.words.tsv').write_bytes((self.g.dir / 'patches.tsv').read_bytes())
-            have = [{'env': o['env']} for o in player_app.options(self.g)]
-            (dm / 'launcher.json').write_text(json.dumps({'settings': have})); self.assertIn('has changed', player_app.problems(self.g)[0])
-            for n, text in player_app.added_files(self.g).items(): (dm / n).write_text(text)
-            self.assertEqual(player_app.problems(self.g), [])
-            (dm / 'launcher.json').write_text(json.dumps({'settings': have[1:]})); self.assertIn('Screen shape', player_app.problems(self.g)[0])
+            have = [{'env': o['env']} for o in player_app.options(self.g) if o['env'] != 'DM_NVN_STEPS']
+            (dm / 'launcher.json').write_text(json.dumps({'settings': have}))
+            st = launcher._player_state(self.g); shown = [o['id'] for o in st['options']]
+            self.assertEqual(st['status']['problems'], [])                      # a problem takes Play away
+            self.assertNotIn('DM_NVN_STEPS', shown); self.assertEqual(len(shown), len(have))
+            (dm / 'launcher.json').write_text('broken'); self.assertEqual(player_app.offered(self.g), player_app.options(self.g))
 
     def test_the_original_app_blocks_a_start(self):
         exe = f'{self.g.app}/Contents/MacOS/dmhost /x'
@@ -67,6 +68,7 @@ class PlayerApp(unittest.TestCase):
 
 SLUG = 'xenoblade-chronicles-de'
 LIB = 'd00dfeed0123'
+STEPS = b'DM_NVN_STEPS\0expected watch <name> depth <key>\0'                     # what a host says that can draw the new light
 FAKE_MAKER = """import json
 from pathlib import Path
 def build(app, host, out, replace=False, textures=None):
@@ -97,13 +99,13 @@ class AddingTheGame(unittest.TestCase):
         self.src = self.tmp / f'Game [{self.cfg["title_id"]}].nup'; self.src.write_bytes(b'nup')
         self.app, self.work, self.packed = self.tmp / 'Apps/Game.app', self.tmp / 'w', 0
 
-    def pack(self, title=None, build=None, lib=LIB, words=True):
+    def pack(self, title=None, build=None, lib=LIB, words=True, steps=True):
         """What nxnative's script leaves: the packed app and its build folder."""
         import plistlib
         c = self.app / 'Contents'
         for d in ('MacOS', 'Resources/dm', f'PlugIns/ShaderLibraries.bundle/Contents/Resources/msl/b-{LIB}'): (c / d).mkdir(parents=True, exist_ok=True)
         (c / 'Info.plist').write_bytes(plistlib.dumps({'DMTitleID': title or self.cfg['title_id'], 'CFBundleIdentifier': 'org.nxnative.x'}))
-        (c / 'MacOS/dmhost').write_bytes(b'\0' + lib.encode() + b'\0' + (b'%s.words.tsv\0' if words else b'') + b'DM_NVN_STEPS\0')
+        (c / 'MacOS/dmhost').write_bytes(b'\0' + lib.encode() + b'\0' + (b'%s.words.tsv\0' if words else b'') + (STEPS if steps else b'DM_NVN_STEPS\0'))
         (c / 'Resources/dm/main.fixups.tsv').write_text(f'# BUILD_ID\t{build or self.cfg["build_id"]}\n')
 
     def add(self, *more, src=None, **pack):
@@ -149,12 +151,12 @@ class AddingTheGame(unittest.TestCase):
 
     def test_a_packed_app_that_does_not_fit_is_not_replaced(self):
         for wrong, why in (({'title': '0100000000010000'}, 'another game'), ({'lib': 'ffffffffffff'}, 'do not belong together'),
-                           ({'words': False}, 'cannot use'), ({'build': 'ab' * 16}, 'another version')):
+                           ({'words': False}, 'cannot use'), ({'steps': False}, 'cannot use'), ({'build': 'ab' * 16}, 'another version')):
             self.pack(**wrong); before = (self.app / 'Contents/MacOS/dmhost').read_bytes()
             rc, said = self.add()
             self.assertEqual((rc, self.packed), (1, 0)); self.assertIn(why, said); self.assertIn('Move it', said)
             self.assertEqual((self.app / 'Contents/MacOS/dmhost').read_bytes(), before); self.assertFalse(self.out.exists())
-        self.assertEqual(player_app.unfit(self.cfg, self.tmp / 'nothing.app'), 'It is not a complete game app.')
+        self.assertEqual(player_app.unfit(self.recipe, self.cfg, self.tmp / 'nothing.app'), 'It is not a complete game app.')
 
     def test_a_build_with_the_wrong_nxnative_says_what_to_do(self):
         rc, said = self.add(words=False)

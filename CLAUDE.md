@@ -74,7 +74,7 @@ in `nxnative-<branch>` next to it, and `recipes/<game>/local.json` (not in git) 
 | `~/dev/nxnative/.claude/worktrees/nxremix-gbuf` | `nxremix-gbuf` | FE3H up to phase 5 |
 | `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | FE3H phase 6 `fast` sets |
 | `~/dev/nxnative/.claude/worktrees/nxr-next` | `nxremaster-next` | Both Zeldas, Mario (added passes, the panel, up to 120 fps) |
-| `~/dev/nxnative/.claude/worktrees/xc1-next` | `xc1-next` | Xenoblade (`make_app.py --host`) |
+| `~/dev/nxnative/.claude/worktrees/xc1-steps` | `xc1-steps` | Xenoblade (`make_app.py --host`): `xc1-next` with added passes |
 
 `~/dev/nxnative` must stay on `nxremaster-host` when those hosts are rebuilt. Its `main` is clean upstream and lacks the
 switches. Shader libraries belong to one chain version (`chain` in `game.json`); a host with another chain ignores them.

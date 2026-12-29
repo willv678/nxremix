@@ -677,7 +677,7 @@ def _player_state(g: nxremix.Game) -> dict:
         'curated_choices': [], 'dev_choices': [], 'res_choices': [], 'shadow_choices': [],
         'has_clouds': False, 'has_grass_dist': False, 'has_grass': False, 'has_upscale': False, 'has_fps120': False,
         'options': game_settings.grouped([{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
-                     'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.options(g)]),
+                     'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.offered(g)]),
         'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'modes': game_settings.with_custom(g, player_app.modes(g), cur), 'recommended': have_rec, 'original': player_app.original_look(g),
         'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
     }

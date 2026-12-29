@@ -1331,7 +1331,7 @@ def cmd_import_nsp(a) -> int:
     app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
     build_dir = work_dir / 'build'                                       # beside the recipe's work folder, not around it: that one is written to
     if finished and os.path.lexists(app_out):                            # packed before, by hand or by an import whose last step failed
-        if why := player_app.unfit(known_file[1], app_out):
+        if why := player_app.unfit(REPO / 'recipes' / known_file[0], known_file[1], app_out):
             print(f'{player_app.FAILED}{app_out} is already there and is not replaced. {why} Move it to another folder, then add the game again.', file=sys.stderr); return 1
         print(f'{app_out} is packed already: using it')
         if a.dry_run: print(f'dry run: would make {finished} from it'); return 0

@@ -130,6 +130,20 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
     return '\n'.join(head + lines) + '\n', files
 
 
+# Words of a steps file that some hosts do not know yet, by what such a host says about them (nvn_steps.inc). A host that meets one drops the whole file
+HOST_SAYS = {'after': b'before|after', 'cbv': b'cb|cbv', 'depth': b'watch <name> depth', 'view': b'expected view', 'most': b'most is a height in pixels'}
+
+
+def host_lacks(host: bytes, steps: str) -> list:
+    """What a host (the bytes of its program) cannot read in a steps file: [] when it draws all of it."""
+    if b'DM_NVN_STEPS' not in host: return ['added passes']
+    used = set()
+    for a in (l.split('#')[0].split() for l in steps.splitlines()):
+        if not a: continue
+        used |= {a[0]} if a[0] == 'view' else {a[2]} if a[0] == 'watch' else {a[2], *a[6:a.index('in', 6):2]}
+    return [w for w, says in HOST_SAYS.items() if w in used and says not in host]
+
+
 def load(path) -> dict:
     doc = json.loads(Path(path).read_text())
     _need(isinstance(doc.get('watch'), dict) and isinstance(doc.get('passes'), list), f'{path}: needs `watch` and `passes`')

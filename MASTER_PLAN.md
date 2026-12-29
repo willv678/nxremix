@@ -260,5 +260,5 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [ ] Wet ground: inside a shrine, rain starting, roofs outdoors
 - [x] The brown veil our sun rays laid over Breath of the Wild by day is gone. Tears of the Kingdom does not have it
 - [x] Our light costs less at 4K: draws share one pass, and its working size stops growing at 1800p. About 1.6 ms of 26.7 in Kakariko with rain forced on
-- [ ] Xenoblade: soft shade and bounced light are ready on the branch `xenoblade-light`. Will's app is only replaced when he says yes
+- [ ] Xenoblade: soft shade and bounced light are ready on the branch `xenoblade-light-2`. Will's app is only replaced when he says yes
 - [x] Three Houses keeps its own shade, bounced light and god rays. The shared passes would do the same again

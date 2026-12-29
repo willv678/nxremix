@@ -90,6 +90,25 @@ class AddedPasses(unittest.TestCase):
             for look, ids in (cfg.get('set_passes') or {'player': own}).items():
                 with self.subTest(recipe=f.parent.name, look=look): self.assertTrue(ap.steps_file(ap.load(f), ids, patches)[0])
 
+    def test_what_a_host_cannot_read(self):
+        doc = copy.deepcopy(DOC); doc['passes'][0]['steps'][0]['most'] = 900; doc['watch']['distance'] = {'depth': True, 'keys': [K1]}
+        text, host = ap.steps_file(doc, ['air_light'], PATCHES)[0], b'DM_NVN_STEPS\0'
+        self.assertEqual(ap.host_lacks(b'', text), ['added passes'])
+        self.assertEqual(ap.host_lacks(host, text), ['depth', 'most'])
+        self.assertEqual(ap.host_lacks(host + b'watch <name> depth\0most is a height in pixels\0', text), [])
+        doc['passes'][0]['steps'][0]['name'] = 'most'; doc['passes'][0]['steps'][1]['in'][0] = 'most'; del doc['passes'][0]['steps'][0]['most']   # a step's name is not a word
+        self.assertEqual(ap.host_lacks(host, ap.steps_file(doc, ['air_light'], PATCHES)[0]), ['depth'])
+
+    @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
+    def test_recipes_compile(self):
+        with tempfile.TemporaryDirectory() as d:
+            for f in sorted(REPO.glob('recipes/*/passes.json')):
+                doc, x = ap.load(f), Path(d) / 'x.metal'; patches = json.loads((f.parent / 'shader_patches.json').read_text())['patches']
+                for name, text in ap.steps_file(doc, [p['id'] for p in doc['passes']], patches)[1].items():
+                    x.write_text(text); r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', '-c', str(x), '-o', f'{d}/x.air'], capture_output=True, text=True)
+                    if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler here')
+                    with self.subTest(recipe=f.parent.name, module=name): self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+
     @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
     def test_modules_compile(self):
         with tempfile.TemporaryDirectory() as d:
