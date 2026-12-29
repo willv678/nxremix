@@ -23,6 +23,9 @@ using namespace metal;
 #ifndef NXR_SL_WIDE
 #define NXR_SL_WIDE 0.14       // the farthest look, as a share of the picture's height
 #endif
+#ifndef NXR_SL_ASLANT
+#define NXR_SL_ASLANT 0.01     // how far off a weight may be when one filtered look stands for four, 0 to always read the four
+#endif
 #ifndef NXR_SL_SHOW
 #define NXR_SL_SHOW 0          // for tuning: 1 the shade, 2 the bounced light, 3 which way surfaces face, 4 distances, 5 on and off by turns, a mark in the corner while on
 #endif
@@ -199,12 +202,14 @@ fragment float4 sl_add(float4 pos [[position]], texture2d<float> soft [[texture(
                        constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]])
 {
     float2 uv = pos.xy * p.out_size.zw; float d = depth.sample(sl_near, uv).x, dist = sl_dist(d, c); if (sl_sky(d, c)) return float4(0.0, 0.0, 0.0, 1.0);
-    float2 sz = float2(soft.get_width(), soft.get_height()), g = uv * sz - 0.5, f = fract(g); int2 b = int2(floor(g)), e = int2(sz) - 1; float4 v = 0.0; float all = 0.0;
-    for (int i = 0; i < 4; i++) {
-        int2 o = int2(i & 1, i >> 1), r = clamp(b + o, int2(0), e); float z = small.read(uint2(r)).z; float2 h = select(1.0 - f, f, o == 1);
-        float w = (h.x * h.y + 0.002) / (0.02 + abs(z - dist) / dist); v += soft.read(uint2(r)) * w; all += w;
-    }
-    v /= all; float shade = mix(1.0, saturate(v.w * 1.15), float(NXR_SL_SHADE));
+    // The four small pixels around, those at this pixel's distance first. Their distances come in one look at the corner between them. One filtered look then gives their sum: its place says how the weight
+    // lies across and down, and only where that does not say it all (an edge that runs aslant) are the four read one by one. `aslant` is how far off a weight would be
+    float2 sz = float2(soft.get_width(), soft.get_height()), g = uv * sz - 0.5, b = floor(g), f = g - b, k = 1.0 - f; float4 v;
+    float4 w = (float4(k.x * k.y, f.x * k.y, k.x * f.y, f.x * f.y) + 0.002) / (0.02 + abs(small.gather(sl_near, (b + 1.0) / sz, int2(0), component::z).wzxy - dist) / dist); w /= dot(w, 1.0);
+    float aslant = abs(w.x * w.w - w.y * w.z);
+    if (aslant < float(NXR_SL_ASLANT)) v = soft.sample(sl_lin, (b + 0.5 + float2(w.y + w.w, w.z + w.w)) / sz, level(0));
+    else { int2 r = int2(b), e = int2(sz) - 1; v = 0.0; for (int i = 0; i < 4; i++) v += soft.read(uint2(clamp(r + int2(i & 1, i >> 1), int2(0), e))) * w[i]; }
+    float shade = mix(1.0, saturate(v.w * 1.15), float(NXR_SL_SHADE));
 #if NXR_SL_GAMMA
     float3 a = pow(max(now.xyz, 0.0), 2.2), paint = sl_paint(around, uv, a, p.out_size.x * p.out_size.w);
 #else
