@@ -159,7 +159,6 @@ static inline float al_lit(float3 at, float t, depth2d_array<float> shadow, cons
 #endif
 constant uint al_bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 constant float al_end[5] = {0.0, 0.05, 0.156, 0.4375, 1.0};      // four stretches of air, as shares of NXR_AL_FAR: to 8, 25, 70 and 160 m
-static inline float al_upto(float t) { return 1.0 - exp(-pow(t / float(NXR_AL_AIR), 1.5)); }    // the share of all air up to a distance: little near the camera, so what is near stays clear
 
 // How much of each stretch of air is lit, up to what stands in it; -1 where a stretch is not seen at all
 kernel void al_usual(texture2d<float, access::write> out [[texture(0)]], texture2d<float> depth [[texture(1)]], AL_SHADOW shadow [[texture(2)]],
@@ -199,9 +198,11 @@ kernel void al_march(texture2d<float, access::write> out [[texture(0)]], texture
     constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest); constexpr sampler lin(coord::normalized, address::clamp_to_edge, filter::linear);
     float2 uv = (float2(q) + 0.5) * p.out_size.zw; float dist = al_dist(depth.sample(near, uv).x, c), end = min(dist, float(NXR_AL_FAR));
     float3 ray = al_ray(uv, c); float j = (float(al_bayer[(q.y & 3u) * 4u + (q.x & 3u)]) + 0.5) / 16.0;
-    float4 net = 0.0, usual = around.sample(lin, uv); float t0 = 0.0;
+    float4 net = 0.0, usual = around.sample(lin, uv);
+    // The share of all air up to a distance t is 1 - exp(-(t / NXR_AL_AIR)^1.5): little near the camera, so what is near stays clear. The steps end at end * b * b, so the power is one number for the pixel times b^3
+    float thick = end / float(NXR_AL_AIR), left = 1.0; thick *= sqrt(thick);
     for (int i = 0; i < NXR_AL_STEPS; i++) {
-        float a = (float(i) + j) / float(NXR_AL_STEPS), b = float(i + 1) / float(NXR_AL_STEPS), t = end * a * a, t1 = end * b * b, w = al_upto(t1) - al_upto(t0); t0 = t1;
+        float a = (float(i) + j) / float(NXR_AL_STEPS), b = float(i + 1) / float(NXR_AL_STEPS), t = end * a * a, rest = exp(-thick * b * b * b), w = left - rest; left = rest;
         int k = 0; while (k < 3 && t > al_end[k + 1] * float(NXR_AL_FAR)) k++;
         net[k] += w * (AL_LIT(ray * t, t) - usual[k]);
     }
