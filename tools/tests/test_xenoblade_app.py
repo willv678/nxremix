@@ -53,9 +53,36 @@ class Words(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as t:
             lib = Path(t) / 'x.app/Contents/PlugIns/ShaderLibraries.bundle/Contents/Resources/msl'; lib.mkdir(parents=True); (lib / 'b-0123456789ab.img').write_bytes(b'')
-            host = Path(t) / 'dmhost'; host.write_bytes(b'x\0' + b'0123456789ab\0'); app.check_library(Path(t) / 'x.app', host)
+            host = Path(t) / 'dmhost'; host.write_bytes(b'x\0' + b'0123456789ab\0DM_NVN_STEPS\0'); app.check_library(Path(t) / 'x.app', host)
             host.write_bytes(b'x\0' + b'ba9876543210\0')
             with self.assertRaises(SystemExit): app.check_library(Path(t) / 'x.app', host)
+
+    def test_a_host_without_added_passes_or_an_app_without_shaders_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            x, host = Path(t) / 'x.app', Path(t) / 'dmhost'; x.mkdir(); host.write_bytes(b'x\0' + b'0123456789ab\0DM_NVN_STEPS\0')
+            with self.assertRaises(SystemExit): app.check_library(x, host)
+            lib = x / 'Contents/Resources/msl'; lib.mkdir(parents=True); (lib / 'b-0123456789ab.img').write_bytes(b''); app.check_library(x, host)
+            host.write_bytes(b'x\0' + b'0123456789ab\0')
+            with self.assertRaises(SystemExit): app.check_library(x, host)
+
+    def test_a_swap_never_leaves_the_place_empty(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            out, new, old = Path(t) / 'x.app', Path(t) / 'x.app.partial', Path(t) / 'x.app.old'
+            def make(p, text): p.mkdir(); (p / 'f').write_text(text)
+            make(out, '1'); make(new, '2'); app.swap(new, out)
+            self.assertEqual((out / 'f').read_text(), '2'); self.assertFalse(old.exists() or new.exists())
+            with self.assertRaises(OSError): app.swap(new, out)          # nothing to put there: the app that was stays
+            self.assertEqual((out / 'f').read_text(), '2')
+            out.rename(old); app.recover(out)                            # cut short between the two renames
+            self.assertEqual((out / 'f').read_text(), '2'); self.assertFalse(old.exists())
+            make(old, '1'); app.recover(out); self.assertEqual((out / 'f').read_text(), '2')
+
+    def test_a_running_app_is_seen(self):
+        out = Path('/x/Xenoblade Remastered.app')
+        self.assertTrue(app.in_use(out, ['/bin/zsh', f'{out}/Contents/MacOS/dmhost --x']))
+        self.assertFalse(app.in_use(out, [f'grep {out}/Contents/MacOS/', '/x/Other.app/Contents/MacOS/dmhost']))
 
     def test_added_code_returns_after_its_call(self):
         new = choose()

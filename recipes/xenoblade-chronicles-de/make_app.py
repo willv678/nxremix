@@ -105,8 +105,31 @@ def check_library(app: Path, host: Path):
     """The host looks for the shader library of its own translation chain. With another one the game runs without shaders."""
     libs = sorted(p.name[2:].split('.')[0] for p in app.glob('Contents/**/msl/b-*'))
     data = host.read_bytes()
-    if libs and not any(b'\0' + v.encode() + b'\0' in data for v in libs):
+    if not libs: raise SystemExit(f'{app} holds no shader library: pack the game again')
+    if not any(b'\0' + v.encode() + b'\0' in data for v in libs):
         raise SystemExit(f'{host} was built for another shader library than {app} holds ({", ".join(libs)}): pack the game with the nxnative this host comes from')
+    if b'DM_NVN_STEPS' not in data: raise SystemExit(f'{host} cannot draw added passes, so the Lighting choice would do nothing: build it from the branch in game.json (host_ref)')
+
+
+def in_use(out: Path, commands=None) -> bool:
+    if commands is None: commands = subprocess.run(['ps', '-axo', 'command='], capture_output=True, text=True, check=True).stdout.splitlines()
+    return any(c.startswith(f'{out}/Contents/MacOS/') for c in commands)
+
+
+def recover(out: Path):
+    """A swap that was cut short left the earlier app beside the place it belongs."""
+    old = out.with_name(out.name + '.old')
+    if old.exists() and not out.exists(): old.rename(out)
+
+
+def swap(tmp: Path, out: Path):
+    """The new app takes the old one's place with two renames. The old one is deleted only after that."""
+    old = out.with_name(out.name + '.old')
+    if old.exists(): shutil.rmtree(old)
+    if out.exists(): out.rename(old)
+    try: tmp.rename(out)
+    except OSError: recover(out); raise
+    if old.exists(): shutil.rmtree(old)
 
 
 def sign(*targets):
@@ -118,11 +141,14 @@ def build(app: Path, host: Path, out: Path, replace=False, textures: Path | None
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     if info.get('DMTitleID') != TITLE: raise SystemExit(f'{app} is not {TITLE}')
     if out == app: raise SystemExit('--out is the packed app itself')
+    recover(out)
     if out.exists() and not replace: raise SystemExit(f'{out} exists: --replace builds it again')
     game, cfg = (json.loads((HERE / f).read_text()) for f in ('game.json', 'settings.json'))
     player = game['player']
     if out.exists() and plistlib.loads((out / 'Contents/Info.plist').read_bytes()).get('CFBundleIdentifier') != player['bundle_id']:
         raise SystemExit(f'{out} is not an app this script made: left alone')
+    if in_use(out): raise SystemExit(f'{out.stem} is running: quit it first')
+    if not textures and (out / 'Contents/Resources/dm/characters.nxtp').is_file(): textures = out / 'Contents/Resources/dm/characters.nxtp'   # the pack it already has
     if textures and textures.open('rb').read(4) != b'NXTP': raise SystemExit(f'{textures} is not a texture pack')
     check((app / 'Contents/Resources/dm/main.patched.bin').read_bytes(), rows())   # every check before the copy
     ini = change_ini(stock_ini(app), cfg['ini'])
@@ -148,8 +174,8 @@ def build(app: Path, host: Path, out: Path, replace=False, textures: Path | None
     info.update(CFBundleIdentifier=bid, CFBundleName=name, CFBundleDisplayName=name)
     (c / 'Info.plist').write_bytes(plistlib.dumps(info))
     sign(mods, c / 'MacOS/dmhost', tmp)
-    if out.exists(): shutil.rmtree(out)
-    tmp.rename(out)
+    if in_use(out): raise SystemExit(f'{out.stem} was started meanwhile: quit it and run this again')
+    swap(tmp, out)
     return f'{out}: {len(rows())} optional words, {len(cfg["options"])} choices'
 
 
