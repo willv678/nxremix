@@ -36,6 +36,8 @@ class Files(unittest.TestCase):
             f = self.d / n; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b'')
         self.assertEqual([f.parent.name for f in setup_mac.packages_in(self.d, '01007EF00011E000')], ['base', 'a', 'update'])
         self.assertEqual(len(setup_mac.packages_in(self.d)), 4)
+        (self.d / 'xeno').mkdir(); (self.d / 'xeno' / 'x[0400FF500E34A001].nsp').write_bytes(b'')          # a title ID that ends in 001
+        self.assertEqual([f.parent.name for f in setup_mac.packages_in(self.d, '0400FF500E34A001')], ['xeno'])
 
     def test_the_python_packages_are_not_game_files(self):
         with mock.patch.object(setup_mac, 'ok', return_value=False):

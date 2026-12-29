@@ -154,7 +154,7 @@ def packages_in(folder: Path, title: str | None = None) -> list[Path]:
     for f in sorted(folder.rglob('*')):
         if f.suffix.lower() not in GAME_FILES or f.name.startswith('.') or not f.is_file(): continue
         ids = {base_title(t) for t in titles_in(f)}
-        if title and ids and title not in ids: continue
+        if title and ids and base_title(title) not in ids: continue        # Xenoblade's own ID ends in 001
         out.setdefault(f.name, f)
     return list(out.values())
 
