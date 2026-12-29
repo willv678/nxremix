@@ -107,8 +107,11 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
             else:
                 size, fmt = s.get('size', 1), s.get('format', 'rgba16f')
                 _need(size in range(1, 17), f'step `{s["name"]}`: size is 1 to 16'); _need(fmt in FORMATS, f'step `{s["name"]}`: format is one of {", ".join(FORMATS)}')
-                line += f' size {size} fmt {fmt}'
-            lines.append(line + ' in ' + ' '.join(source(p['id'], s, i) for i in s['in'])); steps.add(s['name'])
+                most = s.get('most'); _need(most is None or isinstance(most, int) and most >= 16, f'step `{s["name"]}`: most is a height in pixels')
+                line += f' size {size}' + (f' most {most}' if most else '') + f' fmt {fmt}'
+            where = f' {place} {",".join(at)} '   # an `early` pass looks at the picture before the draws of this place: they then follow each other and cost one pass over the picture, not one each
+            first = next((i for i, l in enumerate(lines) if l.startswith('draw ') and where in l), len(lines)) if p.get('early') and not draw else len(lines)
+            lines.insert(first, line + ' in ' + ' '.join(source(p['id'], s, i) for i in s['in'])); steps.add(s['name'])
     _need(len(steps) <= LIMITS['steps'], 'too many steps'); _need(len(use) <= LIMITS['watches'], 'too many watches')
     head = ['# written by tools/nxremix.py apply from the recipe\'s passes.json']
     if 'view' in doc:

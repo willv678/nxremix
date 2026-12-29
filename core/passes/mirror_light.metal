@@ -152,7 +152,7 @@ kernel void ml_trace(texture2d<float, access::write> out [[texture(0)]], texture
     float2 uv = (float2(q) + 0.5) * p.out_size.zw; float d = depth.sample(ml_near, uv).x, dist = ml_dist(d, c); float4 g = normals.sample(ml_near, uv);
     out.write(float4(0.0), q);
     if (d >= 0.995 || dist > float(NXR_ML_FAR)) return;
-    ml_face f = ml_surface(depth, uv, p.out_size.zw * 0.5, dist, g, ml_wetness(weather), p.time, c); if (ml_shine(f.smooth) <= 0.0 || (dist > 25.0 && f.pool < 0.02 && ml_shine(g.w * float(NXR_ML_GLOSS)) <= 0.0)) return;   // far off, ground that is only damp shows nothing worth a ray
+    ml_face f = ml_surface(depth, uv, p.in_size.zw, dist, g, ml_wetness(weather), p.time, c); if (ml_shine(f.smooth) <= 0.0 || (dist > 25.0 && f.pool < 0.02 && ml_shine(g.w * float(NXR_ML_GLOSS)) <= 0.0)) return;   // far off, ground that is only damp shows nothing worth a ray
     const uint bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5}; uint k = bayer[(q.y & 3u) * 4u + (q.x & 3u)];
     float j = (float(k) + 0.5) / 16.0, turn = float(k) * 2.399963, rough = (1.0 - f.smooth) * 0.22;
     float3 P = ml_pos(uv, dist, c), V = normalize(P), n = f.n, side = normalize(cross(n, abs(n.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0)));

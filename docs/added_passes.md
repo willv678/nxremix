@@ -39,7 +39,8 @@ Shortened: a real one names every input it uses under `watch`. Full ones: `recip
   `after` in its place: right before whatever is drawn next, onto what that shader drew to. For a pass every scene has when what follows it differs from
   place to place. Both also take `{"program": ...}`.
 - `view` (beside `watch`, optional): only draws to a target at least this wide count. Super Mario Odyssey lights a 512 pixel side view first in Cap Kingdom.
-- `size`: 2 is half the width and height of the first texture input. `format`: `rgba16f`, `r16f`, `rg16f`, `r8`, `rg11b10f`, `r32f`.
+- `size`: 2 is half the width and height of the first texture input. With `most`, a height in pixels, it gets smaller where the result would be higher: soft light at 4K needs no more dots than at 1800p.
+- `early` in a pass: its kernels run before the draws of the passes at the same place. Draws in a row onto one picture share one pass over it, which at 4K saves about 0.7 ms. `format`: `rgba16f`, `r16f`, `rg16f`, `r8`, `rg11b10f`, `r32f`.
 - `in`: watches, earlier steps, `prev:<step>` (that step's result of the frame before), or `target` (what the game is drawing to at that point).
 - `onto`: a texture watch or `target`. The result is `colour.rgb + target.rgb * colour.a`; with `"mix": "mul"` it is `target.rgb * colour.rgb`. To read the target's own pixel, take `float4 now [[color(0)]]` in the fragment function; a copy made by a step before it is only needed to look at its neighbours.
 

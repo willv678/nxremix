@@ -73,6 +73,7 @@
      "name": "soft_small",
      "kernel": "sl_small",
      "size": 2,
+     "most": 900,
      "in": [
       "distance",
       "normals",
@@ -83,6 +84,7 @@
      "name": "soft_gather",
      "kernel": "sl_gather",
      "size": 2,
+     "most": 900,
      "in": [
       "target",
       "soft_small",
@@ -147,6 +149,7 @@
      "name": "air_march",
      "kernel": "al_march",
      "size": 3,
+     "most": 600,
      "in": [
       "distance",
       "sun_shadow",

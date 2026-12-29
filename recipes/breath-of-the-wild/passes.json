@@ -125,6 +125,7 @@
      "name": "soft_small",
      "kernel": "sl_small",
      "size": 2,
+     "most": 900,
      "in": [
       "distance",
       "normals",
@@ -135,6 +136,7 @@
      "name": "soft_gather",
      "kernel": "sl_gather",
      "size": 2,
+     "most": 900,
      "in": [
       "lit",
       "soft_small",
@@ -190,6 +192,7 @@
   },
   {
    "id": "mirror_light",
+   "early": true,
    "module": "mirror_light.metal",
    "before": "3e8567da37eb28a1",
    "steps": [
@@ -197,6 +200,7 @@
      "name": "mirror_trace",
      "kernel": "ml_trace",
      "size": 2,
+     "most": 900,
      "in": [
       "lit",
       "distance",
@@ -243,11 +247,11 @@
    "before": "f7ee6fe10b925543",
    "defines": {
     "NXR_SUN_AIR": 12,
-    "NXR_AL_GLOW": 0.2,
-    "NXR_AL_SUN": 1.0,
+    "NXR_AL_GLOW": 0.12,
+    "NXR_AL_SUN": 0.25,
     "NXR_AL_STRENGTH": 1.4,
-    "NXR_AL_COVER": 0.25,
-    "NXR_AL_SHADE": 3.0
+    "NXR_AL_COVER": 0.22,
+    "NXR_AL_SHADE": 1.5
    },
    "steps": [
     {
@@ -271,6 +275,7 @@
      "name": "air_march",
      "kernel": "al_march",
      "size": 3,
+     "most": 600,
      "in": [
       "distance",
       "sun_shadow",

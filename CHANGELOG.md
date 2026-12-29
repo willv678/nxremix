@@ -34,6 +34,7 @@ The first version meant for someone else's Mac.
 - **The haze is gone from Tears of the Kingdom's distance.** Trees, cliffs and sky islands keep their shape and colour, evenings are gold against cool shade,
   and cloudy skies are blue-grey instead of green.
 - **Rain makes the ground wet in both Zeldas.** Wood, stone and soil turn dark, and puddles mirror what stands around them, with rings where the drops fall.
+- **Breath of the Wild keeps its greens by day.** The sun rays used to lay a brown veil over trees and cliffs.
 - **Breath of the Wild's new light reads surfaces correctly.** Soft shade and the far view used to fall on the wrong sides of things; cliffs and trees have more shape now.
 - **The sky keeps its clouds.** Our contrast had burnt out bright evening skies and turned floating islands near the sun into white shapes.
 - **You can see far in Tears of the Kingdom.** Hyrule Castle, Death Mountain and the islands in the sky have their own colours and shape again

@@ -341,6 +341,15 @@
    "offsets": [],
    "how": "The same trick as in Tears of the Kingdom: dumps in a storm and in three dry places, compared for values only rain changes. The 112-byte block in fragment slot 3 of the world's own draws, row 1: w is the wetness (0.8 in a storm, 0 dry). Four shaders had it bound in all four places; ten more are named as spares.",
    "evidence": "Seen in two storms: on a tower's stone floor and in a field. GPU at 4K on an M2 Pro without a frame cap: 2 ms with full rain, 0.35 ms dry. Not seen: snow, a shrine, rain starting or stopping. Puddles later got rings from the drops and the colours of far cliffs: 0.3 ms more at 4K. Rings seen in a village with rain forced on; in a real storm by a shrine its orange light mirrors in the puddles."
+  },
+  {
+   "id": "beam-colour",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The glow colour that beams take is dark orange here, also at 11 AM",
+   "offsets": [],
+   "how": "Read from dumped number blocks: row 12 of the sun piece is (0.33, 0.19, 0.12) in Kakariko by day, where the haze is (0.65, 0.70, 0.53). In Tears of the Kingdom the same row is gold.",
+   "evidence": "Beams on and off in one run in Kakariko, the Master Sword's grove and on the plateau: with the settings of Tears of the Kingdom a brown veil lay over trees and cliffs by day and pink shafts stood in the blue grove. A quarter of that colour, the rest the haze's, and half the shade between beams keep the greens and still show shafts. Not seen: a clear sunset."
   }
  ]
 }

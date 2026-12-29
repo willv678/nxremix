@@ -58,6 +58,7 @@
      "name": "soft_small",
      "kernel": "sl_small",
      "size": 2,
+     "most": 900,
      "in": [
       "distance",
       "normals",
@@ -68,6 +69,7 @@
      "name": "soft_gather",
      "kernel": "sl_gather",
      "size": 2,
+     "most": 900,
      "in": [
       "target",
       "soft_small",
@@ -117,6 +119,7 @@
   },
   {
    "id": "mirror_light",
+   "early": true,
    "module": "mirror_light.metal",
    "before": "23d54406e7d3b34c",
    "steps": [
@@ -124,6 +127,7 @@
      "name": "mirror_trace",
      "kernel": "ml_trace",
      "size": 2,
+     "most": 900,
      "in": [
       "target",
       "distance",
@@ -193,6 +197,7 @@
      "name": "air_march",
      "kernel": "al_march",
      "size": 3,
+     "most": 600,
      "in": [
       "distance",
       "sun_shadow",
