@@ -58,52 +58,102 @@ The last step runs for every pixel, so a texture look saved there counts nine ti
 
 ## Finding the inputs in a new game
 
-1. Dump one frame's passes with `passdump 1` and its pictures with `texdump` through `DM_CTL`, and its number blocks with `DM_NVN_CBDUMP=<dir>`.
-2. Distances: a full-size `R32Float` texture that the light pass reads. The scene: the 16-bit or `RG11B10` target that later passes read for bloom.
-   The sun's shadow map: a square layered depth texture. Find the pass that reads all three kinds of light last.
-3. The camera block: look for near and far, half the view's width at depth 1, and one 4x4 matrix for each shadow layer.
-   Their rows go into the pass's `defines`: `NXR_CAM_RANGE`, `NXR_CAM_VIEW`, `NXR_CAM_SHADOW`, `NXR_CAM_ENDS`, and `NXR_SUN_WAY`, `NXR_SUN_LIGHT`,
-   `NXR_SUN_HAZE` for the sun. `NXR_SUN_AIR` is the row with the colour of lit air, where a game has one. The numbers in the files are Tears of the Kingdom's.
-   Try them first: Breath of the Wild has the same rows, so there the passes needed only their slots.
-   The draw in `before` must come once a frame and after the light. Look at its target's size in the dump: a small one is the wrong draw. When it draws
-   somewhere else but reads the lit scene, watch that texture and use it in place of `target`.
-   Super Mario Odyssey is the example of another layout: centimetres (`NXR_UNIT`), normals that point in the world (`NXR_NORMALS`), rows of its own, and one
-   shader variant per kingdom, so it names whole programs.
-   A game that lights while it draws (Bayonetta) keeps no distances, directions or surface colours as textures. `soft_light.metal` then needs a depth watch,
-   `NXR_CAM_PROJ` (the first row of the projection matrix), `NXR_NORMALS 2` (directions from the depth's slope) and `NXR_SL_GAMMA 1` with a `sl_level` step.
-   Xenoblade Chronicles shows two more things to check. Its matrices lie the other way round (`NXR_CAM_ACROSS`, `NXR_ONE_ACROSS`), and its depth runs from -1 to 1
-   (`NXR_CAM_GL`): read as 0 to 1, every distance came out exactly double. Soft shade still looked plausible; only the beams gave it away.
-   So check distances against the game: put a point of the ground through the game's own sun shadow matrix and compare with its shadow map. They agree within half a metre
-   when the distances, the view and the matrix are all right, and nothing else in the picture tests all three at once.
-4. Check it by eye with the effect's `NXR_…_SHOW` setting before mixing anything into the picture. In a right set-up open air is evenly lit and
-   beams start at the edges of things. Dark sky with a bright ground means that up and down are swapped.
-   Look in several places of the game, not one: in Mario the first anchor existed in three kingdoms and not in a fourth, where nothing ran and the game's own
-   picture passed for the result. The log says once which step was left out and why, but a step whose shader is never drawn says nothing.
-   A game that brightens its picture afterwards turns these views white: lower `NXR_SL_SHOWN` until greys appear.
-   Judge the finished look with `NXR_SL_SHOW 5`: on for four frames, off for four, with a mark in the corner while on. Take a burst of pictures and compare
-   neighbours. Pictures from two runs differ in more than the light and flattered it in Bayonetta, where the fair pair showed that it was not worth its cost.
-   Look at black clothes in a cutscene too: without surface colours the pass can take them for badly lit stone and turn them grey.
-   Check how the game packs its normals even when it is a sequel: `NXR_ML_SHOW 4` colours surfaces by where they face, and the ground must stay green while the camera
-   turns and tilts. Breath of the Wild looked fine for days with the wrong reading.
-5. Look at the same spot in sun, rain and at night. An effect that only looks right at noon is not done.
-   Put the picture before the change beside it, same spot and same hour. What nine places in Breath of the Wild showed that one did not:
-   - The moon is a clear, full light of its own, a fifth as strong as the sun. `NXR_SUN_MOON` tells them apart, or moonbeams hang in the night sky as pale curtains.
-   - A storm needs its haze. Far things that come out of it in full colour look lit by a sun that is not there.
-   - Nothing knows the shadows far away. Take from the game's own picture which slopes are in the sun, or a mountain in shade gets sunny patches.
-   Most games keep the clock and the player's place in the save. Changing them in a copy is faster than walking there (Breath of the Wild's findings say how).
-   - Not every game wants every pass. Beams in Xenoblade lay a pale veil over the morning and a brown one over the evening, because the game paints its own air.
-     Weaker settings only made them muddy, so it has soft light alone.
-6. Measure what it costs with the frame rate uncapped (`DM_FPS_TARGET=120 DM_PRESENT_LINK=2`), in a place where nothing moves, with the steps swapped live
-   (`DM_NVN_STEPS_LIVE=1`), ten seconds each and every version twice. Under a cap macOS slows the graphics chip until the work fills the frame: the same
-   GPU time then shows with and without the effect.
-   A game that picks its own 3D size hides the cost as well: it draws smaller and the time stays. Read the size in the log's `DLSS input` line (Xenoblade: 1680x948
-   without soft light, 1536x864 with it, both at 60 fps) and judge both pictures, not the milliseconds.
+NVN games only, and the recipe's `host_ref` must be `nxremaster-next` (see "Moving a game to `nxremaster-next`" below).
+
+**1. Take a dump** in a wide outdoor view with the sun out and a character in it, then read it:
+
+```zsh
+python3 tools/nxremix.py dump --game <game> --keys '20:A*6/4' --at 60 --name noon
+```
+
+It keeps `shot.png`, the log, the number blocks (`cb/`) and every picture the frame drew (`tex/<number>.png`) in `<work>/dumps/noon`, and names what it
+recognises by its form: the surfaces the game keeps, the light shaders with their slots, the first full-size draw behind the light, the tone map, the distances, the sun's shadow map,
+and in the number blocks the rows that can be a projection, near and far, half the view, a turn or a shadow matrix, with the setting each belongs to. `--read` says it again
+without starting the game. Every line is a candidate. Open the pictures it numbers: colours, directions and gloss are told apart by eye.
+
+**2. Copy the `passes.json` of the game that is most alike** and change its slots, keys and rows.
+Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"set_passes": {"remastered": ["soft_light"]}`:
+
+| What the dump shows | Copy | Settings it needed |
+|---|---|---|
+| Surfaces kept; near and far, half the view and the shadow matrices all in one block of 944 bytes | Breath of the Wild | None for the rows: 14, 17, 42 and 58 are the defaults. The sun is in the block after it, from byte 64 |
+| Surfaces kept; the rows are elsewhere; thousands of variants of the light shader | Super Mario Odyssey | `NXR_CAM_RANGE`, `NXR_CAM_VIEW`, `NXR_CAM_TURN`; whole programs in `watch`; `NXR_UNIT 0.01`, for a world in centimetres; `view` |
+| Surfaces kept; a projection matrix and no near and far; no full-size distances | Xenoblade Chronicles (its `soft_light`) | `NXR_CAM_PROJ`, a `"depth": true` watch, `NXR_CAM_GL`, `NXR_CAM_ACROSS` |
+| No surfaces kept: the game lights while it draws | None ships | A depth watch, `NXR_CAM_PROJ`, `NXR_NORMALS 2`, `NXR_SL_GAMMA 1` with a `sl_level` step. It hardly showed in Bayonetta: try it last |
+
+**3. Settle the four conventions.** Each looks almost right when it is wrong.
+
+| Question | Seen so far | How to tell |
+|---|---|---|
+| How are directions packed? `NXR_NORMALS` | 0: packed, towards the camera (Tears of the Kingdom). 1: two channels, in the world, turned by the rows from `NXR_CAM_TURN` (Mario). 2: none, from the depth's slope. 3: plain, `2 * rgb - 1` (Breath of the Wild, Xenoblade) | Read the light shader's Metal source where it samples the slot. Then `NXR_SL_SHOW 3`, or `NXR_ML_SHOW 4`: the ground stays green while the camera turns and tilts. A sequel may differ: Breath of the Wild was wrong for days |
+| Does depth run from -1 to 1? `NXR_CAM_GL` | 1 in Xenoblade; the matrices of both Zeldas and Mario are of that kind too. 0 in Bayonetta | `dump` says it when the block also holds near. Wrong, every distance is double or half |
+| Does the matrix lie across? `NXR_CAM_ACROSS`, `NXR_ONE_ACROSS` | Xenoblade only | `dump` tries both |
+| Is depth reversed (1 near, 0 far)? | In no game yet. The formula from `NXR_CAM_PROJ` follows the matrix; looks for the sky have never run on one | `dump` says "reversed depth" |
+
+**4. The sun**, for `air_light`, `far_light` and `mirror_light`: `NXR_SUN_WAY` is the row with a direction of length 1 that changes with the hour, `NXR_SUN_LIGHT` its colour,
+`NXR_SUN_HAZE` the haze and `NXR_SUN_AIR` the colour of lit air, where a game has one. Dump the same place at two hours: these rows change, the camera's do not.
+`NXR_SUN_MOON` tells the moon from the sun: it is a clear light of its own, a fifth as strong, and without this moonbeams hang in the night as pale curtains.
+
+**5. The weather**, for `mirror_light`: one dump in rain, two or three in dry places, then `dump --name rain --dry noon --dry night --dry cave`. It lists the numbers only rain has. In Breath of the Wild
+z is a switch (1) and w beside it the wetness (0.8, rising slowly): `NXR_WEATHER_WET` names the row, and the pass reads its w, with x as "inside a building". Another layout needs a change in `mirror_light.metal`.
+
+**6. Where it goes.** `before` a draw that comes once a frame, behind the light, onto the full-size scene. A small target means the wrong draw. When it draws somewhere else but reads the
+lit scene, watch that texture and use it in place of `target`. `finish` goes `after` the tone map.
+
+**7. Prove it before judging a picture.** Name the pass in `compare` (`--b stock+soft_light --define-b soft_light:NXR_SL_SHOW=4`), and look in this order:
+
+1. Distances (`NXR_SL_SHOW 4`): a band a metre. Count a character's height.
+2. Directions (`NXR_SL_SHOW 3`), while the camera turns.
+3. Shade (`NXR_SL_SHOW 1`): in corners and under things, nothing on the sky. White all over: lower `NXR_SL_SHOWN`.
+4. The sun (`NXR_AL_SHOW 1`): open air evenly lit, beams from the edges of things. Dark sky over bright ground means up and down are swapped. The hard proof: put a point of the ground through the
+   game's own shadow matrix and compare with its shadow map. Within half a metre, distances, view and matrix are all right; nothing else tests all three.
+5. Other places. In Mario the first anchor was in three kingdoms and missing in a fourth, where nothing ran and the game's own picture passed for the result. The log says once which
+   step was left out and why, but a step whose shader is never drawn says nothing.
+
+## Which effects, and when to stop
+
+| Effect | Suits | Leave it out when |
+|---|---|---|
+| `soft_light` | A game that lights its surfaces itself and has corners, grass, rooms. In four of five games | The light is painted into the textures (Bayonetta: 2 to 3 ms for hardly anything), or black clothes turn grey |
+| `air_light` | Outdoor worlds with a low sun, trees and a layered sun shadow map (both Zeldas) | The game paints its own air. Mario got a grey veil, Xenoblade a pale one in the morning and a brown one in the evening; weaker settings only made it muddy |
+| `far_light` | Land you can see for a kilometre | Closed levels |
+| `mirror_light` | Rain, with a number that says how wet the world is | No weather, or a game that wets its ground itself |
+| `finish` | Any game, above all one with many tone maps | The picture is already crisp and saturated |
+
+Start with `soft_light`, then `finish`; the sun effects only after those hold. Judge like this:
+
+- **On and off in one run**: `NXR_SL_SHOW 5` (four frames on, four off, a mark in the corner while on), neighbours of a burst of pictures. Two runs differ in more than the light, and flattered it in Bayonetta.
+- **The same places by day, in the evening, at night and in rain**, plus indoors and a face in a cutscene. Most games keep the clock and the player's place in the save: change them in a copy (Breath of the Wild's findings say how).
+- **The game's own colours stay.** No grey veil over open land, no orange or brown cast on trees and cliffs, no black caves, nothing that glows gone dull. A storm keeps its haze, or far things look lit by a sun that is not there.
+  Take from the game's picture which far slopes are in the sun, or a mountain in shade gets sunny patches.
+- **Say in one sentence what a player gains.** If you cannot, or two tries at the settings did not remove a veil or a cast, stop: write it down as a dead end and ship without it.
+
+Before calling it done, measure each effect alone and all together at every resolution offered, in the heaviest place, standing still:
+
+- Frame rate uncapped (`DM_FPS_TARGET=120 DM_PRESENT_LINK=2`), steps swapped live (`DM_NVN_STEPS_LIVE=1`), ten seconds each, every version twice. Under a cap macOS slows the graphics chip until the work
+  fills the frame, and the same GPU time shows with and without the effect.
+- A game that picks its own 3D size hides the cost: it draws smaller and the time stays. Read the size in the log's `DLSS input` line (Xenoblade: 1680x948 without soft light, 1536x864 with it) and judge both pictures.
+- To expect on an M2 Pro at 1440p: `soft_light` with `air_light` 2.0 ms, `far_light` 0.1 to 0.2, `mirror_light` 0.25 dry and 0.8 in rain. At 4K `soft_light` alone took 2.8 in Breath of the Wild before it was made cheaper.
+
+## Moving a game to `nxremaster-next`
+
+A new NVN game: `import-nsp <file> --branch nxremaster-next` from the start. A recipe that uses `nxremaster-host`:
+
+```zsh
+python3 tools/nxremix.py import-nsp <the same file> --branch nxremaster-next --dry-run      # then without --dry-run
+```
+
+Another branch has another shader chain, and a host ignores the libraries of a chain that is not its own, so the whole game is built again: into `~/games/<game>-nxremaster-next` and an app of its own. The build used until
+now stays. Then `game.json` gets the new `chain`, `app`, `build`, `work`, `host`, `nxnative` and `host_ref`, the two tables also accept the longer game code (68 bytes in Mario), and the test save is copied. `status` must
+show no PROBLEM; then apply the size and look again, run `check` on the old route and compare the pictures. Shader keys and addresses stayed the same in the games moved so far. A finished app (`player`) or a recipe with
+its `own_host` is moved by hand. To go back, copy `<new work>/game.before.json` over `game.json`. A Vulkan game stays on `nxremaster-host`: only that has `DM_VK_RES`.
+
+The games on this branch were moved by hand in these steps; the command that does them has run in tests only.
 
 ## mirror_light: rain that wets the ground
 
 `mirror_light.metal` darkens wet ground, lays puddles on flat parts and mirrors the scene in them; metal and polished floors reflect in any weather. Beyond what `far_light`
-needs it wants gloss (`normals.w`), metal (`colour.w`) and a block `weather` with the wetness. To find that number, dump the number blocks in rain and in two or three dry
-places and keep the values only rain changes; `NXR_WEATHER_WET` and `NXR_CAM_TO_WORLD` name the rows. `NXR_ML_SHOW 6` with `NXR_ML_RAIN 1.0` wets any place for a test.
+needs it wants gloss (`normals.w`), metal (`colour.w`) and a block `weather` with the wetness; `NXR_WEATHER_WET` and `NXR_CAM_TO_WORLD` name the rows. `NXR_ML_SHOW 6` with `NXR_ML_RAIN 1.0` wets any place for a test.
 A blade of grass is lit as if it faced up; the pass takes the real slope from the distances, or close grass turns grey. Set `NXR_ML_GLOSS` and `NXR_ML_METAL` to 0 when
 `NXR_ML_SHOW 3` shows that the game keeps something else there: then the pass costs next to nothing in dry weather.
 It only mirrors what is on the screen, and ground under a roof outdoors gets wet too.

@@ -8,6 +8,8 @@ The first version meant for someone else's Mac.
 - **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
 - **Xenoblade Chronicles is ready after adding it.** Its finished app is made as the last step; before, you had to run a script. An app you already have is never replaced.
+- **A shorter way to a new game's remaster, for coding agents.** `seed` makes the test save, `dump` writes down one frame and names where the game keeps its
+  camera, sun and light, `import-nsp --branch` moves a game to the nxnative with added light, and `compare` takes added light by name.
 - **The app is a launcher.** A picture of the chosen game with Play and its mode on top, your games below, settings in the same window.
   Keyboard and controller work.
   Add Game is in the top bar; Change Picture in the menu beside it puts your own picture behind a game.

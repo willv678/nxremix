@@ -15,7 +15,7 @@ read in place; scratch goes in the session scratchpad.
   nxnative's reflection JSON per key. Read it through `core.nxn.Library` (never unpack it).
 - The extracted game files, `<id>_build/extract/<version>/` (`RomFS.img`, read through nxnative's
   `romfs` module).
-- Optional: any pass dump a live run left in the work folder (`runs/*/passdump.txt`).
+- Optional: a pass dump: `<work>/dumps/<name>/log.txt` of `tools/nxremix.py dump`.
 
 ## 1. Look for the engine's own names first
 Before measuring anything, dump the strings of a few shader packages. Compiled shaders often
@@ -68,7 +68,7 @@ Roles beyond the six asked for are fine when shaders fit none of them (FE3H: `EF
 ```sh
 python3 -m core.shader_classify.classify --title <id> \
   --extract <build>/extract/<version> --main-bin <work>/re/main.bin \
-  --library <build>/shader/cache/b-<chain> --passdump <work>/runs/<run>/passdump.txt \
+  --library <build>/shader/cache/b-<chain> --passdump <work>/dumps/<name>/log.txt \
   --rules recipes/<game>/classify_rules.json --out recipes/<game>/shader_roles.json
 ```
 - `unmatched` must be 0, or the leftover shaders need a rule or an honest `UNCLASSIFIED`.
