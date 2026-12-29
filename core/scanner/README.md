@@ -9,6 +9,7 @@ place; writes only the files named on its command lines. Nothing here is specifi
 | `shader_classifier.py` | Features (+ source paths, + pass dumps) → a role, a confidence and the reasons per shader. Writes draft `shader_roles.json` / `shader_patches.json`. `--truth` prints precision and recall against a truth map. |
 | `binary_probe.py` | An AArch64 `main` → candidate render-size, shadow-map and pool sites, scored, with a draft table and recall against confirmed sites. |
 | `cull_probe.py` | The `cull` group of the above: what limits how far away things are drawn. Distance tables that code indexes, functions named after a distance (games that kept symbols), and code that loads such a name. |
+| `frame_inputs.py` | One dumped frame (`nxremix.py dump`) → where the game keeps what the added passes read: light shaders and slots, distances, shadow map, camera rows, and the numbers only rain has. |
 | `truth/<title id>.json` | Hand-checked roles of a finished game, in this vocabulary. Keys and labels only. |
 | `tests/` | `python3 -m unittest discover -s core/scanner/tests -t .` |
 
