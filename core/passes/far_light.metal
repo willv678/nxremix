@@ -37,8 +37,14 @@ using namespace metal;
 #endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct fl_block { float4 r[64]; };
+#ifndef NXR_NORMALS
+#define NXR_NORMALS 0          // how the game packs them, 0 or 3: see soft_light.metal
+#endif
 static inline float3 fl_normal(float4 g)      // the game's packed normal: see soft_light.metal
 {
+#if NXR_NORMALS == 3
+    return normalize(g.xyz * 2.0 - 1.0 + float3(0.0, 0.0, 1e-5));
+#endif
     uint b = uint(g.z * 255.0 + 0.5); float l = saturate(dot(g.xy, g.xy)); float2 e = g.xy * (2.0 * sqrt(1.0 - l));
     return normalize(float3(b & 2u ? e.x : -e.x, b & 1u ? e.y : -e.y, 1.0 - 2.0 * l) + float3(0.0, 0.0, 1e-5));
 }

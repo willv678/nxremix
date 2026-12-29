@@ -52,7 +52,7 @@ using namespace metal;
 #define NXR_SL_DARK 0.004      // with NXR_SL_GAMMA: a place whose surroundings are darker than this counts as black, not as badly lit
 #endif
 #ifndef NXR_NORMALS
-#define NXR_NORMALS 0          // 0: Zelda's packed view normals. 1: world normals folded into two channels, turned into the view by the rows from NXR_CAM_TURN. 2: none kept, taken from the depth's slope
+#define NXR_NORMALS 0          // 0: Tears of the Kingdom's packed view normals. 3: plain ones, 2 * rgb - 1 (Breath of the Wild). 1: world normals folded into two channels, turned into the view by the rows from NXR_CAM_TURN. 2: none kept, taken from the depth's slope
 #endif
 #ifndef NXR_CAM_TURN
 #define NXR_CAM_TURN 0
@@ -95,6 +95,9 @@ static inline float3 sl_slope(texture2d<float> depth, float2 uv, float d, consta
 #else   // the size of x and y, their signs in the third channel's lowest bits
 static inline float3 sl_normal(float4 g, constant sl_cam&)
 {
+#if NXR_NORMALS == 3
+    return normalize(g.xyz * 2.0 - 1.0 + float3(0.0, 0.0, 1e-5));
+#endif
     uint b = uint(g.z * 255.0 + 0.5); float l = saturate(dot(g.xy, g.xy)); float2 e = g.xy * (2.0 * sqrt(1.0 - l));
     return normalize(float3(b & 2u ? e.x : -e.x, b & 1u ? e.y : -e.y, 1.0 - 2.0 * l) + float3(0.0, 0.0, 1e-5));
 }

@@ -92,6 +92,27 @@
    "keys": [
     "3e8567da37eb28a1"
    ]
+  },
+  "weather": {
+   "block": 3,
+   "offset": 0,
+   "bytes": 64,
+   "keys": [
+    "1e1b57e7914e411f",
+    "fc8b8d78403a8fdd",
+    "da779aad475eb73d",
+    "93198caca05d75c4",
+    "d4cc3b2d14e06974",
+    "9a1c68baaf12189e",
+    "64f00443a2b015e8",
+    "8dce5be7387cffd6",
+    "134d0837d70b230a",
+    "69c745cc8b7dfc69",
+    "5208ef45f36a50fc",
+    "92675f6696f65fda",
+    "10911f196c44e773",
+    "a3e99902ea28c881"
+   ]
   }
  },
  "passes": [
@@ -140,7 +161,10 @@
       "camera"
      ]
     }
-   ]
+   ],
+   "defines": {
+    "NXR_NORMALS": 3
+   }
   },
   {
    "id": "far_light",
@@ -159,7 +183,59 @@
       "sun"
      ]
     }
-   ]
+   ],
+   "defines": {
+    "NXR_NORMALS": 3
+   }
+  },
+  {
+   "id": "mirror_light",
+   "module": "mirror_light.metal",
+   "before": "3e8567da37eb28a1",
+   "steps": [
+    {
+     "name": "mirror_trace",
+     "kernel": "ml_trace",
+     "size": 2,
+     "in": [
+      "lit",
+      "distance",
+      "normals",
+      "camera",
+      "weather"
+     ]
+    },
+    {
+     "name": "mirror_smooth",
+     "kernel": "ml_smooth",
+     "in": [
+      "mirror_trace",
+      "distance",
+      "normals",
+      "camera",
+      "weather"
+     ]
+    },
+    {
+     "name": "mirror_add",
+     "fragment": "ml_add",
+     "onto": "lit",
+     "in": [
+      "mirror_smooth",
+      "distance",
+      "normals",
+      "colour",
+      "camera",
+      "weather",
+      "sun"
+     ]
+    }
+   ],
+   "defines": {
+    "NXR_NORMALS": 3,
+    "NXR_ML_METAL": 0,
+    "NXR_ML_GLOSS": 0
+   }
   },
   {
    "id": "air_light",

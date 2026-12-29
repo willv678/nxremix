@@ -56,6 +56,10 @@
   "tall": {
    "state": "done",
    "note": "Up to 3840x2400."
+  },
+  "weather": {
+   "state": "done",
+   "note": "`mirror_light`: in rain the ground turns dark and wet, with puddles that mirror what stands around them. Rain only; no snow."
   }
  },
  "findings": [
@@ -286,7 +290,7 @@
    "status": "confirmed",
    "title": "The light passes of Tears of the Kingdom run here unchanged: the number blocks have the same rows",
    "offsets": [],
-   "how": "A pass dump with every draw (DM_NVN_PASSDUMP_ALL=1 and `passdump 1`) and DM_NVN_CBDUMP. The tone map f7ee6fe10b925543 reads the finished scene in slot 0. Nine light shaders draw onto that scene, one per kind of surface: colour in slot 0, normals 1, distances 3, camera block 0, light block 1. Camera rows 14 (near, far), 17 (view), 42 (shadow layers) and 58 (their ends), and the light block from offset 64, are those of Tears of the Kingdom, so the passes need no settings of their own for them. The sun's shadow map has three layers and is in slot 10 of 0eeb23f2b287a638. The soft light goes in before 3e8567da37eb28a1, a copy of the scene right after the light. Not before f84705cb4c5a46b8: that draw goes to an 8x8 picture. The strength of the light in clear weather (row 0, w) is 1.62 by moon, 5.9 in the evening and 8.1 at noon; in a storm row 1 is 0.43 of it.",
+   "how": "A pass dump with every draw (DM_NVN_PASSDUMP_ALL=1 and `passdump 1`) and DM_NVN_CBDUMP. The tone map f7ee6fe10b925543 reads the finished scene in slot 0. Nine light shaders draw onto that scene, one per kind of surface: colour in slot 0, normals 1, distances 3, camera block 0, light block 1. Camera rows 14 (near, far), 17 (view), 42 (shadow layers) and 58 (their ends), and the light block from offset 64, are those of Tears of the Kingdom, so the passes need no settings of their own for them. The normals are not: see `plain-normals`. The sun's shadow map has three layers and is in slot 10 of 0eeb23f2b287a638. The soft light goes in before 3e8567da37eb28a1, a copy of the scene right after the light. Not before f84705cb4c5a46b8: that draw goes to an 8x8 picture. The strength of the light in clear weather (row 0, w) is 1.62 by moon, 5.9 in the evening and 8.1 at noon; in a storm row 1 is 0.43 of it.",
    "evidence": "The effects' own test views on the Great Plateau at noon: open air evenly lit, shade between blades of grass, warm light from the bare ground onto Link."
   },
   {
@@ -315,6 +319,24 @@
    "offsets": [],
    "how": "GPU time with the frame limit off (DM_FPS_TARGET=120, DM_PRESENT_LINK=2), one effect at a time, same place and hour, M2 Pro. With the limit on, a frame just over 16.7 ms falls to 30 fps and macOS changes the GPU clock, so numbers under a limit mislead.",
    "evidence": "Kakariko at 18:00, 4K: 16.1 ms without, soft light +2.8, beams +1.4, far light +0.1, all three 20.7. All three at 1800p: 15.6 to 17.3 ms in three places, too close to 16.7 to hold 60. At 1440p 12.2 to 13.6 (10.0 to 11.5 without), at 1080p 9.6 to 11.8. Not worth it: a faster arc cosine and a half-size copy of the scene for the soft light gained 0.2 ms or nothing; a gather at a third of the size gained about 1 ms, picture not looked at."
+  },
+  {
+   "id": "plain-normals",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Surface directions are stored plainly here, not packed as in Tears of the Kingdom",
+   "offsets": [],
+   "how": "The normals target holds 2 x rgb - 1 in the view's own directions; the light shader 0610da4424c4aa56 does that sum. Our passes read them the other game's way until December 29, which put soft shade and far light on the wrong sides. `NXR_NORMALS 3` is the plain kind. The colour target's alpha is a material number, not metal, and the normals' alpha is not used.",
+   "evidence": "`NXR_ML_SHOW 4` colours surfaces by where they face: with the plain reading the ground stays green when the camera tilts and a gate stays red when it turns. The corrected light was compared in five places and hours within one run each: cliffs and trees have more shape, nothing looks worse. The cost is the same."
+  },
+  {
+   "id": "wet-ground",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The game tells its shaders how wet the world is",
+   "offsets": [],
+   "how": "The same trick as in Tears of the Kingdom: dumps in a storm and in three dry places, compared for values only rain changes. The 112-byte block in fragment slot 3 of the world's own draws, row 1: w is the wetness (0.8 in a storm, 0 dry). Four shaders had it bound in all four places; ten more are named as spares.",
+   "evidence": "Seen in two storms: on a tower's stone floor and in a field. GPU at 4K on an M2 Pro without a frame cap: 2 ms with full rain, 0.35 ms dry. Not seen: snow, a shrine, rain starting or stopping."
   }
  ]
 }

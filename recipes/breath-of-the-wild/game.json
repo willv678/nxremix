@@ -47,6 +47,7 @@
    "remastered": [
     "soft_light",
     "far_light",
+    "mirror_light",
     "air_light"
    ]
   }

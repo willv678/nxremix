@@ -67,6 +67,8 @@ A fragment gets its textures from `texture(0)`.
    Judge the finished look with `NXR_SL_SHOW 5`: on for four frames, off for four, with a mark in the corner while on. Take a burst of pictures and compare
    neighbours. Pictures from two runs differ in more than the light and flattered it in Bayonetta, where the fair pair showed that it was not worth its cost.
    Look at black clothes in a cutscene too: without surface colours the pass can take them for badly lit stone and turn them grey.
+   Check how the game packs its normals even when it is a sequel: `NXR_ML_SHOW 4` colours surfaces by where they face, and the ground must stay green while the camera
+   turns and tilts. Breath of the Wild looked fine for days with the wrong reading.
 5. Look at the same spot in sun, rain and at night. An effect that only looks right at noon is not done.
    Put the picture before the change beside it, same spot and same hour. What nine places in Breath of the Wild showed that one did not:
    - The moon is a clear, full light of its own, a fifth as strong as the sun. `NXR_SUN_MOON` tells them apart, or moonbeams hang in the night sky as pale curtains.
@@ -82,6 +84,8 @@ A fragment gets its textures from `texture(0)`.
 `mirror_light.metal` darkens wet ground, lays puddles on flat parts and mirrors the scene in them; metal and polished floors reflect in any weather. Beyond what `far_light`
 needs it wants gloss (`normals.w`), metal (`colour.w`) and a block `weather` with the wetness. To find that number, dump the number blocks in rain and in two or three dry
 places and keep the values only rain changes; `NXR_WEATHER_WET` and `NXR_CAM_TO_WORLD` name the rows. `NXR_ML_SHOW 6` with `NXR_ML_RAIN 1.0` wets any place for a test.
+A blade of grass is lit as if it faced up; the pass takes the real slope from the distances, or close grass turns grey. Set `NXR_ML_GLOSS` and `NXR_ML_METAL` to 0 when
+`NXR_ML_SHOW 3` shows that the game keeps something else there: then the pass costs next to nothing in dry weather.
 It only mirrors what is on the screen, and ground under a roof outdoors gets wet too.
 
 ## finish: the one that needs nothing but the picture

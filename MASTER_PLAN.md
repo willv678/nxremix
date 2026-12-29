@@ -248,3 +248,10 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] The same light for Breath of the Wild. Its number blocks have the same rows, so the passes run there as they are. Seen in nine places, at night and in storms. Costs about 2 ms at 1440p and 4.5 at 4K, so Normal is 1440p and 4K is for 30 fps.
 - [ ] In a real window on the 120 Hz screen: the panel, 61 to 119 fps, HDR with the new contrast. The screen was locked.
 - The Mac slept twice around 04:35 because it got hot with its screen off ("Dark Wake Thermal Emergency"). Long builds: `taskpolicy -b`, and wake the Mac first.
+
+## December 29
+
+- [x] Rain wets the ground in Tears of the Kingdom and Breath of the Wild (`mirror_light`): 0.8 ms at 1440p in the first, 2 ms at 4K in the second, next to nothing when dry
+- [x] Breath of the Wild's soft shade and far view read surface directions the wrong way since they were made. Corrected, compared in five places
+- [x] Bayonetta: the shared light runs with only a depth buffer, and a fair comparison showed no gain. Left out
+- [ ] Wet ground: snow, a shrine, rain starting and stopping, roofs outdoors
