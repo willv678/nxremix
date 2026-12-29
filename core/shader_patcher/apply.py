@@ -78,6 +78,7 @@ def run(title, extract, library, roles, patches, main_bin=None, only=None, compi
         if only and patch['id'] not in only: continue
         rep = report[patch['id']] = {'selected': 0, 'patched': 0, 'skipped': Counter(), 'compile_errors': {}, 'keys': [], 'hooks': Counter(), 'notes': Counter(), 'grass_keys': []}
         needs_reflect = bool(patch.get('members')) or any('samplers' in k for k in patch['select'])
+        wants_reflect = patchers.takes(patch['patcher'], 'uniforms')       # looks uniforms up by itself; other engines' files have no names
         for key, role in roles['shaders'].items():
             sel = patch['select']
             if not selected({k: v for k, v in sel.items() if 'samplers' not in k}, key, role, {}): continue
@@ -87,6 +88,9 @@ def run(title, extract, library, roles, patches, main_bin=None, only=None, compi
                 uniforms = desc['uniforms']
             else:
                 samplers, uniforms = {}, {}
+                if wants_reflect:
+                    try: uniforms = src.describe(smap[key]['source'])['uniforms']
+                    except (KeyError, OSError): pass
             if not selected(sel, key, role, samplers) or not lib.has_msl(key): continue
             stock = lib.msl(key)
             if sel.get('has_filmic_curve') and not _has_filmic(stock): continue

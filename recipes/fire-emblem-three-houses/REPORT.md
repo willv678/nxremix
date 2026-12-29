@@ -72,7 +72,7 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `tall`, `volumetric`, `far_view`
 - **A larger shadow map needs no shader change** (shaders). All 241 shaders that read the shadow map take its size from the uniform `scSM`, which the engine fills from the real size.
 - **G-buffer target 1 z is gloss for the world and 0 for characters** (shaders). Reflections can be limited to polished floors by gloss, and nothing lands on skin or cloth. It also means characters carry no metal mask there.
 - **Camera table keys are 16 digits; the library adds a suffix** (host). The lookup compared whole strings, so no camera was ever found and the bounce speckled dark pillars. Fixed in the phase 6 host at `c1c00f42`.
-- **The sky cloud patch no longer applies** (shaders). It skips all four sky shaders with "no uniform `litDir`", so these sets do not build: `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water`. The applied set does not use it. Cause not looked into. Found by: five failing tests in `core/tests/test_phase6.py` and `test_phase6_sets.py` (they need the game's build, so CI does not run them).
+- **The sky cloud patch needs the shader's own names** (shaders). The patch applies to all four sky shaders and they compile (`core/tests/test_phase6.py`). Not seen in the game since. Found by: `core/shader_patcher/apply.py` read a shader's names only for patches with `members` or a `samplers` rule. The sky patch names its two values in `params`, so it got none and skipped all four sky shaders. The names are now read for every patch that takes them.
 
 ## Candidates (not proven)
 

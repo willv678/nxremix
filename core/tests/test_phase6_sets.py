@@ -27,7 +27,8 @@ class Wiring(unittest.TestCase):
     def test_every_patcher_is_registered_by_patchers_itself(self):
         want = {'filmic_to_agx', 'scene_ao', 'char_npr', 'env_pbr', 'bloom_warm', 'env_light', 'sun_post', 'sun_relay', 'bloom_bright',
                 'ssgi_bounce', 'sky_clouds', 'char_npr_p6', 'backlit_wrap', 'adaptive_grade', 'grade_key', 'env_pbr_hex', 'env_pbr_foliage',
-                'char_tag', 'char_nextgen', 'water_surface', 'water_light', 'pcss'}
+                'char_tag', 'char_nextgen', 'water_surface', 'water_light', 'pcss', 'universal_post', 'cas_sharpen', 'epd_agx', 'epd_bloom', 'detail_layers',
+                'clear_tone', 'corner_light', 'ssr_fx', 'god_rays_fx', 'sun_rays', 'aa_cas', 'edge_aa'}
         self.assertEqual(set(patchers.PATCHERS), want)
 
     def test_the_recipe_names_only_registered_patchers_and_known_patches(self):

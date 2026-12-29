@@ -12,6 +12,7 @@ and reports what it did. Applying the same patch twice is refused by its mark.
                     side of nxnative's shell grass where the albedo alone makes the colour target, or land layers
                     under weights that are found (terrain)
 """
+import inspect
 import re
 from pathlib import Path
 
@@ -570,6 +571,11 @@ from . import detail_layers as _detail_layers  # noqa: E402,F401  (registers det
 from . import corner_light as _corner_light  # noqa: E402,F401  (registers corner_light)
 from . import sun_rays as _sun_rays  # noqa: E402,F401  (registers sun_rays)
 from . import clear_tone as _clear_tone  # noqa: E402,F401  (registers clear_tone)
+
+
+def takes(patcher, name):
+    """Whether a patcher asks for the argument `name` (such as `uniforms`, the shader's reflection)"""
+    return patcher in PATCHERS and name in inspect.signature(PATCHERS[patcher]).parameters
 
 
 def apply(text, patch_id, patcher, **params):

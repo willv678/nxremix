@@ -532,7 +532,8 @@ class Pure(unittest.TestCase):
         for v in P.VARIANTS.values():
             for t in ('1800p', '4k'):
                 self.assertIn(v['sets'][t], cfg['shaders']['sets'])
-                self.assertEqual(bool(v.get('pinned')), v['sets'][t] in cfg['shaders'].get('set_host', {}), v['label'])
+                # the stock look is the control on whichever host the look beside it runs, whatever the recipe plays it on
+                if v['sets'][t] != 'stock': self.assertEqual(bool(v.get('pinned')), v['sets'][t] in cfg['shaders'].get('set_host', {}), v['label'])
         self.assertTrue(cfg['shaders']['set_host']['phase6_fast'].endswith('dmhost-ac039319bdb1'))
         self.assertTrue((P.RECIPE / 'camera_uniforms.tsv').is_file())
         for s in ('phase6_fast', 'phase6g_fast'): self.assertEqual(cfg['shaders']['set_env'][s]['DM_HALF_RES_SSGI'], '1')
