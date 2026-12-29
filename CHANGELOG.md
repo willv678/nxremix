@@ -28,6 +28,8 @@ The first version meant for someone else's Mac.
   That step is off: 1440p is 1440p, and still 60 fps.
 - **Sunlight you can see in Tears of the Kingdom.** Real beams through trees and towers: each one follows the game's own sun shadows, so leaves cut it
   and it is gone in rain, under cloud and at night. Grass, corners and rooms have soft shade, and light bounces from bright surfaces.
+- **The haze is gone from Tears of the Kingdom's distance.** Trees, cliffs and sky islands keep their shape and colour, evenings are gold against cool shade,
+  and cloudy skies are blue-grey instead of green.
 - **The sky keeps its clouds.** Our contrast had burnt out bright evening skies and turned floating islands near the sun into white shapes.
 - **You can see far in Tears of the Kingdom.** Hyrule Castle, Death Mountain and the islands in the sky have their own colours and shape again
   instead of one flat blue. Some haze stays, and everything near you is as it was.

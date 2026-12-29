@@ -121,6 +121,14 @@
    "id": "air_light",
    "module": "air_light.metal",
    "before": "34070de6ced34219",
+   "defines": {
+    "NXR_SUN_AIR": 12,
+    "NXR_AL_GLOW": 0.2,
+    "NXR_AL_SUN": 1.0,
+    "NXR_AL_STRENGTH": 1.4,
+    "NXR_AL_COVER": 0.25,
+    "NXR_AL_SHADE": 3.0
+   },
    "steps": [
     {
      "name": "air_usual",

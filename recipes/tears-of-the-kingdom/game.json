@@ -138,8 +138,7 @@
   },
   {
    "sets": [
-    "clear_air",
-    "remastered"
+    "clear_air"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -149,6 +148,33 @@
     "FogEnd": "x * 1.5",
     "FogStart": "x + 0.12 * (FogEnd * 1.5 - x)",
     "BgDifIntensity": "x * 1.06"
+   }
+  },
+  {
+   "sets": [
+    "remastered"
+   ],
+   "file": "Pack/EnvPalette.pack.zs",
+   "dic": "Pack/ZsDic.pack.zs",
+   "count": 38,
+   "where": "/(Prequel_MainField_(Bluesky|Cloudy)|ZonaiSky_|SphereIsland_|(Prequel_)?HyruleCastle_Noon|OpeningField_)",
+   "rules": {
+    "FogStart": "60",
+    "FogEnd": "FogEnd * 5",
+    "SfParam_near": "40",
+    "SfParam_attenuation": "x * 3",
+    "FogColor/G": "x * 0.55 + 0.45 * (FogColor_R + FogColor_B) / 2 + 0.03",
+    "FogColor/B": "x * 0.6 + 0.4 * FogColor_G",
+    "BgDifIntensity": "x * 1.25",
+    "Cloud0/ColorBase/G": "x * 0.6 + 0.2 * (Cloud0_ColorBase_R + Cloud0_ColorBase_B)",
+    "Cloud0/ColorBase/B": "x * 0.6 + 0.4 * Cloud0_ColorBase_G",
+    "Cloud1/ColorBase/G": "x * 0.6 + 0.2 * (Cloud1_ColorBase_R + Cloud1_ColorBase_B)",
+    "Cloud1/ColorBase/B": "x * 0.6 + 0.4 * Cloud1_ColorBase_G",
+    "Cloud0/ColorShadow/G": "x * 0.6 + 0.2 * (Cloud0_ColorShadow_R + Cloud0_ColorShadow_B)",
+    "Cloud0/ColorShadow/B": "x * 0.6 + 0.4 * Cloud0_ColorShadow_G",
+    "Cloud1/ColorShadow/G": "x * 0.6 + 0.2 * (Cloud1_ColorShadow_R + Cloud1_ColorShadow_B)",
+    "Cloud1/ColorShadow/B": "x * 0.6 + 0.4 * Cloud1_ColorShadow_G",
+    "VolumeMaskIntensity": "x * 0.2"
    }
   },
   {

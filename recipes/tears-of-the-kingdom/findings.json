@@ -126,8 +126,8 @@
    "status": "confirmed",
    "title": "The light of every hour and weather is a table",
    "offsets": [],
-   "how": "Pack/EnvPalette.pack.zs holds 131 palettes: sun, fog, sky, clouds, bloom, exposure. Fields have eight times of day, for clear and for cloudy sky. Cloudy fog starts 20 m behind the camera, which greys even Link. The rules start the fog further out and end it 1.5 times as far. core/assets/byml.py edits them.",
-   "evidence": "Same view before and after, cloudy and clear: near colours lose the grey, distance keeps its haze. No GPU cost. The clear sky was seen by giving a cloudy hour its palette. Night, rain, caves and the Depths were not looked at."
+   "how": "Pack/EnvPalette.pack.zs holds 131 palettes: sun, fog, sky, clouds, bloom, exposure. Fields have eight times of day, for clear and for cloudy sky. Cloudy fog starts 20 m behind the camera, which greys even Link. The rules start the fog further out and end it 1.5 times as far. core/assets/byml.py edits them. The yellow-green veil over distant trees in clear weather is VolumeMaskIntensity (the game's glow around the sun) and the green in FogColor; the grey-green of cloudy skies is in the clouds' ColorBase and ColorShadow. The Remastered look turns the glow down to a fifth, takes some green out of fog and clouds, and moves the fog out much further. To find which value makes a veil, push one group at a time to its end and look at the same spot. Beams of our own must then not take their brightness from the haze (grey smoke): air_light has NXR_AL_GLOW for that, and NXR_SUN_AIR for the row where the game keeps the colour of lit air (row 12 of the watched sun piece here, beside the fog's row 26).",
+   "evidence": "Same views before and after, seen live on 29 Dec 2026: evening sun at 5:05 and 5:55 PM, cloudy morning and noon, rain, clear night, a room. Veil and green cast gone, islands and mountains clearer; the room does not change. The palettes changed are the fields', the sky islands' and the castle's. No pass was added; speed was not measured again."
   },
   {
    "id": "light-files",

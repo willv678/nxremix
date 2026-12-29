@@ -44,7 +44,7 @@ A fragment gets its textures from `texture(0)`.
    The sun's shadow map: a square layered depth texture. Find the pass that reads all three kinds of light last.
 3. The camera block: look for near and far, half the view's width at depth 1, and one 4x4 matrix for each shadow layer.
    Their rows go into the pass's `defines`: `NXR_CAM_RANGE`, `NXR_CAM_VIEW`, `NXR_CAM_SHADOW`, `NXR_CAM_ENDS`, and `NXR_SUN_WAY`, `NXR_SUN_LIGHT`,
-   `NXR_SUN_HAZE` for the sun. The numbers in the files are Tears of the Kingdom's.
+   `NXR_SUN_HAZE` for the sun. `NXR_SUN_AIR` is the row with the colour of lit air, where a game has one. The numbers in the files are Tears of the Kingdom's.
 4. Check it by eye with the effect's `NXR_…_SHOW` setting before mixing anything into the picture. In a right set-up open air is evenly lit and
    beams start at the edges of things. Dark sky with a bright ground means that up and down are swapped.
 5. Look at the same spot in sun, rain and at night. An effect that only looks right at noon is not done.

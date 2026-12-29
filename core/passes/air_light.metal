@@ -19,6 +19,9 @@ using namespace metal;
 #ifndef NXR_AL_SUN
 #define NXR_AL_SUN 0.6         // the colour of lit air: 0 the haze's, 1 the sun's
 #endif
+#ifndef NXR_AL_GLOW
+#define NXR_AL_GLOW 0.0        // lit air is at least this share of the sun's own brightness: for a look with little haze, where the haze's brightness would make grey smoke of a beam
+#endif
 #ifndef NXR_AL_FAR
 #define NXR_AL_FAR 160.0       // how far the beams are followed, in metres
 #endif
@@ -50,6 +53,9 @@ using namespace metal;
 #endif
 #ifndef NXR_SUN_HAZE
 #define NXR_SUN_HAZE 26        // the colour of the haze
+#endif
+#ifndef NXR_SUN_AIR
+#define NXR_SUN_AIR NXR_SUN_LIGHT      // the row whose colour lit air takes: the game's own glow around the sun where it has one, else the sun's light
 #endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct al_cam { float4 r[64]; };
@@ -143,7 +149,8 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
 #if NXR_AL_SHOW == 1
     return float4(float3(0.4 + 1.5 * (v.x - v.y)), 0.0);
 #endif
-    float3 haze = s.r[NXR_SUN_HAZE].xyz, hue = mix(haze, s.r[NXR_SUN_LIGHT].xyz / max(most, 1e-3) * max(haze.x, max(haze.y, haze.z)), float(NXR_AL_SUN));                    // as bright as the game's own haze: dim by moonlight
+    float3 gold = s.r[NXR_SUN_AIR].xyz; float lead = max(gold.x, max(gold.y, gold.z)); gold = lead > 1e-3 ? gold / lead : s.r[NXR_SUN_LIGHT].xyz / max(most, 1e-3);
+    float3 haze = s.r[NXR_SUN_HAZE].xyz, hue = mix(haze, gold * max(max(haze.x, max(haze.y, haze.z)), most * float(NXR_AL_GLOW)), float(NXR_AL_SUN));                    // as bright as the game's own haze: dim by moonlight
     float up = float(NXR_AL_COVER) * (1.0 - exp(-float(NXR_AL_STRENGTH) * 2.0 / float(NXR_AL_COVER) * clear * phase * v.x)), down = float(NXR_AL_SHADE) * clear * phase * v.y;
     // Toward the light's colour, never past it. The sky is brighter than the haze already: a beam may not dim it
     bool sky = dist >= 24870.0; float cover = sky ? 0.35 : 1.0; if (sky) down *= 0.5;
