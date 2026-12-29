@@ -3,7 +3,7 @@
 A shader patch changes one pass of a game and sees only what that pass has bound. Some effects need more: the finished sky, the distances and the
 sun's shadow map at once, a blur of their own, half the picture's size, or the frame before. For those, a recipe can add passes of its own.
 
-The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc`) watches the shaders a recipe names, remembers what they have bound in this frame,
+The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc` on the branch `nxremaster-next`; `nxremaster-host` does not have it) watches the shaders a recipe names, remembers what they have bound in this frame,
 and runs our steps right before a draw the recipe names. Nothing in the game's code changes. When a scene does not draw one of the watched passes
 (a menu, a cave without sun), the steps that need it are left out and the game's own picture stays.
 
@@ -18,6 +18,8 @@ and runs our steps right before a draw the recipe names. Nothing in the game's c
 `tools/nxremix.py apply` checks all of it (`core/added_passes.py`) and writes the host's file beside the look's shaders.
 
 ## passes.json
+
+Shortened: a real one names every input it uses under `watch`. Full ones: `recipes/*/passes.json`.
 
 ```json
 {"watch": {"distance": {"texture": 1, "keys": ["<fragment shader>"]},

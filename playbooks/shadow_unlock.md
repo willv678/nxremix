@@ -9,7 +9,7 @@ pass's viewport and scissor do not follow it. `patch_binary.py --shadow` carries
 1024x1024 object made after the target loop (`0x4c9cd8`) and the scissor rectangle (`0xcb9c00`).
 Finding them: search the data for the scissor the pass dump shows (`{1, 1, size - 2, size - 2}` as four
 ints), and the code for a width / height pair of the stock size near the render target setup, in every
-encoding (`movz` and the `orr` immediate form). 4096 is encoded and not run.
+encoding (`movz` and the `orr` immediate form). 4096 ran live too and cost about 0.5 ms more.
 
 ## 1. Identify the shadow map in a pass dump
 In any 3D frame's dump, look for a square target that is cleared and bound depth-only, early in
@@ -76,7 +76,7 @@ reads the texture's size; all of them read the uniform `scSM`. This is a test
 needed or shipped. If check 3 below shows the engine leaves `scSM` at 1024, the fallback is a
 shader patch that replaces the `scSM` reads with values from `get_width()` of the bound map.
 
-## 4. Live checks still owed (the live track runs these)
+## 4. Live checks for a new size
 Start with 2048: it costs 4x the memory of stock, not 16x.
 1. Boot to a 3D scene with `nxr.py start <run> --dm <work>/dm-shadow`. Crash-free is the first gate.
    The 4K render patch crashes at title → menu from an exhausted allocator (docs/res4k.md); a

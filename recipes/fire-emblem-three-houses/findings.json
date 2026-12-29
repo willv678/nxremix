@@ -57,8 +57,8 @@
    "note": "Polished floors, from the G-buffer gloss."
   },
   "hdr_out": {
-   "state": "blocked",
-   "note": "nxnative has no HDR display path yet."
+   "state": "possible",
+   "note": "Offered as a switch, off by default: nxnative widens the finished picture (`DM_HDR`). Nobody has judged it on an HDR screen."
   },
   "raytrace": {
    "state": "blocked",
@@ -81,7 +81,7 @@
   },
   "water_sky": {
    "state": "partial",
-   "note": "Water was seen on Lake Teutates only. The sky cloud patch does not apply at the moment (see Confirmed)."
+   "note": "Water was seen on Lake Teutates only. The sky cloud patch applies again but was not seen in the game since (see Confirmed)."
   },
   "char_light": {
    "state": "done"

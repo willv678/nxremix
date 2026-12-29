@@ -37,6 +37,11 @@ class Files(unittest.TestCase):
         self.assertEqual([f.parent.name for f in setup_mac.packages_in(self.d, '01007EF00011E000')], ['base', 'a', 'update'])
         self.assertEqual(len(setup_mac.packages_in(self.d)), 4)
 
+    def test_the_python_packages_are_not_game_files(self):
+        with mock.patch.object(setup_mac, 'ok', return_value=False):
+            row = next(r for r in setup_mac.checks(self.d / 'nxnative') if r['id'] == 'packages')
+        self.assertIn('lz4', row['fix'][1]); self.assertFalse([w for w in row['fix'][1] if w.startswith('.')])
+
     def test_a_folder_with_only_an_update_named(self):
         f = self.d / 'folder'; f.mkdir(); (f / 'Update [01007EF00011E800].nsp').write_bytes(b'')
         self.assertEqual(setup_mac.recipe_for(f)[0], 'breath-of-the-wild')

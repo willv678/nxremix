@@ -3,7 +3,7 @@
  "ladder": {
   "native_res": {
    "state": "done",
-   "note": "2560x1440. 16:10 stretches the picture; see below."
+   "note": "1440p for 60 fps, 4K for 30; 16:10 up to 3840x2400."
   },
   "aniso": {
    "state": "done"
@@ -27,8 +27,8 @@
    "state": "untried"
   },
   "draw_dist": {
-   "state": "untried",
-   "note": "Component/LODParam. For grass see the candidate below."
+   "state": "partial",
+   "note": "Trees, plants and enemies appear 60 percent farther out (`actor-distance`); how that looks while walking was not judged. The detail distance (Component/LODParam) is untried. For grass see the candidate below."
   },
   "ao": {
    "state": "done",

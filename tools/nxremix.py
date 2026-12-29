@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """nxremix: apply a game's recipe to a copy of its app's game code, and start it.
 
-  nxremix.py apply  --game <recipe> [--res 1080p|1440p|1800p|4k] [--shadows 1024|2048|4096] [--draw-dist stock|far]
+  nxremix.py setup  [--check]                                             (what this Mac still needs; asks before it installs)
+  nxremix.py check  --game <recipe> [--target 60]                         (run it for a minute and say whether it is fine)
+  nxremix.py compare --game <recipe> --b <look> [--a <look>] ...          (is a change worth it: pictures and cost of two looks)
+  nxremix.py apply  --game <recipe> [--res 1080p|1152p|1440p|1800p|4k] [--shadows 1024|2048|4096] [--draw-dist stock|far]
                                     [--shaders stock|agx|phase1|phase2|...] [--patches FILE] [--dry-run]
   nxremix.py run    --game <recipe> [--dry-run] [--name RUN] [--host DMHOST] [--cache DIR] [--env K=V]...
   nxremix.py status --game <recipe> [--json]
@@ -1375,63 +1378,63 @@ def main(argv=None) -> int:
     sp = ap.add_subparsers(dest='cmd', required=True)
     nxremix_init.add_subcommand(sp)
 
-    def sub(name, f):
-        s = sp.add_parser(name); s.set_defaults(f=f)
+    def sub(name, f, help):
+        s = sp.add_parser(name, help=help); s.set_defaults(f=f)
         s.add_argument('--game', required=True, help='recipe folder name under recipes/')
         s.add_argument('--work', help='work folder (default: game.json `work`, or $NXREMIX_WORK)')
         s.add_argument('--app', help='the installed .app (default: game.json `app`)')
         s.add_argument('--host', help='dmhost to start (default: game.json `host`)')
         s.add_argument('--cache', help='texture override cache folder (default: <work>/<game.json pbr_cache>)')
         return s
-    s = sub('apply', cmd_apply)
+    s = sub('apply', cmd_apply, 'set resolution, shadows and look on the working copy')
     s.add_argument('--res', choices=RES_CHOICES); s.add_argument('--shadows', type=int, choices=(1024, 2048, 4096))
     s.add_argument('--clouds', type=int, choices=(768, 2048)); s.add_argument('--grass-dist', choices=('stock', 'far'))
     s.add_argument('--fps', choices=('stock', '120'), help='the patch that keeps the game at its speed at 120 fps')
     s.add_argument('--draw-dist', choices=('stock', 'far'), help='how far away things are drawn and keep their detail')
     s.add_argument('--shaders'); s.add_argument('--dry-run', action='store_true')
     s.add_argument('--patches', help='with --shaders: a shader_patches.json to use instead of the recipe\'s (a Studio preset); the recipe is not changed')
-    s = sub('run', cmd_run)
+    s = sub('run', cmd_run, 'start the game from a copy of the save')
     s.add_argument('--dry-run', action='store_true'); s.add_argument('--name', default='nxremix'); s.add_argument('--env', action='append', default=[])
     s.add_argument('--new-save', action='store_true', help='start with an empty save instead of a copy of the seed save')
     s.add_argument('--headless', action='store_true'); s.add_argument('--detclock', action='store_true'); s.add_argument('--mute', action='store_true')
     s.add_argument('--fps', action='store_true', help='show live FPS and GPU frame time overlay (DM_METAL_HUD=1, MTL_HUD_ENABLED=1)')
     s.add_argument('--grass', '--experimental-grass', dest='experimental_grass', action='store_true', help='shell grass (DM_SHELL_GRASS=1): painted 3D blades on lawns, about 4 ms at 4K; needs shader set phase3g (docs/phase3.md)')
-    s = sub('status', cmd_status); s.add_argument('--json', action='store_true')
-    s = sub('revert', cmd_revert)
+    s = sub('status', cmd_status, 'what is applied now, and what `run` would start'); s.add_argument('--json', action='store_true')
+    s = sub('revert', cmd_revert, 'go back to the original game code and look')
     s.add_argument('--binary', action='store_true'); s.add_argument('--shaders', action='store_true'); s.add_argument('--purge', action='store_true')
-    s = sub('stop', cmd_stop); s.add_argument('--name', default='nxremix')
-    s = sub('check', cmd_check); s.description = 'Start the game for a minute from a copy of its test save and say whether it is fine: stays up, frame rate, errors, screenshot, real save untouched'
+    s = sub('stop', cmd_stop, 'stop a game that `run` started'); s.add_argument('--name', default='nxremix')
+    s = sub('check', cmd_check, 'run the game for a minute and say whether it is fine'); s.description = 'Start the game for a minute from a copy of its test save and say whether it is fine: stays up, frame rate, errors, screenshot, real save untouched'
     s.add_argument('--secs', type=float, default=60, help='how long to run'); s.add_argument('--over', type=float, default=20, help='measure the last this many seconds')
     s.add_argument('--target', type=float, default=60, help='the frame rate it should hold'); s.add_argument('--window', action='store_true', help='in a window, as when playing (default: without one)')
     s.add_argument('--env', action='append', default=[], help='KEY=VALUE for the host, e.g. DM_KEYS="20:A*6/4" to press buttons'); s.add_argument('--name', default='check')
     s.add_argument('--new-save', action='store_true'); s.add_argument('--json', action='store_true')
     import compare
-    compare.add_args(sub('compare', cmd_compare))
-    u = sp.add_parser('ui', help='open the desktop launcher UI (or --install-app for a macOS .app shortcut)')
+    compare.add_args(sub('compare', cmd_compare, 'play the same route with two looks: pictures and cost'))
+    u = sp.add_parser('ui', help='the older launcher window; the app is built with app/mac/build.sh')
     u.set_defaults(f=cmd_ui)
     u.add_argument('--game', default='fire-emblem-three-houses')
-    u.add_argument('--install-app', action='store_true', help='create /Applications/NXRemaster.app')
+    u.add_argument('--install-app', action='store_true', help='a shortcut to the older window, as NXRemaster.app: do not use it beside the real app, it has the same name')
     u.add_argument('--app-dir', type=Path, help='target folder for --install-app (default /Applications)')
     import upscale_anime_char
-    uc = sub('upscale-char', cmd_upscale_char)
+    uc = sub('upscale-char', cmd_upscale_char, 'enlarge character textures with Real-ESRGAN')
     upscale_anime_char.add_args(uc)
-    ep = sub('export-prompts', cmd_export_prompts)
+    ep = sub('export-prompts', cmd_export_prompts, 'write textures and prompts for repainting them')
     ep.add_argument('--out', type=Path, required=True, help='output folder for source PNGs, replacements/, and prompts.md (outside repo)')
     ep.add_argument('--classes', default='ENV_PBR,ANIME_CHAR', help='comma-separated texture classes to export')
     ep.add_argument('--limit', type=int, help='export at most N textures')
     ep.add_argument('--json', action='store_true')
-    ip = sub('import-pack', cmd_import_pack)
+    ip = sub('import-pack', cmd_import_pack, 'check repainted textures and put them in the game')
     ip.add_argument('--pack', type=Path, required=True, help='pack folder containing manifest.json and replacements/')
     ip.add_argument('--max-size', type=int, default=2048)
     ip.add_argument('--pbr-mode', choices=('sobel', 'learned'), default='sobel')
     ip.add_argument('--no-qa', action='store_true')
     ip.add_argument('--dry-run', action='store_true')
     ip.add_argument('--json', action='store_true')
-    bh = sub('build-host', cmd_build_host)
+    bh = sub('build-host', cmd_build_host, 'build a player with more memory')
     bh.add_argument('--app-pool-mb', type=int, default=6144, help='guest application pool size in MiB (default 6144)')
     bh.add_argument('--mem-reserve-mb', type=int, help='guest memory reserve in MiB (default max(app_pool + 2048, 8192))')
     bh.add_argument('--dry-run', action='store_true')
-    au = sub('auto', cmd_auto)
+    au = sub('auto', cmd_auto, 'a first colour grade, from a pass dump')
     au.add_argument('--passdump', action='append', required=True, help='log.txt of a run that took a pass dump in a 3D scene (repeat for more scenes)')
     au.add_argument('--dry-run', action='store_true')
     setup_mac.add_parser(sp)

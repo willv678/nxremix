@@ -35,13 +35,14 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `shadow_res` | **done** | 896 to 4096. |
 | `ao` | **done** | The soft light: shade in grass, corners and rooms, and light from bright surfaces. |
 | `god_rays` | **done** | From the game's own sun shadows. Faint under the moon, none in storms. |
-| `draw_dist` | **done** | People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass distance not found yet. |
+| `far_view` | **done** | `far_light`, an added pass, in the `remastered` look. |
+| `draw_dist` | **done** | People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass reaches further too (`grass-distance`). |
 | `shadow_dist` | **done** | Outdoors, 120 to 240. Shrines and other modes not looked at. |
 | `textures` | **possible** | Bump maps first: they make square blotches in the sun. |
 | `detail` | **done** | Ground, cliffs, rocks and the tower. Not on trees, or on ruins whose shaders are of another kind. |
 | `weather` | **done** | `mirror_light`: in rain the ground turns dark and wet, with puddles that mirror what stands around them. Rain only; no snow. |
 
-Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `bounce`, `reflections`, `hdr_out`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `input_lag`, `ultrawide`, `temporal`, `tonemap`, `shadow_soft`, `contact_shadows`, `bounce`, `reflections`, `hdr_out`, `volumetric`, `shadow_lights`, `raytrace`, `relief`, `grass`, `water_sky`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 

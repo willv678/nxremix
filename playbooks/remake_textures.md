@@ -2,6 +2,8 @@
 
 Plain upscaling was not worth it on Pikmin: in a blind test the user could not tell the two apart. Repainting with an
 image model (Nano Banana) made a difference you can see. `tools/remake_textures.py` does the work around the model.
+It and `core/assets/texpack.py` need numpy and Pillow: run `sh core/assets/setup_venv.sh --minimal` once and start them with
+`core/assets/.venv/bin/python`.
 
 1. Get the originals out as PNGs, into a folder outside this repository (Pikmin: `tools/pikmin_textures.py export`).
 2. Look at them. Pick what covers most of the screen: ground, walls, bark. Write `materials.json`, one line per texture,
@@ -23,7 +25,8 @@ commit them.
 
 ## NVN games: swap textures as the game loads them
 
-No file format to work out: the host recognises a texture by its content (`DM_NVN_TEXPACK`, on nxnative branch `xc1-next`).
+No file format to work out: the host recognises a texture by its content (`DM_NVN_TEXPACK`, on nxnative's
+branches `nxremaster-host`, `nxremaster-next` and `xc1-next`).
 
 1. Run once with `DM_NVN_TEXPACK_DUMP=<folder>`, then `core/assets/texpack.py decode`.
 2. `texpack.py names`, `pack`, and run with that pack: each surface shows the key of what it is made of. Do this before remaking

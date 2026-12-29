@@ -36,7 +36,7 @@
   },
   "draw_dist": {
    "state": "done",
-   "note": "People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass distance not found yet."
+   "note": "People, animals, enemies and items from 1.5 times as far. The far landscape is always drawn. Grass reaches further too (`grass-distance`)."
   },
   "ao": {
    "state": "done",
@@ -45,6 +45,10 @@
   "god_rays": {
    "state": "done",
    "note": "From the game's own sun shadows. Faint under the moon, none in storms."
+  },
+  "far_view": {
+   "state": "done",
+   "note": "`far_light`, an added pass, in the `remastered` look."
   },
   "edge_aa": {
    "state": "done"

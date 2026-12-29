@@ -9,7 +9,7 @@ Nothing in this procedure writes game data anywhere. Game files and the built sh
 read in place; scratch goes in the session scratchpad.
 
 ## Inputs
-- `~/dev/nxnative/dm/games/<id>/shader_map.tsv`: every shader key and where it came from
+- `<nxnative>/dm/games/<id>/shader_map.tsv`: every shader key and where it came from
   (`/DATA1.bin#507#GLSLC@0x1a44`). The `source` column is the handle for everything below.
 - The Mac build's shader library, `<id>_build/shader/cache/b-<chain>.img`: translated MSL and
   nxnative's reflection JSON per key. Read it through `core.nxn.Library` (never unpack it).
