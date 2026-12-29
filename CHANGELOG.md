@@ -37,7 +37,7 @@ The first version meant for someone else's Mac.
 - **See whether a change is worth it.** `nxremix.py compare` plays the same route with two looks and shows pictures under a slider, and the cost.
 - **Your shelf, your order.** Drag a cover to another place. A larger library gets more rows and a search field.
 - **A clear way out of the settings.** Back is at the top left, where every Mac app has it.
-- **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It is remembered, and Reset to Default goes back.
+- **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It stays beside the modes until Reset to Default removes it.
 - **A picture for every game.** Checking a new game saves a screenshot from it for the top of the launcher. It stays on your Mac.
 - Fixed: Tears of the Kingdom at its original resolution stopped the launcher from listing any game.
 - **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold;

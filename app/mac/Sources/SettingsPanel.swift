@@ -15,7 +15,8 @@ struct SettingsPanel: View {
     return out
   }
   private var defaults: [String: String] { model.defaults(game) }
-  private var isDefault: Bool { defaults.allSatisfy { model.current(game)[$0.key] == $0.value } }
+  /// Nothing to reset: every setting is the default, and no mix of the player's own is kept beside the modes.
+  private var isDefault: Bool { !model.hasCustom(game) && defaults.allSatisfy { model.current(game)[$0.key] == $0.value } }
 
   var body: some View {
     ScrollViewReader { scroller in
@@ -32,7 +33,7 @@ struct SettingsPanel: View {
           HStack {
             if game.isRunning { Text("Changes apply next time you play.").font(.callout).foregroundStyle(.secondary) }
             Spacer()
-            Button("Reset to Default") { model.set(defaults, for: game) }.controlSize(.large).disabled(isDefault)
+            Button("Reset to Default") { model.reset(game) }.controlSize(.large).disabled(isDefault)
           }
         }
         .frame(maxWidth: 1200)

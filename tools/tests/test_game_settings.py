@@ -83,6 +83,10 @@ class GameSettings(Case):
         launcher.set_options(g, now()['modes'][1]['values'])                        # back to Normal: the mix is still offered
         self.assertEqual(now()['modes'][-1], mine)
         launcher.set_options(g, {'audio': 'off'}); self.assertEqual(now()['modes'][-1], mine)   # sound belongs to no mode
+        launcher.set_options(g, now()['modes'][1]['values'], reset=True)            # Reset to Default: only the modes are left
+        self.assertNotIn('custom', [m['id'] for m in now()['modes']])
+        launcher.set_options(g, {'shadows': '4096'}); launcher.set_options(g, now()['modes'][1]['values'], reset=True)     # also from the mix itself
+        self.assertNotIn('custom', [m['id'] for m in now()['modes']])
 
     def test_a_mix_from_before_modes_is_kept_when_leaving_it(self):
         g = self.game(); launcher.set_options(g, {'res': '1440p', 'shadows': '4096'})       # no modes yet

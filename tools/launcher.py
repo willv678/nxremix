@@ -695,16 +695,19 @@ def _shelf(g: nxremix.Game) -> dict:
             'save_note': ''}                                                    # an app built before 28 December 2026 does not start without it
 
 
-def set_options(g: nxremix.Game, chosen: dict) -> dict:
-    """Save the player's choices; the next start uses them."""
+def set_options(g: nxremix.Game, chosen: dict, reset: bool = False) -> dict:
+    """Save the player's choices; the next start uses them. `reset`: they are the defaults again, and the player's own mix goes."""
     if player_app.spec(g):
         before = player_app.read_choices(g)
-        game_settings.keep_custom(g, player_app.modes(g), before, player_app.write_choices(g, {**before, **chosen}))
+        after = player_app.write_choices(g, {**before, **chosen})
+        if reset: game_settings.forget_custom(g)
+        else: game_settings.keep_custom(g, player_app.modes(g), before, after)
         return {'ok': True}
     active, have = load_profiles(g)
     prefs = normalize_prefs(g, game_settings.prefs(g, chosen, have[active], sys.modules[__name__]), have[active])
     me = sys.modules[__name__]
-    game_settings.keep_custom(g, game_settings.modes(g, me), game_settings.values(g, have[active], me), game_settings.values(g, prefs, me))
+    if reset: game_settings.forget_custom(g)
+    else: game_settings.keep_custom(g, game_settings.modes(g, me), game_settings.values(g, have[active], me), game_settings.values(g, prefs, me))
     if prefs == have['Recommended']: set_active_profile(g, 'Recommended')
     else: save_profile(g, 'Current', prefs, active=True)
     return {'ok': True}
@@ -938,7 +941,7 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
     if op == 'set_options':
         chosen = payload.get('options')
         if not isinstance(chosen, dict): raise nxremix.RemixError('missing options')
-        return set_options(g, chosen)
+        return set_options(g, chosen, bool(payload.get('reset')))
     if op == 'start':                                                   # play with the saved choices
         if player_app.spec(g): want = {'options': player_app.read_choices(g)}
         else: active, have = load_profiles(g); want = have[active]

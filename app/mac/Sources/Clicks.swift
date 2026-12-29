@@ -64,6 +64,14 @@ enum Clicks {
     click(118, 26); expect("a click on Back closes them", !model.showSettings)
     click(80, buttons); expect("a click on Play plays (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(first.slug)")
     click(300, row, count: 2); expect("a double click on a cover plays it (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(second.slug)")
+    if let modes = first.modes, let option = first.options.first(where: { o in o.choices.count > 1 && modes[0].values[o.id] != nil }) {
+      let other = option.choices.first { c in !modes.contains { $0.values[option.id] == c.id } } ?? option.choices[0]
+      model.set(option, to: other.id, for: first)
+      expect("a change to what a mode decides makes Custom", model.hasCustom(first))
+      model.reset(first)
+      expect("Reset to Default takes Custom away", !model.hasCustom(first) && model.modeOption(first).map { model.value($0, of: first) } != "custom")
+      RunLoop.main.run(until: Date().addingTimeInterval(0.6))   // the save that follows
+    }
     let was = model.games.map(\.slug), asked = model.asked.count
     drag(from: CGPoint(x: 120, y: row), to: CGPoint(x: 490, y: row))
     expect("dragging the first cover to the third place puts it there", model.games.map(\.slug) == [was[1], was[2], was[0]] + was[3...])

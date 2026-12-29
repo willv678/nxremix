@@ -156,6 +156,11 @@ def keep_custom(g, found: list[dict], before: dict, after: dict) -> None:
     p.write_text(json.dumps({'base': base, 'values': pick(mine)}, indent=1) + '\n')
 
 
+def forget_custom(g) -> None:
+    """Reset to Default: the modes alone again, without a mix nobody wants any more."""
+    if custom_path(g).is_file(): g.guard(custom_path(g)).unlink()
+
+
 def custom_path(g): return g.work / 'launcher_custom.json'
 
 

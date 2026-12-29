@@ -86,6 +86,8 @@ final class AppModel: ObservableObject {
   var columns = 1
   /// Choices made here that the next refresh has not confirmed yet.
   @Published private var pending: [String: [String: String]] = [:]
+  /// Games whose own mix was reset: Custom is gone at once, before the backend has answered.
+  @Published private var forgotten: Set<String> = []
 
   @Published private(set) var isBusy = false
   @Published private(set) var busySlug: String?
@@ -299,9 +301,13 @@ final class AppModel: ObservableObject {
     }
   }
 
-  /// The modes to choose from. Custom is there once the player has a mix of their own.
+  /// Whether the player has a mix of their own, chosen now or kept from before.
+  func hasCustom(_ game: GameEntry) -> Bool { modeOption(game)?.choices.contains { $0.id == "custom" } ?? false }
+
+  /// The modes to choose from. Custom is there once the player has a mix of their own, until they reset.
   func modeOption(_ game: GameEntry) -> GameOption? {
-    guard let mode = game.modeOption else { return nil }
+    guard var mode = game.modeOption else { return nil }
+    if forgotten.contains(game.slug) { mode = GameOption(id: mode.id, label: mode.label, note: "", advanced: false, choices: mode.choices.filter { $0.id != "custom" }) }
     guard value(mode, of: game) == "custom", !mode.choices.contains(where: { $0.id == "custom" }) else { return mode }
     return GameOption(id: mode.id, label: mode.label, note: "", advanced: false, choices: mode.choices + [.init(id: "custom", label: "Custom")])
   }
@@ -362,8 +368,20 @@ final class AppModel: ObservableObject {
     if option.id == "mode" { if let values = game.modes?.first(where: { $0.id == choice })?.values { set(values, for: game) } } else { set([option.id: choice], for: game) }
   }
 
-  /// Shows the choice at once and saves it a moment later, so several quick changes are one save.
+  /// Every setting as the chosen mode has it, and no mix of the player's own any more.
+  func reset(_ game: GameEntry) {
+    let usual = defaults(game)
+    forgotten.insert(game.slug)
+    save(usual, for: game)
+  }
+
   func set(_ choices: [String: String], for game: GameEntry) {
+    if pending[game.slug] == nil { forgotten.remove(game.slug) }
+    save(choices, for: game)
+  }
+
+  /// Shows the choice at once and saves it a moment later, so several quick changes are one save.
+  private func save(_ choices: [String: String], for game: GameEntry) {
     pending[game.slug, default: [:]].merge(choices) { _, new in new }
     saveTask?.cancel()
     saveTask = Task { [weak self] in
@@ -377,7 +395,8 @@ final class AppModel: ObservableObject {
   private func save() async -> Bool {
     var saved = true
     for (slug, choices) in pending {
-      if await perform(["op": "set_options", "game": slug, "options": choices], text: nil, slug: nil) == nil {
+      if await perform(["op": "set_options", "game": slug, "options": choices, "reset": forgotten.contains(slug)], text: nil, slug: nil) == nil {
+        forgotten.remove(slug)
         pending[slug] = nil   // show what is really saved
         saved = false
       } else if pending[slug] == choices {
