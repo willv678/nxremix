@@ -126,19 +126,26 @@ static inline ml_face ml_surface(texture2d<float> depth, float2 uv, float2 px, f
     constant float4* m = c.r + NXR_CAM_TO_WORLD; float3 up = float3(m[1].xyz); float rise = dot(up, s.n);   // the world's up as the view sees it
     if (rise < 0.2) return s;
     // Grass and leaves are a mess of distances, ground and planks are not. On a plane 1 / distance is a straight line on the screen
-    float bend = 0.0; float3 D[2];
-    for (int k = 0; k < 6; k++) {   // near and wide: one blade is flat, a field of them is not
-        float far = k < 2 ? 2.5 : (k < 4 ? 9.0 : 24.0); float2 o = (k & 1) ? float2(0.0, far * px.y) : float2(far * px.x, 0.0);
-        float a = ml_dist(depth.sample(ml_near, uv - o).x, c), b = ml_dist(depth.sample(ml_near, uv + o).x, c);
-        bend = max(bend, (k < 2 ? 1.0 : (k < 4 ? 0.6 : 0.35)) * abs(dist / a + dist / b - 2.0)); if (k < 2) D[k] = ml_pos(uv + o, b, c) - ml_pos(uv - o, a, c);
+    float bend = 0.0, calm = 0.0; float3 D[2];
+    for (int k = 0; k < 2; k++) {
+        float2 o = k ? float2(0.0, 2.5 * px.y) : float2(2.5 * px.x, 0.0); float a = ml_dist(depth.sample(ml_near, uv - o).x, c), b = ml_dist(depth.sample(ml_near, uv + o).x, c);
+        bend = max(bend, abs(dist / a + dist / b - 2.0)); D[k] = ml_pos(uv + o, b, c) - ml_pos(uv - o, a, c);
     }
     // A blade of grass is lit as if it faced up, and stands upright: water lies only where the shape itself is level
-    float level = abs(dot(up, normalize(cross(D[0], D[1]) + float3(0.0, 0.0, 1e-9)))), calm = smoothstep(0.03, 0.008, bend) * smoothstep(0.70, 0.90, level);
+    float level = abs(dot(up, normalize(cross(D[0], D[1]) + float3(0.0, 0.0, 1e-9))));
+    if (bend < 0.03 && level > 0.70) {   // one blade is flat, a field of them is not: look wide too, unless it is settled that no water lies here
+        for (int k = 2; k < 6; k++) {
+            float far = k < 4 ? 9.0 : 24.0; float2 o = (k & 1) ? float2(0.0, far * px.y) : float2(far * px.x, 0.0);
+            float a = ml_dist(depth.sample(ml_near, uv - o).x, c), b = ml_dist(depth.sample(ml_near, uv + o).x, c); bend = max(bend, (k < 4 ? 0.6 : 0.35) * abs(dist / a + dist / b - 2.0));
+        }
+        calm = smoothstep(0.03, 0.008, bend) * smoothstep(0.70, 0.90, level);
+    }
+    s.film = wet * smoothstep(0.2, 0.75, rise) * mix(0.55, 1.0, calm); s.pool = wet * smoothstep(0.90, 0.975, rise) * calm; s.smooth = max(s.smooth, s.film * 0.62);
+    if (s.pool <= 0.0) return s;
     float3 P = ml_pos(uv, dist, c); float2 w = float2(dot(m[0], float4(P, 1.0)), dot(m[2], float4(P, 1.0)));
     float lie = ml_noise(w * 0.55) * 0.65 + ml_noise(w * 1.7 + 7.3) * 0.25 + ml_noise(w * 6.1 + 3.1) * 0.10;
-    s.film = wet * smoothstep(0.2, 0.75, rise) * mix(0.55, 1.0, calm);
-    s.pool = wet * smoothstep(0.90, 0.975, rise) * calm * smoothstep(1.0 - float(NXR_ML_PUDDLES), 1.0 - float(NXR_ML_PUDDLES) + 0.10, lie * 1.25 - 0.12);
-    s.n = normalize(mix(s.n, up, s.pool * 0.94)); s.smooth = mix(max(s.smooth, s.film * 0.62), 0.97, s.pool);
+    s.pool *= smoothstep(1.0 - float(NXR_ML_PUDDLES), 1.0 - float(NXR_ML_PUDDLES) + 0.10, lie * 1.25 - 0.12); if (s.pool <= 0.0) return s;
+    s.n = normalize(mix(s.n, up, s.pool * 0.94)); s.smooth = mix(s.smooth, 0.97, s.pool);
     float rings = float(NXR_ML_RINGS) * s.pool * smoothstep(0.3, 0.6, wet) * smoothstep(12.0, 5.0, dist);   // they end with the rain, and before they are finer than the picture
     if (rings > 0.01 && time > 0.0) { float2 r = ml_rings(w, time) * rings; float3 t = m[0].xyz * r.x + m[2].xyz * r.y; s.tilt = dot(t, -normalize(P)); s.n = normalize(s.n + 1.1 * t); }
     return s;
