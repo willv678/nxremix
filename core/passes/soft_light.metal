@@ -167,7 +167,7 @@ kernel void sl_smooth(texture2d<float, access::write> out [[texture(0)]], textur
                       constant nst_params& p [[buffer(0)]], uint2 q [[thread_position_in_grid]])
 {
     if (any(q >= uint2(p.out_size.xy))) return;
-    float3 me = small.read(q).xyz; float m = me.z; float3 n = sl_open(me.xy); if (m >= SL_SKY) { out.write(float4(0.0, 0.0, 0.0, 1.0), q); return; }
+    float3 me = small.read(q).xyz; float m = me.z; float3 n = sl_open(me.xy); if (m > 1.05 * float(NXR_SL_FAR)) { out.write(float4(0.0, 0.0, 0.0, 1.0), q); return; }
     float4 sum = 0.0; float all = 0.0; int2 e = int2(p.out_size.xy) - 1;
     for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
         int2 r = clamp(int2(q) + int2(x, y), int2(0), e); float3 o = small.read(uint2(r)).xyz;
@@ -202,6 +202,9 @@ fragment float4 sl_add(float4 pos [[position]], texture2d<float> soft [[texture(
                        constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]])
 {
     float2 uv = pos.xy * p.out_size.zw; float d = depth.sample(sl_near, uv).x, dist = sl_dist(d, c); if (sl_sky(d, c)) return float4(0.0, 0.0, 0.0, 1.0);
+#if NXR_SL_SHOW == 0
+    if (dist > 1.05 * float(NXR_SL_FAR)) return float4(0.0, 0.0, 0.0, 1.0);   // the effect has faded out before: nothing to look up
+#endif
     // The four small pixels around, those at this pixel's distance first. Their distances come in one look at the corner between them. One filtered look then gives their sum: its place says how the weight
     // lies across and down, and only where that does not say it all (an edge that runs aslant) are the four read one by one. `aslant` is how far off a weight would be
     float2 sz = float2(soft.get_width(), soft.get_height()), g = uv * sz - 0.5, b = floor(g), f = g - b, k = 1.0 - f; float4 v;
