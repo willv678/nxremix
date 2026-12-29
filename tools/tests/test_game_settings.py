@@ -88,6 +88,15 @@ class GameSettings(Case):
         launcher.set_options(g, {'shadows': '4096'}); launcher.set_options(g, now()['modes'][1]['values'], reset=True)     # also from the mix itself
         self.assertNotIn('custom', [m['id'] for m in now()['modes']])
 
+    def test_a_change_made_with_a_reset_starts_from_the_mode_it_went_to(self):
+        g = self.game(); g.cfg['launcher'] = {'modes': {'quality': {'res': '4k'}}}
+        quality = game_settings.modes(g, launcher)[0]['values']
+        launcher.set_options(g, quality); launcher.set_options(g, {'shadows': '4096'})
+        launcher.set_options(g, {**quality, 'clouds': 'on', 'shadows': '1024'}, reset=True)      # the app sends both in one go
+        active, have = launcher.load_profiles(g)
+        mine = game_settings.with_custom(g, game_settings.modes(g, launcher), game_settings.values(g, have[active], launcher))[-1]
+        self.assertEqual((mine['id'], mine['base'], mine['values']['shadows']), ('custom', 'quality', '1024'))
+
     def test_a_mix_from_before_modes_is_kept_when_leaving_it(self):
         g = self.game(); launcher.set_options(g, {'res': '1440p', 'shadows': '4096'})       # no modes yet
         g.cfg['launcher'] = {'modes': {'quality': {'res': '4k'}}}

@@ -57,10 +57,12 @@ enum Clicks {
     key(123, "\u{F702}"); expect("the left arrow moves back", model.focused?.slug == first.slug)
     key(49, " "); expect("Space opens the settings", model.showSettings)
     key(53, "\u{1B}"); expect("Escape closes them", !model.showSettings)
+    model.showingAddGame = true; model.move(.confirm); expect("a controller starts nothing behind Add Game", !model.isBusy); model.move(.back); expect("and its B closes that", !model.showingAddGame); wait()
     model.focusedSlug = first.slug; wait()
-    click(574, buttons); expect("a click on Settings opens them", model.showSettings)
+    click(model.hasCustom(first) ? 574 : 490, buttons); expect("a click on Settings opens them", model.showSettings)
     let sets = model.asked.count
-    click(1100, 380); expect("a click on the first switch changes it", model.asked.count > sets)
+    let place = first.options.filter { $0.group != first.options[0].group }.firstIndex { $0.onChoice != nil } ?? 0   // rows above it on the right
+    click(1100, 380 + 53 * CGFloat(place)); expect("a click on the first switch changes it", model.asked.count > sets)
     click(118, 26); expect("a click on Back closes them", !model.showSettings)
     click(80, buttons); expect("a click on Play plays (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(first.slug)")
     click(300, row, count: 2); expect("a double click on a cover plays it (\(model.asked.last ?? "nothing"))", model.asked.last == "start \(second.slug)")
@@ -72,6 +74,9 @@ enum Clicks {
       expect("Reset to Default takes Custom away", !model.hasCustom(first) && model.modeOption(first).map { model.value($0, of: first) } != "custom")
       RunLoop.main.run(until: Date().addingTimeInterval(0.6))   // the save that follows
     }
+    let starts = model.asked.filter { $0 == "start \(first.slug)" }.count
+    model.play(first); model.play(first); wait()
+    expect("Play pressed twice starts the game once", model.asked.filter { $0 == "start \(first.slug)" }.count == starts + 1)
     let was = model.games.map(\.slug), asked = model.asked.count
     drag(from: CGPoint(x: 120, y: row), to: CGPoint(x: 490, y: row))
     expect("dragging the first cover to the third place puts it there", model.games.map(\.slug) == [was[1], was[2], was[0]] + was[3...])

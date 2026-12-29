@@ -85,10 +85,10 @@ def checks(nxn: Path | None = None) -> list[dict]:
     major = int((platform.mac_ver()[0] or '0').split('.')[0])
     row('macos', 'macOS 26 or later', major >= 26, f'This Mac has macOS {platform.mac_ver()[0]}.', 'Update macOS in System Settings.')
     xcode = 'Xcode.app' in out(['xcode-select', '-p']) or ok(['xcodebuild', '-version'])
-    row('xcode', 'Xcode', xcode, 'Xcode builds the games\' graphics.', 'Install Xcode from the App Store, open it once, then run this again.')
+    row('xcode', 'Xcode', xcode, 'Xcode builds the games\' graphics.', 'Install Xcode from the App Store and open it once, then check again.')
     row('metal', 'Metal Toolchain', xcode and ok(['xcrun', 'metal', '--version']), 'A part of Xcode that is a separate download.', '' if xcode else 'Install Xcode first.', [['xcodebuild', '-downloadComponent', 'MetalToolchain']] if xcode else [])
     b = brew()
-    row('brew', 'Homebrew', b, 'It installs three small tools.', 'Install it from https://brew.sh, then run this again.')
+    row('brew', 'Homebrew', b, 'It installs three small tools.', 'Install it from https://brew.sh, then check again.')
     lack = [t for t in BREW if not (shutil.which(t) or Path('/opt/homebrew/bin', t).is_file())]
     row('tools', 'Build tools', not lack, f'Missing: {", ".join(lack)}.', '' if b else 'Install Homebrew first.', [[b, 'install', *lack]] if b else [])
     py = python_for_venv()
