@@ -111,7 +111,7 @@ class AddedPasses(unittest.TestCase):
     @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
     def test_modules_compile(self):
         with tempfile.TemporaryDirectory() as d:
-            forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1', '-DNXR_SL_LEVEL=1', '-DNXR_SL_PALE=0.25']   # soft_light in a game with only a depth buffer
+            forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1', '-DNXR_SL_PALE=0.25']   # soft_light in a game with only a depth buffer
             keep = ['-DNXR_SL_KEEP=1']   # bounced light held to what a surface has
             lamps = ['-DNXR_SL_LAMPS=8']   # and glowing things that light what stands around them
             across = ['-DNXR_CAM_PROJ=0', '-DNXR_CAM_ACROSS=1', '-DNXR_CAM_GL=1', '-DNXR_AL_ONE=1', '-DNXR_ONE_ACROSS=1']   # air_light with matrices the other way round

@@ -37,12 +37,11 @@
     "NXR_SL_WIDE": 0.2,
     "NXR_SL_THICK": 0.8,
     "NXR_SL_TAPS": 5,
-    "NXR_SL_SHADE": 1.4,
+    "NXR_SL_SHADE": 1.0,
     "NXR_SL_BOUNCE": 8.0,
     "NXR_SL_PALE": 0.25,
     "NXR_SL_MOST": 0.35,
-    "NXR_SL_FAR": 60.0,
-    "NXR_SL_LEVEL": 1
+    "NXR_SL_FAR": 60.0
    },
    "steps": [
     {

@@ -251,6 +251,15 @@
    "title": "The new look costs about 3 ms at 4K",
    "offsets": [],
    "evidence": "New Donk City, 4K, 4096 shadows, parts switched live in one run: without 9.7 ms GPU, soft_light 10.4, finish 9.8, both 12.5, all at 60.0 fps. The chip lowers its clock when it has time, so milliseconds from separate runs do not compare. Standing still at 4K: New Donk 60.0, Sand 60.0, Moon 60.0, Cap 59.9 fps. At 1440p one New Donk run of five gave 57.9; the others 60.0. Walking 40 s in New Donk and Sand: 60.0 at both sizes."
+  },
+  {
+   "id": "flat-walls-shaded-themselves",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "Flat walls shaded themselves: mended, with new strengths for soft_light",
+   "offsets": [],
+   "how": "sl_sectors took the width of what covers a surface before holding it to the surface's own plane, so half of every flat wall's view counted as covered from one side. Now both ends are held first, a distance is used at the pixel it was taken from, and what is not above the plane counts for nothing. NXR_SL_SHADE 1.1 to 1.5, NXR_SL_BOUNCE 2.8 to 2.5. The same depth in every corner would take 1.4 to 2.4, but from 2 on the tightest corners turn black.",
+   "evidence": "Not seen in the game yet. Two frames with true distances (directions taken from their slope): Cap Kingdom's corners 0.48 before, 0.43 now; the Dark Side's 0.35 before, 0.51 now; its flat ground 0.76 before, 0.99 now."
   }
  ]
 }

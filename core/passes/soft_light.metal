@@ -9,10 +9,10 @@ using namespace metal;
 #define NXR_SL_THICK 0.35      // how thick things are taken to be, in metres: light gets past a blade of grass
 #endif
 #ifndef NXR_SL_SHADE
-#define NXR_SL_SHADE 0.6      // how strong the shade is
+#define NXR_SL_SHADE 1.0       // how strong the shade is: 1 is what the corner really hides, more is allowed. Flat surfaces have none at any strength
 #endif
 #ifndef NXR_SL_BOUNCE
-#define NXR_SL_BOUNCE 6.0      // how strong the bounced light is
+#define NXR_SL_BOUNCE 5.3      // how strong the bounced light is
 #endif
 #ifndef NXR_SL_KEEP
 #define NXR_SL_KEEP 0          // 1: a surface keeps its own darkness: bounced light is held to a share of the light the surface has already, so a bright neighbour lays no pale veil over dark stone. sl_gather then takes the surface colours as its third texture
@@ -102,9 +102,6 @@ using namespace metal;
 #ifndef NXR_SL_DARK
 #define NXR_SL_DARK 0.004      // with NXR_SL_GAMMA: a place whose surroundings are darker than this counts as black, not as badly lit
 #endif
-#ifndef NXR_SL_LEVEL
-#define NXR_SL_LEVEL 0         // 1: what lies behind a surface's own plane does not shade it. With 0 a flat wall that faces the camera counts as a third covered by itself; the games tuned that way keep it
-#endif
 #ifndef NXR_SL_PALE
 #define NXR_SL_PALE 1.0        // with NXR_SL_GAMMA: how much of the grey part of bounced light is kept. Below 1 its hue stays and the pale veil on black clothes and dark stone goes
 #endif
@@ -184,11 +181,8 @@ kernel void sl_small(texture2d<float, access::write> out [[texture(0)]], texture
 #endif
     out.write(float4(sl_fold(n), sl_sky(d, c) ? 60000.0 : sl_dist(d, c), 0.0), q);
 }
-static inline uint sl_sectors(float a, float b) {
-#if NXR_SL_LEVEL
-    a = saturate(a); b = saturate(b);
-#endif
-    uint i = uint(floor(saturate(a) * 32.0)), n = uint(round(saturate(b - a) * 32.0)); return n ? (0xFFFFFFFFu >> (32u - min(n, 32u))) << min(i, 31u) : 0u; }
+// The sectors between two directions, 0 and 1 being the surface's own plane on either side. Both ends are held to that before anything is counted: what lies behind the plane covers nothing
+static inline uint sl_sectors(float a, float b) { int2 e = int2(rint(saturate(float2(a, b)) * 32.0)); int n = e.y - e.x; return n > 0 ? (0xFFFFFFFFu >> uint(32 - n)) << uint(e.x) : 0u; }
 #if NXR_SL_KEEP
 // Bounced light, held to what the surface has. The light it has is its picture over its colour; what comes on top of that fades out toward a share of it, the grey part sooner than the coloured one
 constant float3 sl_grey = float3(0.2126, 0.7152, 0.0722);
@@ -273,9 +267,10 @@ kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], textur
     for (int side = -1; side <= 1; side += 2) for (int i = 0; i < NXR_SL_TAPS; i++) {
         float s = (float(i) + j) / float(NXR_SL_TAPS); s = s * s * reach + 1.5 * p.out_size.w;
         float2 u = uv + float(side) * s * dir * float2(1.0 / shape, 1.0); if (any(u != saturate(u))) break;
-        float3 there = small.sample(sl_near, u).xyz; if (there.z >= SL_SKY) continue;
+        uint2 r = min(uint2(u * p.out_size.xy), uint2(p.out_size.xy) - 1u); u = (float2(r) + 0.5) * p.out_size.zw;     // the place that distance belongs to: half a pixel off is a step on ground seen aslant
+        float3 there = small.read(r).xyz; if (there.z >= SL_SKY) continue;
         float3 Q = sl_pos(u, there.z, c), v = Q - P; float len = length(v); float fade = saturate(2.0 - 2.0 * len / (1.6 * float(NXR_SL_REACH)));
-        if (fade <= 0.0) continue;
+        if (fade <= 0.0 || dot(n, v) <= 0.05 * len) continue;       // not above the surface's own plane by half a sector: it hides nothing and lights nothing
         float3 b = v - V * (float(NXR_SL_THICK) + 0.02 * dist);
         float a0 = acos(clamp(dot(v, V) / max(len, 1e-4), -1.0, 1.0)), a1 = acos(clamp(dot(b, V) / max(length(b), 1e-4), -1.0, 1.0));
         float2 w = (float(side) * float2(a0, a1) - tilt) / M_PI_F + 0.5; if (side < 0) w = w.yx;
@@ -354,10 +349,9 @@ fragment float4 sl_add(float4 pos [[position]], texture2d<float> soft [[texture(
     float aslant = abs(w.x * w.w - w.y * w.z);
     if (aslant < float(NXR_SL_ASLANT)) v = soft.sample(sl_lin, (b + 0.5 + float2(w.y + w.w, w.z + w.w)) / sz, level(0));
     else { int2 r = int2(b), e = int2(sz) - 1; v = 0.0; for (int i = 0; i < 4; i++) v += soft.read(uint2(clamp(r + int2(i & 1, i >> 1), int2(0), e))) * w[i]; }
-    float shade = mix(1.0, saturate(v.w * 1.15), float(NXR_SL_SHADE));
+    float shade = saturate(mix(1.0, v.w, float(NXR_SL_SHADE)));
 #if NXR_SL_GAMMA
     float3 a = pow(max(now.xyz, 0.0), 2.2), paint = sl_paint(around, uv, a, p.out_size.x * p.out_size.w);
-    shade = max(shade, 0.0);   // NXR_SL_SHADE may be over 1
     v.xyz -= min(v.x, min(v.y, v.z)) * (1.0 - float(NXR_SL_PALE));
 #else
     float3 a = colour.sample(sl_near, uv).xyz;

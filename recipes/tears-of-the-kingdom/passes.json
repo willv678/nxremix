@@ -56,7 +56,8 @@
    "defines": {
     "NXR_SL_KEEP": 1,
     "NXR_SL_LAMPS": 8,
-    "NXR_SL_DEEP": 0.4
+    "NXR_SL_SHADE": 0.9,
+    "NXR_SL_DEEP": 0.6
    },
    "steps": [
     {
