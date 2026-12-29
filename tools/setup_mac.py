@@ -136,10 +136,35 @@ def host_tree(cfg: dict, nxn: Path, make: bool = True, branch: str | None = None
     for tree in (nxn, own, nxn.with_name(f'nxnative-{branch}')):
         if (tree / 'scripts').is_dir() and branch_of(tree) == branch: return tree
     tree = nxn.with_name(f'nxnative-{branch}')
-    if (tree / 'scripts').is_dir() or not make: return tree
-    stoppable.run(['git', '-C', str(nxn), 'fetch', '-q', NXN_REPO, f'{branch}:refs/remotes/nxremaster/{branch}'], check=True)
-    stoppable.run(['git', '-C', str(nxn), 'worktree', 'add', '--detach', str(tree), f'refs/remotes/nxremaster/{branch}'], check=True)
+    if not make: return tree
+    ref = f'refs/remotes/nxremaster/{branch}'; git = ['git', '-C', str(nxn)]; fetch = [*git, 'fetch', '-q', NXN_REPO, f'+{branch}:{ref}']
+    if (tree / 'scripts').is_dir():
+        if branch_of(tree) == '': update_tree(tree, fetch, ref)
+        return tree
+    stoppable.run(fetch, check=True)
+    part = tree.with_name(tree.name + '.partial')                          # under its own name only when all of it is there: a half one would be taken for good
+    def clear(): shutil.rmtree(part, ignore_errors=True); subprocess.run([*git, 'worktree', 'prune'])
+    if part.exists(): clear()
+    try:
+        stoppable.run([*git, 'worktree', 'add', '--detach', str(part), ref], check=True)
+        stoppable.run([*git, 'worktree', 'move', str(part), str(tree)], check=True)
+    except BaseException: clear(); raise
     return tree
+
+
+def update_tree(tree: Path, fetch: list, ref: str) -> None:
+    """Bring a checkout this tool made (on no branch) to the newest version. Without a network, or with changes of someone's own in it, it stays as it is."""
+    git = ['git', '-C', str(tree)]
+    say = lambda *c: subprocess.run([*git, *c], capture_output=True, text=True).stdout.strip()
+    if stoppable.run(fetch).returncode: print(f'Could not look for a newer nxnative; using the one in {tree}'); return
+    half = Path(say('rev-parse', '--absolute-git-dir')) / 'nxremaster-updating'      # there while files change: an update that was stopped is done again, over what it left
+    if not half.exists():
+        if say('rev-parse', 'HEAD') == say('rev-parse', ref): return
+        if say('status', '--porcelain', '--untracked-files=no'): print(f'{tree} has changes in it, so it was not updated'); return
+    half.touch()
+    if half.with_name('index.lock').exists(): half.with_name('index.lock').unlink()   # of the stopped one
+    stoppable.run([*git, 'checkout', '-q', '-f', '--detach', ref], check=True)
+    half.unlink()
 
 
 # ---- which game a file is ----------------------------------------------------------------------

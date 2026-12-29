@@ -121,5 +121,19 @@ class AddedPasses(unittest.TestCase):
                 with self.subTest(module=f.name, more=more): self.assertEqual(r.returncode, 0, r.stderr[-1500:])
 
 
+class OlderHosts(unittest.TestCase):
+    STEPS = 'watch sun cb abc fs 3 64\nstep a before 12 m.metal k size 2 most 900 fmt rgba16f idle sun:4,5<=0.6*sun:3 idle 1<=2 in target sun\n'
+
+    def test_words_that_only_save_time_go(self):
+        s, lacks = ap.for_host(b'DM_NVN_STEPS', self.STEPS)
+        self.assertEqual(lacks, []); self.assertIn('step a before 12 m.metal k size 2 fmt rgba16f in target sun\n', s)
+
+    def test_a_new_host_gets_it_as_it_is(self):
+        self.assertEqual(ap.for_host(b'DM_NVN_STEPS most is a height in pixels idle is <a><=<b>', self.STEPS), (self.STEPS, []))
+
+    def test_what_the_picture_needs_is_named(self):
+        self.assertEqual(ap.for_host(b'DM_NVN_STEPS', self.STEPS.replace('before', 'after'))[1], ['after'])
+
+
 if __name__ == '__main__':
     unittest.main()

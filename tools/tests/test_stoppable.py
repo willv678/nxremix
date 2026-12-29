@@ -92,8 +92,9 @@ class Tidy(unittest.TestCase):
     def test_an_app_that_was_being_replaced_comes_back(self):
         sys.path[:0] = [str(REPO / 'tools'), str(REPO)]
         import nxremix
-        with tempfile.TemporaryDirectory() as t:
-            app = Path(t) / 'X.app'; (Path(t) / 'X.app.old/mine').mkdir(parents=True); (Path(t) / 'X.app.partial').mkdir()
+        for name in ('X.app', '.nxnative-X.app'):                      # what older and newer versions of nxnative call it
+          with tempfile.TemporaryDirectory() as t:
+            app = Path(t) / 'X.app'; (Path(t) / f'{name}.old/mine').mkdir(parents=True); (Path(t) / f'{name}.partial').mkdir()
             nxremix.tidy(app, True); self.assertEqual([p.name for p in Path(t).rglob('*')], ['X.app', 'mine'])
 
 

@@ -725,6 +725,10 @@ class Game:
         if self.set_passes(shaders):
             f = self.set_dir(shaders) / 'passes/steps.txt'; env['DM_NVN_STEPS'] = f
             if not f.is_file(): problems.append(f'shader set `{shaders}` has added passes that are not built: apply it again')
+            elif host.is_file():                                           # an older nxnative drops the whole file over one word it does not know
+                steps = f.read_text(); fit, lacks = added_passes.for_host(host.read_bytes(), steps)
+                if lacks: problems.append(f'this game was built with an nxnative that is too old for the new light ({", ".join(lacks)}): add the game again')
+                elif fit != steps: f = f.with_name('steps.fit.txt'); f.write_text(fit); env['DM_NVN_STEPS'] = f
         for k, v in self.cfg['shaders'].get('set_env', {}).get(shaders, {}).items():
             f = Path(str(v).replace('{recipe}', str(self.dir)))
             if '{recipe}' in str(v) and not f.is_file(): problems.append(f'shader set `{shaders}`: {k} names {f}, which is not there')
@@ -1341,8 +1345,10 @@ def _built_title(app: Path, build: Path) -> str | None:
 def tidy(app: Path, was_there: bool) -> None:
     """After a stop: no half-made app beside this path, and none at it that was not there before. The build folder stays, so adding the game again goes on from there."""
     beside = lambda end: app.with_name(app.name + end)
-    if not os.path.lexists(app) and beside('.old').is_dir(): beside('.old').rename(app)      # nxnative was putting the new app in the old one's place
-    shutil.rmtree(beside('.partial'), ignore_errors=True)
+    for name in (app.name, f'.nxnative-{app.name}'):                       # nxnative's name for it, by version (dm/mac/pack_app.py staging_path)
+        old, part = app.with_name(name + '.old'), app.with_name(name + '.partial')
+        if not os.path.lexists(app) and old.is_dir(): old.rename(app)      # nxnative was putting the new app in the old one's place
+        shutil.rmtree(part, ignore_errors=True)
     if was_there or not os.path.lexists(app): return
     shutil.rmtree(app, ignore_errors=True)
     for end in ('.key', '.key.replaced'): beside(end).unlink(missing_ok=True)
