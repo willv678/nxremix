@@ -192,6 +192,7 @@
   },
   {
    "id": "mirror_light",
+   "idle": true,
    "early": true,
    "module": "mirror_light.metal",
    "before": "3e8567da37eb28a1",
@@ -254,6 +255,7 @@
   },
   {
    "id": "air_light",
+   "idle": true,
    "module": "air_light.metal",
    "before": "f7ee6fe10b925543",
    "defines": {

@@ -41,6 +41,7 @@ Shortened: a real one names every input it uses under `watch`. Full ones: `recip
 - `view` (beside `watch`, optional): only draws to a target at least this wide count. Super Mario Odyssey lights a 512 pixel side view first in Cap Kingdom.
 - `size`: 2 is half the width and height of the first texture input. With `most`, a height in pixels, it gets smaller where the result would be higher: soft light at 4K needs no more dots than at 1800p.
 - `early` in a pass: its kernels run before the draws of the passes at the same place. Draws in a row onto one picture share one pass over it, which at 4K saves about 0.7 ms. `format`: `rgba16f`, `r16f`, `rg16f`, `r8`, `rg11b10f`, `r32f`.
+- `"idle": true` in a pass: in a frame where it has nothing to add, the host leaves out all its steps, the last draw over the whole picture too. See below.
 - `in`: watches, earlier steps, `prev:<step>` (that step's result of the frame before), or `target` (what the game is drawing to at that point).
 - `onto`: a texture watch or `target`. The result is `colour.rgb + target.rgb * colour.a`; with `"mix": "mul"` it is `target.rgb * colour.rgb`. To read the target's own pixel, take `float4 now [[color(0)]]` in the fragment function; a copy made by a step before it is only needed to look at its neighbours.
 
@@ -55,6 +56,19 @@ The last step runs for every pixel, so a texture look saved there counts nine ti
 - Join small and full size with one `gather` for the four small distances and one filtered look for their sum, as `sl_add`, `al_add` and `ml_add` do. `NXR_…_ASLANT` 0 reads the four one by one.
 - Leave before the reads when the answer is known: sky, too far, dry, cloudy. `NXR_AL_IDLE` 1 hands the sun's block to the kernels of `air_light.metal` too, as their last input, so that they rest in rain.
 - A wide mean (`al_around`) needs few dots: a `size` of 4 on top of its input's.
+
+### A pass with nothing to add costs nothing: `idle`
+
+An early return in the last fragment still costs a pass over every pixel, and at 4K reading and writing the target back. With `"idle": true` the host skips the pass's steps before it encodes them.
+
+- The rules stand in the module, beside the function they copy: `// idle with NXR_AL_ONE 0: sun[NXR_SUN_LIGHT].xyz <= 0.665*sun[NXR_SUN_WAY].w`. Several letters mean the largest of them, `with` names
+  the settings the rule is for, and one rule of several is enough. `sun` and `weather` must be the names of those blocks under `watch`.
+- `steps.txt` gets them as numbers: `idle sun:4,5,6<=0.665*sun:3`. The host tests them on the bytes it copied for this frame, the same ones the shaders get, so nothing comes late or from another frame.
+- A rule may only hold where the shader adds nothing. Keep the shader's own early return: it covers what the rule leaves, and hosts without `idle`.
+- A step that reads a resting step rests too, and `prev:` starts again after a rest.
+- A pass that always has something to do is refused by `apply`: `mirror_light` in a game with gloss or metal (Tears of the Kingdom), `air_light` with `NXR_AL_ONE`. A tuning view (`NXR_…_SHOW`) is never idle.
+- A host from before 2026-12-29 does not know the word. It says `[RED] ... unknown word before in` and draws no added passes at all: build the host first, then `apply`.
+- The log says once per step `added step air_beams rests from frame N`; a pass dump has a line for each one that rests.
 
 ## Finding the inputs in a new game
 

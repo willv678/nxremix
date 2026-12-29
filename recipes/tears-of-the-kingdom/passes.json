@@ -176,6 +176,7 @@
   },
   {
    "id": "air_light",
+   "idle": true,
    "module": "air_light.metal",
    "before": "34070de6ced34219",
    "defines": {

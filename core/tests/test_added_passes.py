@@ -41,6 +41,24 @@ class AddedPasses(unittest.TestCase):
         self.assertEqual([l.split()[1] for l in text.splitlines() if l.startswith(('step ', 'draw '))], ['march', 'smooth', 'march2', 'smooth2', 'beams', 'beams2'])
         self.assertIn(' size 2 most 900 fmt ', text)
 
+    def test_idle(self):
+        def words(change=lambda d: None):
+            doc = copy.deepcopy(DOC); p = doc['passes'][0]; p['idle'] = True; p['defines'].update(NXR_SUN_WAY=1, NXR_SUN_LIGHT=0); change(doc)
+            return ap.steps_file(doc, ['air_light'], PATCHES)[0]
+        lines = [l for l in words().splitlines() if l.startswith(('step ', 'draw '))]
+        for l in lines: self.assertIn(' idle sun:0,1,2<=0.665*sun:7 in ', l)
+        self.assertNotIn(' idle ', ap.steps_file(DOC, ['air_light'], PATCHES)[0])                        # only a pass that asks: an older host refuses the word
+        self.assertIn('watch sun ', words(lambda d: d['passes'][0]['steps'][0]['in'].remove('sun')))     # the rule needs it even when no step reads it
+        self.assertNotIn(' idle ', words(lambda d: d['passes'][0]['defines'].update(NXR_AL_SHOW=1)))
+        for change, what in ((lambda d: d['passes'][0]['defines'].update(NXR_AL_ONE=1), 'always has something to do'), (lambda d: d['watch'].update(sun={'texture': 0, 'keys': [K1]}), 'number block called `sun`'),
+                             (lambda d: d['passes'][0]['defines'].update(NXR_SUN_WAY=2), 'ends before NXR_SUN_WAY')):
+            with self.assertRaisesRegex(ap.PassError, what): words(change)
+        wet = {'id': 'mirror_light', 'module': 'mirror_light.metal', 'before': K2, 'idle': True, 'defines': {'NXR_ML_GLOSS': 0, 'NXR_ML_METAL': 0}, 'steps': [{'name': 'wet', 'fragment': 'ml_add', 'onto': 'scene', 'in': ['distance', 'weather']}]}
+        doc = {'watch': {**DOC['watch'], 'weather': {'block': 3, 'offset': 0, 'bytes': 64, 'keys': [K1]}}, 'passes': [wet]}
+        self.assertIn(' idle weather:7<=0 idle 1<=weather:4 in ', ap.steps_file(doc, ['mirror_light'])[0])
+        wet['defines'] = {'NXR_ML_METAL': 0}                                                             # smooth floors mirror in any weather
+        with self.assertRaisesRegex(ap.PassError, 'always has something to do'): ap.steps_file(doc, ['mirror_light'])
+
     def test_a_whole_program(self):
         m = {K1: {'stage': 'pixel', 'source': '/a/light.szs/light.sharcb#x'}, K2: {'stage': 'pixel', 'source': '/a/haze.szs/haze.sharcb#x'},
              '3' * 16: {'stage': 'vertex', 'source': '/a/light.szs/light.sharcb#x'}}

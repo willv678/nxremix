@@ -14,6 +14,8 @@ A recipe lists them in `passes.json` (game.json `shaders.passes`), and a look ta
 
 `keys_of` takes the shader list of a patch in shader_patches.json; `program` takes every fragment shader of a program by the
 name of its file in the game (nxnative's shader_map.tsv), such as "alDeferredShading.sharcb". `before` can be a list too. What the parts mean is in docs/added_passes.md.
+
+`"idle": true` in a pass: the host leaves out all its steps in frames where the module's own rules say that it adds nothing.
 """
 import json
 import re
@@ -22,7 +24,7 @@ from pathlib import Path
 MODULES = Path(__file__).resolve().parent / 'passes'
 FORMATS = ('rgba16f', 'r16f', 'rg16f', 'r8', 'rg11b10f', 'r32f')
 KEY, NAME = re.compile(r'[0-9a-f]{16}'), re.compile(r'[a-z][a-z0-9_]{0,22}')
-LIMITS = {'watches': 48, 'steps': 24, 'inputs': 12, 'keys': 8192}      # nxnative dm/gfx/nvn/nvn_steps.inc
+LIMITS = {'watches': 48, 'steps': 24, 'inputs': 12, 'keys': 8192, 'idle': 4}      # nxnative dm/gfx/nvn/nvn_steps.inc
 
 
 class PassError(ValueError):
@@ -67,6 +69,36 @@ def module_text(p) -> str:
     return ''.join(f'#define {k} {v}\n' for k, v in sorted(defines.items())) + text
 
 
+IDLE = re.compile(r'^// idle(?: with ([^:]+))?: (.+?) <= (.+)$', re.M)
+SIDE = re.compile(r'(?:([\d.]+)\*)?(\w+)\[(\w+)\]\.([xyzw]+)')
+
+
+def idle_rules(p, text, watch) -> list:
+    """The module's `// idle` lines as the host's words, for the pass's settings: [<a><=<b>, ...]. Lines whose `with` settings are others do not count."""
+    given = p.get('defines', {})
+
+    def setting(name):
+        if name in given: return given[name]
+        m = re.search(rf'^#ifndef {name}\n#define {name}[ \t]+(\S+)', text, re.M)
+        _need(m, f'pass `{p["id"]}`: {p["module"]} has an idle rule with {name}, which is no setting')
+        return m[1]
+
+    def side(s):
+        if re.fullmatch(r'[\d.]+', s): return s
+        m = SIDE.fullmatch(s); _need(m, f'{p["module"]}: `{s}` in an idle rule is not understood')
+        factor, block, row, parts = m.groups(); w = watch.get(block, {})
+        _need('block' in w, f'pass `{p["id"]}`: its idle rule needs a number block called `{block}` under `watch`')
+        at = [4 * int(setting(row)) + 'xyzw'.index(c) for c in parts]
+        _need(4 * max(at) < w.get('bytes', 0), f'pass `{p["id"]}`: watch `{block}` ends before {row}, which its idle rule reads')
+        return (f'{factor}*' if factor else '') + f'{block}:{",".join(map(str, at))}'
+
+    if any(re.fullmatch(r'NXR_\w+_SHOW', k) and float(v) for k, v in given.items()): return []      # a tuning view is looked at in any weather
+    rules = [f'{side(a)}<={side(b)}' for only, a, b in IDLE.findall(text) if all(float(setting(n)) == float(v) for n, v in (c.split() for c in only.split(',') if c.strip()))]
+    _need(rules, f'pass `{p["id"]}`: `idle`, but with these settings {p["module"]} always has something to do')
+    _need(len(rules) <= LIMITS['idle'], f'pass `{p["id"]}`: too many idle rules')
+    return rules
+
+
 def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
     """The host's file for the passes `ids`, in the order of passes.json, and {file name: Metal source}. Raises PassError."""
     by_id = {p['id']: p for p in doc['passes']}
@@ -91,6 +123,7 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
         at = [at] if isinstance(at, str) else at
         _need(at and all(KEY.fullmatch(k) for k in at), f'pass `{p["id"]}`: `{place}` is a shader key of 16 hex digits, several, or {{"program": ...}}')
         files[f'{p["id"]}.metal'] = text = module_text(p)
+        idle = idle_rules(p, text, doc['watch']) if p.get('idle') else []
         for s in p['steps']:
             _need(NAME.fullmatch(s['name']) and s['name'] not in steps and s['name'] not in doc['watch'], f'pass `{p["id"]}`: step name `{s["name"]}` is taken or not a plain word')
             _need(s.get('in') and len(s['in']) <= LIMITS['inputs'], f'step `{s["name"]}`: 1 to {LIMITS["inputs"]} inputs')
@@ -109,6 +142,9 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
                 _need(size in range(1, 17), f'step `{s["name"]}`: size is 1 to 16'); _need(fmt in FORMATS, f'step `{s["name"]}`: format is one of {", ".join(FORMATS)}')
                 most = s.get('most'); _need(most is None or isinstance(most, int) and most >= 16, f'step `{s["name"]}`: most is a height in pixels')
                 line += f' size {size}' + (f' most {most}' if most else '') + f' fmt {fmt}'
+            for rule in idle:
+                line += f' idle {rule}'
+                for n in re.findall(r'(\w+):', rule): source(p['id'], s, n)
             where = f' {place} {",".join(at)} '   # an `early` pass looks at the picture before the draws of this place: they then follow each other and cost one pass over the picture, not one each
             first = next((i for i, l in enumerate(lines) if l.startswith('draw ') and where in l), len(lines)) if p.get('early') and not draw else len(lines)
             lines.insert(first, line + ' in ' + ' '.join(source(p['id'], s, i) for i in s['in'])); steps.add(s['name'])
