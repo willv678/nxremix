@@ -129,7 +129,7 @@ def host_lines(cfg: dict) -> list[str]:
     refs = [('', cfg.get('host_ref'))] + [(f' for sets {", ".join(f"`{s}`" for s in r.get("sets", []))}', r) for r in (cfg.get('shaders') or {}).get('host_refs', [])]
     for where, r in refs:
         if not r: continue
-        at = f'`{r["branch"]}` at `{r["commit"]}` in {r["repo"]}' if r.get('commit') else 'no published commit'
+        at = f'`{r["branch"]}` at `{r["commit"]}` in {r["repo"]}' if r.get('commit') else f'the newest `{r["branch"]}` in https://github.com/willv678/nxnative' if r.get('branch') else 'not named'
         out.append(f'Host{where}: {at}' + (f'. {r["note"]}' if r.get('note') else ''))
     return out
 
