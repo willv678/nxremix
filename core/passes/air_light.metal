@@ -31,6 +31,9 @@ using namespace metal;
 #ifndef NXR_AL_BACK
 #define NXR_AL_BACK 0.45       // how much of a beam shows with the sun behind the camera: all of it shows looking at the sun
 #endif
+#ifndef NXR_AL_ASLANT
+#define NXR_AL_ASLANT 0.01     // how far off a weight may be when one filtered look stands for four, 0 to always read the four
+#endif
 #ifndef NXR_AL_SHOW
 #define NXR_AL_SHOW 0
 #endif
@@ -206,12 +209,12 @@ fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0
     if (clear < 0.01) return float4(0.0, 0.0, 0.0, 1.0);
     constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest);
     float2 uv = pos.xy * p.out_size.zw; float dist = al_dist(depth.sample(near, uv).x, c);
-    float2 sz = float2(air.get_width(), air.get_height()), g = uv * sz - 0.5, f = fract(g); int2 b = int2(floor(g)), e = int2(sz) - 1; float2 v = 0.0; float all = 0.0;
-    for (int i = 0; i < 4; i++) {                     // the four half-size pixels around, those at this pixel's distance first
-        int2 o = int2(i & 1, i >> 1); float3 a = air.read(uint2(clamp(b + o, int2(0), e))).xyz; float2 h = select(1.0 - f, f, o == 1);
-        float w = (h.x * h.y + 0.001) / (0.02 + abs(min(a.z, 300.0) - min(dist, 300.0)) / min(dist, 300.0)); v += a.xy * w; all += w;
-    }
-    v /= all;
+    // The four small pixels around, those at this pixel's distance first: distances in one look at the corner between them, their sum in one filtered look, or four where an edge runs aslant (see sl_add in soft_light.metal)
+    constexpr sampler lin(coord::normalized, address::clamp_to_edge, filter::linear); float near_by = min(dist, 300.0);
+    float2 sz = float2(air.get_width(), air.get_height()), g = uv * sz - 0.5, b = floor(g), f = g - b, h = 1.0 - f, v;
+    float4 w = (float4(h.x * h.y, f.x * h.y, h.x * f.y, f.x * f.y) + 0.001) / (0.02 + abs(min(air.gather(near, (b + 1.0) / sz, int2(0), component::z).wzxy, 300.0) - near_by) / near_by); w /= dot(w, 1.0);
+    if (abs(w.x * w.w - w.y * w.z) < float(NXR_AL_ASLANT)) v = air.sample(lin, (b + 0.5 + float2(w.y + w.w, w.z + w.w)) / sz, level(0)).xy;
+    else { int2 r = int2(b), e = int2(sz) - 1; v = 0.0; for (int i = 0; i < 4; i++) v += air.read(uint2(clamp(r + int2(i & 1, i >> 1), int2(0), e))).xy * w[i]; }
 #if NXR_AL_ONE
     float3 l = normalize(c.r[NXR_CAM_SUN].xyz);
 #else
