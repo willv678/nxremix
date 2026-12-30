@@ -7,7 +7,8 @@ the finished picture, the distances, the sun's shadow map, the camera's numbers.
 A recipe lists them in `passes.json` (game.json `shaders.passes`), and a look takes them by id (`shaders.set_passes`):
 
   {"watch": {"<name>": {"texture": <slot>, "keys": [<fragment shader>, ...]},
-             "<name>": {"block": <slot>, "offset": <bytes>, "bytes": <bytes>, "keys_of": "<patch id>"}},
+             "<name>": {"block": <slot>, "offset": <bytes>, "bytes": <bytes>, "keys_of": "<patch id>"},
+             "<name>": {"any": [<watch>, <watch>, ...]}},
    "passes": [{"id": "...", "module": "air_light.metal", "before": "<fragment shader>", "defines": {"NXR_X": 1},
                "steps": [{"name": "...", "kernel": "...", "size": 2, "format": "rgba16f", "in": ["<watch or step>", ...]},
                          {"name": "...", "fragment": "...", "onto": "<texture watch>", "in": [...]}]}]}
@@ -71,6 +72,15 @@ def crop(doc, name, of) -> str:
     w = doc['watch'].get(of, {}) if isinstance(of, str) else {}
     _need(of == 'draw' or 'texture' in w or w.get('depth'), f'{name}: `crop` is "draw" or a watch of a texture or depth')
     return f'crop {of}'
+
+
+def watch_pieces(name, w) -> list:
+    """A watch, or the watches of its `any`: one thing that different shaders have in different slots. The host takes the one drawn last."""
+    if 'any' not in w: return [w]
+    of = w['any']
+    _need(set(w) == {'any'} and isinstance(of, list) and of and all('any' not in x for x in of), f'watch `{name}`: `any` is a list of watches and stands alone')
+    _need(len({'texture' in x or bool(x.get('depth')) for x in of}) == 1 and len({x.get('bytes') for x in of}) == 1, f'watch `{name}`: `any` holds textures only, or blocks of one size')
+    return of
 
 
 def module_defines(text) -> set:
@@ -149,7 +159,7 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
             line = f'{"draw" if draw else "step"} {s["name"]} {place} {",".join(at)} {p["id"]}.metal {fn}'
             if draw:
                 w = doc['watch'].get(s.get('onto'))
-                _need(s.get('onto') == 'target' or w and 'texture' in w, f'step `{s["name"]}`: `onto` names no texture watch')
+                _need(s.get('onto') == 'target' or w and all('texture' in x for x in watch_pieces(s['onto'], w)), f'step `{s["name"]}`: `onto` names no texture watch')
                 _need(s['onto'] not in s['in'], f'step `{s["name"]}` reads the texture it draws onto')
                 line += f' onto {source(p["id"], s, s["onto"])}'
                 _need(s.get('mix', 'add') in ('add', 'mul'), f'step `{s["name"]}`: mix is add or mul')
@@ -176,9 +186,10 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
     for n in use:                                                             # grows while a `crop` names a watch no step reads
         of = doc['watch'][n].get('crop')
         if of and of != 'draw' and of in doc['watch'] and of not in use: use.append(of)
-    _need(len(use) <= LIMITS['watches'], 'too many watches')
-    for n in use:
-        w = doc['watch'][n]; keys = ','.join(watch_keys(n, w, patches, shader_map))
+    pieces = [(n, w) for n in use for w in watch_pieces(n, doc['watch'][n])]
+    _need(len(pieces) <= LIMITS['watches'], 'too many watches')
+    for n, w in pieces:
+        keys = ','.join(watch_keys(n, w, patches, shader_map))
         _need(NAME.fullmatch(n), f'watch `{n}` is not a plain word')
         part = ' ' + crop(doc, f'watch `{n}`', w['crop']) if 'crop' in w else ''
         _need(not part or 'block' not in w, f'watch `{n}`: a block has no `crop`')

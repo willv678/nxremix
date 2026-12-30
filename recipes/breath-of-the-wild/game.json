@@ -48,6 +48,8 @@
     "soft_light",
     "far_light",
     "mirror_light",
+    "water_depth",
+    "water_light",
     "air_light"
    ]
   }

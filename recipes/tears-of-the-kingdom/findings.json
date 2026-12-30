@@ -325,6 +325,24 @@
    "offsets": [],
    "how": "sl_sectors took the width of what covers a surface before holding it to the surface's own plane, so half of every flat wall's view counted as covered from one side. Now both ends are held first, a distance is used at the pixel it was taken from, and what is not above the plane counts for nothing. NXR_SL_SHADE 0.6 to 0.9, NXR_SL_DEEP 0.4 to 0.6, NXR_SL_BOUNCE 6 to 5.3 (the module's default now), fitted so that corners in a dumped camp and room keep the darkness they had. The strengths of 2026-12-29 and before belong to the old sum.",
    "evidence": "Not seen in the game yet. Made-up scenes against ray casting: a flat wall 0.57 open before, 1.00 now (true 1.00); ground to the horizon 0.86, 1.00 (true 1.00); a corner within 0.04 of the rays. Dumped camp: shade in corners 0.72 before and after, on flat parts 0.84 before and 0.99 now. An arch before a far wall was half dark all over and darkest at its inner edge; now it is clean. GPU time of the pass unchanged."
+  },
+  {
+   "id": "water-drawing",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "How water is drawn, and that its final light reflects a cube of 64 dots a side",
+   "offsets": [],
+   "how": "Read from the pass dump of a frame at 1440p and the translated shaders. As in Breath of the Wild: after the solid world and its light, b73ad57de4decb2e and ae094b076a3c849a (terrain_water) write 51 of 255 in the first channel of the material picture, colour, directions with gloss, and the bottom into the scene; 50 shaders write that constant. Unlike there, water also writes its own distance over the bottom's, so the bottom has to be kept before the first water draw. Slot 5 of 22 of the shaders is the half-size picture of distances, slot 4 of b73ad57... the full one. The light shaders 2337417158a6a0bb and c23ef1f842fcfba5 read the 64 dot cube along the mirrored ray, without a march.",
+   "evidence": "Slots, targets and texture numbers of that frame; constants and texture reads of the translated Metal source. Not proven: which of the light shaders is the one for class 51, and what 9a5e3335514e4cbb does: it has a loop and writes 640x360 before the water, so it cannot show the water, but it has not been read."
+  },
+  {
+   "id": "water-light",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Water reflects the shore, and its shallows show their depth: `water_light`, not yet seen in the game",
+   "offsets": [],
+   "how": "core/passes/water_light.metal. An added pass and not a change to the water shader: only a pass behind the light has the finished scene to reflect. It takes the place of the cube's share where a ray meets something on the screen and leaves the cube everywhere else. It rests in frames without a water draw, because a step whose watch was not seen is left out.",
+   "evidence": "Only on a made-up lake (own shore, trees, rocks, ripples, the game's packing of directions, its marks and camera rows), looked at by day, against a low sun, from above, from below the surface, at 16:10 and in four frames of a moving camera. On an M2 Pro at 4K with another game running: 0.8 ms on top of the soft light with a fifth of the picture water, 1.35 ms with two thirds. A first version (trace at 900 dots of height, 18 looks, four reads in the last step) took 2.7 ms by itself with two thirds water, this one 2.1 to 2.3; at 540 dots the trace still looked right. Clouds are not in the picture yet at this place in the frame, so water keeps the cube's sky. A river that slopes is mirrored as if it were level. Seen live on 29 Dec 2026 at 4K: Lurelin beach at noon and at 18:00, and the lake by Woodland Stable at 10:00, in rain at 15:00 and at 22:00. Fence, trees, hill and Link are mirrored; before, a blur. It adds 0.5 ms of 14.1 (three swaps in one run). Not seen: rivers on a slope, waterfalls, under water."
   }
  ]
 }
