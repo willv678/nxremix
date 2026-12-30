@@ -117,7 +117,7 @@
   "tagline": "1440p at 60, 4K at 30, or up to 120 fps. The Switch draws it at up to 900p and 30.",
   "recommended": {
    "res": "1440p",
-   "shaders": "remastered",
+   "shaders": "showcase",
    "upscale": true,
    "shadows": "2048"
   },

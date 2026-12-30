@@ -151,7 +151,9 @@ kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture
     float3 d = normalize(cl_turn(cl_ray(uv, c), c)), o = float3(c.r[NXR_CAM_TO_WORLD].w, c.r[NXR_CAM_TO_WORLD + 1].w, c.r[NXR_CAM_TO_WORLD + 2].w), l = normalize(cl_turn(-s.r[NXR_SUN_WAY].xyz, c));
     // The light: the sun out, a grey day, or the moon
     float3 sun = s.r[NXR_SUN_LIGHT].xyz, haze = s.r[NXR_SUN_HAZE].xyz, hue = sun / max(cl_max(sun), 1e-3); float way = s.r[NXR_SUN_WAY].w;
-    float is_sun = smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), way), dry = smoothstep(0.65, 0.92, cl_max(sun) / max(way, 1e-3)), day = is_sun * dry, grey = is_sun * (1.0 - dry), moon = 1.0 - is_sun;
+    float is_sun = smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), way), dry = smoothstep(0.65, 0.92, cl_max(sun) / max(way, 1e-3));
+    dry = max(dry, smoothstep(0.38, 0.62, dot(haze, float3(0.2126, 0.7152, 0.0722))));      // a sun shower: a weak sun under a bright sky
+    float day = is_sun * dry, grey = is_sun * (1.0 - dry), moon = 1.0 - is_sun;
     if (moon > 0.99 && dot(haze, float3(0.2126, 0.7152, 0.0722)) < 0.03) { out.write(none, px); return; }        // the Depths
     float low = max(1.0 - smoothstep(0.20, 0.60, l.y), smoothstep(1.35, 2.0, hue.x / max(hue.z, 1e-3))); cl_sky k;      // some games colour an evening and leave the sun up
     k.eye = o.xz; hue = mix(hue, float3(0.96, 1.00, 0.99), grey); k.cover = mix(float(NXR_CL_COVER), float(NXR_CL_COVER_GREY), grey); k.wind = float2(p.time / 3600.0 * float(NXR_CL_WIND) * float(NXR_CL_SIZE) * float(cl_cells), 0.0);

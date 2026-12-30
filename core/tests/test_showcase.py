@@ -30,9 +30,15 @@ class Showcase(unittest.TestCase):
 
     def test_remastered_knows_nothing_of_it(self):
         self.assertFalse([i for i in self.looks['remastered'] if i.startswith('show_')])
-        self.assertEqual(self.game['launcher']['recommended']['shaders'], 'remastered')
+        self.assertEqual(self.game['launcher']['recommended']['shaders'], 'showcase')      # since 30 Dec, by Will's wish: this game is for looking at
         self.assertNotIn('show', ap.steps_file(self.doc, self.looks['remastered'], self.patches)[0])
         self.assertNotIn('totk_tone', self.game['shaders']['sets']['showcase'])      # it has a curve of its own: two make shade black
+
+    def test_clouds_survive_a_changing_resolution_and_a_clock_that_starts_again(self):
+        text = (ap.MODULES / 'clouds.metal').read_text(); code = re.sub(r'//.*', '', text)
+        self.assertRegex(code, r'h\.z == cl_mark\.x && h\.w == cl_mark\.y'); self.assertEqual(code.count('cl_mark), px)'), 2)      # every finished dot has the mark
+        for name in ('NXR_CL_WIND', 'NXR_CL_HEAD'): self.assertRegex(text, rf'#define {name} \d+\s')      # whole numbers, or the sky jumps once an hour
+        self.assertNotRegex(text, r'//.*;\s*k\.cover')      # a comment once swallowed the cover: no clouds and no error
 
     @unittest.skipUnless(shutil.which('xcrun'), 'no Metal compiler')
     def test_it_compiles_with_every_setting_off_and_on(self):
