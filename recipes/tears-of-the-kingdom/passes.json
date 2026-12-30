@@ -46,6 +46,106 @@
    "keys": [
     "a7b2bd11515cec8b"
    ]
+  },
+  "kind": {
+   "texture": 0,
+   "keys": [
+    "233dfb9398efe63b"
+   ]
+  },
+  "water": {
+   "block": 1,
+   "offset": 0,
+   "bytes": 16,
+   "keys": [
+    "244b8b4d226922da",
+    "2824d892209e2ad4",
+    "d829a4fe2639e278",
+    "4f46187d37ff997e",
+    "3b329680d8cad346",
+    "c345c12c5f1a4f06",
+    "fb71e03664f0c798",
+    "0ae7ff9aa8b7a0c3",
+    "e20e8370190b3c00",
+    "e3a11670702f91c2",
+    "b39e79056e6fe0ce",
+    "0518008353a32b11",
+    "9330661ea5930bcc",
+    "40f5a78f011067e7",
+    "8a7aa6de60ef0210",
+    "ca25bfd0475c55ab",
+    "079bce1747f14f2a",
+    "60d74a5f70b418fb",
+    "ae094b076a3c849a",
+    "53a036473705978b",
+    "50e928707816d5d2",
+    "6fd6e5592bae7a47",
+    "df633487ab3d03bc",
+    "59a102270e87c097",
+    "246e4c72a84bf5e8",
+    "7b20af3c08abda37",
+    "d387336d0a406478",
+    "7d955cfe5a890973",
+    "c2093bd96a8bb59c",
+    "ec381b27ff0f0bd1",
+    "07e896d982403cea",
+    "f85bb97de28ccabe",
+    "4f5bbbe71df87862",
+    "224578ae42393363",
+    "5f9b0657c39ac2cb",
+    "f97e440b70863187",
+    "3fe4427e5be07080",
+    "174a5d3bac46526c",
+    "f385b4e274ccd50d",
+    "eb2e75f8292d9856",
+    "46b6f71ea24e395a",
+    "79c679d06eb33b4d",
+    "0347ca557b56acfd",
+    "c39520d58b49cd51",
+    "704df22a37cc2f51",
+    "590ad04a4b46d8a4",
+    "968754a9773bbbe0",
+    "ef4cf269db6e5016",
+    "7e528fa9a7112129",
+    "b73ad57de4decb2e"
+   ]
+  },
+  "bed": {
+   "any": [
+    {
+     "texture": 5,
+     "keys": [
+      "244b8b4d226922da",
+      "2824d892209e2ad4",
+      "d829a4fe2639e278",
+      "4f46187d37ff997e",
+      "3b329680d8cad346",
+      "c345c12c5f1a4f06",
+      "fb71e03664f0c798",
+      "0ae7ff9aa8b7a0c3",
+      "e20e8370190b3c00",
+      "e3a11670702f91c2",
+      "b39e79056e6fe0ce",
+      "0518008353a32b11",
+      "9330661ea5930bcc",
+      "40f5a78f011067e7",
+      "8a7aa6de60ef0210",
+      "ca25bfd0475c55ab",
+      "079bce1747f14f2a",
+      "60d74a5f70b418fb",
+      "ae094b076a3c849a",
+      "968754a9773bbbe0",
+      "ef4cf269db6e5016",
+      "7e528fa9a7112129"
+     ]
+    },
+    {
+     "texture": 4,
+     "keys": [
+      "b73ad57de4decb2e"
+     ]
+    }
+   ]
   }
  },
  "passes": [
@@ -199,6 +299,104 @@
       "weather",
       "sun"
      ]
+    }
+   ]
+  },
+  {
+   "id": "water_bed",
+   "module": "water_light.metal",
+   "before": [
+    "244b8b4d226922da",
+    "2824d892209e2ad4",
+    "d829a4fe2639e278",
+    "4f46187d37ff997e",
+    "3b329680d8cad346",
+    "c345c12c5f1a4f06",
+    "fb71e03664f0c798",
+    "0ae7ff9aa8b7a0c3",
+    "e20e8370190b3c00",
+    "e3a11670702f91c2",
+    "b39e79056e6fe0ce",
+    "0518008353a32b11",
+    "9330661ea5930bcc",
+    "40f5a78f011067e7",
+    "8a7aa6de60ef0210",
+    "ca25bfd0475c55ab",
+    "079bce1747f14f2a",
+    "60d74a5f70b418fb",
+    "ae094b076a3c849a",
+    "968754a9773bbbe0",
+    "ef4cf269db6e5016",
+    "7e528fa9a7112129",
+    "b73ad57de4decb2e"
+   ],
+   "steps": [
+    {
+     "name": "water_bed",
+     "kernel": "wl_bed",
+     "most": 1100,
+     "format": "r32f",
+     "in": [
+      "bed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "water_depth",
+   "module": "water_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "water_depths",
+     "fragment": "wl_depth",
+     "in": [
+      "water_bed",
+      "distance",
+      "kind",
+      "camera"
+     ],
+     "onto": "target"
+    }
+   ]
+  },
+  {
+   "id": "water_light",
+   "early": true,
+   "module": "water_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "water_trace",
+     "kernel": "wl_trace",
+     "size": 2,
+     "most": 540,
+     "in": [
+      "target",
+      "distance",
+      "kind",
+      "camera",
+      "water"
+     ]
+    },
+    {
+     "name": "water_smooth",
+     "kernel": "wl_smooth",
+     "in": [
+      "water_trace"
+     ]
+    },
+    {
+     "name": "water_add",
+     "fragment": "wl_add",
+     "in": [
+      "water_smooth",
+      "normals",
+      "kind",
+      "camera",
+      "sun"
+     ],
+     "onto": "target"
     }
    ]
   },

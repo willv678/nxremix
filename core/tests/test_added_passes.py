@@ -59,6 +59,14 @@ class AddedPasses(unittest.TestCase):
         wet['defines'] = {'NXR_ML_METAL': 0}                                                             # smooth floors mirror in any weather
         with self.assertRaisesRegex(ap.PassError, 'always has something to do'): ap.steps_file(doc, ['mirror_light'])
 
+    def test_one_thing_in_different_slots(self):
+        d = copy.deepcopy(DOC); d['watch']['distance'] = {'any': [{'texture': 1, 'keys': [K1]}, {'texture': 4, 'keys': [K2]}]}
+        text = ap.steps_file(d, ['air_light'], PATCHES)[0]
+        self.assertIn(f'watch distance tex {K1} 1\nwatch distance tex {K2} 4\n', text)
+        for bad in ([], [{'texture': 1, 'keys': [K1]}, {'block': 0, 'bytes': 16, 'keys': [K2]}], [{'any': []}]):
+            d['watch']['distance'] = {'any': bad}
+            with self.assertRaisesRegex(ap.PassError, 'any'): ap.steps_file(d, ['air_light'], PATCHES)
+
     def test_a_whole_program(self):
         m = {K1: {'stage': 'pixel', 'source': '/a/light.szs/light.sharcb#x'}, K2: {'stage': 'pixel', 'source': '/a/haze.szs/haze.sharcb#x'},
              '3' * 16: {'stage': 'vertex', 'source': '/a/light.szs/light.sharcb#x'}}

@@ -113,6 +113,130 @@
     "10911f196c44e773",
     "a3e99902ea28c881"
    ]
+  },
+  "kind": {
+   "texture": 0,
+   "keys": [
+    "1b7a33a867bfa797"
+   ]
+  },
+  "water": {
+   "any": [
+    {
+     "block": 4,
+     "offset": 0,
+     "bytes": 16,
+     "keys": [
+      "c1f48d6ceebf3b78",
+      "8fbc924f1c61d22b",
+      "f11020d8044a46ab",
+      "ccdc37e834c2f30b",
+      "3a1ea7ffdea72b46",
+      "1839c637a476f58a",
+      "c913262049a973de",
+      "f86898a75be991d6",
+      "b639be4abf2281c1",
+      "65ca54ce38a1fa0a",
+      "be91488b6881acd2",
+      "5c39586af56ef7a1",
+      "78a01ba2ef8be61f",
+      "c07765845327e92f",
+      "c5700fcb880c57ec",
+      "bc1af8bccb20e15a",
+      "72070d4e072e3fc8",
+      "954be547d90051ae",
+      "e146bc7f0597a78a",
+      "08e8b2d7c8eb3fb0",
+      "31b4958335509315",
+      "d8f052132a5aa1b2",
+      "a995e93754e9aa48",
+      "bbeee57ed54c7e85",
+      "975a436f8a4a321f",
+      "99f23b6ae370aeca",
+      "62925c5fdbc39edb",
+      "7381c6f8a94940e4",
+      "7394f3fa2a7e3aa3",
+      "cf5e68d1f738e39a",
+      "b2f5ae9ef79011b9",
+      "b27d180b95dbb938",
+      "9c6cba48592b86bc",
+      "9a39125242fe6572",
+      "e877db810a2b76f2",
+      "25bcd39f39569af6",
+      "8cb2cbd4d168ccc2",
+      "231669c06b48308f",
+      "ca33b3496f18aa64",
+      "1632735280019270",
+      "fa701f95251a9258",
+      "fb424655a5c75fda",
+      "680f32aba3269011",
+      "e45870879a1517a0",
+      "aee875ed4ba149f3",
+      "cc27e28306fc640d",
+      "7afffe343343b522",
+      "f76b0621e137eda4",
+      "ba0a0e68e69fcd08",
+      "579cf281808b00f1",
+      "5d291a899f35a743",
+      "9f571f4e765e8113",
+      "b75389d7863ff8a8",
+      "5926e08c0e2f1bda",
+      "04dbacb342725b4d",
+      "73efb3891a1b3136",
+      "e23c4950025688bb"
+     ]
+    },
+    {
+     "block": 0,
+     "offset": 0,
+     "bytes": 16,
+     "keys": [
+      "753d0169ae3ce4f0"
+     ]
+    }
+   ]
+  },
+  "bed": {
+   "any": [
+    {
+     "texture": 0,
+     "keys": [
+      "9f571f4e765e8113",
+      "b75389d7863ff8a8",
+      "5926e08c0e2f1bda",
+      "04dbacb342725b4d",
+      "73efb3891a1b3136",
+      "e23c4950025688bb",
+      "753d0169ae3ce4f0"
+     ]
+    },
+    {
+     "texture": 3,
+     "keys": [
+      "b2f5ae9ef79011b9",
+      "b27d180b95dbb938",
+      "9c6cba48592b86bc",
+      "9a39125242fe6572",
+      "e877db810a2b76f2",
+      "25bcd39f39569af6",
+      "8cb2cbd4d168ccc2",
+      "231669c06b48308f",
+      "ca33b3496f18aa64",
+      "1632735280019270",
+      "fa701f95251a9258",
+      "fb424655a5c75fda",
+      "680f32aba3269011",
+      "e45870879a1517a0",
+      "aee875ed4ba149f3",
+      "cc27e28306fc640d",
+      "7afffe343343b522",
+      "f76b0621e137eda4",
+      "ba0a0e68e69fcd08",
+      "579cf281808b00f1",
+      "5d291a899f35a743"
+     ]
+    }
+   ]
   }
  },
  "passes": [
@@ -251,6 +375,72 @@
     "NXR_NORMALS": 3,
     "NXR_ML_METAL": 0,
     "NXR_ML_GLOSS": 0
+   }
+  },
+  {
+   "id": "water_depth",
+   "module": "water_light.metal",
+   "before": "3e8567da37eb28a1",
+   "steps": [
+    {
+     "name": "water_depths",
+     "fragment": "wl_depth",
+     "in": [
+      "bed",
+      "distance",
+      "kind",
+      "camera"
+     ],
+     "onto": "lit"
+    }
+   ],
+   "defines": {
+    "NXR_NORMALS": 3,
+    "NXR_WL_KIND": 0.0862745
+   }
+  },
+  {
+   "id": "water_light",
+   "early": true,
+   "module": "water_light.metal",
+   "before": "3e8567da37eb28a1",
+   "steps": [
+    {
+     "name": "water_trace",
+     "kernel": "wl_trace",
+     "size": 2,
+     "most": 540,
+     "in": [
+      "lit",
+      "distance",
+      "kind",
+      "camera",
+      "water"
+     ]
+    },
+    {
+     "name": "water_smooth",
+     "kernel": "wl_smooth",
+     "in": [
+      "water_trace"
+     ]
+    },
+    {
+     "name": "water_add",
+     "fragment": "wl_add",
+     "in": [
+      "water_smooth",
+      "normals",
+      "kind",
+      "camera",
+      "sun"
+     ],
+     "onto": "lit"
+    }
+   ],
+   "defines": {
+    "NXR_NORMALS": 3,
+    "NXR_WL_KIND": 0.0862745
    }
   },
   {

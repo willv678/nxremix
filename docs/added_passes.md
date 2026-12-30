@@ -35,6 +35,7 @@ Shortened: a real one names every input it uses under `watch`. Full ones: `recip
   Odyssey lights its picture with one of 658. A variant that does not read the number block is skipped.
   `"stage": "vertex"` takes a piece of the vertex shader's block, where many games keep the camera. `"depth": true` in place of a slot takes the depth
   buffer the shader is drawn with, as it is when a step reads it.
+  `"any": [<watch>, <watch>]` is one thing that different shaders have in different slots, such as the distances for the many variants of a water shader; the one drawn last counts.
 - `before`: the steps run once a frame, before the first draw that uses this shader, or one of these when it is a list.
   `after` in its place: right before whatever is drawn next, onto what that shader drew to. For a pass every scene has when what follows it differs from
   place to place. Both also take `{"program": ...}`.
@@ -132,6 +133,7 @@ lit scene, watch that texture and use it in place of `target`. `finish` goes `af
 | `air_light` | Outdoor worlds with a low sun, trees and a layered sun shadow map (both Zeldas) | The game paints its own air. Mario got a grey veil, Xenoblade a pale one in the morning and a brown one in the evening; weaker settings only made it muddy |
 | `far_light` | Land you can see for a kilometre | Closed levels |
 | `mirror_light` | Rain, with a number that says how wet the world is | No weather, or a game that wets its ground itself |
+| `water_light` | Lakes, rivers and a sea that the game draws into the pictures its light reads, with a mark of their own | Water is drawn see-through after the light: nothing says where it is |
 | `finish` | Any game, above all one with many tone maps | The picture is already crisp and saturated |
 
 Start with `soft_light`, then `finish`; the sun effects only after those hold. Judge like this:
@@ -173,6 +175,18 @@ The games on this branch were moved by hand in these steps; the command that doe
   block. `NXR_SL_ROOM` names the row of that block whose x is 1 indoors. A lamp outside the picture gives nothing; it fades out at the edge.
 
 Both are off by default. A game that keeps its picture in gamma (`NXR_SL_GAMMA`) cannot use them yet.
+
+## water_light: lakes that mirror the shore
+
+`water_light.metal` holds three passes. `water_light` mirrors what stands on the screen in the water and lays a steady path of sun on the ripples, `water_depth` gives shallow water the colour of its depth,
+and `water_bed` keeps the bottom's distances for `water_depth` in a game whose water writes its own over them (Tears of the Kingdom).
+
+- It needs `kind`, the picture in which the game marks its materials, and `NXR_WL_KIND`, the mark: 51/255 in Tears of the Kingdom, 22/255 in Breath of the Wild. Look for a constant in the first output of the
+  shaders in the game's water file, then list every shader that writes it: those are the keys of the watch `water`. No kernel reads that watch. It is there so that frames without a water draw cost nothing.
+- The trace takes the water for a level mirror and looks along the mirrored ray at 540 dots of height. The game's own ripples then bend that picture at full size, so it stays sharp at 4K and calm in motion.
+- Where a ray meets nothing the game's own reflection stays, the sky above all. Foam, waterfalls and the last hand's breadth at the shore get none: the game's gloss and directions say where.
+- Strength, as `NXR_WL_STRENGTH` / `NXR_WL_DEPTH` / `NXR_WL_GLITTER`: mild 0.5 / 0.2 / 0.06, main 0.75 / 0.35 / 0.10, strong 1.0 / 0.55 / 0.16. `water_depth` takes the second one, `water_light` the others.
+- Look first at `NXR_WL_SHOW` 2 (water blue, nothing else marked), then 3 on `water_depth` (a band a metre), then 1 (what is mirrored), then 5 (on and off by turns, in both passes).
 
 ## mirror_light: rain that wets the ground
 
