@@ -64,7 +64,7 @@ def make_shaders(tree, out, sets):
         run([sys.executable, '-m', 'core.shader_patcher.apply', '--title', TITLE, '--extract', GAME.build / GAME.cfg['extract'], '--library', out / 'lib' / chain,
              '--roles', RECIPE / 'shader_roles.json', '--patches', out / 'patches.json', *[x for i in ids[s] for x in ('--only', i)], '--out', out / name],
             out / f'patch_{name}.log', PYTHONPATH=REPO)
-    shutil.rmtree(out / 'both', ignore_errors=True); run([sys.executable, REPO / 'tools/ab_shaders.py', out / 'old', out / 'new', out / 'both'], out / 'both.log')
+    shutil.rmtree(out / 'both', ignore_errors=True); run([sys.executable, REPO / 'tools/ab_shaders.py', out / 'old', out / 'new', out / 'both', out / 'lib' / chain], out / 'both.log')
     print((out / 'both.log').read_text().strip())
     lib = out / 'msl' / chain; shutil.rmtree(out / 'msl', ignore_errors=True); lib.mkdir(parents=True); (out / 'msl' / f'{chain}.img').symlink_to(out / 'lib' / f'{chain}.img')
     from concurrent.futures import ThreadPoolExecutor
@@ -116,7 +116,7 @@ def play(a):
     for part in parts:
         a.run = f'{a.name}_{part}'
         subprocess.run([sys.executable, str(REPO / 'tools/nxr.py'), 'start', a.run, '--msl', str(a.out / 'msl'), '--host', f'{ready["tree"]}/dm/host/gen/{TITLE}/dmhost',
-                        '--dm', str(a.out / 'dm'), '--window', *[x for k, v in env.items() for x in ('--env', f'{k}={v}')]], check=True)
+                        '--dm', str(a.out / 'dm'), *[x for k, v in env.items() for x in ('--env', f'{k}={v}')]], check=True)
         try:
             if part == 'monastery':
                 # the first press of the route loads File 3 in the dorm; travel then goes to a sunlit yard
@@ -129,8 +129,9 @@ def play(a):
                          'until:B~f3 wait:28 until:B~f6:2.5 wait:4').split()                        # battle_lake.sh's way: save prompts are answered with B
                 r = subprocess.run([str(PY), str(HERE / 'steps.py'), a.run, *steps])
                 if r.returncode: sys.exit(f'the route stopped: see {nxr.run_dir(a.run)}/shots and log.txt')
-                pair(a, 'battle_prep')
-                ctl(a.run, 'Left~f1', 'waitframes 30', 'A~f3'); time.sleep(10); pair(a, 'battle_map')
+                ctl(a.run, 'Left~f1', 'waitframes 30', 'A~f3'); time.sleep(10)
+                ctl(a.run, 'A~f3'); time.sleep(5)                                              # 'Replenish 5 battalions?' stands on No
+                pair(a, 'battle_map')
                 ctl(a.run, 'RDown~0.8'); time.sleep(3); pair(a, 'battle_map_low')
             red = [l.strip()[:200] for l in open(nxr.run_dir(a.run) / 'log.txt', errors='replace') if '[RED]' in l]
             print(f'{len(red)} red lines in the log' + ''.join(f'\n  {l}' for l in dict.fromkeys(red[:12])))

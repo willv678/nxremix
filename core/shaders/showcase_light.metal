@@ -61,7 +61,7 @@ static inline float3 nxr_show_paint(float3 a, float gloss)
     float3 o = a;
     o += stone * 0.60 * (y * float3(0.96, 1.00, 1.08) - a);
     o += sand * 0.55 * (y * float3(1.20, 1.10, 0.76) - a);
-    o += wood * (a * float3(1.28, 0.92, 0.70) - a);
+    o += wood * (a * float3(1.12, 0.98, 0.86) - a);
     o += green * (a * float3(0.98, 1.14, 0.72) - a);
     return max(mix(a, o, float(NXR_SHOW_PAINT)), float3(0.0));
 }

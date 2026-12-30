@@ -26,7 +26,9 @@
  "work": "~/games/FE3H-nxnative/010055D009F78000-work/nxremix",
  "own_host": {
   "branch": "worktree-nxremix-p6-host",
-  "make": ["CHAIN_PIN=ac039319bdb1:2"],
+  "make": [
+   "CHAIN_PIN=ac039319bdb1:2"
+  ],
   "file": "dmhost-ac039319bdb1"
  },
  "build": "~/games/FE3H-nxnative/010055D009F78000_build",
@@ -437,6 +439,27 @@
     "grade_key",
     "ssgi_bounce_half",
     "scene_aa"
+   ],
+   "phase7_showcase": [
+    "rich_tone_show",
+    "gtao_p6h",
+    "char_npr_show",
+    "char_cloth_show",
+    "char_mip_show",
+    "env_pbr_hex",
+    "env_leaf_show",
+    "bloom_warm",
+    "env_light_show",
+    "pcss",
+    "sun_post_ag",
+    "sun_relay",
+    "bloom_bright",
+    "adaptive_grade_p7",
+    "grade_key",
+    "ssgi_bounce_half",
+    "water_light_show",
+    "env_sky_show",
+    "scene_aa"
    ]
   },
   "set_host": {
@@ -447,7 +470,8 @@
    "phase6g_fast": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
    "phase6_live": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
    "phase6_fast_water": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase7_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1"
+   "phase7_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase7_showcase": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1"
   },
   "set_env": {
    "phase6h": {
@@ -521,6 +545,17 @@
     "DM_HALF_RES_SSGI": "1",
     "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667",
     "DM_PRESENT_UPSCALE": "metalfx"
+   },
+   "phase7_showcase": {
+    "DM_HALF_RES_AO": "1",
+    "DM_HALF_RES_AO_FS": "1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599",
+    "DM_HALF_RES_AO_TUNE": "radius=0.12,power=1.6,fov=0.36397",
+    "DM_CAMERA_BLOCK": "1",
+    "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
+    "DM_HALF_RES_TEMPORAL": "1",
+    "DM_HALF_RES_SSGI": "1",
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667",
+    "DM_PRESENT_UPSCALE": "metalfx"
    }
   },
   "host_refs": [
@@ -535,7 +570,8 @@
      "phase6g_fast",
      "phase6_live",
      "phase6_fast_water",
-     "phase7_1440p"
+     "phase7_1440p",
+     "phase7_showcase"
     ]
    }
   ]
