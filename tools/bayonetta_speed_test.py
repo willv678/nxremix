@@ -17,7 +17,7 @@ both times counts.
 Her moves are made four times each. A move during which she was hit is thrown away, and a move is judged only where at least
 three attempts agree within 10 percent, at 60 and at 120. In a fight they do not (she is hit, or runs into somebody), so that
 part comes from the places that open without enemies: 1, 5, 6, 9, 12 and 15. A move that no place alone settles is judged from
-the attempts of all places together. What could not be measured is shown as "-".
+the attempts in these six together: enemies get in her way in the others. What could not be measured is shown as "-".
 """
 from __future__ import annotations
 
@@ -80,12 +80,13 @@ def read(path: Path) -> list[dict]:
 
 
 def rate(rows, key, down=False, most=8) -> float | None:
-    """Change per second, adding small steps only: a counter set anew (a new scene) is not a speed."""
+    """Change per second, adding small steps only: a counter set anew (a new scene) is not a speed, nor is the wait before it."""
     if len(rows) < 60: return None
-    total = 0.0; secs = 0.0
+    total = 0.0; secs = 0.0; held = 0.0
     for a, b in zip(rows, rows[1:]):
         d = (a[key] - b[key]) if down else (b[key] - a[key])
-        if 0 <= d <= most: total += d; secs += b['t'] - a['t']
+        if 0 <= d <= most: total += d; secs += b['t'] - a['t']; held = held + b['t'] - a['t'] if d == 0 else 0.0
+        elif d < 0: secs -= held if held > .1 else 0.0; held = 0.0           # it stood still until it was set anew: a scene being loaded
     return total / secs if total and secs > 3 else None
 
 
@@ -141,7 +142,7 @@ def settled(values: list[float]) -> float | None:
 
 
 def pooled(values: list[float]) -> float | None:
-    """The middle of the attempts from all places, when there are five and seven in ten lie within 10 percent of it."""
+    """The middle of the attempts from the calm places, when there are five and seven in ten lie within 10 percent of it."""
     if len(values) < 5: return None
     m = statistics.median(values); return m if sum(abs(v - m) <= .1 * m for v in values) >= .7 * len(values) else None
 
@@ -216,11 +217,11 @@ def table(results: dict[int, list[tuple[dict, dict]]]) -> tuple[str, bool]:
                          + (('FAIL: ' + ', '.join(sorted(bad)) if bad else 'pass') if last else 'played again') + (' (holds 60 in part)' if last and 90 <= b['_fps'] < FPS_WANTED else ''))
     seen = {k for pairs in results.values() for p in pairs for k, v in compare(*p).items() if k in MOVED and v[1] != 'few'}
     missing = []
-    for k in (k for k in MOVED if k not in seen):                            # one place alone gave too few: a move is the same move everywhere
-        got = [[v for pairs in results.values() for p in pairs for v in p[i].get('_tries', {}).get(k, [])] for i in (0, 1)]; a, b = map(pooled, got)
+    for k in (k for k in MOVED if k not in seen):                            # one place alone gave too few: a move is the same in every place without enemies
+        got = [[v for place, pairs in results.items() if place in CALM for p in pairs for v in p[i].get('_tries', {}).get(k, [])] for i in (0, 1)]; a, b = map(pooled, got)
         if a is None or b is None: missing.append(k); continue
         r = b / a; ok = LIMITS[k][0] <= r <= LIMITS[k][1]; good &= ok
-        lines += ['', f'{k}, all places together: {r:.2f} ({len(got[0])} and {len(got[1])} attempts)' + ('' if ok else ' FAIL')]
+        lines += ['', f'{k}, calm places together: {r:.2f} ({len(got[0])} and {len(got[1])} attempts)' + ('' if ok else ' FAIL')]
     if missing:
         lines += ['', 'her moves, not judged in any place: ' + ', '.join(missing)]
         if set(results) & set(CALM): good = False                            # they had to be measured there

@@ -383,6 +383,14 @@
    "offsets": [],
    "how": "The archives data00 to data13.cpk hold DAT files, and in them every texture is a BNTX with one picture; its level 0 gives the key the host's texture packs use (checked against 73 uploads of Chapter I). 138 of Chapter I's textures were made 4x (2x for 1024 wide ones) with Real-ESRGAN and drawn by the host (DM_NVN_TEXPACK).",
    "evidence": "Same spot at 1440p, cut out at full size: floor tiles and paving look the same with 512 and 2048 wide pictures. The game lays a fine grain over its surfaces, and the camera stays some metres away. Not tried: faces in cutscenes, the menus' pictures."
+  },
+  {
+   "id": "speed-test-all-places",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "All 18 places in the chapter list run at the right speed at 120 fps",
+   "how": "tools/bayonetta_speed_test.py: the same buttons at 60 and at 120, values read from the game's memory.",
+   "evidence": "Game clock 1.00 to 1.01, animation 1.00, run 1.00, punch 1.00, dodge 0.99 to 1.00, jump 1.09 high and 1.05 long, enemies 0.83 to 1.09, 119 to 120 fps. Health lost differs from fight to fight (0.75 to 1.33 where there were enough hits) and says little. In place 4 a scene is loaded while the clock is read: it stops for 1.5 s at both speeds. Place 0 was played twice: 0.56, then 0.93 of the health lost. Only the opening of each place is played: no whole chapter, no boss, no window."
   }
  ]
 }

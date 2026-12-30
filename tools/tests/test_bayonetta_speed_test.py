@@ -89,13 +89,13 @@ class Judge(unittest.TestCase):
         hurt = self.run_of(60, hurt=1.0); self.assertFalse(set(t.MOVED) & set(hurt))                 # hit in every attempt
         self.assertFalse(t.table({1: [(hurt, self.run_of(120))]})[1]); self.assertTrue(t.table({2: [(hurt, self.run_of(120))]})[1])
 
-    def test_all_places_together(self):
+    def test_calm_places_together(self):
         few = lambda fps, **kw: self.run_of(fps, blocked={('run', 2), ('run', 3)}, **kw)                # two good runs a place: none settles it
         ways = {p: [(few(60), few(120))] for p in (1, 5, 6)}; self.assertNotIn('run', ways[1][0][0]); self.assertIsNone(t.pooled(sum((p[0][0]['_tries']['run'] for p in ways.values()), [])))
         self.assertIsNone(t.pooled([6, 6, 6, 6])); self.assertEqual(t.pooled([6, 6, 6, 6, 6, 6, 6, 3, 9]), 6); self.assertIsNone(t.pooled([3, 6, 9, 12, 15]))
         once = lambda fps, v: {**{k: 1.0 for k in ('game clock', 'animation', 'jump height', 'jump time', 'punch', 'dodge')}, 'game clock': 60.0, '_tries': {'run': v}, '_hits': 0, '_fps': fps, '_bad': 0, '_up': True}
         table = lambda fast: t.table({p: [(once(60, [6, 6]), once(120, [fast, fast]))] for p in (1, 5, 6)})
-        self.assertTrue(table(6)[1], table(6)[0]); self.assertIn('run, all places together: 1.00', table(6)[0]); self.assertFalse(table(12)[1]); self.assertIn('2.00 (6 and 6 attempts) FAIL', table(12)[0])
+        self.assertTrue(table(6)[1], table(6)[0]); self.assertIn('run, calm places together: 1.00', table(6)[0]); self.assertFalse(table(12)[1]); self.assertIn('2.00 (6 and 6 attempts) FAIL', table(12)[0])
 
     def test_host(self):
         d = Path(self.tmp.name); (d / 'dmhost').touch(); t.check_host(d / 'dmhost')
@@ -106,6 +106,13 @@ class Judge(unittest.TestCase):
     def test_counter_set_anew(self):
         rows = [{'t': i / 60, 'x': i if i < 300 else i + 9000} for i in range(600)]
         self.assertAlmostEqual(t.rate(rows, 'x'), 60, 1)
+
+    def test_a_scene_loaded_while_measuring(self):
+        def rows(speed, end=0):         # 5 s of play, 1.5 s that stand still, then on from `end`
+            c = lambda s: 60 * speed * s if s < 5 else 300 * speed if s < 6.5 else end + 60 * speed * (s - 6.5)
+            return [{'t': i / 60, 'clock': c(i / 60)} for i in range(720)]
+        self.assertAlmostEqual(t.rate(rows(1), 'clock'), 60, 0); self.assertAlmostEqual(t.rate(rows(2), 'clock'), 120, 0)
+        self.assertLess(t.rate(rows(1, end=300), 'clock'), 54)                                      # stood still and went on: that is a fault
 
     def test_records(self):
         b = bytearray(t.RECORD * t.COUNT)
