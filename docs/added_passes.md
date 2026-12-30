@@ -306,7 +306,7 @@ Three things made puddles look like water:
 3. In order of effect: less light from everywhere else, less haze near by, a sky that is not burnt out, then rim, sheen and glow.
 4. Use the tuning views (`NXR_SH_SHOW`) in the game before judging a picture. Three columns that look alike may mean that the pass drew nothing: look for `rests` in the log, too.
 5. Faults seen, and their causes: far islands like white paper (the sky was graded, the haze before them not: grade by the share of haze); pink sand (a red sun made cooler); figures lost in the shade (fill under 0.5).
-6. Look at a room, rain, night, a beach at sunset and a shaded place before offering it.
+6. Look at a room, rain, night, a beach at sunset, a shaded place and, where the player can fly, the view from high up before offering it. A look tuned on the ground can fail there: taking the haze away shows where the land ends (`NXR_SH_HAZE_HIGH` brings it back with height).
 
 ## clouds: a sky with real volume
 

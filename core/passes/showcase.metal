@@ -20,6 +20,9 @@ using namespace metal;
 #ifndef NXR_SH_HAZE_FAR
 #define NXR_SH_HAZE_FAR 0.60   // and how much far away
 #endif
+#ifndef NXR_SH_HAZE_HIGH
+#define NXR_SH_HAZE_HIGH 700.0, 1900.0         // metres over the sea: from the first height on far land gets its haze back, at the second it has it
+#endif
 #ifndef NXR_SH_HAZE_FROM
 #define NXR_SH_HAZE_FROM 500.0, 5000.0         // metres: from the first number on it comes back, at the second it is all there
 #endif
@@ -210,6 +213,7 @@ static inline float2 sh_half(float2 uv, float dist, texture2d<float> depth, text
     for (int i = 0; i < 4; i++) { float2 u = (b + float2(i & 1, i >> 1)) / sz; float off = abs(sh_dist(depth.sample(sh_near, u, level(0)).x, c) - dist) + 1e-4 * dist * length(u * sz - uv * sz); most = max(most, off); if (off < least) { least = off; best = u; } }
     return most < 0.06 * dist ? uv : best;
 }
+static inline float sh_high(constant sh_block& c) { return smoothstep(float2(NXR_SH_HAZE_HIGH).x, float2(NXR_SH_HAZE_HIGH).y, sh_eye(c).y); }     // 1 far up in the sky
 static inline bool sh_off(constant nst_params& p) { return NXR_SH_SHOW == 5 && (p.frame & 4u); }
 static inline float3 sh_normal(float4 g)
 {
@@ -306,6 +310,8 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
     float wet = saturate(weather.r[1].w) * grey * float(NXR_SH_WET); if (wet > 0.0) { float side_on = 1.0 - saturate(dot(n, -look)); float flat_ = side_on * side_on; flat_ *= flat_ * side_on; to = to * (1.0 - 0.30 * wet) + dome_light * (wet * (0.02 + 0.55 * flat_) * saturate(0.25 + 0.75 * rise) * (1.0 - smoothstep(40.0, 120.0, dist))); }
     // The haze again, less of it
     float toward = saturate(dot(look, l)); toward *= toward; toward *= toward; float keep = min(mix(float(NXR_SH_HAZE), float(NXR_SH_HAZE_FAR), sh_far(dist)) + float(NXR_SH_HAZE_SUN) * toward * smoothstep(20.0, 300.0, dist), 1.0); keep = mix(max(keep, 0.55), keep, day);      // rain and night keep more of their air
+    // From high up all land is far, and it ends in plain view: there the game's haze is what joins it to the sky. Without it the land is raw green with a hard edge
+    keep = max(keep, sh_high(c) * smoothstep(600.0, 2400.0, dist) * mix(0.75, 1.0, smoothstep(2400.0, 6500.0, dist)));
     return float4(mix(now.xyz, to * (1.0 - (1.0 - w) * keep) + fog * keep, all_of_it), 0.0);
 }
 
@@ -349,13 +355,15 @@ fragment float4 sh_focus_put(float4 pos [[position]], texture2d<float> lens [[te
     float4 b = lens.sample(sh_lin, pos.xy * p.out_size.zw); return float4(b.xyz * b.w, 1.0 - b.w);
 }
 // The sky: deeper and bluer toward the top and away from the sun
-static inline float3 sh_sky(float3 x, float to, float rise, float high_sun, float day)
+static inline float3 sh_sky(float3 x, float to, float rise, float high_sun, float day, float aloft)
 {
     // First its exposure: a cream veil is a coloured sky that lies past the end of the tone curve. The sun's own disc stays
     float y = sh_y(x), held = y / (1.0 + float(NXR_SH_BURN) * day * 1.6 * max(y - 0.25, 0.0)); x *= mix(held / max(y, 1e-4), 1.0, smoothstep(6.0, 14.0, y));
     // Then its colour, from the hour: blue overhead, and with a low sun gold and rose along the ground. Clouds are what has little colour of its own by day: they stay bright, and gain by the contrast
     float low = 1.0 - smoothstep(0.25, 0.65, high_sun), top = sh_max(x), full = (top - min(x.x, min(x.y, x.z))) / max(top, 1e-4), clear = smoothstep(0.10, 0.35, full);
     float high = smoothstep(0.03, 0.55, rise); float3 day_sky = mix(float3(0.80, 0.95, 1.08), float3(0.34, 0.66, 1.15), high); x *= mix(float3(1.0), mix(float3(0.95, 0.97, 1.02), day_sky, clear), float(NXR_SH_SKY) * day * (1.0 - low));
+    // From high up a broad cream band lies over the horizon, and held down it is a dull grey: there it is pale blue air, which gives way to the land's own blue further down
+    float band = aloft * day * (1.0 - low) * (1.0 - smoothstep(0.03, 0.32, rise)); float3 pale = float3(0.66, 0.98, 1.42); x = mix(x, pale / sh_y(pale) * sh_y(x) * 1.2, 0.85 * band);
     // With a low sun the game's sky is one cream: its colour is set by height and by the way to the sun, its brightness, and so every cloud, stays the game's
     float3 eve = mix(mix(float3(1.00, 0.50, 0.52), float3(1.45, 0.80, 0.30), pow(to, 5.0)), mix(float3(0.16, 0.36, 0.95), float3(0.55, 0.45, 0.80), pow(to, 8.0)), smoothstep(0.02, 0.38, rise)); y = sh_y(x);
     x = mix(x, eve / sh_y(eve) * y * mix(0.70, 0.30, smoothstep(0.02, 0.45, rise) * (1.0 - 0.7 * pow(to, 8.0))), 0.85 * float(NXR_SH_SKY) * day * low);
@@ -385,7 +393,7 @@ fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], text
         float veil = dist >= float(NXR_SH_SKY_FROM) ? 1.0 : smoothstep(0.05, 0.85, 1.0 - w);
         if (veil < 1.0) { float part = float(NXR_SH_AIR) * day * (1.0 - exp(-max(dist - 80.0, 0.0) / float(NXR_SH_AIR_FAR) * 2.0)); x = mix(x, air, part * (1.0 - veil)); }
         if (veil > 0.0) {
-            float3 graded = sh_sky(x, to, rise, dot(l, sh_up(c)), day);
+            float3 graded = sh_sky(x, to, rise, dot(l, sh_up(c)), day, sh_high(c) * (1.0 - smoothstep(0.0, 0.16, -dot(look, sh_up(c)))) * (1.0 - smoothstep(1.15, 1.40, sun.x / max(sun.z, 1e-3))));
             // A grey sky: its own light and dark pulled apart around its mean, darker overhead, so that breaks in the cloud shine. At night deeper, and blue
             if (grey > 0.0) { float y = max(sh_y(graded), 1e-4), mean = max(sh_y(haze) * 0.32, 0.02), k = clamp(pow(y / mean, 1.1), 0.5, 2.6) * mix(1.25, 0.70, smoothstep(0.05, 0.6, rise)); graded = mix(graded, mix(float3(y), graded, 1.15) * float3(1.02, 0.97, 1.28) * k, grey * (dist >= float(NXR_SH_SKY_FROM) ? 1.0 : 0.6)); }
             if (moon > 0.0) graded *= mix(float3(1.0), mix(float3(0.80, 0.92, 1.20), float3(0.42, 0.55, 0.95), smoothstep(0.03, 0.6, rise)), moon);
