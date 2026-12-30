@@ -155,7 +155,9 @@ def cmd_dump(g, a, alive, busy) -> int:
             print(f'dry run: would start {g.name} without a window from a copy of its test save, wait {a.at:g} s, then keep in {d}:\n'
                   '  shot.png, log.txt (passes and slots), cb/ (number blocks), tex/ (every picture the frame drew)\n  env ' + ' '.join([*env, 'DM_NVN_PASSDUMP_ALL=1', f'DM_NVN_CBDUMP={d}/cb'])); return 0
         if not (a.read or a.dry): dump(g, a.name, alive, a.at, env, busy=busy)
-        print('\n'.join(read(d, [folder_of(g, n) for n in a.dry], a.rows))); return 0
+        print('\n'.join(read(d, [folder_of(g, n) for n in a.dry], a.rows)))
+        if not a.dry: print(f'next        draft-light --game {g.name} --name {a.name}: a first passes.json from this dump')
+        return 0
     except (ValueError, RuntimeError) as e: print(f'nxremix dump: {e}', file=sys.stderr); return 1
 
 

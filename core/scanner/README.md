@@ -10,6 +10,9 @@ place; writes only the files named on its command lines. Nothing here is specifi
 | `binary_probe.py` | An AArch64 `main` → candidate render-size, shadow-map and pool sites, scored, with a draft table and recall against confirmed sites. |
 | `cull_probe.py` | The `cull` group of the above: what limits how far away things are drawn. Distance tables that code indexes, functions named after a distance (games that kept symbols), and code that loads such a name. |
 | `frame_inputs.py` | One dumped frame (`nxremix.py dump`) → where the game keeps what the added passes read: light shaders and slots, distances, shadow map, camera rows, and the numbers only rain has. |
+| `draft_light.py` | One dumped frame → a first `passes.json` for `soft_light`, with a confidence, a reason and alternatives for every part (`nxremix.py draft-light`). `draw_list.py` reads the frame, NVN or Vulkan, into one list of draws. |
+| `score_light.py` | A draft beside the `passes.json` a game really uses. Run it on every dump you have after changing a rule, and keep one game out while you write rules. |
+| `shrink_dump.py` | A dump cut down for `tests/frames`: shader hashes, sizes, states and the camera's rows, nothing else. |
 | `truth/<title id>.json` | Hand-checked roles of a finished game, in this vocabulary. Keys and labels only. |
 | `tests/` | `python3 -m unittest discover -s core/scanner/tests -t .` |
 

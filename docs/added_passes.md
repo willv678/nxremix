@@ -102,7 +102,11 @@ recognises by its form: the surfaces the game keeps, the light shaders with thei
 and in the number blocks the rows that can be a projection, near and far, half the view, a turn or a shadow matrix, with the setting each belongs to. `--read` says it again
 without starting the game. Every line is a candidate. Open the pictures it numbers: colours, directions and gloss are told apart by eye.
 
-**2. Copy the `passes.json` of the game that is most alike** and change its slots, keys and rows.
+**2. Let the dump propose a `passes.json`:** `draft-light --game <game> --name noon`. It starts no game. For every part it says what it chose, how sure it is, why, and the
+alternatives in order; `--pick <part>=<number>` takes another one, `--also <dump>` adds the shaders of a second place, `--write` puts it in the recipe. The draft and the settings of the
+check pictures (`checks.json`) are in `<work>/light-draft`. Then go on with step 7. How it decides, and how often it was right: "How `draft-light` decides" below. Steps 3 to 6 are for what it gets wrong, and for effects other than `soft_light`.
+
+By hand instead: copy the `passes.json` of the game that is most alike and change its slots, keys and rows.
 Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"set_passes": {"remastered": ["soft_light"]}`:
 
 | What the dump shows | Copy | Settings it needed |
@@ -110,7 +114,7 @@ Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"s
 | Surfaces kept; near and far, half the view and the shadow matrices all in one block of 944 bytes | Breath of the Wild | None for the rows: 14, 17, 42 and 58 are the defaults. The sun is in the block after it, from byte 64 |
 | Surfaces kept; the rows are elsewhere; thousands of variants of the light shader | Super Mario Odyssey | `NXR_CAM_RANGE`, `NXR_CAM_VIEW`, `NXR_CAM_TURN`; whole programs in `watch`; `NXR_UNIT 0.01`, for a world in centimetres; `view` |
 | Surfaces kept; a projection matrix and no near and far; no full-size distances | Xenoblade Chronicles (its `soft_light`) | `NXR_CAM_PROJ`, a `"depth": true` watch, `NXR_CAM_GL`, `NXR_CAM_ACROSS` |
-| No surfaces kept: the game lights while it draws | None ships | A depth watch, `NXR_CAM_PROJ`, `NXR_NORMALS 2`, `NXR_SL_GAMMA 1` with a `sl_level` step. It hardly showed in Bayonetta: try it last |
+| No surfaces kept: the game lights while it draws | Bayonetta, Pikmin 1 | A depth watch, `NXR_CAM_PROJ`, `NXR_NORMALS 2`, `NXR_SL_GAMMA 1` with a `sl_level` step. It hardly showed in Bayonetta: try it last |
 
 **3. Settle the four conventions.** Each looks almost right when it is wrong.
 
@@ -140,6 +144,38 @@ lit scene, watch that texture and use it in place of `target`. `finish` goes `af
    game's own shadow matrix and compare with its shadow map. Within half a metre, distances, view and matrix are all right; nothing else tests all three.
 5. Other places. In Mario the first anchor was in three kingdoms and missing in a fourth, where nothing ran and the game's own picture passed for the result. The log says once which
    step was left out and why, but a step whose shader is never drawn says nothing.
+
+## How `draft-light` decides
+
+It goes by what each draw does, never by a shader's name (`core/scanner/draft_light.py`).
+
+| Part | Rule |
+|---|---|
+| The world | The picture most solid things are drawn to: depth written, no blending |
+| Lit afterwards or while drawn | Afterwards when a draw over the whole picture reads two or more of the surfaces the world was drawn to |
+| Where it goes | `before` the next draw over the whole picture behind the light (or behind the solid world). `after` the light when it is a single draw and water, glass or smoke follow it: those have no distance of their own |
+| The picture | What the lights, or the solid things, draw onto. A copy of the depth buffer is never taken: its format says what it is |
+| Distances | A full-size texture made from the depth buffer that the lights read, with near and far and half the view in one of their blocks. Otherwise the depth buffer, with a projection of the picture's shape |
+| Depth from 0 or from -1 | The game's own word in the log (`depth mode near=`) |
+| Directions, colours | By format (two fine channels or ten bits: directions; sRGB: colours) and by who else reads them. The packing of eight-bit directions only shows in a picture, which `dump` saves; without it the choice is a guess |
+| Length of a unit | The one that puts near and far where a game's camera has them. A guess: count a character's height |
+
+Its first choice beside what was found by hand (2026-12-29, `python3 -m core.scanner.score_light`; `-`: the dumps cannot tell):
+
+| Game | Full dumps | Place | Picture | Distances | Camera | Depth runs | Directions | Colours | Gamma | Unit |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tears of the Kingdom | 2 | yes | yes | yes | - | - | 2nd | yes | yes | - |
+| Breath of the Wild | 9 (4 with blocks) | yes | yes | yes | yes | - | yes, by luck | yes | yes | yes |
+| Super Mario Odyssey | 6 (3 with blocks) | yes | yes | yes | yes | - | yes | yes | yes | yes |
+| Bayonetta | 2 (1 with blocks) | yes | yes | yes | yes | yes | yes, none kept | - | yes | yes |
+| Pikmin 1 (Vulkan) | 1 | yes | yes | yes | yes | yes | yes, none kept | - | yes | 2nd |
+| Xenoblade, kept out while the rules were written | 1 | **no** | yes | yes | yes | yes | **4th** | yes | yes | yes |
+| Xenoblade, after two rules were added for it | 1 | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+
+Expect a new game to look like the first Xenoblade row: most parts right, one or two to pick. The place it chose there was a later draw over the same picture, behind 20 see-through things. The dumps were there before the tool, and no draft
+has run in a game yet. "By luck": plain directions are tried first, and that game has them. The strengths are start settings, not fitted ones.
+
+It cannot help when the world is drawn without a depth buffer, or when no draw covers the picture behind it. It warns when the world fills only a part of its buffer in an NVN game, and when the picture has more than eight bits but no surface colours are kept.
 
 ## Which effects, and when to stop
 

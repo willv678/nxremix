@@ -44,7 +44,7 @@ more than the extra frames give. Slow, turn-based games may be worth another loo
 
 ## B. Light
 
-The biggest jump in looks. **Added passes** (`docs/added_passes.md`) come first: they need a dump and a `passes.json`. The rest are
+The biggest jump in looks. **Added passes** (`docs/added_passes.md`) come first: they need a dump and a `passes.json`, which `draft-light` proposes from the dump. The rest are
 Metal shader patches and need confirmed shader roles (`playbooks/shader_classification.md`).
 
 | id | what the player notices | what the game must give us | what does it | GPU cost | how to check |

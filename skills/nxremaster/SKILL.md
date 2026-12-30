@@ -45,7 +45,7 @@ dump --game <game> --keys '20:A*6/4' --at 60 --name noon      # NVN only
 Find a way to a wide outdoor view with a character in it, and keep the buttons for every later test. `20:A*6/4` presses A six times from second 20, four seconds apart; `43:RRight~0.7` holds the right stick for 0.7 seconds.
 `check` says whether the game stays up, how fast it runs and what went wrong. Open its screenshot. For a game that runs at 30, add `--target 30`.
 
-`dump` writes down one frame: the real size of the 3D picture, the light and tone map shaders, and where the camera, sun and shadow map are kept. Steps 3 and 4 start from it.
+`dump` writes down one frame: the real size of the 3D picture, the light and tone map shaders, and where the camera, sun and shadow map are kept. Steps 3 and 4 start from it. Take a second one in another place (`--name cave`).
 
 ## 3. The ladder
 
@@ -81,8 +81,17 @@ Dead ends are listed in each `REPORT.md`. Read them before repeating one.
 ## 4. Light as passes of our own
 
 The change people see at once: shade in corners with light that bounces (`soft_light`), beams of sunlight (`air_light`), a clear far view (`far_light`), wet ground (`mirror_light`), and `finish`. The code is done; a new game
-needs `passes.json`, which names where it keeps the inputs. Follow `docs/added_passes.md`: "Finding the inputs in a new game", then "Which effects, and when to stop". Not every game wants every effect.
-Prove the inputs with the `SHOW` settings before judging any picture. Then the same place by day, in the evening, at night and in rain: the game's own colours stay, no grey veil, no orange or brown cast.
+needs `passes.json`, which names where it keeps the inputs. Do not write it by hand: let the dump propose it.
+
+```zsh
+draft-light --game <game> --name noon --also cave             # what it chose, how sure it is, why, and what else it could be
+draft-light --game <game> --name noon --also cave --write     # puts it in the recipe; no look uses it yet
+compare --game <game> --a stock --b stock+soft_light --define-b soft_light:NXR_SL_SHOW=4 --keys '20:A*6/4' --shots 58
+```
+
+A draft is a proposal. It prints three check pictures (distances, directions, shade), what each must look like, and which part to change when it does not:
+`--pick normals=2` takes the second choice, with `--write --force`. Look at all three before judging any picture. When a part has no choice that works, find it by hand: `docs/added_passes.md`, "Finding the inputs in a new game".
+A draft holds `soft_light` only. The other effects need the sun and the weather, which one frame does not give away: the same document, and "Which effects, and when to stop". Not every game wants every effect. Then the same place by day, in the evening, at night and in rain: the game's own colours stay, no grey veil, no orange or brown cast.
 
 ## 5. Modes
 

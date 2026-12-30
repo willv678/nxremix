@@ -1,0 +1,285 @@
+[pass] F9 P 204129 c0 ser=1 fmt=70 1280x720
+[pass] F9 P 204129 d ser=2 fmt=260 1280x720
+[pass] F9 j 204129 draw-entry vs=ef814086f3c86432 fs=91b717e4be2dbdf3 count=4297
+[pass] F9 K 204129 st0 key=ef814086f3c86432 nb=0
+[pass] F9 B 204129 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204129 st1 key=91b717e4be2dbdf3 nb=0
+[pass] F9 d 204129 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 P 204130 c0 ser=3 fmt=70 1280x720
+[pass] F9 P 204130 d ser=2 fmt=260 1280x720
+[pass] F9 j 204130 draw-entry vs=3d3b20e4c098ab3e fs=f37a5d462ed1adfa count=5222
+[pass] F9 K 204130 st0 key=3d3b20e4c098ab3e nb=0
+[pass] F9 B 204130 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204130 st1 key=f37a5d462ed1adfa nb=0
+[pass] F9 d 204130 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204130 draw-entry vs=047db468ebed8715 fs=faec1aa3d1b3b33d count=915
+[pass] F9 K 204130 st0 key=047db468ebed8715 nb=0
+[pass] F9 B 204130 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204130 st1 key=faec1aa3d1b3b33d nb=0
+[pass] F9 d 204130 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204130 draw-entry vs=9252918af536128a fs=640c8dae2b43da73 count=22
+[pass] F9 K 204130 st0 key=9252918af536128a nb=0
+[pass] F9 B 204130 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204130 st1 key=640c8dae2b43da73 nb=0
+[pass] F9 d 204130 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204130 draw-entry vs=2f22c329d95fc528 fs=4e2ec070b648c94e count=3
+[pass] F9 K 204130 st0 key=2f22c329d95fc528 nb=0
+[pass] F9 B 204130 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204130 st1 key=4e2ec070b648c94e nb=0
+[pass] F9 d 204130 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204130 draw-entry vs=69b239ed8d598c9e fs=4fc8519c148ce0a6 count=375
+[pass] F9 K 204130 st0 key=69b239ed8d598c9e nb=0
+[pass] F9 B 204130 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204130 st1 key=4fc8519c148ce0a6 nb=0
+[pass] F9 d 204130 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204130 draw-entry vs=5e12f474d08d9b09 fs=83becdaebd721bd1 count=413
+[pass] F9 K 204130 st0 key=5e12f474d08d9b09 nb=0
+[pass] F9 B 204130 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204130 st1 key=83becdaebd721bd1 nb=0
+[pass] F9 d 204130 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204130 draw-entry vs=782394c0b9075686 fs=69b3e886cac24a9e count=10
+[pass] F9 K 204130 st0 key=782394c0b9075686 nb=0
+[pass] F9 B 204130 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204130 st1 key=69b3e886cac24a9e nb=0
+[pass] F9 d 204130 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204130 draw-entry vs=511928958d45f3ee fs=4efdf35c80f07808 count=3586
+[pass] F9 K 204130 st0 key=511928958d45f3ee nb=0
+[pass] F9 B 204130 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204130 st1 key=4efdf35c80f07808 nb=0
+[pass] F9 d 204130 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 P 204131 c0 ser=3 fmt=70 1280x720
+[pass] F9 P 204131 d ser=2 fmt=260 1280x720
+[pass] F9 j 204131 draw-entry vs=511928958d45f3ee fs=4efdf35c80f07808 count=51
+[pass] F9 K 204131 st0 key=511928958d45f3ee nb=0
+[pass] F9 B 204131 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204131 st1 key=4efdf35c80f07808 nb=0
+[pass] F9 d 204131 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204131 draw-entry vs=9252918af536128a fs=640c8dae2b43da73 count=2493
+[pass] F9 K 204131 st0 key=9252918af536128a nb=0
+[pass] F9 B 204131 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204131 st1 key=640c8dae2b43da73 nb=0
+[pass] F9 d 204131 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204131 draw-entry vs=3d3b20e4c098ab3e fs=f37a5d462ed1adfa count=2562
+[pass] F9 K 204131 st0 key=3d3b20e4c098ab3e nb=0
+[pass] F9 B 204131 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204131 st1 key=f37a5d462ed1adfa nb=0
+[pass] F9 d 204131 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204131 draw-entry vs=2f22c329d95fc528 fs=4e2ec070b648c94e count=511
+[pass] F9 K 204131 st0 key=2f22c329d95fc528 nb=0
+[pass] F9 B 204131 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204131 st1 key=4e2ec070b648c94e nb=0
+[pass] F9 d 204131 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204131 draw-entry vs=5e12f474d08d9b09 fs=83becdaebd721bd1 count=413
+[pass] F9 K 204131 st0 key=5e12f474d08d9b09 nb=0
+[pass] F9 B 204131 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204131 st1 key=83becdaebd721bd1 nb=0
+[pass] F9 d 204131 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204131 draw-entry vs=782394c0b9075686 fs=69b3e886cac24a9e count=716
+[pass] F9 K 204131 st0 key=782394c0b9075686 nb=0
+[pass] F9 B 204131 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204131 st1 key=69b3e886cac24a9e nb=0
+[pass] F9 d 204131 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204131 draw-entry vs=047db468ebed8715 fs=faec1aa3d1b3b33d count=4236
+[pass] F9 K 204131 st0 key=047db468ebed8715 nb=0
+[pass] F9 B 204131 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204131 st1 key=faec1aa3d1b3b33d nb=0
+[pass] F9 d 204131 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204131 draw-entry vs=74228ce2f31dda92 fs=a592bdc47678a568 count=399
+[pass] F9 K 204131 st0 key=74228ce2f31dda92 nb=0
+[pass] F9 B 204131 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204131 st1 key=a592bdc47678a568 nb=0
+[pass] F9 d 204131 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 P 204132 c0 ser=3 fmt=70 1280x720
+[pass] F9 P 204132 d ser=2 fmt=260 1280x720
+[pass] F9 j 204132 draw-entry vs=511928958d45f3ee fs=4efdf35c80f07808 count=426
+[pass] F9 K 204132 st0 key=511928958d45f3ee nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=4efdf35c80f07808 nb=0
+[pass] F9 d 204132 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204132 draw-entry vs=90cf712834804860 fs=5c03d59af00b3f0d count=73
+[pass] F9 K 204132 st0 key=90cf712834804860 nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=5c03d59af00b3f0d nb=0
+[pass] F9 d 204132 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204132 draw-entry vs=69b239ed8d598c9e fs=4fc8519c148ce0a6 count=927
+[pass] F9 K 204132 st0 key=69b239ed8d598c9e nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=4fc8519c148ce0a6 nb=0
+[pass] F9 d 204132 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204132 draw-entry vs=5e12f474d08d9b09 fs=83becdaebd721bd1 count=14172
+[pass] F9 K 204132 st0 key=5e12f474d08d9b09 nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=83becdaebd721bd1 nb=0
+[pass] F9 d 204132 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204132 draw-entry vs=782394c0b9075686 fs=69b3e886cac24a9e count=46
+[pass] F9 K 204132 st0 key=782394c0b9075686 nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=69b3e886cac24a9e nb=0
+[pass] F9 d 204132 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204132 draw-entry vs=9619c6cd533186ea fs=1ec5a6529dcd332f count=4506
+[pass] F9 K 204132 st0 key=9619c6cd533186ea nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=1ec5a6529dcd332f nb=0
+[pass] F9 d 204132 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204132 draw-entry vs=2f22c329d95fc528 fs=4e2ec070b648c94e count=4249
+[pass] F9 K 204132 st0 key=2f22c329d95fc528 nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=4e2ec070b648c94e nb=0
+[pass] F9 d 204132 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204132 draw-entry vs=9585e48a2d590659 fs=4743d3786320a4fd count=1469
+[pass] F9 K 204132 st0 key=9585e48a2d590659 nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=4743d3786320a4fd nb=0
+[pass] F9 d 204132 blend=0 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204132 draw-entry vs=92c57b6c67ee9e8f fs=0c9e9717ac9214eb count=4
+[pass] F9 K 204132 st0 key=92c57b6c67ee9e8f nb=0
+[pass] F9 B 204132 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204132 st1 key=0c9e9717ac9214eb nb=0
+[pass] F9 d 204132 blend=1 dt=1 dw=0 vp=0,0,1280,720
+[pass] F9 P 204133 c0 ser=4 fmt=70 1280x720
+[pass] F9 j 204133 draw-entry vs=7a69b305e9f1e87e fs=4d1def5067e3f418 count=4
+[pass] F9 K 204133 st1 key=4d1def5067e3f418 nb=0
+[pass] F9 B 204133 st1 tex reg0 tid=1 real ser=3 fmt=70 1280x720x1 array=1
+[pass] F9 d 204133 blend=0 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 P 204134 c0 ser=3 fmt=70 1280x720
+[pass] F9 P 204134 d ser=2 fmt=260 1280x720
+[pass] F9 j 204134 draw-entry vs=fd1b983033d18aa1 fs=210f913b0c097fb0 count=339
+[pass] F9 K 204134 st0 key=fd1b983033d18aa1 nb=0
+[pass] F9 B 204134 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204134 st1 key=210f913b0c097fb0 nb=0
+[pass] F9 d 204134 blend=1 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204134 draw-entry vs=fe0b594b849c8992 fs=e784178a7c81b9ae count=156
+[pass] F9 K 204134 st0 key=fe0b594b849c8992 nb=0
+[pass] F9 B 204134 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204134 st1 key=e784178a7c81b9ae nb=0
+[pass] F9 d 204134 blend=1 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204134 draw-entry vs=9585e48a2d590659 fs=4743d3786320a4fd count=55
+[pass] F9 K 204134 st0 key=9585e48a2d590659 nb=0
+[pass] F9 B 204134 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204134 st1 key=4743d3786320a4fd nb=0
+[pass] F9 d 204134 blend=1 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204134 draw-entry vs=782394c0b9075686 fs=69b3e886cac24a9e count=1450
+[pass] F9 K 204134 st0 key=782394c0b9075686 nb=0
+[pass] F9 B 204134 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204134 st1 key=69b3e886cac24a9e nb=0
+[pass] F9 d 204134 blend=1 dt=1 dw=1 vp=0,0,1280,720
+[pass] F9 j 204134 draw-entry vs=8f37ce67d4b7a75a fs=d344cdb165a39bd0 count=3
+[pass] F9 K 204134 st0 key=8f37ce67d4b7a75a nb=0
+[pass] F9 B 204134 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204134 st1 key=d344cdb165a39bd0 nb=0
+[pass] F9 d 204134 blend=1 dt=1 dw=0 vp=0,0,1280,720
+[pass] F9 j 204134 draw-entry vs=fb88085c4dc25cbd fs=8bfdeb8897863701 count=50
+[pass] F9 K 204134 st0 key=fb88085c4dc25cbd nb=0
+[pass] F9 B 204134 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204134 st1 key=8bfdeb8897863701 nb=0
+[pass] F9 d 204134 blend=1 dt=1 dw=0 vp=0,0,1280,720
+[pass] F9 j 204134 draw-entry vs=c85d702b2b60b0e4 fs=50e0413a0fa41b77 count=4
+[pass] F9 K 204134 st0 key=c85d702b2b60b0e4 nb=0
+[pass] F9 B 204134 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204134 st1 key=50e0413a0fa41b77 nb=0
+[pass] F9 B 204134 st1 tex reg1 tid=1 real ser=4 fmt=70 1280x720x1 array=1
+[pass] F9 d 204134 blend=1 dt=1 dw=0 vp=0,0,1280,720
+[pass] F9 j 204134 draw-entry vs=245b1f02bcf6fd39 fs=8cfdfc4ac3475f32 count=36
+[pass] F9 K 204134 st0 key=245b1f02bcf6fd39 nb=0
+[pass] F9 B 204134 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204134 st1 key=8cfdfc4ac3475f32 nb=0
+[pass] F9 B 204134 st1 tex reg2 tid=1 real ser=4 fmt=70 1280x720x1 array=1
+[pass] F9 d 204134 blend=1 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 P 204135 c0 ser=5 fmt=70 1280x720
+[pass] F9 j 204135 draw-entry vs=7a69b305e9f1e87e fs=4d1def5067e3f418 count=4
+[pass] F9 K 204135 st1 key=4d1def5067e3f418 nb=0
+[pass] F9 B 204135 st1 tex reg0 tid=1 real ser=3 fmt=70 1280x720x1 array=1
+[pass] F9 d 204135 blend=0 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 P 204136 c0 ser=6 fmt=70 1280x720
+[pass] F9 j 204136 draw-entry vs=7a69b305e9f1e87e fs=4d1def5067e3f418 count=4
+[pass] F9 K 204136 st1 key=4d1def5067e3f418 nb=0
+[pass] F9 B 204136 st1 tex reg0 tid=1 real ser=3 fmt=70 1280x720x1 array=1
+[pass] F9 d 204136 blend=0 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 P 204137 c0 ser=3 fmt=70 1280x720
+[pass] F9 P 204137 d ser=2 fmt=260 1280x720
+[pass] F9 j 204137 draw-entry vs=148727694facf591 fs=81ca8d54ad85d2e7 count=4
+[pass] F9 K 204137 st0 key=148727694facf591 nb=0
+[pass] F9 B 204137 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204137 st1 key=81ca8d54ad85d2e7 nb=0
+[pass] F9 B 204137 st1 tex reg3 tid=1 real ser=6 fmt=70 1280x720x1 array=1
+[pass] F9 d 204137 blend=0 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 P 204138 c0 ser=7 fmt=70 320x176
+[pass] F9 P 204138 d ser=2 fmt=260 1280x720
+[pass] F9 j 204138 draw-entry vs=148727694facf591 fs=e833be1763c97436 count=4
+[pass] F9 K 204138 st0 key=148727694facf591 nb=0
+[pass] F9 B 204138 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204138 st1 key=e833be1763c97436 nb=0
+[pass] F9 B 204138 st1 tex reg1 tid=1 real ser=6 fmt=70 1280x720x1 array=1
+[pass] F9 d 204138 blend=0 dt=0 dw=0 vp=0,0,320,176
+[pass] F9 P 204139 c0 ser=8 fmt=70 320x176
+[pass] F9 P 204139 d ser=2 fmt=260 1280x720
+[pass] F9 j 204139 draw-entry vs=148727694facf591 fs=11b919ba983dbd9f count=4
+[pass] F9 K 204139 st0 key=148727694facf591 nb=0
+[pass] F9 B 204139 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204139 st1 key=11b919ba983dbd9f nb=0
+[pass] F9 B 204139 st1 tex reg1 tid=1 real ser=7 fmt=70 320x176x1 array=1
+[pass] F9 d 204139 blend=0 dt=0 dw=0 vp=0,0,320,176
+[pass] F9 P 204140 c0 ser=7 fmt=70 320x176
+[pass] F9 P 204140 d ser=2 fmt=260 1280x720
+[pass] F9 j 204140 draw-entry vs=148727694facf591 fs=959dc56212a65991 count=4
+[pass] F9 K 204140 st0 key=148727694facf591 nb=0
+[pass] F9 B 204140 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204140 st1 key=959dc56212a65991 nb=0
+[pass] F9 B 204140 st1 tex reg1 tid=1 real ser=8 fmt=70 320x176x1 array=1
+[pass] F9 d 204140 blend=0 dt=0 dw=0 vp=0,0,320,176
+[pass] F9 P 204141 c0 ser=9 fmt=70 160x80
+[pass] F9 P 204141 d ser=2 fmt=260 1280x720
+[pass] F9 j 204141 draw-entry vs=148727694facf591 fs=e833be1763c97436 count=4
+[pass] F9 K 204141 st0 key=148727694facf591 nb=0
+[pass] F9 B 204141 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204141 st1 key=e833be1763c97436 nb=0
+[pass] F9 B 204141 st1 tex reg1 tid=1 real ser=7 fmt=70 320x176x1 array=1
+[pass] F9 d 204141 blend=0 dt=0 dw=0 vp=0,0,160,80
+[pass] F9 P 204142 c0 ser=10 fmt=70 160x80
+[pass] F9 P 204142 d ser=2 fmt=260 1280x720
+[pass] F9 j 204142 draw-entry vs=148727694facf591 fs=11b919ba983dbd9f count=4
+[pass] F9 K 204142 st0 key=148727694facf591 nb=0
+[pass] F9 B 204142 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204142 st1 key=11b919ba983dbd9f nb=0
+[pass] F9 B 204142 st1 tex reg1 tid=1 real ser=9 fmt=70 160x80x1 array=1
+[pass] F9 d 204142 blend=0 dt=0 dw=0 vp=0,0,160,80
+[pass] F9 P 204143 c0 ser=9 fmt=70 160x80
+[pass] F9 P 204143 d ser=2 fmt=260 1280x720
+[pass] F9 j 204143 draw-entry vs=148727694facf591 fs=959dc56212a65991 count=4
+[pass] F9 K 204143 st0 key=148727694facf591 nb=0
+[pass] F9 B 204143 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204143 st1 key=959dc56212a65991 nb=0
+[pass] F9 B 204143 st1 tex reg1 tid=1 real ser=10 fmt=70 160x80x1 array=1
+[pass] F9 d 204143 blend=0 dt=0 dw=0 vp=0,0,160,80
+[pass] F9 P 204153 c0 ser=8 fmt=70 320x176
+[pass] F9 P 204153 d ser=2 fmt=260 1280x720
+[pass] F9 j 204153 draw-entry vs=6c12f8f8842ef41a fs=4cb7056e66ea8362 count=4
+[pass] F9 K 204153 st0 key=6c12f8f8842ef41a nb=0
+[pass] F9 B 204153 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204153 st1 key=4cb7056e66ea8362 nb=0
+[pass] F9 B 204153 st1 tex reg1 tid=1 real ser=7 fmt=70 320x176x1 array=1
+[pass] F9 d 204153 blend=0 dt=0 dw=0 vp=0,0,320,176
+[pass] F9 P 204154 c0 ser=3 fmt=70 1280x720
+[pass] F9 P 204154 d ser=2 fmt=260 1280x720
+[pass] F9 j 204154 draw-entry vs=6c12f8f8842ef41a fs=4cb7056e66ea8362 count=4
+[pass] F9 K 204154 st0 key=6c12f8f8842ef41a nb=0
+[pass] F9 B 204154 st0 cb reg0 addr=0x1 size=4096
+[pass] F9 K 204154 st1 key=4cb7056e66ea8362 nb=0
+[pass] F9 B 204154 st1 tex reg1 tid=1 real ser=8 fmt=70 320x176x1 array=1
+[pass] F9 d 204154 blend=1 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 j 204154 draw-entry vs=f98572b00a6f9106 fs=4710fe2459c1270b count=18
+[pass] F9 K 204154 st1 key=4710fe2459c1270b nb=0
+[pass] F9 d 204154 blend=1 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 j 204154 draw-entry vs=cc220b863eb376cb fs=e086b66d703dd3af count=6
+[pass] F9 K 204154 st1 key=e086b66d703dd3af nb=0
+[pass] F9 d 204154 blend=1 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 j 204154 draw-entry vs=cc220b863eb376cb fs=e823e49428fc4442 count=6
+[pass] F9 K 204154 st1 key=e823e49428fc4442 nb=0
+[pass] F9 d 204154 blend=1 dt=0 dw=0 vp=0,0,1280,720
+[pass] F9 P 204155 c0 ser=11 fmt=70 1280x720
+[pass] F9 P 204155 d ser=2 fmt=260 1280x720
+[pass] F9 j 204155 draw-entry vs=6c12f8f8842ef41a fs=703042be592a6047 count=4
+[pass] F9 K 204155 st1 key=703042be592a6047 nb=0
+[pass] F9 B 204155 st1 tex reg1 tid=1 real ser=3 fmt=70 1280x720x1 array=1
+[pass] F9 d 204155 blend=0 dt=0 dw=0 vp=0,0,1280,720
+[dm] [nvn] depth mode near=0

@@ -39,7 +39,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | `core/shader_patcher/`, `core/shaders/` | The patchers and the Metal code they insert |
 | `core/assets/`, `core/critic/` | Texture pipeline; before/after frame checks |
 | `playbooks/` | How to do one kind of job on any game |
-| `tools/nxremix.py` | The CLI: `setup`, `lookup`, `import-nsp`, `new-game`, `seed`, `dump`, `auto`, `apply`, `run`, `check`, `compare`, `status`, `revert`, `stop` |
+| `tools/nxremix.py` | The CLI: `setup`, `lookup`, `import-nsp`, `new-game`, `seed`, `dump`, `draft-light`, `auto`, `apply`, `run`, `check`, `compare`, `status`, `revert`, `stop` |
 | `tools/nxr.py` | Drives a run: buttons, screenshots, waits |
 | `app/mac/` | The SwiftUI app. Build and install: `bash app/mac/build.sh` |
 

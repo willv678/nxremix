@@ -1,0 +1,275 @@
+[pass] F9 P 12846 x | colour0 0x1 2560x2112 VkFormat 37 (x), 1 samples | depth 0x2 2560x2112 VkFormat 129 (x), 1 samples
+[pass] F9 D 12846 fs 1bf702f3e14e3867 vs ac4b6af19ce19b35, 210 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12846 fs 0095ae916becac32 vs 3460e5f2d14651c2, 228 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12846 fs 09b8d79044a999a9 vs 588f7db601ed69cd, 180 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12846 fs 5f29890051342c4e vs ac4b6af19ce19b35, 2613 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12846 fs db546d769ba3394c vs 387a11276fd483d1, 30 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 P 12847 x | colour0 0x1 2560x2112 VkFormat 37 (x), 1 samples | depth 0x2 2560x2112 VkFormat 129 (x), 1 samples
+[pass] F9 D 12847 fs 0095ae916becac32 vs 487d99d117acdbaf, 57 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12847 fs db546d769ba3394c vs 387a11276fd483d1, 30 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12847 fs 9bf464063a1e6fcc vs 36078191641f6e38, 372 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12847 fs 58c6747d38a80ec4 vs 387a11276fd483d1, 360 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12847 fs 6428edda6d287477 vs c0ea24be428ec9ad, 336 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12847 fs 18ad151954471643 vs db7da57ec88dc601, 2070 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12847 fs 25641cd1a4c07c20 vs ed72b3d2177a7b8a, 1188 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12847 fs 5b6ae0658a9fdb26 vs ed72b3d2177a7b8a, 12 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 P 12848 x | colour0 0x1 2560x2112 VkFormat 37 (x), 1 samples | depth 0x2 2560x2112 VkFormat 129 (x), 1 samples
+[pass] F9 D 12848 fs f1b011613d042b33 vs a3decf50f0d9c108, 528 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12848 fs adf475446c6a708d vs dabbc16ee27e18f1, 270 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12848 fs 9db079da96486ac2 vs 80db96c80aa66487, 1026 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12848 fs 7a895772f05d4789 vs 387a11276fd483d1, 1026 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12848 fs 73b52ea5a85e9c20 vs ed72b3d2177a7b8a, 120 vertices x1, depth test 1 write 1, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12848 fs 30a83e8aed8c6846 vs ed72b3d2177a7b8a, 144 vertices x1, depth test 1 write 1, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12848 fs 0095ae916becac32 vs 3d2834aa84b65c5d, 24 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12848 fs 1a601087f27d4d11 vs 256c0c3835638b7b, 96 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 D 12848 fs 7f3c398c71295f13 vs e1740872a46c5830, 6 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9 P 12849 x | colour0 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12849 fs 5509bb4ab4668c3d vs d6eb7b2f9e7b3c25, 4 vertices x1, depth test 0 write 0, opaque, viewport 0,0 2560x1440 depth 0..1
+[pass] F9   fs tex 0.0 0x2 2560x2112 VkFormat 129 (x), 1 samples
+[pass] F9 P 12850 x | colour0 0x1 2560x2112 VkFormat 37 (x), 1 samples | depth 0x2 2560x2112 VkFormat 129 (x), 1 samples
+[pass] F9 D 12850 fs f98b6e2937f3aa94 vs b61c64f379feac2d, 6 vertices x1, depth test 0 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   fs tex 1.0 0x4 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 P 12851 x | colour0 0x4 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12851 fs 8ea179e76be77671 vs d6eb7b2f9e7b3c25, 4 vertices x1, depth test 0 write 0, opaque, viewport 0,0 2560x1440 depth 0..1
+[pass] F9   fs tex 0.0 0x1 2560x2112 VkFormat 37 (x), 1 samples
+[pass] F9 P 12852 x | colour0 0x1 2560x2112 VkFormat 37 (x), 1 samples | depth 0x2 2560x2112 VkFormat 129 (x), 1 samples
+[pass] F9 D 12852 fs 40c644868a239d1b vs e6d40e3140c8477b, 6 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12852 fs ff9326380289800d vs e6d40e3140c8477b, 6 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12852 fs ca5350647f6dfed1 vs 01f1fa35f9cee60c, 6 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12852 fs 038c4aed4be8b484 vs e6d40e3140c8477b, 6 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12852 fs 3cbb9e342e793b71 vs e6d40e3140c8477b, 6 vertices x1, depth test 1 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   vs cb push, 204 bytes
+[pass] F9   vs cb push +0: 0 0 0 0
+[pass] F9   vs cb push +16: 0 0 0 0
+[pass] F9   vs cb push +32: 0 0 0 0
+[pass] F9   vs cb push +48: 2.76478 0 0.000260417 0
+[pass] F9   vs cb push +64: 0 -4.91516 0.000462963 0
+[pass] F9   vs cb push +80: 0 0 0.010101 101.01
+[pass] F9   vs cb push +96: 0 0 -1 0
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12852 fs 35dcb54ec3df0be8 vs c9c412706caedbf5, 6 vertices x1, depth test 0 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12852 fs 36e4b2da447372c1 vs c9c412706caedbf5, 6 vertices x1, depth test 0 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12852 fs 0376a97af6785329 vs 3ef6ad0f555671fe, 384 vertices x1, depth test 0 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9 D 12852 fs bbcc8ec7069f81a4 vs c9c412706caedbf5, 6 vertices x1, depth test 0 write 0, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9   fs tex 1.0.1 0x3 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12852 fs 43c89801642158b8 vs f321a734a18087c8, 6 vertices x1, depth test 0 write 1, blended, viewport 0,0 2560x1440 depth 1..0
+[pass] F9 P 12853 x | colour0 0x5 2560x1440 VkFormat 37 (x), 1 samples
+[pass] F9 D 12853 fs c84247190c7ac09f vs d6eb7b2f9e7b3c25, 4 vertices x1, depth test 0 write 0, opaque, viewport 0,0 2560x1440 depth 0..1
+[pass] F9   fs tex 0.0 0x1 2560x2112 VkFormat 37 (x), 1 samples
+[pass] F9 P 12854 x | colour0 0x1 2560x2112 VkFormat 37 (x), 1 samples | depth 0x2 2560x2112 VkFormat 129 (x), 1 samples
+[pass] F9 D 12854 fs 5313f2e9f7ea586f vs 2bd3035166da3423, 4 vertices x1, depth test 1 write 1, opaque, viewport 0,0 2560x1440 depth 0..1
