@@ -25,6 +25,50 @@
     "3231347c1ef88f06"
    ]
   },
+  "sun_left": {
+   "texture": 16,
+   "keys": [
+    "00bd5cf5e3cdac66",
+    "2337417158a6a0bb",
+    "33403743e6305824",
+    "5fb977f06d1b5cbf",
+    "6c9786f990974bf4",
+    "70a91d3c40230e1e",
+    "7ca80adcd458d725",
+    "7dfc959e53af7366",
+    "8d9e2bd73afb08bf",
+    "97e25ee5b171c506",
+    "a47a6d12557450ff",
+    "aa108798319b00e2",
+    "c23ef1f842fcfba5",
+    "c744ccf554f2b0b0",
+    "c7cbb2675dd78dea",
+    "d786063eb568fd82",
+    "f7641da0e57b0700"
+   ]
+  },
+  "air_left": {
+   "texture": 18,
+   "keys": [
+    "00bd5cf5e3cdac66",
+    "2337417158a6a0bb",
+    "33403743e6305824",
+    "5fb977f06d1b5cbf",
+    "6c9786f990974bf4",
+    "70a91d3c40230e1e",
+    "7ca80adcd458d725",
+    "7dfc959e53af7366",
+    "8d9e2bd73afb08bf",
+    "97e25ee5b171c506",
+    "a47a6d12557450ff",
+    "aa108798319b00e2",
+    "c23ef1f842fcfba5",
+    "c744ccf554f2b0b0",
+    "c7cbb2675dd78dea",
+    "d786063eb568fd82",
+    "f7641da0e57b0700"
+   ]
+  },
   "scene": {
    "texture": 0,
    "keys": [
@@ -149,6 +193,54 @@
   }
  },
  "passes": [
+  {
+   "id": "sun_contact",
+   "idle": true,
+   "module": "sun_contact.metal",
+   "before": "23d54406e7d3b34c",
+   "defines": {
+    "NXR_SC_KIND": 0.2
+   },
+   "steps": [
+    {
+     "name": "contact_march",
+     "kernel": "sc_march_left",
+     "size": 2,
+     "most": 900,
+     "format": "rg16f",
+     "in": [
+      "distance",
+      "normals",
+      "sun_left",
+      "air_left",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "contact_smooth",
+     "kernel": "sc_smooth",
+     "format": "rg16f",
+     "in": [
+      "contact_march"
+     ]
+    },
+    {
+     "name": "contact_add",
+     "fragment": "sc_add",
+     "onto": "target",
+     "in": [
+      "contact_smooth",
+      "distance",
+      "colour",
+      "normals",
+      "kind",
+      "camera",
+      "sun"
+     ]
+    }
+   ]
+  },
   {
    "id": "soft_light",
    "module": "soft_light.metal",
