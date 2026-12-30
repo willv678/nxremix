@@ -574,7 +574,13 @@
      "phase7_showcase"
     ]
    }
-  ]
+  ],
+  "labels": {
+   "phase6_fast_1440p": "Remastered (Recommended)",
+   "phase7_showcase": "Showcase",
+   "phase6g_fast": "Remastered + Shell Grass",
+   "stock": "Original (Stock)"
+  }
  },
  "env": {
   "DM_NVN_ANISO": "16",
