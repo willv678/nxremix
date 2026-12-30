@@ -22,7 +22,7 @@ jobs:
           python -m unittest discover -s core/res_scaler/tests -t .
           python -m unittest discover -s core/scanner/tests -t .
           python -m unittest core.tests.test_detail_layers
-          python -m unittest core.tests.test_corner_light core.tests.test_sun_rays core.tests.test_clear_tone core.tests.test_added_passes core.tests.test_soft_light core.tests.test_finish
+          python -m unittest core.tests.test_corner_light core.tests.test_sun_rays core.tests.test_clear_tone core.tests.test_added_passes core.tests.test_soft_light core.tests.test_finish core.tests.test_showcase core.tests.test_sun_contact
           python -m unittest discover -s tools/tests -p "test_nxremix.py"
           python -m unittest discover -s tools/tests -p "test_bayonetta_fps.py"
           python -m unittest discover -s tools/tests -p "test_launcher.py"

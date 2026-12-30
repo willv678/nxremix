@@ -1,0 +1,49 @@
+"""The `showcase` look: its passes fit the host's step file, stand beside `remastered` without changing it, and compile."""
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from core import added_passes as ap
+
+REPO = Path(__file__).resolve().parents[2]
+RECIPE = REPO / 'recipes/tears-of-the-kingdom'
+
+
+class Showcase(unittest.TestCase):
+    def setUp(self):
+        self.doc = ap.load(RECIPE / 'passes.json'); self.game = json.loads((RECIPE / 'game.json').read_text())
+        self.patches = json.loads((RECIPE / 'shader_patches.json').read_text())['patches']; self.looks = self.game['shaders']['set_passes']
+
+    def test_the_light_comes_before_the_haze_and_the_curve_last(self):
+        text, files = ap.steps_file(self.doc, self.looks['showcase'], self.patches)
+        names = [l.split()[1] for l in text.splitlines() if l.startswith(('step ', 'draw '))]
+        self.assertLess(names.index('contact_add'), names.index('soft_add')); self.assertLess(names.index('soft_add'), names.index('show_light'))
+        self.assertLess(names.index('beam_beams'), names.index('show_small')); self.assertEqual(names[-1], 'show_finish')
+        self.assertLessEqual(len(names), ap.LIMITS['steps']); self.assertIn('show_key.metal', files)
+
+    def test_the_portrait_blurs_before_the_curve(self):
+        text = ap.steps_file(self.doc, self.looks['showcase_portrait'], self.patches)[0]; self.assertLess(text.index('draw show_focus'), text.index('step show_small'))
+
+    def test_remastered_knows_nothing_of_it(self):
+        self.assertFalse([i for i in self.looks['remastered'] if i.startswith('show_')])
+        self.assertEqual(self.game['launcher']['recommended']['shaders'], 'remastered')
+        self.assertNotIn('show', ap.steps_file(self.doc, self.looks['remastered'], self.patches)[0])
+        self.assertNotIn('totk_tone', self.game['shaders']['sets']['showcase'])      # it has a curve of its own: two make shade black
+
+    @unittest.skipUnless(shutil.which('xcrun'), 'no Metal compiler')
+    def test_it_compiles_with_every_setting_off_and_on(self):
+        text = (ap.MODULES / 'showcase.metal').read_text(); knobs = [k for k in sorted(ap.module_defines(text)) if k.startswith('NXR_SH_') and k not in ('NXR_SH_SHOW', 'NXR_SH_PIVOT', 'NXR_SH_CLOUD_SIZE', 'NXR_SH_AIR_FAR', 'NXR_SH_HAZE_FROM')]
+        with tempfile.TemporaryDirectory() as d:
+            for defines in ({}, {k: 0 for k in knobs}, {'NXR_SH_LENS': 0.008}, *({'NXR_SH_SHOW': n} for n in (1, 2, 3, 4, 5)), {'NXR_NORMALS': 3}):
+                f = Path(d) / 'a.metal'; f.write_text(''.join(f'#define {k} {v}\n' for k, v in defines.items()) + text)
+                r = subprocess.run(['xcrun', 'metal', '-c', str(f), '-o', str(Path(d) / 'a.air')], capture_output=True, text=True)
+                if re.search('unable to find utility|missing Metal Toolchain', r.stderr): self.skipTest('no Metal compiler')
+                self.assertEqual(r.returncode, 0, f'{defines}\n{r.stderr[-1500:]}')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -45,6 +45,7 @@
   "passes": "passes.json",
   "set_passes": {
    "remastered": [
+    "sun_contact",
     "soft_light",
     "far_light",
     "mirror_light",
