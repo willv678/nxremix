@@ -35,6 +35,7 @@
   "passes": "passes.json",
   "set_passes": {
    "remastered": [
+    "sun_contact",
     "soft_light",
     "far_light",
     "mirror_light",
@@ -42,6 +43,31 @@
     "water_depth",
     "water_light",
     "air_light"
+   ],
+   "showcase": [
+    "sun_contact",
+    "soft_light",
+    "show_key",
+    "mirror_light",
+    "water_bed",
+    "water_depth",
+    "water_clouds",
+    "show_beams",
+    "show_clouds",
+    "show_air"
+   ],
+   "showcase_portrait": [
+    "sun_contact",
+    "soft_light",
+    "show_key",
+    "mirror_light",
+    "water_bed",
+    "water_depth",
+    "water_clouds",
+    "show_beams",
+    "show_clouds",
+    "show_portrait",
+    "show_air"
    ]
   },
   "sets": {
@@ -52,12 +78,20 @@
    "remastered": [
     "totk_ground",
     "totk_tone"
+   ],
+   "showcase": [
+    "totk_ground"
+   ],
+   "showcase_portrait": [
+    "totk_ground"
    ]
   },
   "labels": {
    "stock": "Original",
    "clear_air": "Clear air",
-   "remastered": "Remastered"
+   "remastered": "Remastered",
+   "showcase": "Showcase",
+   "showcase_portrait": "Showcase portrait"
   }
  },
  "env": {
@@ -83,7 +117,7 @@
   "tagline": "1440p at 60, 4K at 30, or up to 120 fps. The Switch draws it at up to 900p and 30.",
   "recommended": {
    "res": "1440p",
-   "shaders": "remastered",
+   "shaders": "showcase",
    "upscale": true,
    "shadows": "2048"
   },
@@ -157,7 +191,9 @@
   },
   {
    "sets": [
-    "remastered"
+    "remastered",
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -184,7 +220,9 @@
   },
   {
    "sets": [
-    "remastered"
+    "remastered",
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -198,7 +236,9 @@
   },
   {
    "sets": [
-    "remastered"
+    "remastered",
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -213,7 +253,9 @@
   {
    "sets": [
     "clear_air",
-    "remastered"
+    "remastered",
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/Bootup.Nin_NX_NVN.pack.zs",
    "member": "System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml",
@@ -226,7 +268,9 @@
   {
    "sets": [
     "clear_air",
-    "remastered"
+    "remastered",
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "RSDB/ActorInfo.Product.143.rstbl.byml.zs",
    "dic": "Pack/ZsDic.pack.zs",

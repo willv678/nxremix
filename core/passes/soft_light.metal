@@ -24,7 +24,7 @@ using namespace metal;
 #define NXR_SL_TINT 1.0        // the same for its coloured part, what is over grey in it: higher than the other keeps hue and drops the veil
 #endif
 #ifndef NXR_SL_LAMPS
-#define NXR_SL_LAMPS 0         // how many glowing things (lamps, fires, Zonai blue) light what stands around them, 0 to 12: the strongest on the screen. Needs the steps sl_tiles and sl_lamps; sl_gather then takes the lamps as its last texture and the block with NXR_SL_ROOM as its last block
+#define NXR_SL_LAMPS 0         // how many glowing things (lamps, fires, Zonai blue) light what stands around them, 0 to 12: the strongest on the screen. Needs the steps sl_tiles and sl_lamps; sl_gather then takes the lamps as its last texture
 #endif
 #ifndef NXR_SL_GLOW
 #define NXR_SL_GLOW 12.0       // how strong their light is: 1 is what a glowing thing of this size and brightness gives
@@ -54,7 +54,7 @@ using namespace metal;
 #define NXR_SL_DEEP 0.0        // with NXR_SL_LAMPS: deeper shade in corners indoors, 0 as outdoors, 1 twice as deep
 #endif
 #ifndef NXR_SL_ROOM
-#define NXR_SL_ROOM 1          // the row of that block whose x is 1 inside a building
+#define NXR_SL_ROOM 14         // the row of the camera block whose x is the near end, in metres: 1 outside, 0.1 in rooms and caves
 #endif
 #ifndef NXR_SL_FAR
 #define NXR_SL_FAR 220.0       // none beyond this distance
@@ -118,10 +118,8 @@ using namespace metal;
 #endif
 #if NXR_SL_LAMPS
 #define SL_LAMPS , texture2d<float, access::read> lamps [[texture(3 + NXR_SL_KEEP)]]
-#define SL_ROOM , constant sl_cam& o [[buffer(2)]]
 #else
 #define SL_LAMPS
-#define SL_ROOM
 #endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct sl_cam { float4 r[64]; };
@@ -193,12 +191,14 @@ static inline float3 sl_kept(float3 light, float has)
 }
 #endif
 #if NXR_SL_LAMPS
+// How enclosed the camera is, 0 outside to 1 in a room, a cave or a shrine: the game brings its near end from 1 m to 0.1 m there, bit by bit
+static inline float sl_room(constant sl_cam& c) { return 1.0 - smoothstep(0.15, 0.5, c.r[NXR_SL_ROOM].x); }
 // What glows by itself, in tiles of 16x16 small pixels: the light of a tile, and the distance of what glows in it. Its light is what the surface's own colour cannot explain
 kernel void sl_tiles(texture2d<float, access::write> out [[texture(0)]], texture2d<float> small [[texture(1)]], texture2d<float> scene [[texture(2)]], texture2d<float> paint [[texture(3)]],
-                     constant nst_params& p [[buffer(0)]], constant sl_cam& o [[buffer(1)]], uint2 q [[thread_position_in_grid]])
+                     constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]], uint2 q [[thread_position_in_grid]])
 {
     if (any(q >= uint2(p.out_size.xy))) return;
-    float from = mix(float(NXR_SL_GLOW_FROM_OUT), float(NXR_SL_GLOW_FROM), saturate(o.r[NXR_SL_ROOM].x)); float3 sum = 0.0; float far = 0.0, all = 0.0;
+    float from = mix(float(NXR_SL_GLOW_FROM_OUT), float(NXR_SL_GLOW_FROM), sl_room(c)); float3 sum = 0.0; float far = 0.0, all = 0.0;
     for (int y = 0; y < 12; y++) for (int x = 0; x < 12; x++) {
         float2 u = (float2(q) + (float2(x, y) + 0.5) / 12.0) * p.out_size.zw; if (any(u >= 1.0)) continue;
         u = (floor(u * p.in_size.xy) + 0.5) * p.in_size.zw;                     // where the small distance was taken: beside the sky, a mix of two pixels would glow
@@ -251,7 +251,7 @@ static inline float3 sl_lit(float3 P, float3 n, float j, float room, texture2d<f
 #endif
 
 kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], texture2d<float> scene [[texture(1)]], texture2d<float> small [[texture(2)]] SL_COLOUR SL_LAMPS,
-                      constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]] SL_ROOM, uint2 q [[thread_position_in_grid]])
+                      constant nst_params& p [[buffer(0)]], constant sl_cam& c [[buffer(1)]], uint2 q [[thread_position_in_grid]])
 {
     if (any(q >= uint2(p.out_size.xy))) return;
     float2 uv = (float2(q) + 0.5) * p.out_size.zw; float4 me = small.read(q); float dist = me.z;
@@ -290,7 +290,7 @@ kernel void sl_gather(texture2d<float, access::write> out [[texture(0)]], textur
     float has = dot(min(scene.sample(sl_lin, uv, level(0)).xyz, 65504.0), sl_grey) / max(dot(paint.sample(sl_lin, uv, level(0)).xyz, sl_grey), 0.02); light = sl_kept(light, has);
 #endif
 #if NXR_SL_LAMPS
-    float room = saturate(o.r[NXR_SL_ROOM].x); open = pow(open, 1.0 + float(NXR_SL_DEEP) * room);
+    float room = sl_room(c); open = pow(open, 1.0 + float(NXR_SL_DEEP) * room);
     float3 lit = sl_lit(P, n, (float(k) + 0.5) / 16.0, room, lamps, small, c) * mix(1.0, open, 0.5);
 #if NXR_SL_KEEP
     lit *= float(NXR_SL_GLOW_DARK) / (float(NXR_SL_GLOW_DARK) + has);

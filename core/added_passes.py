@@ -27,7 +27,7 @@ MODULES = Path(__file__).resolve().parent / 'passes'
 FORMATS = ('rgba16f', 'r16f', 'rg16f', 'r8', 'rg11b10f', 'r32f')
 KEY, NAME = re.compile(r'[0-9a-f]{16}'), re.compile(r'[a-z][a-z0-9_]{0,22}')
 VK_SLOT = re.compile(r'[0-7]\.\d{1,3}(\.\d{1,4})?')                              # set.binding[.element], as nxnative's Vulkan pass dump prints it
-LIMITS = {'watches': 48, 'steps': 24, 'inputs': 12, 'keys': 8192, 'idle': 4}      # nxnative dm/gfx/nvn/nvn_steps_core.inc
+LIMITS = {'watches': 48, 'steps': 48, 'inputs': 12, 'keys': 8192, 'idle': 4}      # nxnative dm/gfx/nvn/nvn_steps_core.inc
 
 
 class PassError(ValueError):

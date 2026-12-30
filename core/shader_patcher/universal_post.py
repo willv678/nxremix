@@ -93,13 +93,15 @@ def cas_sharpen(msl, scene=None, defines=None, max_hooks=2, **_):
     return {'member': chosen, 'hooks': len(hooks)}
 
 
-def edge_aa(msl, scene=None, defines=None, max_hooks=2, **_):
-    """Hook HDR- & SDR-safe morphological edge anti-aliasing (FXAA 3.11-inspired)."""
+def edge_aa(msl, scene=None, defines=None, max_hooks=2, own_sampler=False, **_):
+    """Hook HDR- & SDR-safe morphological edge anti-aliasing (FXAA 3.11-inspired). own_sampler: as in aa_cas."""
     chosen, hooks = _pick_rgb_hooks(msl, scene=scene, max_hooks=max_hooks, purpose='edge AA')
     tex, smp, _ = msl.texture(chosen)
     msl.add_module('edge_aa', patchers.module_text('edge_aa.metal', defines))
+    if own_sampler: smp = 'nxr_aa_linear'
     for s, c in hooks:
         msl.insert_after(s.line, [f'{s.ind}{c} = nxr_edge_aa({tex}, {smp}, {s.coord}, {c});'])
+    if own_sampler: msl.insert_after(msl.body_first, ['    constexpr sampler nxr_aa_linear(coord::normalized, address::clamp_to_edge, filter::linear);'])
     return {'member': chosen, 'hooks': len(hooks)}
 
 

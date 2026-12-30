@@ -57,6 +57,9 @@ using namespace metal;
 #ifndef NXR_NORMALS
 #define NXR_NORMALS 0          // 0: the size of x and y, their signs in the third channel's lowest bits. 3: plain, 2 * rgb - 1
 #endif
+#ifndef NXR_WL_CLOUDS
+#define NXR_WL_CLOUDS 0         // 1: wl_trace also takes the cloud picture of clouds.metal, as its last picture (prev:heap_keep): open water shows the clouds
+#endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok; float time; uint pad; };
 struct wl_block { float4 r[64]; };
 constexpr sampler wl_near(coord::normalized, address::clamp_to_edge, filter::nearest);
@@ -82,6 +85,9 @@ kernel void wl_bed(texture2d<float, access::write> out [[texture(0)]], texture2d
 }
 // What a flat mirror at the water's height shows, and how sure it is (w). -1 where there is no water
 kernel void wl_trace(texture2d<float, access::write> out [[texture(0)]], texture2d<float> scene [[texture(1)]], texture2d<float> depth [[texture(2)]], texture2d<float> kind [[texture(3)]],
+#if NXR_WL_CLOUDS
+                     texture2d<float> clouds [[texture(4)]],
+#endif
                      constant nst_params& p [[buffer(0)]], constant wl_block& c [[buffer(1)]], uint2 q [[thread_position_in_grid]])
 {
     if (any(q >= uint2(p.out_size.xy))) return;
@@ -106,6 +112,13 @@ kernel void wl_trace(texture2d<float, access::write> out [[texture(0)]], texture
         }
         s0 = s;
     }
+#if NXR_WL_CLOUDS
+    if (hit == 0.0) {        // nothing in the way: the clouds that stand there, so far off that only the way counts
+        if (!p.prev_ok || c.r[NXR_CAM_RANGE].x < 0.3) return;
+        float2 at = wl_uv(R, c), e = smoothstep(float2(-0.05, 0.0), float2(0.03, 0.10), at) * smoothstep(float2(-0.05, 0.0), float2(0.03, 0.02), 1.0 - at); float4 v = clouds.sample(wl_lin, at, level(0));
+        out.write(float4(min(v.xyz, float(NXR_WL_MOST)), 1.0 - v.w) * (e.x * e.y), q); return;
+    }
+#endif
     if (hit == 0.0) return;
     float2 at = a + way * s; if (wl_water(kind.sample(wl_near, at).x)) return;                  // water in water is only a rounding
     float2 e = smoothstep(float2(-0.10, 0.0), float2(0.0, 0.08), at) * smoothstep(float2(-0.10, 0.0), float2(0.0, 0.02), 1.0 - at); hit = e.x * e.y * smoothstep(1.0, 0.6, dist / float(NXR_WL_FAR));

@@ -271,3 +271,14 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - Haze settings for caves and shrines are not judged yet.
 - Bayonetta's light works live in the first fight, but hardly shows beside the original: a trial look, not offered.
 - Unmerged branches: `vk-steps` (also in nxnative; Pikmin untried), `xenoblade-light-2` (waits for a yes), `water` (in work).
+
+## Night of 30 December: Tears of the Kingdom
+
+- [x] Real clouds (`core/passes/clouds.metal`): day, sunset, rain, night, mirrored in open water. Seen live in 10 places and on a 3-minute walk, 0 red lines.
+- [x] Gold evenings, puddles back in the rain, green shade on grass, noon sand not burnt out.
+- [x] Showcase is the recommended look for this game.
+- [ ] Not seen yet: a sun shower after its fix, snow, thunder, flying at cloud height.
+- [ ] Stutter when a new area loads and at the tower launch: untouched.
+- [ ] Bayonetta speed test: stopped for this, starts again from the beginning.
+- [x] The method on a second game: Breath of the Wild has the same sky as the look Showcase, by settings alone. `add-sky` does it in one command for any recipe that names camera, sun, distance and scene.
+- [ ] Next for `add-sky`: the sun block in Mario's recipe, then Xenoblade and Three Houses.

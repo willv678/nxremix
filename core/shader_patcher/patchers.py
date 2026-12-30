@@ -69,10 +69,12 @@ def find_filmic(msl):
     return None
 
 
-def filmic_to_agx(msl, defines=None, **_):
+def filmic_to_agx(msl, defines=None, module='agx_hdr', **_):
+    """module: agx_hdr, or rich_tone, which has the same entry point (core/shaders/rich_tone.metal)."""
     f = find_filmic(msl)
     if not f: raise PatchError('no filmic (Hable) curve found')
-    msl.add_module('agx_hdr', module_text('agx_hdr.metal', defines))
+    if module not in ('agx_hdr', 'rich_tone'): raise PatchError(f'no tone module `{module}`')
+    msl.add_module(module, module_text(f'{module}.metal', defines))
     i, (r, g, b) = f['ind'], f['result']
     msl.insert_after(f['line'], [
         f'{i}float3 nxr_tm = nxr_agx_for_curve(float3({", ".join(f["hdr"])}), float3({r}, {g}, {b}), {f["white"] or "1.0"});',
@@ -571,6 +573,7 @@ from . import detail_layers as _detail_layers  # noqa: E402,F401  (registers det
 from . import corner_light as _corner_light  # noqa: E402,F401  (registers corner_light)
 from . import sun_rays as _sun_rays  # noqa: E402,F401  (registers sun_rays)
 from . import clear_tone as _clear_tone  # noqa: E402,F401  (registers clear_tone)
+from . import showcase as _showcase  # noqa: E402,F401  (registers showcase_light, showcase_leaf, showcase_cloth)
 
 
 def takes(patcher, name):
