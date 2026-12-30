@@ -573,6 +573,7 @@ from . import detail_layers as _detail_layers  # noqa: E402,F401  (registers det
 from . import corner_light as _corner_light  # noqa: E402,F401  (registers corner_light)
 from . import sun_rays as _sun_rays  # noqa: E402,F401  (registers sun_rays)
 from . import clear_tone as _clear_tone  # noqa: E402,F401  (registers clear_tone)
+from . import showcase as _showcase  # noqa: E402,F401  (registers showcase_light, showcase_leaf, showcase_cloth)
 
 
 def takes(patcher, name):
