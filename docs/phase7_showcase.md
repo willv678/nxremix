@@ -1,31 +1,32 @@
-# phase7_showcase: state
+# phase7_showcase: the bold look
 
-A bold second look beside `phase7_1440p`. **Work in progress: not in `game.json`, never compiled, never run.**
+A second look beside `phase7_1440p`: the sun and the sky's light stand apart, leaves let light through, cloth shows its folds. In
+`game.json` as the set `phase7_showcase`. Never the default.
 
-There: `core/shaders/showcase_{light,leaf,cloth}.metal`, `core/shader_patcher/showcase.py`, and the patches and set in
-`recipes/fire-emblem-three-houses/showcase_patches.json`.
+Parts: `core/shaders/showcase_{light,leaf,cloth}.metal`, `core/shader_patcher/showcase.py`, and the `*_show` patches in the recipe.
+
+## Seen live (30 Dec 2026, test host `fe3h-host`, shader chain `e467dfaeb0f3`, against `phase6_fast_1440p`)
+- Battle map of the ruined lake: trees are green where they were black clumps, and the white patch on the water is water. No red log lines.
+- Monastery, four views of the stable yard: brighter sun on the ground, far trees green, crates and cart readable in the shade. No red log lines.
+- **Shade was blood-red** on dark soil and wood in the first run. Cause: the tone curve raised colour strength by a power, and the wood tint
+  of the sky's light pushed red as well; on a dark brown both leave only red. Now the power is 1.18 / 1.06, the tint near neutral, and the
+  deep shade opens a full stop. A remainder is visible in the darkest ground shadows.
 
 ## Found
 - **Black trees on the battle map** (`db317250a38efe7d`, PBSTREE2). The G-buffer shader writes a baked darkness from the light map into both
-  the occlusion and the sun channel (target 2 x, y), over dark leaf pictures (linear about 0.05 to 0.15). The lighting pass then applies the
-  shadow map and ambient occlusion as well, and has no light through a leaf. `showcase_leaf` and `nxr_show_leaf` address each of these.
-- **The lake is one shader, not two**: the battle's pipeline list has one water surface (`08c8be382d21f7bc`) and one water light
-  (`cc18889aa0fe28b5`), and the battlefield's texture dump has no wave picture. The white patch is most likely the engine's very wide sun highlight;
-  elsewhere the shader reflects almost nothing. Inferred, not seen live. `water_*_show` and `nxr_show_water` address it.
+  the occlusion and the sun channel (target 2 x, y), over dark leaf pictures. The lighting pass then applies the shadow map and ambient
+  occlusion as well, and has no light through a leaf. `showcase_leaf` and `nxr_show_leaf` address each of these.
+- **The lake is one shader**: one water surface (`08c8be382d21f7bc`) and one water light (`cc18889aa0fe28b5`). `water_light_show` replaces the
+  light. `water_surface_show` is left out of the set: the patcher refuses the shader on this chain (`the normal map is not added to the
+  vertex normal's x and z`), so there are no added ripples.
+- An offline preview had shade far too dark. That was the preview (wrong shadow mask and a second darkening), not the look.
+- A test under `DM_DETCLOCK` runs on a made-up clock. In a covered window most frames are dropped, which looks like a game at several
+  times its speed. It says nothing about the speed in play.
 
-## Open, in order
-1. The first simulation at 500 pixels has shade much darker than `phase7_1440p`: not acceptable. Cause not found (the tone constants of
-   `rich_tone_show`, the light's, or the simulation). It stands in for the shaders and cannot show trees, sheen, water or sky.
-2. Compile all shaders of the set. A run was stopped before it gave a result.
-   Text check without compiling, on six shaders of chain `e467dfaeb0f3`: the light, leaf, cloth and water-light hooks fit;
-   `water_surface_show` is refused there (`the normal map is not added to the vertex normal's x and z`), and the haze hook does not
-   find the end of the water's light pass.
-3. Rooms: the blue sky fill is held back by the sun colour's luminance (`NXR_SHOW_DAY`), a guess. Check the Cathedral.
-4. Add patches and set to the recipe; update the lists in `test_core.py` and `test_phase6_sets.py`; add tests for the three patchers.
-5. Host: `DM_CAMERA_BLOCK_AB=2` for a third look (eye.w 3; now only 1 is read), texture replacements off for the original.
-6. `tools/ab_shaders.py`: merge three looks. `live_ab.py`: the original as third look, answer the battalion box (A on "No") before the
-   battle pictures, drop `battle_prep`, add a close fight if it can be reached without saving. Then `live_ab.py prepare`.
-7. core/tests and `tools/validate_recipes.py --strict`.
+## Open
+1. The host and shader chain the installed copy uses (`ac039319bdb1`): pictures and frame cost there.
+2. Rooms: the sky's blue is held back by the sun colour's luminance (`NXR_SHOW_DAY`), a guess. Check the Cathedral.
+3. The ground of battle maps is still soft: its texture list is on the branch `fe3h-battle-textures`.
 
 ## Commands
 From the repository, with the game not running. `LIVE` is a folder `live_ab.py prepare` has filled (its `lib/` has the shader chain).
