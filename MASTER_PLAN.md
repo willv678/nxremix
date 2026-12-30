@@ -265,8 +265,9 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 
 ### Open after 29 Dec, evening
 
-- main is local only (not pushed). Before pushing or a 1.0: `tools/setup_mac.py` `host_tree` keeps a half checked-out nxnative after Cancel, and never updates an older one, whose host then refuses `"idle"` and draws no added light. `tidy` in `tools/nxremix.py` misses `.nxnative-<app>.partial` and `.old`.
 - `check` without `DM_KEYS` measures the title menu. In the loaded save: Tears of the Kingdom 30 fps at 4K (24.7 ms), Breath of the Wild 59.2, Mario 60.
 - `idle` saves nothing that can be measured in Breath of the Wild. `DM_FPS_60_FREE` helps frames just over 16.7 ms (30 to 37 fps in one room) but makes really late frames worse: keep it off.
-- The indoor light was seen live in a tower room, a shrine, a cave and the Depths; the wide dark band beside the shrine arch is open. Haze settings for caves and shrines are not judged yet.
-- Unmerged branches: `level-light` (flat walls shade themselves), `first-run` (new user's path), `bayonetta-light`, `vk-steps` (also in nxnative), `xenoblade-light-2` (waits for a yes).
+- Flat walls no longer shade themselves (soft_light, all games). Seen live in Tears of the Kingdom (shrine, tower room, birch forest, Hateno in rain), Breath of the Wild (Kakariko) and Mario (Moon). Not seen: Xenoblade, Mario's Cap Kingdom.
+- Haze settings for caves and shrines are not judged yet.
+- Bayonetta's light works live in the first fight, but hardly shows beside the original: a trial look, not offered.
+- Unmerged branches: `vk-steps` (also in nxnative; Pikmin untried), `xenoblade-light-2` (waits for a yes), `water` (in work).
