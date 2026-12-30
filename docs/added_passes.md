@@ -133,7 +133,10 @@ Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"s
 `NXR_SUN_MOON` tells the moon from the sun: it is a clear light of its own, a fifth as strong, and without this moonbeams hang in the night as pale curtains.
 
 **5. The weather**, for `mirror_light`: one dump in rain, two or three in dry places, then `dump --name rain --dry noon --dry night --dry cave`. It lists the numbers only rain has. In Breath of the Wild
-z is a switch (1) and w beside it the wetness (0.8, rising slowly): `NXR_WEATHER_WET` names the row, and the pass reads its w, with x as "inside a building". Another layout needs a change in `mirror_light.metal`.
+z is a switch (1) and w beside it the wetness (0.8, rising slowly): `NXR_WEATHER_WET` names the row, and the pass reads its w, with x as "no rain falls here": 1 on every dry day and under a roof. It does **not** mean indoors, though dumps of a wet field and a dry room make it look so. Another layout needs a change in `mirror_light.metal`.
+
+**How enclosed the camera is**, for light that differs in rooms. Compare the number blocks of at least four enclosed places (room, cave, shrine) with four outside, **dry and wet, day and night**, and keep only
+what splits all of them. In Tears of the Kingdom it is the camera's near end: 0.1 m in all six enclosed places, 0.66 to 1 m outside, changing bit by bit. Two places are not enough: "rain against room" gave the wrong number.
 
 **6. Where it goes.** `before` a draw that comes once a frame, behind the light, onto the full-size scene. A small target means the wrong draw. When it draws somewhere else but reads the
 lit scene, watch that texture and use it in place of `target`. `finish` goes `after` the tone map.
@@ -231,9 +234,9 @@ The games on this branch were moved by hand in these steps; the command that doe
 
 - `NXR_SL_KEEP 1`: bounced light is held to a share of the light a surface has already, so dark stone beside sunlit ground keeps its darkness. `sl_gather` then takes the surface
   colours as one more texture, after `soft_small`.
-- `NXR_SL_LAMPS 8`: the strongest glowing things on the screen light what stands around them, with a shadow from the strongest. `sl_tiles` (size 16, in: small, target, colours, room block)
-  finds what is brighter than its own colour explains, `sl_lamps` (size 2, in: tiles, camera) keeps the strongest, and `sl_gather` takes them as its last texture and the room block as its last
-  block. `NXR_SL_ROOM` names the row of that block whose x is 1 indoors. A lamp outside the picture gives nothing; it fades out at the edge.
+- `NXR_SL_LAMPS 8`: the strongest glowing things on the screen light what stands around them, with a shadow from the strongest. `sl_tiles` (size 16, in: small, target, colours, camera)
+  finds what is brighter than its own colour explains, `sl_lamps` (size 2, in: tiles, camera) keeps the strongest, and `sl_gather` takes them as its last texture.
+  `NXR_SL_ROOM` names the row of the camera block whose x is the near end. A lamp outside the picture gives nothing; it fades out at the edge.
 
 Both are off by default. A game that keeps its picture in gamma (`NXR_SL_GAMMA`) cannot use them yet.
 
@@ -291,6 +294,15 @@ Three things made puddles look like water:
 - For a portrait `sh_lens` and `sh_focus_put` run before those (look `showcase_portrait`, `NXR_SH_LENS`).
 - Look first at `NXR_SH_SHOW` 1 (the sun alone), 2 (the rest), 4 (the haze: nothing near, the sky's colour far away). If 4 shows anything else, the slot is wrong and the look with it. Then 5, on and off by turns.
 - Less haze and less fill show more at the size of a thumbnail than any added detail.
+
+### Making it for another game
+
+1. Get `soft_light` and `air_light` right first (`draft-light`). The showcase needs the same inputs, plus what the game's shadow leaves of the sun and what haze leaves of the light.
+2. Shoot the game's own look, the present look and the new one from one save at the same second. Shrink the sheet to 400 pixels wide. If the difference does not show there, detail will not save it.
+3. In order of effect: less light from everywhere else, less haze near by, a sky that is not burnt out, then rim, sheen and glow.
+4. Use the tuning views (`NXR_SH_SHOW`) in the game before judging a picture. Three columns that look alike may mean that the pass drew nothing: look for `rests` in the log, too.
+5. Faults seen, and their causes: far islands like white paper (the sky was graded, the haze before them not: grade by the share of haze); pink sand (a red sun made cooler); figures lost in the shade (fill under 0.5).
+6. Look at a room, rain, night, a beach at sunset and a shaded place before offering it.
 
 ## finish: the one that needs nothing but the picture
 
