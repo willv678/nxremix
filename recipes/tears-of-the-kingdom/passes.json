@@ -293,7 +293,7 @@
       "soft_small",
       "target",
       "colour",
-      "weather"
+      "camera"
      ]
     },
     {
@@ -315,8 +315,7 @@
       "soft_small",
       "colour",
       "soft_lamps",
-      "camera",
-      "weather"
+      "camera"
      ]
     },
     {
@@ -358,8 +357,7 @@
       "air_left",
       "haze_left",
       "camera",
-      "sun",
-      "weather"
+      "sun"
      ]
     }
    ]
@@ -737,9 +735,9 @@
       "show_small",
       "show_far",
       "distance",
+      "air_left",
       "camera",
-      "sun",
-      "weather"
+      "sun"
      ]
     }
    ]

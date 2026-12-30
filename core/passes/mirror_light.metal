@@ -50,7 +50,7 @@ using namespace metal;
 #endif
 // Where the game keeps the weather and the camera's turn (rows of four numbers); these are Tears of the Kingdom's
 #ifndef NXR_WEATHER_WET
-#define NXR_WEATHER_WET 1      // in the block `weather`: w how wet the world is, x 1 inside buildings
+#define NXR_WEATHER_WET 1      // in the block `weather`: w how wet the world is, x 1 where no rain falls: on dry days and under a roof
 #endif
 #ifndef NXR_CAM_TO_WORLD
 #define NXR_CAM_TO_WORLD 11    // three rows from the view to the world, the camera's place in w

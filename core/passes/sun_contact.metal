@@ -65,9 +65,6 @@ using namespace metal;
 #ifndef NXR_SUN_LIGHT
 #define NXR_SUN_LIGHT 1        // its colour in this weather
 #endif
-#ifndef NXR_WEATHER_WET
-#define NXR_WEATHER_WET 1      // the row of `weather` whose x is 1 inside a building
-#endif
 #ifndef NXR_NORMALS
 #define NXR_NORMALS 0          // how the game packs them, 0 or 3: see soft_light.metal
 #endif
@@ -78,7 +75,6 @@ constexpr sampler sc_lin(coord::normalized, address::clamp_to_edge, filter::line
 // How clear the sun shines, 0 to 1: nothing under cloud and in rain, nothing by moonlight. Under these numbers the host leaves out every step
 // idle: sun[NXR_SUN_LIGHT].xyz <= 0.665*sun[NXR_SUN_WAY].w
 // idle: sun[NXR_SUN_WAY].w <= 2.0
-// idle: 1 <= weather[NXR_WEATHER_WET].x
 static inline float sc_clear(constant sc_block& s)
 {
     float3 l = s.r[NXR_SUN_LIGHT].xyz; float full = s.r[NXR_SUN_WAY].w;

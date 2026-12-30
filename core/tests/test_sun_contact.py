@@ -98,7 +98,7 @@ class SunContact(unittest.TestCase):
             with self.subTest(name): self.assertEqual(max(self.run_.shade([ground, post], (0.8, 0.6, 0.0), light, full)[0].values()), 0.0)
 
     def test_the_rules_that_let_it_rest_are_there(self):
-        rules = [l for l in MODULE.read_text().splitlines() if l.startswith('// idle:')]; self.assertEqual(len(rules), 3); self.assertTrue(any('weather' in r for r in rules))
+        rules = [l for l in MODULE.read_text().splitlines() if l.startswith('// idle:')]; self.assertEqual(len(rules), 2); self.assertTrue(all('sun[' in r for r in rules))
 
 
 if __name__ == '__main__':
