@@ -289,5 +289,6 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Three Houses battle ground textures: tried, not worth it (branch `fe3h-battle-textures`).
 - [x] Shared passes in Three Houses (30 Dec): `draft-light` found its inputs once it could read a matrix from the world to the screen.
   soft_light ran as drafted in the yard and on a battle map. passes.json is in the recipe; no look uses it, because the installed host takes no added passes.
-- [ ] Sky for Three Houses: clouds.metal and showcase.metal need the camera from that same matrix, and the game's look has to move to the host `fe3h-host`.
+- [x] Sky for Three Houses (30 Dec): tried, not worth it. The clouds ran in the right place, but the game's own painted clouds already move and suit it,
+  and ours cost 1.5 to 3 ms. `clouds.metal` and `showcase.metal` now read such a game's camera and sun, for the next one.
   Xenoblade: decided against (its sky is painted, little GPU time left).

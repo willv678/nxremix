@@ -61,6 +61,7 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `tall`, `volumetric`, `far_view`
 - **Growing GPU pool A alone, or taking the memory from pool B** (memory). `0x4c880c`, `0x4c882c`. A +256 or +512 MB fills the main heap; A +256 with B -256 fills B at boot. The stock host also has no room for a larger heap: it needs `DM_APP_POOL_MB`.
 - **Bloom made with full-size taps in the composite** (shaders). 18 taps cost about 8 ms at 4K. Changing the bright pass of the game's own quarter-size bloom chain gives the look for almost nothing.
 - **Shell grass on battle maps** (textures). Four battlefield ground textures were tagged as grass and the shells drew, but from the steep battle camera the ground only turns softer. It needs blades that lean along the ground or real geometry.
+- **Clouds of volume run in this game but add nothing to its sky** (shaders). Monastery yard, 30 Dec 2026: right place and right cover behind walls (drawn black to be sure), 0 red lines, GPU about 7 ms without and 8.5 to 10 ms with. The game already has soft painted clouds that move and fit its style, and most views show little sky. Not in passes.json. Found by: clouds.metal with NXR_CAM_WORLD 1, NXR_SUN_WORLD 1, NXR_SUN_HAZE -1, NXR_CL_SKY 900 (metres). The sun is in block 0 of the sky shader aaf44c8c56ed0efb from byte 64, way and colour, in the world; taking it from there keeps the clouds out of frames without a sky. The sky is a flat plane with depth, 1200 m away in the monastery and 950 m on the battle map.
 
 ## Confirmed
 

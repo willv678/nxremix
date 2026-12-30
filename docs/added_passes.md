@@ -117,7 +117,7 @@ Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"s
 | Surfaces kept; near and far, half the view and the shadow matrices all in one block of 944 bytes | Breath of the Wild | None for the rows: 14, 17, 42 and 58 are the defaults. The sun is in the block after it, from byte 64 |
 | Surfaces kept; the rows are elsewhere; thousands of variants of the light shader | Super Mario Odyssey | `NXR_CAM_RANGE`, `NXR_CAM_VIEW`, `NXR_CAM_TURN`; whole programs in `watch`; `NXR_UNIT 0.01`, for a world in centimetres; `view` |
 | Surfaces kept; a projection matrix and no near and far; no full-size distances | Xenoblade Chronicles (its `soft_light`) | `NXR_CAM_PROJ`, a `"depth": true` watch, `NXR_CAM_GL`, `NXR_CAM_ACROSS` |
-| Surfaces kept; no projection of its own, only one matrix from the world to the screen in the vertex shaders' block; reversed depth | Three Houses | `NXR_CAM_WORLD 1` beside `NXR_CAM_PROJ`, a camera watch with `"stage": "vertex"`, `NXR_NORMALS 5`. `draft-light` finds all of it |
+| Surfaces kept; no projection of its own, only one matrix from the world to the screen in the vertex shaders' block; reversed depth | Three Houses | `NXR_CAM_WORLD 1` beside `NXR_CAM_PROJ`, a camera watch with `"stage": "vertex"`, `NXR_NORMALS 5`. `draft-light` finds all of it. `clouds.metal` and `showcase.metal` read the same matrix with the same settings |
 | No surfaces kept: the game lights while it draws | Bayonetta, Pikmin 1 | A depth watch, `NXR_CAM_PROJ`, `NXR_NORMALS 2`, `NXR_SL_GAMMA 1` with a `sl_level` step. It hardly showed in Bayonetta: try it last |
 
 **3. Settle the four conventions.** Each looks almost right when it is wrong.
@@ -314,6 +314,9 @@ Three things made puddles look like water:
 ## clouds: a sky with real volume
 
 `clouds.metal` marches through heaped clouds and lights them with the game's sun. It needs the distance picture, the camera block and the sun block.
+A sun whose direction is kept in the world, without a strength, takes `NXR_SUN_WORLD 1`; a game that keeps no colour of its air takes `NXR_SUN_HAZE -1`. `NXR_CL_SKY` has to lie before the game's own sky: Three Houses draws it as a plane with depth, about a kilometre away.
+To keep clouds out of menus and rooms, watch the sun in the block of the game's sky shader: no sky drawn, no sun seen, no clouds.
+Look at the game's own sky first. Three Houses has painted clouds that move and suit it, and ours only cost time there.
 
 - Four steps: `cl_camera` keeps the camera for the next frame, `cl_board` makes the noise once, `cl_march` draws at a third of the size, `cl_keep` joins it with the frames before. `sh_finish` with `NXR_SH_CLOUD_PIC` 1 puts the result on the sky; a look without it uses the fragment `cl_add`.
 - For another game: `nxremix.py add-sky --game <game> --write` makes the passes and the look from what `passes.json` names (`camera`, `sun`, `distance`, `scene`). In Breath of the Wild it took settings alone.

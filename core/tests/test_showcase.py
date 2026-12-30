@@ -44,7 +44,7 @@ class Showcase(unittest.TestCase):
     def test_it_compiles_with_every_setting_off_and_on(self):
         text = (ap.MODULES / 'showcase.metal').read_text(); knobs = [k for k in sorted(ap.module_defines(text)) if k.startswith('NXR_SH_') and k not in ('NXR_SH_SHOW', 'NXR_SH_PIVOT', 'NXR_SH_CLOUD_SIZE', 'NXR_SH_AIR_FAR', 'NXR_SH_HAZE_FROM')]
         with tempfile.TemporaryDirectory() as d:
-            for defines in ({}, {k: 0 for k in knobs}, {'NXR_SH_LENS': 0.008}, *({'NXR_SH_SHOW': n} for n in (1, 2, 3, 4, 5)), {'NXR_NORMALS': 3}):
+            for defines in ({}, {k: 0 for k in knobs}, {'NXR_SH_LENS': 0.008}, *({'NXR_SH_SHOW': n} for n in (1, 2, 3, 4, 5)), {'NXR_NORMALS': 3}, {'NXR_CAM_WORLD': 1, 'NXR_CAM_ACROSS': 1, 'NXR_CAM_GL': 1, 'NXR_CAM_ROOM': 0, 'NXR_SUN_WORLD': 1, 'NXR_SUN_HAZE': -1}):
                 f = Path(d) / 'a.metal'; f.write_text(''.join(f'#define {k} {v}\n' for k, v in defines.items()) + text)
                 r = subprocess.run(['xcrun', 'metal', '-c', str(f), '-o', str(Path(d) / 'a.air')], capture_output=True, text=True)
                 if re.search('unable to find utility|missing Metal Toolchain', r.stderr): self.skipTest('no Metal compiler')

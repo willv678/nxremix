@@ -78,6 +78,21 @@ using namespace metal;
 #ifndef NXR_CAM_ROOM
 #define NXR_CAM_ROOM 1         // 0 for a game whose near end says nothing about being indoors
 #endif
+#ifndef NXR_CAM_WORLD
+#define NXR_CAM_WORLD 0        // 1: the camera's block has one matrix from the world straight to the screen, from row NXR_CAM_PROJ on (NXR_CAM_ACROSS, NXR_CAM_GL as in soft_light.metal). No other row of the camera is used then
+#endif
+#ifndef NXR_CAM_PROJ
+#define NXR_CAM_PROJ 0
+#endif
+#ifndef NXR_CAM_ACROSS
+#define NXR_CAM_ACROSS 0
+#endif
+#ifndef NXR_CAM_GL
+#define NXR_CAM_GL 0
+#endif
+#ifndef NXR_SUN_WORLD
+#define NXR_SUN_WORLD 0        // 1: the way of the sun's light is kept in the world, not in the view, and says nothing about its strength: that is worked out from its colour
+#endif
 #ifndef NXR_SUN_OWN
 #define NXR_SUN_OWN 0          // 1 for a game without a block for the sun: the way to it is the camera's row NXR_CAM_SUN, its colour NXR_SUN_SET, and the step's last block has only the haze (NXR_SUN_HAZE)
 #endif
@@ -105,15 +120,38 @@ constant float cl_round = 400000.0;     // metres to the middle of a small earth
 constant float2 cl_from = float2(NXR_CL_NEAR);
 static inline float cl_max(float3 c) { return max(c.x, max(c.y, c.z)); }
 // Where the game keeps these differs; what the rest of this file sees does not: metres, view to world, sunlight's way in view space with its strength
-#if NXR_CAM_FROM_WORLD >= 0
+#if NXR_CAM_WORLD
+static inline float4 cl_mat(int k, constant cl_block& c) { constant float4* m = c.r + NXR_CAM_PROJ; return NXR_CAM_ACROSS ? float4(m[0][k], m[1][k], m[2][k], m[3][k]) : m[k]; }
+static inline float3 cl_row(int i, constant cl_block& c) { float3 x = normalize(cl_mat(0, c).xyz), z = -normalize(cl_mat(3, c).xyz); return float3(x[i], cross(z, x)[i], z[i]); }
+static inline float2 cl_half(constant cl_block& c) { return 1.0 / float2(length(cl_mat(0, c).xyz), length(cl_mat(1, c).xyz)); }
+static inline float3 cl_eye(constant cl_block& c) { float4 x = cl_mat(0, c), y = cl_mat(1, c), w = cl_mat(3, c); return -(x.xyz * x.w / dot(x.xyz, x.xyz) + y.xyz * y.w / dot(y.xyz, y.xyz) + w.xyz * w.w / dot(w.xyz, w.xyz)) * float(NXR_UNIT); }
+static inline float cl_dist(float d, constant cl_block& c)      // where nothing was drawn: as far as can be
+{
+    float4 z = cl_mat(2, c), w = cl_mat(3, c); float n = dot(w.xyz, w.xyz), a = dot(z.xyz, w.xyz) / n, b = z.w - a * w.w, q = (NXR_CAM_GL ? 2.0 * d - 1.0 : d) - a;
+    return (b > 0.0 ? d <= 1e-7 : d >= 1.0 - 1e-7) ? 1e6 : min(abs(b / (abs(q) < 1e-9 ? 1e-9 : q)) * float(NXR_UNIT), 1e6);
+}
+#else
+static inline float2 cl_half(constant cl_block& c) { return abs(c.r[NXR_CAM_VIEW].xy); }
+static inline float cl_dist(float d, constant cl_block& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
+#endif
+#if NXR_CAM_WORLD
+#elif NXR_CAM_FROM_WORLD >= 0
 static inline float3 cl_row(int i, constant cl_block& c) { return float3(c.r[NXR_CAM_FROM_WORLD][i], c.r[NXR_CAM_FROM_WORLD + 1][i], c.r[NXR_CAM_FROM_WORLD + 2][i]); }
 static inline float3 cl_eye(constant cl_block& c) { float3 t = -float3(c.r[NXR_CAM_FROM_WORLD].w, c.r[NXR_CAM_FROM_WORLD + 1].w, c.r[NXR_CAM_FROM_WORLD + 2].w); return float3(dot(cl_row(0, c), t), dot(cl_row(1, c), t), dot(cl_row(2, c), t)) * float(NXR_UNIT); }
 #else
 static inline float3 cl_row(int i, constant cl_block& c) { return c.r[NXR_CAM_TO_WORLD + i].xyz; }
 static inline float3 cl_eye(constant cl_block& c) { return float3(c.r[NXR_CAM_TO_WORLD].w, c.r[NXR_CAM_TO_WORLD + 1].w, c.r[NXR_CAM_TO_WORLD + 2].w) * float(NXR_UNIT); }
 #endif
+#if NXR_SUN_HAZE >= 0
 static inline float3 cl_haze(constant cl_block& s) { return s.r[NXR_SUN_HAZE].xyz; }
-#if NXR_SUN_OWN
+#else      // a game that keeps no colour of its air: a clear day's, as bright as its sun
+static inline float3 cl_haze(constant cl_block& s) { return float3(0.50, 0.62, 0.80) * min(dot(s.r[NXR_SUN_LIGHT].xyz, float3(0.2126, 0.7152, 0.0722)), 1.0); }
+#endif
+#if NXR_SUN_WORLD
+static inline float cl_might(constant cl_block& s) { return 4.0 * float(NXR_SUN_MOON) * smoothstep(float(NXR_SUN_DARK), 2.5 * float(NXR_SUN_DARK), dot(s.r[NXR_SUN_LIGHT].xyz, float3(0.2126, 0.7152, 0.0722))); }
+static inline float3 cl_way(constant cl_block& c, constant cl_block& s) { float3 w = normalize(s.r[NXR_SUN_WAY].xyz); return cl_row(0, c) * w.x + cl_row(1, c) * w.y + cl_row(2, c) * w.z; }
+static inline float3 cl_sun(constant cl_block& s) { float3 l = s.r[NXR_SUN_LIGHT].xyz; return l / max(cl_max(l), 1e-3) * cl_might(s); }
+#elif NXR_SUN_OWN
 static inline float cl_might(constant cl_block& s) { return 4.0 * float(NXR_SUN_MOON) * smoothstep(float(NXR_SUN_DARK), 2.5 * float(NXR_SUN_DARK), dot(cl_haze(s), float3(0.2126, 0.7152, 0.0722))); }
 static inline float3 cl_way(constant cl_block& c, constant cl_block& s) { return -normalize(c.r[NXR_CAM_SUN].xyz); }
 static inline float3 cl_sun(constant cl_block& s) { return float3(NXR_SUN_SET) * cl_might(s); }
@@ -122,8 +160,7 @@ static inline float cl_might(constant cl_block& s) { return s.r[NXR_SUN_WAY].w; 
 static inline float3 cl_way(constant cl_block& c, constant cl_block& s) { return s.r[NXR_SUN_WAY].xyz; }
 static inline float3 cl_sun(constant cl_block& s) { return s.r[NXR_SUN_LIGHT].xyz; }
 #endif
-static inline float cl_dist(float d, constant cl_block& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
-static inline float3 cl_ray(float2 uv, constant cl_block& c) { return float3((uv * 2.0 - 1.0) * float2(abs(c.r[NXR_CAM_VIEW].x), -abs(c.r[NXR_CAM_VIEW].y)), -1.0); }
+static inline float3 cl_ray(float2 uv, constant cl_block& c) { return float3((uv * 2.0 - 1.0) * cl_half(c) * float2(1.0, -1.0), -1.0); }
 static inline float3 cl_turn(float3 v, constant cl_block& c) { return float3(dot(cl_row(0, c), v), dot(cl_row(1, c), v), dot(cl_row(2, c), v)); }
 static inline float cl_hash(int3 p) { uint h = uint(p.x) * 0x8da6b343u ^ uint(p.y) * 0xd8163841u ^ uint(p.z) * 0xcb1ab31fu; h = (h ^ (h >> 13)) * 0x5bd1e995u; return float((h ^ (h >> 15)) & 0xffffffu) * (1.0 / 16777215.0); }
 // The drawing board, made once and handed on from frame to frame: 64 x 64 x 64 dots of round heads as 14 by 5 slices with a rim of one dot, and under them 200 x 200 dots of map. All of it repeats without a seam
@@ -184,7 +221,7 @@ static inline float cl_lobe(float x, float g) { return (1.0 - g * g) / pow(max(1
 kernel void cl_camera(texture2d<float, access::write> out [[texture(0)]], constant nst_params& p [[buffer(0)]], constant cl_block& c [[buffer(1)]], uint2 q [[thread_position_in_grid]])
 {
     if (q.y > 0 || q.x > 10) return;
-    float v = q.x == 0 ? abs(c.r[NXR_CAM_VIEW].x) : q.x == 1 ? abs(c.r[NXR_CAM_VIEW].y) : cl_row(int(q.x - 2) / 3, c)[(q.x - 2) % 3]; out.write(float4(v), q);
+    float v = q.x == 0 ? cl_half(c).x : q.x == 1 ? cl_half(c).y : cl_row(int(q.x - 2) / 3, c)[(q.x - 2) % 3]; out.write(float4(v), q);
 }
 
 // xyz light that comes from the clouds, w what they leave of the sky behind

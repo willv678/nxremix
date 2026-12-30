@@ -155,6 +155,21 @@ using namespace metal;
 #ifndef NXR_CAM_ROOM
 #define NXR_CAM_ROOM 1         // 0 for a game whose near end says nothing about being indoors
 #endif
+#ifndef NXR_CAM_WORLD
+#define NXR_CAM_WORLD 0        // 1: the camera's block has one matrix from the world straight to the screen, from row NXR_CAM_PROJ on (NXR_CAM_ACROSS, NXR_CAM_GL as in soft_light.metal). No other row of the camera is used then
+#endif
+#ifndef NXR_CAM_PROJ
+#define NXR_CAM_PROJ 0
+#endif
+#ifndef NXR_CAM_ACROSS
+#define NXR_CAM_ACROSS 0
+#endif
+#ifndef NXR_CAM_GL
+#define NXR_CAM_GL 0
+#endif
+#ifndef NXR_SUN_WORLD
+#define NXR_SUN_WORLD 0        // 1: the way of the sun's light is kept in the world, not in the view, and says nothing about its strength: that is worked out from its colour
+#endif
 #ifndef NXR_SUN_OWN
 #define NXR_SUN_OWN 0          // 1 for a game without a block for the sun: the way to it is the camera's row NXR_CAM_SUN, its colour NXR_SUN_SET, and the step's last block has only the haze (NXR_SUN_HAZE)
 #endif
@@ -177,15 +192,38 @@ constexpr sampler sh_lin(coord::normalized, address::clamp_to_edge, filter::line
 static inline float sh_y(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 static inline float sh_max(float3 c) { return max(c.x, max(c.y, c.z)); }
 // Where the game keeps these differs; what the rest of this file sees does not: metres, view to world, sunlight's way in view space with its strength
-#if NXR_CAM_FROM_WORLD >= 0
+#if NXR_CAM_WORLD
+static inline float4 sh_mat(int k, constant sh_block& c) { constant float4* m = c.r + NXR_CAM_PROJ; return NXR_CAM_ACROSS ? float4(m[0][k], m[1][k], m[2][k], m[3][k]) : m[k]; }
+static inline float3 sh_row(int i, constant sh_block& c) { float3 x = normalize(sh_mat(0, c).xyz), z = -normalize(sh_mat(3, c).xyz); return float3(x[i], cross(z, x)[i], z[i]); }
+static inline float2 sh_angle(constant sh_block& c) { return 1.0 / float2(length(sh_mat(0, c).xyz), length(sh_mat(1, c).xyz)); }
+static inline float3 sh_eye(constant sh_block& c) { float4 x = sh_mat(0, c), y = sh_mat(1, c), w = sh_mat(3, c); return -(x.xyz * x.w / dot(x.xyz, x.xyz) + y.xyz * y.w / dot(y.xyz, y.xyz) + w.xyz * w.w / dot(w.xyz, w.xyz)) * float(NXR_UNIT); }
+static inline float sh_dist(float d, constant sh_block& c)      // where nothing was drawn: as far as can be
+{
+    float4 z = sh_mat(2, c), w = sh_mat(3, c); float n = dot(w.xyz, w.xyz), a = dot(z.xyz, w.xyz) / n, b = z.w - a * w.w, q = (NXR_CAM_GL ? 2.0 * d - 1.0 : d) - a;
+    return (b > 0.0 ? d <= 1e-7 : d >= 1.0 - 1e-7) ? 1e6 : min(abs(b / (abs(q) < 1e-9 ? 1e-9 : q)) * float(NXR_UNIT), 1e6);
+}
+#else
+static inline float2 sh_angle(constant sh_block& c) { return abs(c.r[NXR_CAM_VIEW].xy); }
+static inline float sh_dist(float d, constant sh_block& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
+#endif
+#if NXR_CAM_WORLD
+#elif NXR_CAM_FROM_WORLD >= 0
 static inline float3 sh_row(int i, constant sh_block& c) { return float3(c.r[NXR_CAM_FROM_WORLD][i], c.r[NXR_CAM_FROM_WORLD + 1][i], c.r[NXR_CAM_FROM_WORLD + 2][i]); }
 static inline float3 sh_eye(constant sh_block& c) { float3 t = -float3(c.r[NXR_CAM_FROM_WORLD].w, c.r[NXR_CAM_FROM_WORLD + 1].w, c.r[NXR_CAM_FROM_WORLD + 2].w); return float3(dot(sh_row(0, c), t), dot(sh_row(1, c), t), dot(sh_row(2, c), t)) * float(NXR_UNIT); }
 #else
 static inline float3 sh_row(int i, constant sh_block& c) { return c.r[NXR_CAM_TO_WORLD + i].xyz; }
 static inline float3 sh_eye(constant sh_block& c) { return float3(c.r[NXR_CAM_TO_WORLD].w, c.r[NXR_CAM_TO_WORLD + 1].w, c.r[NXR_CAM_TO_WORLD + 2].w) * float(NXR_UNIT); }
 #endif
+#if NXR_SUN_HAZE >= 0
 static inline float3 sh_haze(constant sh_block& s) { return s.r[NXR_SUN_HAZE].xyz; }
-#if NXR_SUN_OWN
+#else      // a game that keeps no colour of its air: a clear day's, as bright as its sun
+static inline float3 sh_haze(constant sh_block& s) { return float3(0.50, 0.62, 0.80) * min(dot(s.r[NXR_SUN_LIGHT].xyz, float3(0.2126, 0.7152, 0.0722)), 1.0); }
+#endif
+#if NXR_SUN_WORLD
+static inline float sh_might(constant sh_block& s) { return 4.0 * float(NXR_SUN_MOON) * smoothstep(float(NXR_SUN_DARK), 2.5 * float(NXR_SUN_DARK), dot(s.r[NXR_SUN_LIGHT].xyz, float3(0.2126, 0.7152, 0.0722))); }
+static inline float3 sh_way(constant sh_block& c, constant sh_block& s) { float3 w = normalize(s.r[NXR_SUN_WAY].xyz); return sh_row(0, c) * w.x + sh_row(1, c) * w.y + sh_row(2, c) * w.z; }
+static inline float3 sh_sun(constant sh_block& s) { float3 l = s.r[NXR_SUN_LIGHT].xyz; return l / max(sh_max(l), 1e-3) * sh_might(s); }
+#elif NXR_SUN_OWN
 static inline float sh_might(constant sh_block& s) { return 4.0 * float(NXR_SUN_MOON) * smoothstep(float(NXR_SUN_DARK), 2.5 * float(NXR_SUN_DARK), dot(sh_haze(s), float3(0.2126, 0.7152, 0.0722))); }
 static inline float3 sh_way(constant sh_block& c, constant sh_block& s) { return -normalize(c.r[NXR_CAM_SUN].xyz); }
 static inline float3 sh_sun(constant sh_block& s) { return float3(NXR_SUN_SET) * sh_might(s); }
@@ -194,8 +232,7 @@ static inline float sh_might(constant sh_block& s) { return s.r[NXR_SUN_WAY].w; 
 static inline float3 sh_way(constant sh_block& c, constant sh_block& s) { return s.r[NXR_SUN_WAY].xyz; }
 static inline float3 sh_sun(constant sh_block& s) { return s.r[NXR_SUN_LIGHT].xyz; }
 #endif
-static inline float sh_dist(float d, constant sh_block& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
-static inline float3 sh_ray(float2 uv, constant sh_block& c) { return float3((uv * 2.0 - 1.0) * float2(abs(c.r[NXR_CAM_VIEW].x), -abs(c.r[NXR_CAM_VIEW].y)), -1.0); }
+static inline float3 sh_ray(float2 uv, constant sh_block& c) { return float3((uv * 2.0 - 1.0) * sh_angle(c) * float2(1.0, -1.0), -1.0); }
 static inline float3 sh_up(constant sh_block& c) { return normalize(sh_row(1, c)); }       // up, in view space
 // 1 with the sun out, 0 at night, under cloud and in rain
 static inline float sh_day(constant sh_block& s) { float w = sh_might(s); return smoothstep(0.65, 0.92, sh_max(sh_sun(s)) / max(w, 1e-3)) * smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), w); }
@@ -292,7 +329,7 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
     // The edge of light: where the picture falls away behind this place, on the side of the sun. Grass is all edges and gets none
     float turned = smoothstep(-0.1, 0.5, dot(n.xy, side)) * (1.0 - green) * (1.0 - smoothstep(14.0, 40.0, dist));
     if (turned > 0.0) {
-        float px = clamp(0.012 / dist / abs(c.r[NXR_CAM_VIEW].y), p.out_size.w, 0.006), behind = 0.0, nv = saturate(dot(n, -look));
+        float px = clamp(0.012 / dist / sh_angle(c).y, p.out_size.w, 0.006), behind = 0.0, nv = saturate(dot(n, -look));
         for (int i = 1; i <= 3; i++) behind += smoothstep(0.5, 1.5, sh_dist(depth.sample(sh_near, uv + float2(side.x * p.out_size.y * p.out_size.z, -side.y) * px * float(i)).x, c) - dist) / 3.0;
         rim = behind * (0.35 + 0.65 * (1.0 - nv) * (1.0 - nv)) * turned * (0.35 + 0.65 * against) * float(NXR_SH_RIM);
     }
@@ -302,7 +339,7 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
     // The open side of a figure in the shade: far land or sky beside it lights its edge
     float3 dome_light = sh_haze(s) * mix(float3(0.75, 0.95, 1.35), float3(1.0), 0.5 * low); float still = max(shade * day, max(0.15 * grey, 0.8 * moon));
     if (float(NXR_SH_OPEN) > 0.0 && dist < 25.0 && still * (1.0 - green) > 0.05) {
-        float edge = 0.0, px = clamp(0.010 / dist / abs(c.r[NXR_CAM_VIEW].y), p.out_size.w, 0.005); const float2 way[3] = {float2(0.0, 1.0), float2(-0.9, 0.3), float2(0.9, 0.3)};
+        float edge = 0.0, px = clamp(0.010 / dist / sh_angle(c).y, p.out_size.w, 0.005); const float2 way[3] = {float2(0.0, 1.0), float2(-0.9, 0.3), float2(0.9, 0.3)};
         for (int i = 0; i < 3; i++) { float out = saturate(dot(n.xy, way[i]) * 1.5 - 0.1); if (out > 0.0) edge = max(edge, out * smoothstep(6.0, 25.0, sh_dist(depth.sample(sh_near, uv + float2(way[i].x * p.out_size.y * p.out_size.z, -way[i].y) * px * 1.5).x, c) - dist)); }
         to += dome_light * (edge * still * (1.0 - green) * float(NXR_SH_OPEN) * mix(1.0, 0.5, skin)) * (0.25 + a.xyz);
     }
