@@ -705,6 +705,55 @@
    ]
   },
   {
+   "id": "show_clouds",
+   "module": "clouds.metal",
+   "before": "34070de6ced34219",
+   "steps": [
+    {
+     "name": "heap_camera",
+     "kernel": "cl_camera",
+     "size": 16,
+     "format": "r32f",
+     "in": [
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "heap_board",
+     "kernel": "cl_board",
+     "size": 1,
+     "in": [
+      "distance",
+      "prev:heap_board"
+     ],
+     "most": 1100
+    },
+    {
+     "name": "heap_march",
+     "kernel": "cl_march",
+     "size": 3,
+     "most": 480,
+     "in": [
+      "distance",
+      "heap_board",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "heap_keep",
+     "kernel": "cl_keep",
+     "in": [
+      "heap_march",
+      "prev:heap_keep",
+      "prev:heap_camera",
+      "camera"
+     ]
+    }
+   ]
+  },
+  {
    "id": "show_air",
    "module": "showcase.metal",
    "before": "34070de6ced34219",
@@ -747,11 +796,15 @@
       "show_far",
       "distance",
       "air_left",
+      "heap_keep",
       "camera",
       "sun"
      ]
     }
-   ]
+   ],
+   "defines": {
+    "NXR_SH_CLOUD_PIC": 1
+   }
   }
  ]
 }

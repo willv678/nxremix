@@ -104,6 +104,9 @@ using namespace metal;
 #ifndef NXR_SH_MOON
 #define NXR_SH_MOON 1.0        // the look at night: moonlight with a side it comes from, a deeper sky, lamps that carry. 0 leaves the night alone
 #endif
+#ifndef NXR_SH_CLOUD_PIC
+#define NXR_SH_CLOUD_PIC 0     // 1: sh_finish also puts the clouds of clouds.metal on the sky, as its last picture
+#endif
 #ifndef NXR_SH_SHOW
 #define NXR_SH_SHOW 0          // for tuning: 1 the sun alone, 2 the light from everywhere else, 3 the shadows of clouds, 4 the haze, 5 on and off by turns
 #endif
@@ -218,14 +221,17 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
         bump = mix(1.0, clamp(saturate(dot(normalize(n - slope), l)) / nl, 0.45, 1.7), (1.0 - smoothstep(25.0, 60.0, dist)) * (1.0 - skin) * (1.0 - glows));
     }
     float low = (1.0 - smoothstep(0.25, 0.65, dot(l, up))) * day; float3 sky = mix(float3(1.0), float3(0.72, 0.95, 1.45), min(float(NXR_SH_COOL) * (1.0 + low), 1.0)); sky /= sh_y(sky);      // a low sun is gold, its shade blue. And it burns out in the game: less of it, in its own colour, since a red sun made cooler turns the sand pink
-    float calm = max(glows, skin * (1.0 - float(NXR_SH_FACE))); float3 to = key * bump * (1.0 + float(NXR_SH_DAPPLE) * deep * day * open) * mix(float(NXR_SH_KEY) * mix(float3(1.0), float3(0.62, 0.64, 0.58), low), float3(1.0), calm) * (1.0 - cloud) + rest * mix(float(NXR_SH_FILL) * sky * dome, float3(1.0), calm);
+    float red = day * smoothstep(1.35, 1.8, sun.x / max(sun.z, 1e-3));      // some games colour an evening and leave the sun up
+    float3 gild = mix(float3(1.0), float3(0.66, 0.71, 0.45), max(low, red));
+    float green = smoothstep(1.02, 1.25, a.y / max(a.x, 1e-3)) * smoothstep(1.1, 1.5, a.y / max(a.z, 1e-3)); sky = mix(sky, float3(0.90, 1.05, 0.92), 0.65 * green);      // blue light on green leaves is teal: they keep their green
+    float calm = max(glows, skin * (1.0 - float(NXR_SH_FACE))); float3 to = key * bump * (1.0 + float(NXR_SH_DAPPLE) * deep * day * open) * mix(float(NXR_SH_KEY) * gild, float3(1.0), calm) * (1.0 - cloud) + rest * mix(float(NXR_SH_FILL) * sky * dome, float3(1.0), calm);
     // Grey weather and night keep their brightness: the sky's light carries form, the moon gets a side it comes from
     if (day < 1.0) {
         float3 dull = (key * 1.7 + rest * dome * 1.15) * float3(1.12, 0.96, 1.22), silver = key * float3(1.55, 1.85, 2.35) * float(NXR_SH_MOON) + rest * dome * mix(float3(0.60, 0.72, 1.0), float3(1.0), calm);
         to = (to * day + mix(dull, now.xyz, calm) * grey + silver * moon) / max(day + grey + moon, 1e-3);
     }
     // What only shows in some places is worked out only there
-    float green = smoothstep(1.02, 1.25, a.y / max(a.x, 1e-3)) * smoothstep(1.1, 1.5, a.y / max(a.z, 1e-3)), against = saturate(dot(look, l) * 0.5 + 0.5); against *= against * against;
+    float against = saturate(dot(look, l) * 0.5 + 0.5); against *= against * against;
     float2 side = l.xy / max(length(l.xy), 1e-3); float gloss = saturate(g.w), leaf = green * against * float(NXR_SH_LEAF), sheen = 0.0, rim = 0.0;
     if (nl > 0.0 && dist < 200.0 && green < 1.0) sheen = pow(saturate(dot(n, normalize(l - look))), mix(12.0, 90.0, gloss)) * (0.25 + gloss) * nl * (1.0 - green) * (1.0 - skin) * float(NXR_SH_SHEEN) * (1.0 - 0.5 * low) * bump * (1.0 - smoothstep(60.0, 200.0, dist));
     // The edge of light: where the picture falls away behind this place, on the side of the sun. Grass is all edges and gets none
@@ -236,17 +242,17 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
         rim = behind * (0.35 + 0.65 * (1.0 - nv) * (1.0 - nv)) * turned * (0.35 + 0.65 * against) * float(NXR_SH_RIM);
     }
     if (leaf + sheen + rim > 0.002) {
-        to += sun / M_PI_F * (open * (1.0 - cloud)) * (a.xyz * float3(1.25, 1.15, 0.45) * leaf + sheen * mix(float3(0.35), a.xyz * 2.0, a.w) + rim * mix(hue, a.xyz * 2.0, 0.35));
+        to += sun * gild / M_PI_F * (open * (1.0 - cloud)) * (a.xyz * float3(1.25, 1.15, 0.45) * leaf + sheen * mix(float3(0.35), a.xyz * 2.0, a.w) + rim * mix(hue, a.xyz * 2.0, 0.35));
     }
     // The open side of a figure in the shade: far land or sky beside it lights its edge
-    float3 dome_light = s.r[NXR_SUN_HAZE].xyz * mix(float3(0.75, 0.95, 1.35), float3(1.0), 0.5 * low); float still = max(shade * day, max(0.7 * grey, 0.8 * moon));
+    float3 dome_light = s.r[NXR_SUN_HAZE].xyz * mix(float3(0.75, 0.95, 1.35), float3(1.0), 0.5 * low); float still = max(shade * day, max(0.15 * grey, 0.8 * moon));
     if (float(NXR_SH_OPEN) > 0.0 && dist < 25.0 && still * (1.0 - green) > 0.05) {
         float edge = 0.0, px = clamp(0.010 / dist / abs(c.r[NXR_CAM_VIEW].y), p.out_size.w, 0.005); const float2 way[3] = {float2(0.0, 1.0), float2(-0.9, 0.3), float2(0.9, 0.3)};
         for (int i = 0; i < 3; i++) { float out = saturate(dot(n.xy, way[i]) * 1.5 - 0.1); if (out > 0.0) edge = max(edge, out * smoothstep(6.0, 25.0, sh_dist(depth.sample(sh_near, uv + float2(way[i].x * p.out_size.y * p.out_size.z, -way[i].y) * px * 1.5).x, c) - dist)); }
         to += dome_light * (edge * still * (1.0 - green) * float(NXR_SH_OPEN) * mix(1.0, 0.5, skin)) * (0.25 + a.xyz);
     }
     // Rain on stone, wood and leaves: at a flat angle they show the sky
-    float wet = saturate(weather.r[1].w) * grey * float(NXR_SH_WET); if (wet > 0.0) { float side_on = 1.0 - saturate(dot(n, -look)); to = to * (1.0 - 0.25 * wet) + dome_light * (wet * (0.10 + 2.6 * side_on * side_on * side_on) * saturate(0.25 + 0.75 * rise) * (1.0 - smoothstep(40.0, 120.0, dist))); }
+    float wet = saturate(weather.r[1].w) * grey * float(NXR_SH_WET); if (wet > 0.0) { float side_on = 1.0 - saturate(dot(n, -look)); float flat_ = side_on * side_on; flat_ *= flat_ * side_on; to = to * (1.0 - 0.30 * wet) + dome_light * (wet * (0.02 + 0.55 * flat_) * saturate(0.25 + 0.75 * rise) * (1.0 - smoothstep(40.0, 120.0, dist))); }
     // The haze again, less of it
     float toward = saturate(dot(look, l)); toward *= toward; toward *= toward; float keep = min(mix(float(NXR_SH_HAZE), float(NXR_SH_HAZE_FAR), sh_far(dist)) + float(NXR_SH_HAZE_SUN) * toward * smoothstep(20.0, 300.0, dist), 1.0); keep = mix(max(keep, 0.55), keep, day);      // rain and night keep more of their air
     return float4(mix(now.xyz, to * (1.0 - (1.0 - w) * keep) + fog * keep, all_of_it), 0.0);
@@ -305,6 +311,9 @@ static inline float3 sh_sky(float3 x, float to, float rise, float high_sun, floa
     return x;
 }
 fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], texture2d<float> near_glow [[texture(0)]], texture2d<float> far_glow [[texture(1)]], texture2d<float> depth [[texture(2)]], texture2d<float> air_left [[texture(3)]],
+#if NXR_SH_CLOUD_PIC
+                          texture2d<float> clouds [[texture(4)]],
+#endif
                           constant nst_params& p [[buffer(0)]], constant sh_block& c [[buffer(1)]], constant sh_block& s [[buffer(2)]])
 {
     const float4 none = float4(0.0, 0.0, 0.0, 1.0); if (sh_off(p) || NXR_SH_SHOW > 0 && NXR_SH_SHOW < 5) return none;
@@ -323,6 +332,9 @@ fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], text
             if (moon > 0.0) graded *= mix(float3(1.0), mix(float3(0.80, 0.92, 1.20), float3(0.42, 0.55, 0.95), smoothstep(0.03, 0.6, rise)), moon);
             x = mix(x, graded, veil);
         }
+#if NXR_SH_CLOUD_PIC
+        if (dist >= 24000.0) { float4 heaps = clouds.sample(sh_lin, uv); x = x * heaps.w + heaps.xyz; }      // behind all land, in front of the sky, and not graded with it
+#endif
     }
     // Glow gives way on what is much darker than it: a rock before bright water keeps its edge and gets no pale line
     float3 glow = (0.45 * near_glow.sample(sh_lin, uv).xyz + 0.55 * far_glow.sample(sh_lin, uv).xyz) * (float(NXR_SH_GLOW) * (1.0 + 1.5 * moon)); float under = sh_y(x) + 0.02 + 0.3 * moon; x += glow * (under / (under + float(NXR_SH_GLOW_HOLD) * sh_y(glow)));
