@@ -13,7 +13,7 @@
   },
   "fps120": {
    "state": "possible",
-   "note": "Offered as testing. Fights, cutscenes, camera, dodging and Witch Time checked against 60; the opening of every chapter ran without errors. About 650 more steps were then corrected by reading the code. Open: tools/bayonetta_speed_test.py over all chapters, and a chapter played from start to finish."
+   "note": "Offered as testing. Fights, cutscenes, camera, dodging and Witch Time checked against 60; the opening of every chapter ran without errors. About 650 more steps were then corrected by reading the code. Open: tools/bayonetta_speed_test.py over all chapters, and a chapter played from start to finish. The host needs fps_max 120 in the profile it is built with; without it the game stays at 60 and the log says so."
   },
   "tonemap": {
    "state": "untried",
@@ -148,7 +148,7 @@
     "0x1fbf0c",
     "0x9e1698"
    ],
-   "how": "0xdbc24 and 0x76eb64 call the subsystems in turn. A gate in the free words at 0x9e1698 (they end at 0x9e2000) returns early when the frame number (the int the entry at 0x104fc98 points to) is odd. The countdown is lowered at 0x1fbf0c, called from 0x76ebb8.",
+   "how": "0xdbc24 and 0x76eb64 call the subsystems in turn. A gate in the free words at 0x9e1698 (they end at 0x9e2000) returns early when the frame number (the int the entry at 0x104fc98 points to) is odd. The countdown is lowered at 0x1fbf0c, called from 0x76ebb8. The entry at 0x104fc98 points to 0x2109300, four words. +0 counts frames of a level and +4 all frames: at 120 they go up 120 a second and that is right. In the original the game reads them only to add 1 (0xdab1c, 0xdb8cc, 0xdb878) or sets them to 0 (0xd5a58, 0xde4dc); nothing uses them for time. +8 and +0xc are the game's time in frames of 1/60 s, handed to the shaders (0xdb888, 0xdb890, called at 0x111230 and 0x111224); these must keep to 60 a second, and do.",
    "evidence": "With 18 subsystems gated and the master speed at 0.5, the countdown took 10.1 s for 600 ticks (5.05 s without) while the game ran about 118 frames a second. Only the countdown was checked, so which of the other 17 should stay gated is open. The plane's motion is in none of them: see stage-script-camera."
   },
   {
@@ -256,7 +256,7 @@
     "0x417dbc"
    ],
    "how": "462 fixed steps (pauses of enemies, fades, spins, scrolling textures), 52 whole-number pauses, 15 places where an object moves by a speed of its own, and 42 speeds multiplied by about 0.9 a frame, which take the square root at half speed. The one a player would feel: in \"press again and again\" scenes a press adds 0.2 to a gauge and every frame takes 0.01 or 0.005 off, so at 120 it drained twice as fast. Objects whose timer was corrected but whose move was not went twice as far. Left out: steps taken once (a press, a hit), angles brought back into range, and steps that already come from the game's speed.",
-   "evidence": "Every original word compared with the game's file, every helper run in an emulator at speeds 1.0 and 0.5 (tools/tests/test_bayonetta_fps.py). Not yet seen in play. tools/bayonetta_speed_test.py compares 60 and 120 in every chapter; it has not been run."
+   "evidence": "Every original word compared with the game's file, every helper run in an emulator at speeds 1.0 and 0.5 (tools/tests/test_bayonetta_fps.py). Not yet seen in play. tools/bayonetta_speed_test.py compares 60 and 120 in every chapter. Chapters II and XIV were run twice at 1440p: 120 fps, game time 1.00, enemies 0.99 to 1.03, no error lines; health lost in Chapter XIV 1.11 and 1.18. Her moves were not measured well there, because enemies hit her: the test now measures them where there are none."
   },
   {
    "id": "already-scaled-timers",
