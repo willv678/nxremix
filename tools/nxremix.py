@@ -1093,6 +1093,11 @@ def cmd_seed(g, a) -> int:
     return bring_up.cmd_seed(g, a, REAL_DATA / g.title / 'save', run_pid)
 
 
+def cmd_draft_light(g, a) -> int:
+    import draft_light
+    return draft_light.cmd(g, a)
+
+
 def cmd_dump(g, a) -> int:
     import bring_up, check
     return bring_up.cmd_dump(g, a, alive, check.games_running)
@@ -1261,6 +1266,7 @@ def _checklist(slug: str, backend: str = 'nvn', branch: str = '') -> str:
              f'{n} check --game {slug} --env "DM_KEYS=..."      a route to a wide outdoor view']
     if backend == 'nvn':
         steps.append(f'{n} dump --game {slug} --keys "..." --at <seconds> --name noon      where the game keeps its light')
+        steps.append(f'{n} draft-light --game {slug} --name noon      a first passes.json for added light, and how to prove it')
         steps.append(f'{n} auto --game {slug} --passdump <work>/dumps/noon/log.txt      a first colour grade')
         if branch != 'nxremaster-next': steps.append(f'{n} import-nsp <the same file> --branch nxremaster-next      only for added passes: a second build beside this one')
     else: steps.append(f'this game draws with {backend}: no dump, no shader patches, no added passes. Size, distances, shadows and textures are open')
@@ -1528,6 +1534,8 @@ def main(argv=None) -> int:
     import bring_up
     bring_up.add_seed_args(sub('seed', cmd_seed, 'make the test save every run starts from a copy of'))
     bring_up.add_dump_args(sub('dump', cmd_dump, 'one frame of a scene, and where the game keeps its camera, sun and light'))
+    import draft_light
+    draft_light.add_args(sub('draft-light', cmd_draft_light, 'a first passes.json for added light, worked out from a dump'))
     import compare
     compare.add_args(sub('compare', cmd_compare, 'play the same route with two looks: pictures and cost'))
     u = sp.add_parser('ui', help='the older launcher window; the app is built with app/mac/build.sh')
