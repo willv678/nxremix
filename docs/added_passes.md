@@ -283,7 +283,7 @@ Three things made puddles look like water:
 
 ## showcase: light for pictures and films
 
-`showcase.metal` changes the light so far that it shows on a phone. It is a look of its own (`showcase` in Tears of the Kingdom), never a quiet part of `remastered`. Not seen in a game yet.
+`showcase.metal` changes the light so far that it shows on a phone. It is a look of its own (`showcase` in Tears of the Kingdom), never a quiet part of `remastered`. Its first version was seen live; the settings for shade, relief, rain and night have not been.
 
 - `sh_key` takes the lit picture apart into sun, light from everywhere else and haze, and puts them together in other shares: `NXR_SH_KEY`, `NXR_SH_FILL`, `NXR_SH_HAZE` (near) and `NXR_SH_HAZE_FAR`. It needs the game's sun
   shadow and its haze as pictures (`sun_left`, `air_left`, `haze_left`), and goes behind `sun_contact` and `soft_light`. It does the work of `far_light`: leave that out.
@@ -291,6 +291,10 @@ Three things made puddles look like water:
 - For a portrait `sh_lens` and `sh_focus_put` run before those (look `showcase_portrait`, `NXR_SH_LENS`).
 - Look first at `NXR_SH_SHOW` 1 (the sun alone), 2 (the rest), 4 (the haze: nothing near, the sky's colour far away). If 4 shows anything else, the slot is wrong and the look with it. Then 5, on and off by turns.
 - Less haze and less fill show more at the size of a thumbnail than any added detail.
+- Shade: `NXR_SH_FORM` gives what faces the sky more light and what faces down less, with a fixed warm tint from below (not traced: real bounce comes from `soft_light`). `NXR_SH_OPEN` draws a cool edge where a near thing stands
+  before land or sky at least 6 m behind it; `NXR_SH_DAPPLE` brightens spots of sun under a tree. `NXR_SH_RELIEF` reads small relief out of the colour picture: painted dark lines count as cracks, whether they are or not.
+- Rain and cloud (`NXR_SH_GREY`, `NXR_SH_WET`) and night (`NXR_SH_MOON`) are told apart by the sun block alone: strength at or below `NXR_SUN_MOON` is night, a light weak for its strength is cloud. 0 leaves that weather as the game drew it.
+- The haze pictures are half size. Read at an edge they mix two distances and a rock takes on the haze of the water behind it, so `sh_half` picks the dot at the pixel's own distance. `NXR_SH_GLOW_HOLD` makes glow give way on dark things.
 
 ## finish: the one that needs nothing but the picture
 

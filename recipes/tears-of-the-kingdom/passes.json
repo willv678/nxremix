@@ -357,7 +357,8 @@
       "air_left",
       "haze_left",
       "camera",
-      "sun"
+      "sun",
+      "weather"
      ]
     }
    ]
@@ -715,7 +716,17 @@
      "most": 540,
      "format": "rg11b10f",
      "in": [
-      "scene"
+      "scene",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "show_near",
+     "kernel": "sh_wide",
+     "format": "rg11b10f",
+     "in": [
+      "show_small"
      ]
     },
     {
@@ -724,7 +735,7 @@
      "size": 4,
      "format": "rg11b10f",
      "in": [
-      "show_small"
+      "show_near"
      ]
     },
     {
@@ -732,7 +743,7 @@
      "fragment": "sh_finish",
      "onto": "scene",
      "in": [
-      "show_small",
+      "show_near",
       "show_far",
       "distance",
       "air_left",
