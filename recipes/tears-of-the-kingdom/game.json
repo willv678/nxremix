@@ -51,7 +51,7 @@
     "mirror_light",
     "water_bed",
     "water_depth",
-    "water_light",
+    "water_clouds",
     "show_beams",
     "show_clouds",
     "show_air"
@@ -63,7 +63,7 @@
     "mirror_light",
     "water_bed",
     "water_depth",
-    "water_light",
+    "water_clouds",
     "show_beams",
     "show_clouds",
     "show_portrait",

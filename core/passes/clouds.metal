@@ -7,7 +7,7 @@
 #include <metal_stdlib>
 using namespace metal;
 #ifndef NXR_CL_COVER
-#define NXR_CL_COVER 0.40      // how much of a dry sky has clouds, 0 to 1
+#define NXR_CL_COVER 0.45      // how much of a dry sky has clouds, 0 to 1
 #endif
 #ifndef NXR_CL_COVER_GREY
 #define NXR_CL_COVER_GREY 0.62 // and of a rainy one
@@ -123,14 +123,14 @@ static inline float cl_body(float3 q, float h, thread const cl_sky& k, texture2d
     float2 m = fract((q.xz + k.wind) / (float(NXR_CL_SIZE) * float(cl_cells))) * float(cl_map_n), map = board.sample(cl_lin, (m + float2(1.0, float(cl_map_at) + 1.0)) / float2(board.get_width(), board.get_height()), level(0)).xy;
     float at = saturate((map.x + 0.16 * (map.y - 0.5) - (0.80 - 0.55 * k.cover) - 0.34 * (1.0 - smoothstep(0.0, 17000.0, length(q.xz - k.eye)))) * 4.0);   // smaller the nearer, not thinner: a cloud does not turn to smoke; from its rim to its middle
     float top = 0.10 + 0.90 * sqrt(at) * (0.20 + 0.80 * smoothstep(0.35, 0.68, map.y));    // heaps are low, some stand high
-    float up = h / top; return at > 0.0 && up < 1.15 ? min(at * 1.9, 1.15) * smoothstep(0.0, 0.03, h) - up * up * 0.55 : -1.0;
+    float up = h / top; return at > 0.0 && up < 1.15 ? min(at * 1.7, 1.02) * smoothstep(0.0, 0.03, h) - up * up * 0.55 : -1.0;
 }
 static inline float cl_dense(float3 q, float h, float fine, thread const cl_sky& k, texture2d<float> board)
 {
     float b = cl_body(q, h, k, board); if (b <= 0.0) return 0.0;
-    float3 p = (q + float3(k.wind.x, 0.0, k.wind.y)) * (float(NXR_CL_HEAD) / (float(NXR_CL_SIZE) * float(cl_cells))); float cut = cl_heads(p, board).x * 1.6;
-    b -= cut * mix(0.75, 1.0, saturate(h * 6.0)); if (b <= 0.0) return 0.0; if (fine > 0.0) b -= cl_heads(p * 5.0 + 0.37, board).y * 0.26 * fine * (1.0 - saturate(b * 1.5)); else b -= 0.07;
-    return saturate(b * 5.0);
+    float3 p = (q + float3(k.wind.x, 0.0, k.wind.y)) * (float(NXR_CL_HEAD) / (float(NXR_CL_SIZE) * float(cl_cells))); float cut = cl_heads(p, board).x * 1.75;
+    b -= cut * mix(0.75, 1.0, saturate(h * 6.0)); if (b <= 0.0) return 0.0; if (fine > 0.0) b -= cl_heads(p * 5.0 + 0.37, board).y * 0.34 * fine * (1.0 - saturate(b * 1.1)); else b -= 0.07;
+    return saturate(b * 7.0);
 }
 static inline float cl_lobe(float x, float g) { return (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * x, 1e-3), 1.5); }    // 1 for even light
 
@@ -166,7 +166,7 @@ kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture
     float3 key = mix(hue, mix(hue, float3(1.15, 0.74, 0.38), 0.8), low * is_sun) * float(NXR_CL_SUN) * (day * mix(1.32, 1.30, low) + grey * 0.24 + moon * 0.085 * float3(0.75, 0.9, 1.25));
     float3 above = float(NXR_CL_SHADE) * (day * mix(float3(0.27, 0.40, 0.66), float3(0.42, 0.31, 0.40), low) + grey * float3(0.115, 0.130, 0.140) + moon * float3(0.018, 0.026, 0.050));
     float3 below = float(NXR_CL_SHADE) * (day * mix(float3(0.12, 0.18, 0.29), float3(0.23, 0.14, 0.19), low) + grey * float3(0.045, 0.052, 0.058) + moon * float3(0.008, 0.011, 0.020));
-    float dot_ = fract(52.9829189 * fract(dot(float2(px), float2(0.06711056, 0.00583715))) + 0.61803399 * float(p.frame & 1023u)), t = t0, left = 1.0, seen = 0.0, sum_t = 0.0; float3 light = 0.0;
+    float dot_ = fract(52.9829189 * fract(dot(float2(px), float2(0.06711056, 0.00583715))) + 0.61803399 * float(p.frame & 1023u)), dot2 = fract(cl_hash(int3(int2(px), 7)) + 0.75487767 * float(p.frame & 1023u)), t = t0, left = 1.0, seen = 0.0, sum_t = 0.0; float3 light = 0.0;
     float ds = clamp((t1 - t0) / float(NXR_CL_STEPS) * 1.1, 60.0, 330.0); float step0 = ds; ds = step0 * clamp(t / 14000.0, 0.4, 1.6); t += ds * dot_; int empty = 0; bool leapt = false;        // every look lies on one grid that the offset moves: anything else draws lines
     for (int i = 0; i < NXR_CL_STEPS && t < t1 && left > 0.02; i++) {
         ds = step0 * clamp(t / 14000.0, 0.4, 1.6); float3 q = o + d * t; float2 off = d.xz * t; float h = (q.y + dot(off, off) / (2.0 * cl_round) - float(NXR_CL_BASE)) / float(NXR_CL_TALL);      // the earth falls away under a far place
@@ -174,7 +174,7 @@ kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture
         empty = 0; if (leapt) { leapt = false; t -= ds; continue; }
         float n = cl_dense(q, h, 1.0 - smoothstep(12000.0, 30000.0, t), k, board);
         if (n > 0.002) {
-            float deep = 0.0, to = 70.0 * (0.55 + 0.9 * fract(dot_ + float(i) * 0.618)); for (int j = 0; j < 5; j++) { float3 u = q + l * to; float hu = h + l.y * to / float(NXR_CL_TALL); if (hu > 1.0) break; deep += cl_dense(u, hu, 0.0, k, board) * to * 0.8; to *= 2.1; }
+            float deep = 0.0, to = 70.0 * (0.55 + 0.9 * fract(dot2 + float(i) * 0.618))      /* its own chance: with the step's it draws lines */; for (int j = 0; j < 5; j++) { float3 u = q + l * to; float hu = h + l.y * to / float(NXR_CL_TALL); if (hu > 1.0) break; deep += cl_dense(u, hu, 0.0, k, board) * to * 0.8; to *= 2.1; }
             // Light that is thrown on many times gets further and has no side: two more rounds of it, each weaker
             float e = deep * float(NXR_CL_THICK), lit = exp(-e) * ring + 0.38 * exp(-0.30 * e) * soft + 0.13 * exp(-0.07 * e), edge = 1.0 - 0.55 * exp(-n * 3.0) * saturate(0.6 - 0.6 * x);
             float3 c_ = key * lit * 0.95 * edge + mix(below, above, saturate(h * 1.5 + 0.12)) * (0.55 + 0.45 * n);

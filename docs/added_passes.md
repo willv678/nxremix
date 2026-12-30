@@ -315,6 +315,8 @@ Three things made puddles look like water:
 - Four steps: `cl_camera` keeps the camera for the next frame, `cl_board` makes the noise once, `cl_march` draws at a third of the size, `cl_keep` joins it with the frames before. `sh_finish` with `NXR_SH_CLOUD_PIC` 1 puts the result on the sky; a look without it uses the fragment `cl_add`.
 - Where to put it: behind the draw that blends the game's sky, before particles and beams. `NXR_CL_SKY` is the distance from which there is only sky.
 - `NXR_CL_COVER` (dry) and `NXR_CL_COVER_GREY` (rain) say how much sky they take, `NXR_CL_BASE` and `NXR_CL_TALL` how high they stand, `NXR_CL_SUN` and `NXR_CL_SHADE` how bright they are.
+- Water: `water_light` with `NXR_WL_CLOUDS` 1 and `prev:heap_keep` as its last picture shows the clouds where a ray meets nothing else.
+- The random start of the march and the random length of the looks toward the sun need separate sequences. Tied together they draw horizontal lines across a near cloud.
 - A kept picture must mend itself. Games with a changing resolution cut it off, and the loss shows as smooth clouds or none. Every dot of the board has a mark, and one without it is made again.
 - `time` starts again every 3600 s. What moves with it must come back to the same place by then: `NXR_CL_WIND` counts whole maps an hour.
 - Try it at several clock times and with the camera turning. A comment at the end of a line that swallows the next statement gives an empty sky and no error.

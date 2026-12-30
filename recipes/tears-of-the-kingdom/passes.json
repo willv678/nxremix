@@ -538,6 +538,50 @@
    ]
   },
   {
+   "id": "water_clouds",
+   "early": true,
+   "module": "water_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "water_trace",
+     "kernel": "wl_trace",
+     "size": 2,
+     "most": 540,
+     "in": [
+      "target",
+      "distance",
+      "kind",
+      "prev:heap_keep",
+      "camera",
+      "water"
+     ]
+    },
+    {
+     "name": "water_smooth",
+     "kernel": "wl_smooth",
+     "in": [
+      "water_trace"
+     ]
+    },
+    {
+     "name": "water_add",
+     "fragment": "wl_add",
+     "in": [
+      "water_smooth",
+      "normals",
+      "kind",
+      "camera",
+      "sun"
+     ],
+     "onto": "target"
+    }
+   ],
+   "defines": {
+    "NXR_WL_CLOUDS": 1
+   }
+  },
+  {
    "id": "air_light",
    "idle": true,
    "module": "air_light.metal",
