@@ -10,7 +10,7 @@
 | Engine | Hagi (Vulkan) |
 | Graphics | Vulkan |
 | Status | `verified` |
-| Shader sets | `stock` |
+| Shader sets | `stock`, `light_trial` |
 
 Real 4K, real sun shadows and corner shading. The game is Nintendo's GameCube emulator: one number sets how finely the world is drawn (and one instruction cuts it to 3), and every object is placed by a matrix we can read, so the host draws the world again from the sun. World textures can be replaced with PNGs.
 
@@ -29,7 +29,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `native_res` | **done** | The world too since 2026-12-24. The 2026-12-22 claim was wrong: the game cut the scale to 3, so it stayed at 1920x1080. |
 | `shaders_ahead` | **partial** | Two shaders are missing from the library; see below. |
 | `present_upscale` | **blocked** | Not offered for Vulkan games. |
-| `tonemap` | **blocked** | The shader patchers read NVN shaders only. |
+| `tonemap` | **possible** | The shader patchers still read NVN shaders only, but an added pass now works on the finished picture: `finish` in the look `light_trial`, judged on one picture of the game and not yet in it. |
 | `shadow_res` | **done** | The game has no shadow map, only painted discs. The host adds two 4096 maps from the game's own sun, which moves through the day. |
 | `ao` | **done** | `DM_VK_LIGHT`, in the host rather than in the game's shaders. |
 | `textures` | **partial** | Works in the game. Five surfaces of the Impact Site are remade; the taste check is Will's. |
@@ -46,10 +46,17 @@ Not tried: `aniso`, `edge_aa`, `mip_bias`, `fps60`, `fps120`, `input_lag`, `ultr
 - **A replacement PNG over 3.5 MB hangs the game, with nothing in the log** (textures). `0x2deb10`, `0x1ab3ac`. The reader has 8 blocks of 512 KB and waits for a ninth that never frees. Pixel size is not the limit: 2048x2048 works. The index file may be 32 KB (1,927 textures). `tools/pikmin_textures.py pack` keeps to both. Found by: Eight packs, one image each: 2048x2048 at 0.1 MB ran, at 4.4 MB and more it stopped near frame 600.
 - **The pale veil early in a day is the game's own morning fade** (shaders). Shots of the unchanged game show it too and it is gone about 60 s after the start. Compare frames from the same moment of the day.
 - **The window surface must report the same size as the targets** (host). The game asks Vulkan for the surface size. `DM_VK_RES` answers with the patched size; if the two differ, the picture fills part of the window.
+- **Added passes run in this game: distances and directions are read right** (shaders). Bands of distance follow the ground, the stump and the ship; open ground has one colour of direction. Camera: vertex push constants from byte 48, all 81 pipelines of the world the same. Depth is 1 near and 0 far; the host turns the viewport's 1..0 round. Found by: nxnative's branch `vk-steps` (now in `nxremaster-next`) with `NXR_SL_SHOW` 4 and 3 at the Impact Site, day 5.
+- **Where a frame ends: `5509bb4ab4668c3d` copies the depth, `f98b6e2937f3aa94` blurs, `8ea179e76be77671` copies the finished scene, then glows and HUD** (shaders). The first draft took `5509bb4ab4668c3d` for the scene; it reads the depth buffer. `8ea179e76be77671` reads the 8-bit scene (gamma coded, no sRGB format). After it come only small quads, a 384-vertex draw and the HUD with another projection. Found by: Pass dump (`passdump 1`) of one frame in the level, and the shaders' own code.
+- **One unit is about 5 cm when Olimar is taken for a grown man** (shaders). Olimar stands 1,100 units from the camera and is about 35 high without the antenna, a flower about 120, the ship about 250. Most of the picture is within 2,000 units. All to about 15 percent, from one place. An empty pixel is 10,000 units away, 500 m at `NXR_UNIT` 0.05, so `NXR_SL_FAR` has to stay below that. Found by: `NXR_SL_SHOW` 4 gives the distance of a pixel; times its height on the screen and the projection's 4.915, with the camera looking down about 37 degrees.
+- **`nxremaster-next` has added passes but not `DM_VK_LIGHT`: moving there loses the sun shadows** (shadows). The switch and `vk_light.h` are only in `nxremaster-host`. On the other branch the painted discs are back, the ship's black star included. The look `light_trial` sets `DM_VK_LIGHT=ao=0`, so corners are not shaded twice once both are in one host.
 
 ## Candidates (not proven)
 
 - **Two shaders are not in the library and one shader stage is not implemented** (shaders). `66f2e58dacff7894`, `d2500b797dd4cd08` and stage 0x8 (geometry) are logged as [RED]. No visible fault has been tied to them.
+- **The blur lays the picture of the frame before over the scene, so light added before the copy is added again every frame** (shaders). `f98b6e2937f3aa94` reads the texture that `8ea179e76be77671` writes later in the same frame, weighted by the square of the distance. The added passes therefore go `after` that copy. That the light piles up otherwise follows from the dump and was not measured; `after` has not run in this game yet.
+- **Settings of `light_trial`: corner shade without pale or orange light, and grass that turns green instead of orange** (shaders). Bounced light at the usual 5.3 filled the corners again and put an orange glow around red things; 1.5 does not. Richer colour alone took the grass from hue 44 to a golden brown; `NXR_FN_LEAF` 0.55 takes it to 52 and leaves wood, ship and Olimar. Not seen in the game. No `air_light`: this host has no shadow map to read. No `far_light`: it needs surface colours the game does not keep, and the levels are closed. No `mirror_light`: the game keeps no gloss. Found by: A made-up scene with this camera and depth for `soft_light`, one picture of the game for `finish`.
+- **The ship's black star is most likely a draw of its own; the better shadow is the one `DM_VK_LIGHT` already casts** (shadows). The dump has seven blended draws on the world without depth writing that could be it: `1bf702f3e14e3867`, `11050cda06e7cdcd`, `3cf02684eae47e16`, `9d67ef583fbc48a2`, `345aea793687028a`, `d4ac9a4e943964fd`, and two quads of `0095ae916becac32` with a 64x64 texture. Which one is not known: the dump has neither pictures nor blend factors. `DM_VK_LIGHT` leaves out painted shadows that only darken and casts real ones. Needed: `vk_light.h` moved to `nxremaster-next`, then a look whether the star is among the ones it drops.
 
 ## Binary sites this recipe patches
 

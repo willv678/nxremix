@@ -21,6 +21,9 @@ using namespace metal;
 #ifndef NXR_FN_COLOUR
 #define NXR_FN_COLOUR 0.22     // richer colour, most where there is little: what is vivid already stays as it is
 #endif
+#ifndef NXR_FN_LEAF
+#define NXR_FN_LEAF 0.0        // dull yellow-brown grass and moss turn this much toward green, 0 to 1: richer colour alone makes them orange. Wood, skin, stone and clear yellow stay
+#endif
 #ifndef NXR_FN_GRAIN
 #define NXR_FN_GRAIN 0.0018    // noise against bands in skies
 #endif
@@ -63,6 +66,10 @@ kernel void fn_make(texture2d<float, access::write> out [[texture(0)]], texture2
 #endif
     // Contrast on the brightness alone, so no hue shifts; then colour
     float y = saturate(fn_y(c)), to = y + float(NXR_FN_CONTRAST) * 4.0 * y * (1.0 - y) * (y - float(NXR_FN_PIVOT)) * 0.5; c *= to / max(y, 1e-4);
+    if (float(NXR_FN_LEAF) > 0.0 && c.r > c.b && c.g > c.b) {     // by hue (0.5 wood, 0.8 dry grass, 1 yellow, more is green) and by how full the colour is
+        float has = max(c.r, c.g), span = has - c.b, hue = (c.g - c.b) / max(c.r - c.b, 1e-4), sat = span / max(has, 1e-4);
+        c.r -= float(NXR_FN_LEAF) * 0.4 * span * smoothstep(0.55, 0.8, hue) * (1.0 - smoothstep(1.1, 1.6, hue)) * smoothstep(0.2, 0.42, sat) * (1.0 - smoothstep(0.65, 0.88, sat)); c *= to / max(fn_y(c), 1e-4);
+    }
     float top = max(c.r, max(c.g, c.b)), full = top > 1e-4 ? (top - min(c.r, min(c.g, c.b))) / top : 0.0; c = to + (c - to) * (1.0 + float(NXR_FN_COLOUR) * (1.0 - full) * smoothstep(0.02, 0.12, full));
     float grain = fract(52.9829189 * fract(dot(float2(q) + float(p.frame % 64u) * 5.588, float2(0.06711056, 0.00583715)))) - 0.5;
     out.write(float4(saturate(c + grain * float(NXR_FN_GRAIN)), 1.0), q);

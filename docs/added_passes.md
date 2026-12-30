@@ -65,7 +65,9 @@ A fragment gets its textures from `texture(0)`.
 `a perspective projection from byte <n>` where a block has one: that is the `offset` of a 64 byte camera watch with `NXR_CAM_PROJ` 0. `DM_NVN_CBDUMP=<dir>` saves the blocks.
 
 `after` runs before the next draw or at the end of the render pass, whichever comes first. A block that the GPU writes in the same submission is seen as it was before.
-`recipes/pikmin-1/passes.json` is an example worked out from logs. It has not been tried in the game, and no look uses it.
+`recipes/pikmin-1/passes.json` is an example. Its inputs were seen to be right in the game; its place and settings (look `light_trial`) wait for a live look.
+
+An emulated GameCube game often reads its own picture of the frame before (Pikmin's blur does). Put the steps `after` the copy it is made with, or the light is added again every frame.
 
 ## Keeping a pass cheap at 4K
 
@@ -267,4 +269,5 @@ Three things made puddles look like water:
 `finish.metal` smooths edges, sharpens a little and makes colour richer on the finished picture, before the HUD. Put it `after` the tone map. Prefer it to
 patches of the tone map when a game has more than a few of those: Super Mario Odyssey has 5,184, our patches covered two, and for weeks the "remastered"
 look did nothing outside two kingdoms. Before calling a look done, list the tone maps that the dumps of several places use and see that each is covered.
+`NXR_FN_LEAF` (0 to 1, off by default) turns dull yellow-brown grass toward green, by hue: richer colour alone makes such ground orange. Wood, stone, skin and clear yellow stay.
 It expects a tone-mapped, gamma-coded picture. `NXR_FN_SPLIT 1` leaves the left half as the game drew it.

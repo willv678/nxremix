@@ -41,10 +41,27 @@
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
   "sets": {
-   "stock": []
+   "stock": [],
+   "light_trial": []
   },
   "labels": {
-   "stock": "Original (Vulkan)"
+   "stock": "Original (Vulkan)",
+   "light_trial": "Light trial (not judged yet)"
+  },
+  "passes": "passes.json",
+  "set_passes": {
+   "light_trial": [
+    "soft_light",
+    "finish"
+   ]
+  },
+  "set_host": {
+   "light_trial": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/0100AA80194B0000/dmhost"
+  },
+  "set_env": {
+   "light_trial": {
+    "DM_VK_LIGHT": "ao=0"
+   }
   }
  },
  "env": {
