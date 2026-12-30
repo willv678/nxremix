@@ -90,6 +90,9 @@ using namespace metal;
 #ifndef NXR_CAM_GL
 #define NXR_CAM_GL 0
 #endif
+#ifndef NXR_SUN_OPEN
+#define NXR_SUN_OPEN -1        // the row of the weather block (the last one a step gets) whose z says how much of the sun comes through, 1 to 0. -1: the weather is told from the sun's colour, which a thunderstorm can leave as it is
+#endif
 #ifndef NXR_SUN_WORLD
 #define NXR_SUN_WORLD 0        // 1: the way of the sun's light is kept in the world, not in the view, and says nothing about its strength: that is worked out from its colour
 #endif
@@ -224,8 +227,13 @@ kernel void cl_camera(texture2d<float, access::write> out [[texture(0)]], consta
     float v = q.x == 0 ? cl_half(c).x : q.x == 1 ? cl_half(c).y : cl_row(int(q.x - 2) / 3, c)[(q.x - 2) % 3]; out.write(float4(v), q);
 }
 
+#if NXR_SUN_OPEN >= 0
+#define CL_WEATHER constant cl_block& weather [[buffer(3)]],
+#else
+#define CL_WEATHER
+#endif
 // xyz light that comes from the clouds, w what they leave of the sky behind
-kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture2d<float> depth [[texture(1)]], texture2d<float> board [[texture(2)]], constant nst_params& p [[buffer(0)]], constant cl_block& c [[buffer(1)]], constant cl_block& s [[buffer(2)]], uint2 px [[thread_position_in_grid]])
+kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture2d<float> depth [[texture(1)]], texture2d<float> board [[texture(2)]], constant nst_params& p [[buffer(0)]], constant cl_block& c [[buffer(1)]], constant cl_block& s [[buffer(2)]], CL_WEATHER uint2 px [[thread_position_in_grid]])
 {
     if (any(px >= uint2(p.out_size.xy))) return;
     const float4 none = float4(0.0, 0.0, 0.0, 1.0); float2 uv = (float2(px) + 0.5) * p.out_size.zw;
@@ -236,6 +244,9 @@ kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture
     float3 sun = cl_sun(s), haze = cl_haze(s), hue = sun / max(cl_max(sun), 1e-3); float way = cl_might(s);
     float is_sun = smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), way), dry = smoothstep(0.65, 0.92, cl_max(sun) / max(way, 1e-3));
     dry = max(dry, smoothstep(0.38, 0.62, dot(haze, float3(0.2126, 0.7152, 0.0722))));      // a sun shower: a weak sun under a bright sky
+#if NXR_SUN_OPEN >= 0
+    dry *= smoothstep(0.35, 0.85, weather.r[NXR_SUN_OPEN].z);
+#endif
     float day = is_sun * dry, grey = is_sun * (1.0 - dry), moon = 1.0 - is_sun;
     if (moon > 0.99 && dot(haze, float3(0.2126, 0.7152, 0.0722)) < 0.03) { out.write(none, px); return; }        // the Depths
     float low = max(1.0 - smoothstep(0.20, 0.60, l.y), smoothstep(1.35, 2.0, hue.x / max(hue.z, 1e-3))); cl_sky k;      // some games colour an evening and leave the sun up

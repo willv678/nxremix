@@ -367,7 +367,10 @@
       "weather"
      ]
     }
-   ]
+   ],
+   "defines": {
+    "NXR_SUN_OPEN": 3
+   }
   },
   {
    "id": "far_light",
@@ -599,7 +602,8 @@
     "NXR_AL_STRENGTH": 1.4,
     "NXR_AL_COVER": 0.25,
     "NXR_AL_SHADE": 3.0,
-    "NXR_AL_IDLE": 1
+    "NXR_AL_IDLE": 1,
+    "NXR_SUN_OPEN": 3
    },
    "steps": [
     {
@@ -651,7 +655,8 @@
       "air_smooth",
       "distance",
       "camera",
-      "sun"
+      "sun",
+      "weather"
      ]
     }
    ]
@@ -668,7 +673,8 @@
     "NXR_AL_STRENGTH": 1.8,
     "NXR_AL_COVER": 0.3,
     "NXR_AL_SHADE": 4.5,
-    "NXR_AL_IDLE": 1
+    "NXR_AL_IDLE": 1,
+    "NXR_SUN_OPEN": 3
    },
    "steps": [
     {
@@ -720,7 +726,8 @@
       "beam_smooth",
       "distance",
       "camera",
-      "sun"
+      "sun",
+      "weather"
      ]
     }
    ]
@@ -788,7 +795,8 @@
       "distance",
       "heap_board",
       "camera",
-      "sun"
+      "sun",
+      "weather"
      ]
     },
     {
@@ -801,7 +809,10 @@
       "camera"
      ]
     }
-   ]
+   ],
+   "defines": {
+    "NXR_SUN_OPEN": 3
+   }
   },
   {
    "id": "show_air",
@@ -849,13 +860,15 @@
       "heap_keep",
       "near_by",
       "camera",
-      "sun"
+      "sun",
+      "weather"
      ]
     }
    ],
    "defines": {
     "NXR_SH_CLOUD_PIC": 1,
-    "NXR_SH_NEAR_PIC": 1
+    "NXR_SH_NEAR_PIC": 1,
+    "NXR_SUN_OPEN": 3
    }
   }
  ]
