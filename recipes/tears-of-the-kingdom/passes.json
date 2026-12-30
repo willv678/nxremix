@@ -212,6 +212,12 @@
      ]
     }
    ]
+  },
+  "near_by": {
+   "texture": 0,
+   "keys": [
+    "23d54406e7d3b34c"
+   ]
   }
  },
  "passes": [
@@ -841,13 +847,15 @@
       "distance",
       "air_left",
       "heap_keep",
+      "near_by",
       "camera",
       "sun"
      ]
     }
    ],
    "defines": {
-    "NXR_SH_CLOUD_PIC": 1
+    "NXR_SH_CLOUD_PIC": 1,
+    "NXR_SH_NEAR_PIC": 1
    }
   }
  ]

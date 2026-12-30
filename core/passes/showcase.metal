@@ -113,6 +113,9 @@ using namespace metal;
 #ifndef NXR_SH_HAZE_LAND
 #define NXR_SH_HAZE_LAND 1500.0, 12000.0       // metres, without that picture: clear up to the first, all haze at the second
 #endif
+#ifndef NXR_SH_NEAR_PIC
+#define NXR_SH_NEAR_PIC 0      // 1: a last picture with what the game drew in the air near by, colour and what it lets through (clouds among the islands, smoke, sparks)
+#endif
 #ifndef NXR_SH_CLOUD_PIC
 #define NXR_SH_CLOUD_PIC 0     // 1: sh_finish also puts the clouds of clouds.metal on the sky, as its last picture
 #endif
@@ -413,10 +416,19 @@ fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], text
 #if NXR_SH_CLOUD_PIC
                           texture2d<float> clouds [[texture(3 + NXR_SH_AIR_PIC)]],
 #endif
+#if NXR_SH_NEAR_PIC
+                          texture2d<float> near_by [[texture(3 + NXR_SH_AIR_PIC + NXR_SH_CLOUD_PIC)]],
+#endif
                           constant nst_params& p [[buffer(0)]], constant sh_block& c [[buffer(1)]], constant sh_block& s [[buffer(2)]])
 {
     const float4 none = float4(0.0, 0.0, 0.0, 1.0); if (sh_off(p) || NXR_SH_SHOW > 0 && NXR_SH_SHOW < 5) return none;
     float2 uv = pos.xy * p.out_size.zw; float outside = 1.0 - sh_room(c), fair = sh_fair(s), day = max(sh_day(s), fair) * outside, grey = sh_grey(s) * (1.0 - fair) * outside, moon = sh_moon(s) * outside; float3 x = now.xyz;
+#if NXR_SH_NEAR_PIC
+    // What hangs in the air near by is taken off and put back at the end: a cloud around the player veils the deeper sky and our clouds as it veils the trees
+    // Two things in it belong to the sky and are graded with it: far shapes as blue as the sky they stand in, and the closed cover of a grey day, which our clouds take the place of
+    float4 veil_near = near_by.sample(sh_lin, uv); float own = (1.0 - grey) * (1.0 - smoothstep(0.12, 0.40, (veil_near.z - veil_near.x) / max(sh_max(veil_near.xyz), 1e-4)));
+    float through = mix(1.0, saturate(veil_near.w), own); x = max(x - veil_near.xyz * own, 0.0) / max(through, 0.05); const float3 before = x;
+#endif
     if (day + grey + moon > 0.0) {
         float dist = sh_dist(depth.sample(sh_near, uv).x, c); float3 look = normalize(sh_ray(uv, c)), l = -normalize(sh_way(c, s)), sun = sh_sun(s), haze = sh_haze(s);
         float to = saturate(dot(look, l) * 0.5 + 0.5), rise = saturate(dot(look, sh_up(c))); float level = max(sh_y(haze), 0.05);
@@ -440,6 +452,9 @@ fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], text
         if (dist >= float(NXR_SH_SKY_FROM)) { float4 heaps = clouds.sample(sh_lin, uv); x = x * heaps.w + heaps.xyz; }      // behind all land, in front of the sky, and not graded with it
 #endif
     }
+#if NXR_SH_NEAR_PIC
+    x = max(now.xyz + (x - before) * through, 0.0);      // only the change goes on: where the small layer and the full picture do not meet exactly, nothing shows
+#endif
     // Glow gives way on what is much darker than it: a rock before bright water keeps its edge and gets no pale line
     float3 glow = (0.45 * near_glow.sample(sh_lin, uv).xyz + 0.55 * far_glow.sample(sh_lin, uv).xyz) * (float(NXR_SH_GLOW) * (1.0 + 1.5 * moon)); float under = sh_y(x) + 0.02 + 0.3 * moon; x += glow * (under / (under + float(NXR_SH_GLOW_HOLD) * sh_y(glow)));
     // The film curve, worked out on the screen's brightness and taken back through the game's own tone curve

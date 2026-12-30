@@ -316,6 +316,7 @@ Three things made puddles look like water:
 `clouds.metal` marches through heaped clouds and lights them with the game's sun. It needs the distance picture, the camera block and the sun block.
 A sun whose direction is kept in the world, without a strength, takes `NXR_SUN_WORLD 1`; a game that keeps no colour of its air takes `NXR_SUN_HAZE -1`. `NXR_CL_SKY` has to lie before the game's own sky: Three Houses draws it as a plane with depth, about a kilometre away.
 To keep clouds out of menus and rooms, watch the sun in the block of the game's sky shader: no sky drawn, no sun seen, no clouds.
+Many games draw near clouds, smoke and sparks into a small picture first and lay it over the scene in one draw. Watch that picture and give it to `sh_finish` last, with `NXR_SH_NEAR_PIC 1`: the sky is then graded behind it, and our clouds stand behind the game's near ones. Look at snow, rain and far islands after that: their cover can be in the same picture.
 Look at the game's own sky first. Three Houses has painted clouds that move and suit it, and ours only cost time there.
 
 - Four steps: `cl_camera` keeps the camera for the next frame, `cl_board` makes the noise once, `cl_march` draws at a third of the size, `cl_keep` joins it with the frames before. `sh_finish` with `NXR_SH_CLOUD_PIC` 1 puts the result on the sky; a look without it uses the fragment `cl_add`.
