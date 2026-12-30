@@ -208,6 +208,77 @@
      ]
     }
    ]
+  },
+  {
+   "id": "show_clouds",
+   "module": "clouds.metal",
+   "before": {
+    "program": "alHdrCompose.sharcb"
+   },
+   "steps": [
+    {
+     "name": "heap_camera",
+     "kernel": "cl_camera",
+     "size": 16,
+     "format": "r32f",
+     "in": [
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "heap_board",
+     "kernel": "cl_board",
+     "size": 1,
+     "in": [
+      "distance",
+      "prev:heap_board"
+     ],
+     "most": 1100
+    },
+    {
+     "name": "heap_march",
+     "kernel": "cl_march",
+     "size": 3,
+     "most": 400,
+     "in": [
+      "distance",
+      "heap_board",
+      "camera",
+      "air"
+     ]
+    },
+    {
+     "name": "heap_keep",
+     "kernel": "cl_keep",
+     "in": [
+      "heap_march",
+      "prev:heap_keep",
+      "prev:heap_camera",
+      "camera"
+     ]
+    },
+    {
+     "name": "heap_add",
+     "fragment": "cl_add",
+     "onto": "scene",
+     "in": [
+      "heap_keep",
+      "distance",
+      "camera"
+     ]
+    }
+   ],
+   "defines": {
+    "NXR_UNIT": 0.01,
+    "NXR_CAM_RANGE": 22,
+    "NXR_CAM_VIEW": 23,
+    "NXR_SUN_HAZE": 0,
+    "NXR_SUN_OWN": 1,
+    "NXR_CAM_ROOM": 0,
+    "NXR_CAM_FROM_WORLD": 0,
+    "NXR_CL_SKY": 4900.0
+   }
   }
  ]
 }

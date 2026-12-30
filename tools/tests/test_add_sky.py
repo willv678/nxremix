@@ -38,6 +38,12 @@ class AddSky(unittest.TestCase):
         with self.assertRaisesRegex(add_sky.SkyError, 'sun'): add_sky.add(doc, game)
         with self.assertRaisesRegex(add_sky.SkyError, 'already'): add_sky.add(self.doc, self.game)
 
+    def test_mario_has_no_sun_block_and_still_gets_clouds(self):
+        doc, game = recipe('super-mario-odyssey'); made = {p['id']: p for p in doc['passes']}['show_clouds']; doc, game = without(doc, {**game, 'shaders': {**game['shaders'], 'labels': {}}})
+        new, game, said = add_sky.add(doc, game, sky=4900, only_clouds=True); got = {p['id']: p for p in new['passes']}
+        self.assertEqual(got['show_clouds'], made); self.assertNotIn('show_air', got); self.assertIn('no block for the sun', said[0])
+        self.assertEqual([s['in'][-1] for s in made['steps'] if s['name'] == 'heap_march'], ['air']); self.assertEqual(made['defines']['NXR_CAM_FROM_WORLD'], 0)
+
     def test_what_was_given_stays_as_it_was(self):
         doc, game = without(self.doc, self.game); a, b = json.dumps(doc), json.dumps(game); add_sky.add(doc, game); self.assertEqual((a, b), (json.dumps(doc), json.dumps(game)))
 

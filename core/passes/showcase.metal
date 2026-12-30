@@ -143,24 +143,66 @@ using namespace metal;
 #ifndef NXR_TONE
 #define NXR_TONE 1.44          // the game's tone curve is 1 - exp(-this x)
 #endif
+#ifndef NXR_UNIT
+#define NXR_UNIT 1.0           // metres in one unit of the game's world
+#endif
+#ifndef NXR_CAM_FROM_WORLD
+#define NXR_CAM_FROM_WORLD -1  // for a camera block that only has the way from the world to the view: the first of its three rows. NXR_CAM_TO_WORLD is not used then
+#endif
+#ifndef NXR_CAM_ROOM
+#define NXR_CAM_ROOM 1         // 0 for a game whose near end says nothing about being indoors
+#endif
+#ifndef NXR_SUN_OWN
+#define NXR_SUN_OWN 0          // 1 for a game without a block for the sun: the way to it is the camera's row NXR_CAM_SUN, its colour NXR_SUN_SET, and the step's last block has only the haze (NXR_SUN_HAZE)
+#endif
+#ifndef NXR_CAM_SUN
+#define NXR_CAM_SUN 21         // the way to the sun, in view space
+#endif
+#ifndef NXR_SUN_SET
+#define NXR_SUN_SET 1.0, 0.94, 0.84     // the colour of that sun
+#endif
+#ifndef NXR_SUN_DARK
+#define NXR_SUN_DARK 0.06      // haze no brighter than this means night
+#endif
+#ifndef NXR_SH_SKY_FROM
+#define NXR_SH_SKY_FROM 24000.0        // metres from which on the game has nothing but sky
+#endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok; float time; uint pad; };
 struct sh_block { float4 r[64]; };
 constexpr sampler sh_near(coord::normalized, address::clamp_to_edge, filter::nearest);
 constexpr sampler sh_lin(coord::normalized, address::clamp_to_edge, filter::linear);
 static inline float sh_y(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 static inline float sh_max(float3 c) { return max(c.x, max(c.y, c.z)); }
-static inline float sh_dist(float d, constant sh_block& c) { return d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x; }
+// Where the game keeps these differs; what the rest of this file sees does not: metres, view to world, sunlight's way in view space with its strength
+#if NXR_CAM_FROM_WORLD >= 0
+static inline float3 sh_row(int i, constant sh_block& c) { return float3(c.r[NXR_CAM_FROM_WORLD][i], c.r[NXR_CAM_FROM_WORLD + 1][i], c.r[NXR_CAM_FROM_WORLD + 2][i]); }
+static inline float3 sh_eye(constant sh_block& c) { float3 t = -float3(c.r[NXR_CAM_FROM_WORLD].w, c.r[NXR_CAM_FROM_WORLD + 1].w, c.r[NXR_CAM_FROM_WORLD + 2].w); return float3(dot(sh_row(0, c), t), dot(sh_row(1, c), t), dot(sh_row(2, c), t)) * float(NXR_UNIT); }
+#else
+static inline float3 sh_row(int i, constant sh_block& c) { return c.r[NXR_CAM_TO_WORLD + i].xyz; }
+static inline float3 sh_eye(constant sh_block& c) { return float3(c.r[NXR_CAM_TO_WORLD].w, c.r[NXR_CAM_TO_WORLD + 1].w, c.r[NXR_CAM_TO_WORLD + 2].w) * float(NXR_UNIT); }
+#endif
+static inline float3 sh_haze(constant sh_block& s) { return s.r[NXR_SUN_HAZE].xyz; }
+#if NXR_SUN_OWN
+static inline float sh_might(constant sh_block& s) { return 4.0 * float(NXR_SUN_MOON) * smoothstep(float(NXR_SUN_DARK), 2.5 * float(NXR_SUN_DARK), dot(sh_haze(s), float3(0.2126, 0.7152, 0.0722))); }
+static inline float3 sh_way(constant sh_block& c, constant sh_block& s) { return -normalize(c.r[NXR_CAM_SUN].xyz); }
+static inline float3 sh_sun(constant sh_block& s) { return float3(NXR_SUN_SET) * sh_might(s); }
+#else
+static inline float sh_might(constant sh_block& s) { return s.r[NXR_SUN_WAY].w; }
+static inline float3 sh_way(constant sh_block& c, constant sh_block& s) { return s.r[NXR_SUN_WAY].xyz; }
+static inline float3 sh_sun(constant sh_block& s) { return s.r[NXR_SUN_LIGHT].xyz; }
+#endif
+static inline float sh_dist(float d, constant sh_block& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
 static inline float3 sh_ray(float2 uv, constant sh_block& c) { return float3((uv * 2.0 - 1.0) * float2(abs(c.r[NXR_CAM_VIEW].x), -abs(c.r[NXR_CAM_VIEW].y)), -1.0); }
-static inline float3 sh_up(constant sh_block& c) { return normalize(c.r[NXR_CAM_TO_WORLD + 1].xyz); }       // up, in view space
+static inline float3 sh_up(constant sh_block& c) { return normalize(sh_row(1, c)); }       // up, in view space
 // 1 with the sun out, 0 at night, under cloud and in rain
-static inline float sh_day(constant sh_block& s) { float w = s.r[NXR_SUN_WAY].w; return smoothstep(0.65, 0.92, sh_max(s.r[NXR_SUN_LIGHT].xyz) / max(w, 1e-3)) * smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), w); }
+static inline float sh_day(constant sh_block& s) { float w = sh_might(s); return smoothstep(0.65, 0.92, sh_max(sh_sun(s)) / max(w, 1e-3)) * smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), w); }
 // How enclosed the camera is, 0 outside to 1 in a room, a cave or a shrine: the game brings its near end from 1 m to 0.1 m there, bit by bit
-static inline float sh_room(constant sh_block& c) { return 1.0 - smoothstep(0.15, 0.5, c.r[NXR_CAM_RANGE].x); }
+static inline float sh_room(constant sh_block& c) { return NXR_CAM_ROOM ? 1.0 - smoothstep(0.15, 0.5, c.r[NXR_CAM_RANGE].x) : 0.0; }
 // Rain and cloud: the sun stands high and gives little. Night: a weak light and yet a haze with colour; the Depths have none
-static inline float sh_grey(constant sh_block& s) { float w = s.r[NXR_SUN_WAY].w; return float(NXR_SH_GREY) * (1.0 - smoothstep(0.65, 0.92, sh_max(s.r[NXR_SUN_LIGHT].xyz) / max(w, 1e-3))) * smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), w); }
+static inline float sh_grey(constant sh_block& s) { float w = sh_might(s); return float(NXR_SH_GREY) * (1.0 - smoothstep(0.65, 0.92, sh_max(sh_sun(s)) / max(w, 1e-3))) * smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), w); }
 // A sun shower: the sun is weak as in rain, but the air, and with it the sky, is as bright as on a clear day
-static inline float sh_fair(constant sh_block& s) { return smoothstep(0.38, 0.62, sh_y(s.r[NXR_SUN_HAZE].xyz)) * smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), s.r[NXR_SUN_WAY].w); }
-static inline float sh_moon(constant sh_block& s) { return min(float(NXR_SH_MOON), 1.0) * (1.0 - smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), s.r[NXR_SUN_WAY].w)) * smoothstep(0.03, 0.10, sh_y(s.r[NXR_SUN_HAZE].xyz)); }
+static inline float sh_fair(constant sh_block& s) { return smoothstep(0.38, 0.62, sh_y(sh_haze(s))) * smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), sh_might(s)); }
+static inline float sh_moon(constant sh_block& s) { return min(float(NXR_SH_MOON), 1.0) * (1.0 - smoothstep(float(NXR_SUN_MOON), 1.75 * float(NXR_SUN_MOON), sh_might(s))) * smoothstep(0.03, 0.10, sh_y(sh_haze(s))); }
 // Where to read a half-size picture: its dot at this pixel's own distance, or a rock takes on the haze of the water behind it in a pale line. Where all four are alike, between them
 static inline float2 sh_half(float2 uv, float dist, texture2d<float> depth, texture2d<float> half_size, constant sh_block& c)
 {
@@ -178,7 +220,8 @@ static inline float3 sh_normal(float4 g)
     return normalize(float3(b & 2u ? e.x : -e.x, b & 1u ? e.y : -e.y, 1.0 - 2.0 * l) + float3(0.0, 0.0, 1e-5));
 }
 static inline float sh_hash(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-static inline float sh_noise(float2 p) { float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh_hash(i), sh_hash(i + float2(1, 0)), f.x), mix(sh_hash(i + float2(0, 1)), sh_hash(i + 1.0), f.x), f.y); }
+// n: after how many it repeats, a whole number
+static inline float sh_noise(float2 p, float n) { float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); i -= n * floor(i / n); float2 j = i + 1.0; j -= n * floor(j / n); return mix(mix(sh_hash(i), sh_hash(float2(j.x, i.y)), f.x), mix(sh_hash(float2(i.x, j.y)), sh_hash(j), f.x), f.y); }
 constant float2 sh_from = float2(NXR_SH_HAZE_FROM);
 static inline float sh_far(float dist) { return smoothstep(log(sh_from.x), log(sh_from.y), log(max(dist, 1.0))); }
 
@@ -190,22 +233,22 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
     const float4 none = float4(0.0, 0.0, 0.0, 1.0); if (sh_off(p)) return none;
     float outside = 1.0 - sh_room(c), day = sh_day(s) * outside, grey = sh_grey(s) * outside, moon = sh_moon(s) * outside, all_of_it = min(day + grey + moon, 1.0); if (all_of_it <= 0.0) return none;
     float2 uv = pos.xy * p.out_size.zw; float d = depth.sample(sh_near, uv).x; if (d >= 0.995) return none;
-    float dist = sh_dist(d, c); float3 ray = sh_ray(uv, c), at = ray * dist, look = normalize(ray), l = -normalize(s.r[NXR_SUN_WAY].xyz);
-    float4 g = normals.sample(sh_near, uv), a = paint.sample(sh_near, uv); float3 n = sh_normal(g), sun = s.r[NXR_SUN_LIGHT].xyz, hue = sun / max(sh_max(sun), 1e-3), up = sh_up(c); float nl = saturate(dot(n, l));
+    float dist = sh_dist(d, c); float3 ray = sh_ray(uv, c), at = ray * dist, look = normalize(ray), l = -normalize(sh_way(c, s));
+    float4 g = normals.sample(sh_near, uv), a = paint.sample(sh_near, uv); float3 n = sh_normal(g), sun = sh_sun(s), hue = sun / max(sh_max(sun), 1e-3), up = sh_up(c); float nl = saturate(dot(n, l));
     float2 hv = sh_half(uv, dist, depth, air, c); float w = saturate(air.sample(sh_lin, hv).w), open = saturate(sun_left.sample(sh_lin, hv).w); float3 fog = haze.sample(sh_lin, hv).xyz;
     float3 bare = max(now.xyz - fog, 0.0), full_sun = a.xyz * sun * ((1.0 - a.w) * nl * open), key = min(full_sun, bare / max(w, 0.05));      // no more sun than there is light: a small shadow drawn before this stays
     // What is left is sky light and bounces. Through thick haze it can no longer be told: there it is worked out from the haze's own colour, which is the sky's
-    float3 sky_lit = a.xyz * s.r[NXR_SUN_HAZE].xyz * 0.8, rest = mix(sky_lit, max(bare / max(w, 0.05) - key, 0.0), smoothstep(0.15, 0.45, w)); key = mix(full_sun, key, smoothstep(0.15, 0.45, w));
+    float3 sky_lit = a.xyz * sh_haze(s) * 0.8, rest = mix(sky_lit, max(bare / max(w, 0.05) - key, 0.0), smoothstep(0.15, 0.45, w)); key = mix(full_sun, key, smoothstep(0.15, 0.45, w));
     float has = sh_y(rest) / max(sh_y(a.xyz), 0.02), glows = smoothstep(1.2, 2.2, has / max(sh_y(sun), 1e-3));
     // Skin: rosy, and neither grey nor strong
     float full = (sh_max(a.xyz) - min(a.x, min(a.y, a.z))) / max(sh_max(a.xyz), 1e-3); bool warm = a.x > a.y && a.y > a.z;
     float skin = warm && a.w < 0.1 ? smoothstep(0.30, 0.42, full) * (1.0 - smoothstep(0.62, 0.75, full)) * smoothstep(0.18, 0.32, a.x) * (1.0 - smoothstep(12.0, 25.0, dist)) * (1.0 - smoothstep(0.80, 0.9, a.y / a.x)) : 0.0;
     // Clouds: from the place on the ground toward the sun up to one height, so that their shadows lie as the sun stands
     float cloud = 0.0; if (dist > 18.0 && float(NXR_SH_CLOUDS) > 0.0) {
-    float4 v = float4(at, 1.0); float3 o = float3(dot(c.r[NXR_CAM_TO_WORLD], v), dot(c.r[NXR_CAM_TO_WORLD + 1], v), dot(c.r[NXR_CAM_TO_WORLD + 2], v));
-    float3 lw = float3(dot(c.r[NXR_CAM_TO_WORLD].xyz, l), dot(c.r[NXR_CAM_TO_WORLD + 1].xyz, l), dot(c.r[NXR_CAM_TO_WORLD + 2].xyz, l));
-    float2 q = (o.xz + lw.xz / max(lw.y, 0.25) * (600.0 - o.y) + float2(0.8, 0.6) * p.time * float(NXR_SH_CLOUD_WIND)) / float(NXR_SH_CLOUD_SIZE);
-    cloud = smoothstep(0.50, 0.66, 0.6 * sh_noise(q) + 0.28 * sh_noise(q * 2.1 + 7.0) + 0.12 * sh_noise(q * 4.3 + 3.0)) * smoothstep(18.0, 60.0, dist) * float(NXR_SH_CLOUDS);     // the person in front keeps the sun
+    float3 o = sh_eye(c) + float3(dot(sh_row(0, c), at), dot(sh_row(1, c), at), dot(sh_row(2, c), at));
+    float3 lw = float3(dot(sh_row(0, c), l), dot(sh_row(1, c), l), dot(sh_row(2, c), l));
+    float2 q = (o.xz + lw.xz / max(lw.y, 0.25) * (600.0 - o.y) ) / float(NXR_SH_CLOUD_SIZE) + float2(4.0, 3.0) * round(float(NXR_SH_CLOUD_WIND) * 3600.0 / (5.0 * 21.0 * float(NXR_SH_CLOUD_SIZE))) * 21.0 * (p.time / 3600.0);      // the clock starts again every hour and must find the same clouds: the pattern repeats after 21, and an hour is a whole number of times that
+    cloud = smoothstep(0.50, 0.66, 0.6 * sh_noise(q, 21.0) + 0.28 * sh_noise(q * 2.0 + 7.0, 42.0) + 0.12 * sh_noise(q * 4.0 + 3.0, 84.0)) * smoothstep(18.0, 60.0, dist) * float(NXR_SH_CLOUDS);     // the person in front keeps the sun
     }
 #if NXR_SH_SHOW == 1
     return float4(key, 0.0);
@@ -253,7 +296,7 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
         to += sun * gild / M_PI_F * (open * (1.0 - cloud)) * (a.xyz * float3(1.25, 1.15, 0.45) * leaf + sheen * mix(float3(0.35), a.xyz * 2.0, a.w) + rim * mix(hue, a.xyz * 2.0, 0.35));
     }
     // The open side of a figure in the shade: far land or sky beside it lights its edge
-    float3 dome_light = s.r[NXR_SUN_HAZE].xyz * mix(float3(0.75, 0.95, 1.35), float3(1.0), 0.5 * low); float still = max(shade * day, max(0.15 * grey, 0.8 * moon));
+    float3 dome_light = sh_haze(s) * mix(float3(0.75, 0.95, 1.35), float3(1.0), 0.5 * low); float still = max(shade * day, max(0.15 * grey, 0.8 * moon));
     if (float(NXR_SH_OPEN) > 0.0 && dist < 25.0 && still * (1.0 - green) > 0.05) {
         float edge = 0.0, px = clamp(0.010 / dist / abs(c.r[NXR_CAM_VIEW].y), p.out_size.w, 0.005); const float2 way[3] = {float2(0.0, 1.0), float2(-0.9, 0.3), float2(0.9, 0.3)};
         for (int i = 0; i < 3; i++) { float out = saturate(dot(n.xy, way[i]) * 1.5 - 0.1); if (out > 0.0) edge = max(edge, out * smoothstep(6.0, 25.0, sh_dist(depth.sample(sh_near, uv + float2(way[i].x * p.out_size.y * p.out_size.z, -way[i].y) * px * 1.5).x, c) - dist)); }
@@ -330,26 +373,26 @@ fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], text
     const float4 none = float4(0.0, 0.0, 0.0, 1.0); if (sh_off(p) || NXR_SH_SHOW > 0 && NXR_SH_SHOW < 5) return none;
     float2 uv = pos.xy * p.out_size.zw; float outside = 1.0 - sh_room(c), fair = sh_fair(s), day = max(sh_day(s), fair) * outside, grey = sh_grey(s) * (1.0 - fair) * outside, moon = sh_moon(s) * outside; float3 x = now.xyz;
     if (day + grey + moon > 0.0) {
-        float dist = sh_dist(depth.sample(sh_near, uv).x, c); float3 look = normalize(sh_ray(uv, c)), l = -normalize(s.r[NXR_SUN_WAY].xyz), sun = s.r[NXR_SUN_LIGHT].xyz, haze = s.r[NXR_SUN_HAZE].xyz;
+        float dist = sh_dist(depth.sample(sh_near, uv).x, c); float3 look = normalize(sh_ray(uv, c)), l = -normalize(sh_way(c, s)), sun = sh_sun(s), haze = sh_haze(s);
         float to = saturate(dot(look, l) * 0.5 + 0.5), rise = saturate(dot(look, sh_up(c))); float level = max(sh_y(haze), 0.05);
         float3 blue = float3(0.55, 0.90, 1.75) * level, gold = sun / max(sh_max(sun), 1e-3) * float3(1.0, 0.88, 0.70) * level * 2.6; float3 air = mix(blue, gold, pow(to, 6.0));
         // How much of what is seen here is haze: the sky is all of it, a far island most of it. The haze is graded as the sky behind it is, or the far land would stand before a deep sky as pale paper
 #if NXR_SH_AIR_PIC
-        float w = dist >= 24000.0 ? 0.0 : saturate(air_left.sample(sh_lin, uv).w); if (w > 0.0 && w < 0.97) w = saturate(air_left.sample(sh_lin, sh_half(uv, dist, depth, air_left, c)).w);
+        float w = dist >= float(NXR_SH_SKY_FROM) ? 0.0 : saturate(air_left.sample(sh_lin, uv).w); if (w > 0.0 && w < 0.97) w = saturate(air_left.sample(sh_lin, sh_half(uv, dist, depth, air_left, c)).w);
 #else
         float w = 1.0 - smoothstep(float2(NXR_SH_HAZE_LAND).x, float2(NXR_SH_HAZE_LAND).y, dist);      // no such picture: haze grows with the distance alone
 #endif
-        float veil = dist >= 24000.0 ? 1.0 : smoothstep(0.05, 0.85, 1.0 - w);
+        float veil = dist >= float(NXR_SH_SKY_FROM) ? 1.0 : smoothstep(0.05, 0.85, 1.0 - w);
         if (veil < 1.0) { float part = float(NXR_SH_AIR) * day * (1.0 - exp(-max(dist - 80.0, 0.0) / float(NXR_SH_AIR_FAR) * 2.0)); x = mix(x, air, part * (1.0 - veil)); }
         if (veil > 0.0) {
             float3 graded = sh_sky(x, to, rise, dot(l, sh_up(c)), day);
             // A grey sky: its own light and dark pulled apart around its mean, darker overhead, so that breaks in the cloud shine. At night deeper, and blue
-            if (grey > 0.0) { float y = max(sh_y(graded), 1e-4), mean = max(sh_y(haze) * 0.32, 0.02), k = clamp(pow(y / mean, 1.1), 0.5, 2.6) * mix(1.25, 0.70, smoothstep(0.05, 0.6, rise)); graded = mix(graded, mix(float3(y), graded, 1.15) * float3(1.02, 0.97, 1.28) * k, grey * (dist >= 24000.0 ? 1.0 : 0.6)); }
+            if (grey > 0.0) { float y = max(sh_y(graded), 1e-4), mean = max(sh_y(haze) * 0.32, 0.02), k = clamp(pow(y / mean, 1.1), 0.5, 2.6) * mix(1.25, 0.70, smoothstep(0.05, 0.6, rise)); graded = mix(graded, mix(float3(y), graded, 1.15) * float3(1.02, 0.97, 1.28) * k, grey * (dist >= float(NXR_SH_SKY_FROM) ? 1.0 : 0.6)); }
             if (moon > 0.0) graded *= mix(float3(1.0), mix(float3(0.80, 0.92, 1.20), float3(0.42, 0.55, 0.95), smoothstep(0.03, 0.6, rise)), moon);
             x = mix(x, graded, veil);
         }
 #if NXR_SH_CLOUD_PIC
-        if (dist >= 24000.0) { float4 heaps = clouds.sample(sh_lin, uv); x = x * heaps.w + heaps.xyz; }      // behind all land, in front of the sky, and not graded with it
+        if (dist >= float(NXR_SH_SKY_FROM)) { float4 heaps = clouds.sample(sh_lin, uv); x = x * heaps.w + heaps.xyz; }      // behind all land, in front of the sky, and not graded with it
 #endif
     }
     // Glow gives way on what is much darker than it: a rock before bright water keeps its edge and gets no pale line

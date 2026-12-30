@@ -46,17 +46,24 @@
   "patches": "shader_patches.json",
   "sets": {
    "stock": [],
-   "remastered": []
+   "remastered": [],
+   "showcase": []
   },
   "labels": {
    "remastered": "Remastered",
-   "stock": "Original"
+   "stock": "Original",
+   "showcase": "Showcase"
   },
   "passes": "passes.json",
   "set_passes": {
    "remastered": [
     "soft_light",
     "finish"
+   ],
+   "showcase": [
+    "soft_light",
+    "finish",
+    "show_clouds"
    ]
   }
  },
