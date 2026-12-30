@@ -281,4 +281,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [ ] Stutter when a new area loads and at the tower launch: untouched.
 - [ ] Bayonetta speed test: stopped for this, starts again from the beginning.
 - [x] The method on a second game: Breath of the Wild has the same sky as the look Showcase, by settings alone. `add-sky` does it in one command for any recipe that names camera, sun, distance and scene.
-- [ ] Next for `add-sky`: the sun block in Mario's recipe, then Xenoblade and Three Houses.
+- [x] `add-sky` in Mario, which has no sun block, another unit and its own exposure per kingdom: seen at five saves.
+- [x] Bayonetta at 120: the speed test passes in the six calm places; the other twelve are open.
+- [x] Three Houses battle ground textures: tried, not worth it (branch `fe3h-battle-textures`).
+- [ ] `add-sky` for Xenoblade (on a copy) and Three Houses: neither has a passes.json yet.

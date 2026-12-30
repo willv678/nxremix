@@ -90,6 +90,13 @@ using namespace metal;
 #ifndef NXR_SUN_DARK
 #define NXR_SUN_DARK 0.06      // haze no brighter than this means night
 #endif
+#ifndef NXR_CL_WHITE
+#if NXR_SUN_OWN
+#define NXR_CL_WHITE 0.0       // how bright the game's picture is, 1 as in the two Zelda games. 0: worked out from its haze, for a game whose places each have their own exposure
+#else
+#define NXR_CL_WHITE 1.0
+#endif
+#endif
 struct nst_params { float4 out_size, in_size; uint frame, prev_ok; float time; uint pad; };
 struct cl_block { float4 r[64]; };
 constexpr sampler cl_near(coord::normalized, address::clamp_to_edge, filter::nearest);
@@ -225,6 +232,7 @@ kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture
         float far = sum_t / seen, air = 1.0 - exp(-pow(far / float(NXR_CL_FAR), 1.6) * 1.7), full = seen / max(1.0 - left, 1e-3); (void)full;
         left = 1.0 - (1.0 - left) * (1.0 - air); light *= 1.0 - air;
     }
+    light *= float(NXR_CL_WHITE) > 0.0 ? float(NXR_CL_WHITE) : max(dot(haze, float3(0.2126, 0.7152, 0.0722)) / 0.8, 0.05);
     out.write(float4(light, left), px);
 }
 

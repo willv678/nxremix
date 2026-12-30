@@ -316,6 +316,8 @@ Three things made puddles look like water:
 - For another game: `nxremix.py add-sky --game <game> --write` makes the passes and the look from what `passes.json` names (`camera`, `sun`, `distance`, `scene`). In Breath of the Wild it took settings alone.
 - No block for the sun: `NXR_SUN_OWN` 1. The way to it is then a row of the camera block (`NXR_CAM_SUN`), its colour a setting (`NXR_SUN_SET`), and it counts as night when the haze is dark (`NXR_SUN_DARK`). `add-sky` does this for a recipe whose beams use `NXR_AL_ONE`.
 - A camera block with only the way from the world to the view: `NXR_CAM_FROM_WORLD`. Another unit of length: `NXR_UNIT`. A near end that does not change indoors: `NXR_CAM_ROOM` 0; then see for yourself what the clouds do in caves and rooms.
+- Clouds like black smoke in a bright picture, or glaring ones: the game counts brightness on another scale. `NXR_CL_WHITE` sets it; 0 takes it from the haze, which is the default without a sun block and follows a game whose places each have their own exposure (Super Mario Odyssey).
+- Timing: let two looks take turns more than once. The chip changes its clock between runs, and one pair can say 4 ms too much or too little.
 - `add-sky --sky <metres>` for a game that sees less far than 24 km, `--only-clouds` for one whose own sky colours should stay.
 - No picture of what haze leaves: `NXR_SH_AIR_PIC` 0. Far land is then graded by its distance (`NXR_SH_HAZE_LAND`).
 - Where to put it: behind the draw that blends the game's sky, before particles and beams. `NXR_CL_SKY` is the distance from which there is only sky.

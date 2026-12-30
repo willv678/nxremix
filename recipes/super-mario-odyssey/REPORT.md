@@ -10,7 +10,7 @@
 | Engine | Nintendo EPD (sead/agl) |
 | Graphics | NVN |
 | Status | `verified` |
-| Shader sets | `stock`, `remastered` |
+| Shader sets | `stock`, `remastered`, `showcase` |
 
 1440p and 4K with 4096 shadows hold 60 fps in Cap Kingdom, on the Dark Side, in New Donk City and in Sand Kingdom, with the new look on. The look is soft shade and a little bounced light, clean edges and richer colour. It works in every kingdom because it hooks whole programs, not single shaders. It is a clear step, not a new game: the game's own light is already good.
 
@@ -67,6 +67,7 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `tall`, `temporal`, `s
 - **Where the light pass keeps its inputs** (shaders). Textures: 0 colours, 2 normals (octahedral, in world space), 3 distances, 7 shade and shadow. Block 1, rows of four: 0-2 world to view, 21 the way to the sun in view space, 22 near and far (25 and 500000), 23 half the view. One unit is a centimetre. Sun shadows: shader `75f5ae483a206246`, texture 1 the map, block 0 rows 10-13 from a view position to its place in it. Found by: One frame's number blocks (`DM_NVN_CBDUMP`) read beside the shaders.
 - **Cap Kingdom lights a 512 pixel side view before the picture** (shaders). Steps that ran at the first light draw of the frame took that one, and the picture got nothing. `view` in passes.json leaves small targets out.
 - **The new look costs about 3 ms at 4K** (shaders). New Donk City, 4K, 4096 shadows, parts switched live in one run: without 9.7 ms GPU, soft_light 10.4, finish 9.8, both 12.5, all at 60.0 fps. The chip lowers its clock when it has time, so milliseconds from separate runs do not compare. Standing still at 4K: New Donk 60.0, Sand 60.0, Moon 60.0, Cap 59.9 fps. At 1440p one New Donk run of five gave 57.9; the others 60.0. Walking 40 s in New Donk and Sand: 60.0 at both sizes.
+- **Real clouds in the kingdoms with a day sky, by `add-sky` alone** (shaders). Seen at five saves with 0 red lines: Sand Kingdom (tall white clouds behind its painted ones), New Donk City (soft, over the skyline); none on the Moon, in Cap Kingdom's night and under the Sand Kingdom's closed orange sky, as it should be. GPU at 1440p, M2 Pro: less than 0.5 ms; the chip's clock changes between runs (the same look took 10 or 14.7 ms), so no closer number. Not seen: the other kingdoms, caves, rooms and flat 2D parts. `remastered` stays the recommended look. Found by: `add-sky --game super-mario-odyssey --sky 4900 --only-clouds --write`. There is no block for the sun: its way is row 21 of the camera block, and the camera has only the rows from the world to the view. Every kingdom has its own exposure: a fixed brightness gave black clouds, so it is taken from the haze (NXR_CL_WHITE 0). The game's own sky colours stay.
 
 ## Candidates (not proven)
 
