@@ -6,7 +6,12 @@ Version 1.0 of the game, at 1440p and 60 fps on an M2 Pro. 4K at 60 also works, 
 - **Picture:** the host draws the game's 720p picture larger (`DM_TARGET_SCALE`), with the HUD at its right size. Edges are
   smoothed, and floors and walls are sharp at a low angle. Colours, shadows and textures are the original ones.
 - **Seen:** Chapter II's fight for 6 minutes at 1440p and 120 fps, and the opening of every chapter. These runs had no window.
-- **Not seen:** a chapter played from start to finish at 120 fps, and its speed in a real window.
+- **Not seen:** a chapter played from start to finish at 120 fps, and its speed in a real window. About 650 corrections for
+  120 fps were found by reading the code (`read-in-code` and `states-at-full-speed` in the report) and not seen in play yet.
+- **To check them:** `python3 tools/bayonetta_speed_test.py` plays the opening of all 18 places in the chapter list at 60 and at
+  120, reads clocks, moves, health and enemies from the game, and says passed or not. About 90 minutes, no window, no sound.
+- **What 120 needs:** every frame done in 8.3 ms. On an M2 Pro at 1440p with smooth edges the GPU takes about 6 ms. One view in
+  Chapter XI takes 13 to 14 ms and runs at 60. Performance mode is 1440p with smooth edges. 4K takes 9 to 11 ms: 60 only.
 
 ## What was read
 

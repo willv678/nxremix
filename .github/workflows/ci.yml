@@ -25,6 +25,7 @@ jobs:
           python -m unittest core.tests.test_corner_light core.tests.test_sun_rays core.tests.test_clear_tone core.tests.test_added_passes core.tests.test_soft_light core.tests.test_finish
           python -m unittest discover -s tools/tests -p "test_nxremix.py"
           python -m unittest discover -s tools/tests -p "test_bayonetta_fps.py"
+          python -m unittest discover -s tools/tests -p "test_bayonetta_speed_test.py"
           python -m unittest discover -s tools/tests -p "test_launcher.py"
           python -m unittest discover -s tools/tests -p "test_game_settings.py"
           python -m unittest discover -s tools/tests -p "test_panel.py"

@@ -13,7 +13,7 @@
   },
   "fps120": {
    "state": "possible",
-   "note": "Offered as testing. Fights, cutscenes, camera, dodging and Witch Time checked against 60; the opening of every chapter runs without errors. Open: a chapter played from start to finish."
+   "note": "Offered as testing. Fights, cutscenes, camera, dodging and Witch Time checked against 60; the opening of every chapter ran without errors. About 650 more steps were then corrected by reading the code. Open: tools/bayonetta_speed_test.py over all chapters, and a chapter played from start to finish."
   },
   "tonemap": {
    "state": "untried",
@@ -148,7 +148,7 @@
     "0x1fbf0c",
     "0x9e1698"
    ],
-   "how": "0xdbc24 and 0x76eb64 call the subsystems in turn. A gate in the 603 free words at 0x9e1698 returns early when the frame number (the int the entry at 0x104fc98 points to) is odd. The countdown is lowered at 0x1fbf0c, called from 0x76ebb8.",
+   "how": "0xdbc24 and 0x76eb64 call the subsystems in turn. A gate in the free words at 0x9e1698 (they end at 0x9e2000) returns early when the frame number (the int the entry at 0x104fc98 points to) is odd. The countdown is lowered at 0x1fbf0c, called from 0x76ebb8.",
    "evidence": "With 18 subsystems gated and the master speed at 0.5, the countdown took 10.1 s for 600 ticks (5.05 s without) while the game ran about 118 frames a second. Only the countdown was checked, so which of the other 17 should stay gated is open. The plane's motion is in none of them: see stage-script-camera."
   },
   {
@@ -163,7 +163,7 @@
     "0x582440"
    ],
    "how": "Two of the speed getters return the object's own speed (+0x14, used when +0x44 is set) without the master: 0xdb798 and 0xdd5a4. Animated stage objects hand the animation player a hard-coded 1.0 (0x58237c, 0x582440 and others like them). Multiply the master into the first two; load the master in place of the 1.0 in the rest.",
-   "evidence": "After 40 of the 95 hard-coded 1.0 sites were changed, the stage's path clocks no longer advanced with the master at 0.02. The other 55 store the register twice and are untouched: what they move is not known."
+   "evidence": "After 40 of the 95 hard-coded 1.0 sites were changed, the stage's path clocks no longer advanced with the master at 0.02. Most of the other 55 store the register twice: into the object's speed (+0x7d0) and its animation's (+0x58c). See states-at-full-speed."
   },
   {
    "id": "stage-script-camera",
@@ -222,8 +222,41 @@
     "0x87b7b8",
     "0x47de480"
    ],
-   "how": "250 float timers have one shape: a field is loaded, a fixed 1.0 taken off, stored back, compared with 0 (tools/frame_timers.py). 69 are +0x840, the pause before something may hit again. 56 are one whole-number countdown (+0x7d4) that every kind of enemy has its own copy of. The other 106 were seen running on every frame in a count over every chapter (DM_PROBE_COUNT) and read one by one. Each place calls a helper that scales the step by the speed that holds right now (0x47de480): the master speed, or 1.0 inside a gated subsystem. Whole-number counts go on every second frame. All of it: fps_patches.py; method: playbooks/fps120.md.",
+   "how": "250 float timers have one shape: a field is loaded, a fixed 1.0 taken off, stored back, compared with 0 (tools/frame_timers.py). 69 are +0x840, the pause before something may hit again. 56 are one whole-number countdown (+0x7d4) that every kind of enemy has its own copy of. The other 106 were seen running on every frame in a count over every chapter (DM_PROBE_COUNT) and read one by one. A later reading of the code added more: read-in-code. Each place calls a helper that scales the step by the speed that holds right now (0x47de480): the master speed, or 1.0 inside a gated subsystem. Whole-number counts go on every second frame. All of it: fps_patches.py; method: playbooks/fps120.md.",
    "evidence": "Missile ride (Chapter XIV), hands off: at 60 health is lost every 0.9 to 1.05 s, with the old patch at 120 every 0.37 to 0.53 s, now with the same gaps as at 60 within 0.03 s. The opening of all 18 places in the chapter list, moving and fighting for 36 s each at 120 and 1440p without a window: no error, 120 fps in 17 of them and 60 in Chapter XI. The enemies' countdown and three fades were added after that and seen in Chapters II, VIII, X and XIV only. Every helper also runs in an emulator against the original instruction (tools/tests/test_bayonetta_fps.py)."
+  },
+  {
+   "id": "states-at-full-speed",
+   "area": "fps",
+   "status": "candidate",
+   "title": "77 states of enemies and objects set their own speed to 1.0 on every frame",
+   "offsets": [
+    "0x2898d8",
+    "0x2c50a0",
+    "0x2f8e10",
+    "0x443a4c",
+    "0x5a6dd8",
+    "0x646c6c"
+   ],
+   "how": "`mov w8, #0x3f800000` stored to +0x7d0 (speed) and +0x58c (speed of the animation) at the start of a state's code, one copy per kind of enemy. In such a state the enemy moved and was animated at double speed at 120. The master speed is loaded in place of the 1.0 (FIXED_STATES in fps_patches.py). 0x28a448 and 0x314660 keep the 1.0: the same register is used again for something else. 0x5346e4 was left too.",
+   "evidence": "Read in the code and run in an emulator. Not yet seen in play; which attack each state belongs to is not known."
+  },
+  {
+   "id": "read-in-code",
+   "area": "fps",
+   "status": "candidate",
+   "title": "571 more steps per frame, found by reading the code",
+   "offsets": [
+    "0x68af78",
+    "0x6b0c00",
+    "0x717808",
+    "0x521560",
+    "0x67c00c",
+    "0x477528",
+    "0x417dbc"
+   ],
+   "how": "462 fixed steps (pauses of enemies, fades, spins, scrolling textures), 52 whole-number pauses, 15 places where an object moves by a speed of its own, and 42 speeds multiplied by about 0.9 a frame, which take the square root at half speed. The one a player would feel: in \"press again and again\" scenes a press adds 0.2 to a gauge and every frame takes 0.01 or 0.005 off, so at 120 it drained twice as fast. Objects whose timer was corrected but whose move was not went twice as far. Left out: steps taken once (a press, a hit), angles brought back into range, and steps that already come from the game's speed.",
+   "evidence": "Every original word compared with the game's file, every helper run in an emulator at speeds 1.0 and 0.5 (tools/tests/test_bayonetta_fps.py). Not yet seen in play. tools/bayonetta_speed_test.py compares 60 and 120 in every chapter; it has not been run."
   },
   {
    "id": "already-scaled-timers",
@@ -251,22 +284,24 @@
    "offsets": [
     "0x7bb5e8",
     "0x23bef8",
-    "0x30acb0",
+    "0x603a2c",
+    "0x64be6c",
+    "0x330dd0",
     "0x57c4bc",
     "0x3f8178",
-    "0x6097d4",
     "0x6c647c",
     "0x2b5e4",
     "0x2b5ec",
     "0x4bc8c4",
     "0x8e1438",
     "0x236d68",
+    "0x5c7c1c",
     "0x55290c",
-    "0x281684",
-    "0x397df4"
+    "0x60e600",
+    "0x26bb00"
    ],
-   "how": "Values multiplied by a constant each frame (0x7bb5e8 runs all the time), a timer paired with a counter that fires at exactly 50 (0x2b5e4), the length of a trail (0x4bc8c4), and two not understood. 0x8e1438 is left alone on purpose: corrected, + no longer skips the opening.",
-   "evidence": "Seen on every frame in the count. No visible fault is known from them."
+   "how": "Could be noticed: loops that sway hair, cloth and chains (0x23b700, 0x330dd0, 0x603a2c, 0x64be6c) settle faster, and half a correction would be worse; values that move part of the way to a goal each frame (0x57c48c, 0x3f8170, 0x7bb5e8, 0x7134a4) get there sooner; one object plays its sounds at exact counts (0x5c7c1c), so it plays them twice as often, and correcting the count alone would play each twice. Hardly: a timer paired with a counter that fires at exactly 50 (0x2b5e4), the length of a trail (0x4bc8c4), one timer of the player (0x60e600) and about ten more whose place in the code leaves no register free, delays of the HUD and the save screen. On purpose: 0x8e1438, because corrected + no longer skips the opening. The space for our own code is full (4 words free), so a new kind of helper needs another place.",
+   "evidence": "Read in the code. No visible fault is known from them. Looked for and fine: the two counters of frames are used by nothing that waits for every 4th or 8th frame; most counts of that kind (0x734814, 0x7024d0) go up once per event, behind a timer. Effects follow their own speed. Choices made by chance on every frame were not followed one by one."
   },
   {
    "id": "dodge-window",
@@ -300,7 +335,7 @@
     "0xd7108"
    ],
    "how": "Everything follows the master speed: at 1.0 the patch does what the original does. The host writes the wanted speed at 0xf00364; the game takes it at the start of its own frame, because the picture is presented from another thread (0x1003, the game runs in 0x1001). A frame that comes late is followed by one full step. nxnative: dm/host/hle_fpslock.c, dm/gfx/nvn/nvn_fstep.h. Patch: fps_patches.py.",
-   "evidence": "M2 Pro, 720p, no window. A 60 s fight in Chapter II: 118 to 121 fps, game time 1.00 to 1.02 of real time. Chapter II's opening scene: about 115 fps, 0.99 to 1.02, and still level with the 60 fps run after 44 s; at a fixed 120 it ran 3 to 6% slow. Witch Time 1.0, 1.5 and 2.0 s as at 60. Not checked: other chapters, bosses, vehicles, a real window, sound by ear."
+   "evidence": "M2 Pro, 720p, no window. A 60 s fight in Chapter II: 118 to 121 fps, game time 1.00 to 1.02 of real time. Chapter II's opening scene: about 115 fps, 0.99 to 1.02, and still level with the 60 fps run after 44 s; at a fixed 120 it ran 3 to 6% slow. Witch Time 1.0, 1.5 and 2.0 s as at 60. Not checked: other chapters, bosses, vehicles, a real window, sound by ear. At 1440p with smooth edges, the openings of all 18 places in the chapter list with 36 s of fighting: GPU 5.7 to 6.4 ms (median), 6.5 to 8.5 at the slowest, and 120 fps, except for one view in Chapter XI that takes 13 to 14 ms and ran at 60 for about 10 seconds."
   },
   {
    "id": "camera-at-120",

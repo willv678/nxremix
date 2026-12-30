@@ -18,7 +18,10 @@ spec = importlib.util.spec_from_file_location('bayonetta_fps', HERE)
 fps = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fps)
 
-FLOATS = fps.FRACTIONS + fps.TIMERS + fps.STEPS + fps.LEAF_TIMERS
+FLOATS = fps.FRACTIONS + fps.TIMERS + fps.STEPS + fps.LEAF_TIMERS + tuple(
+    (site, word, field) for (word, field), sites in fps.MORE_STEPS.items() for site in sites)
+MOVES = tuple((site, word, field) for (word, field), sites in fps.MOVES.items() for site in sites)
+DAMPED = tuple((site, word) for word, sites in fps.DAMPED.items() for site in sites)
 DOWN = fps.COUNTDOWNS + fps.LEAF_COUNTDOWNS
 LEAVES = {r[0] for r in fps.LEAF_TIMERS + fps.LEAF_COUNTDOWNS + fps.COUNTUPS[:1]}
 ALL32 = 0xffffffff
@@ -26,7 +29,7 @@ ALL32 = 0xffffffff
 
 class Table(unittest.TestCase):
     def test_fits_and_no_place_twice(self):
-        places = [r[0] for r in FLOATS + DOWN + fps.COUNTUPS]
+        places = [r[0] for r in FLOATS + MOVES + DAMPED + DOWN + fps.COUNTUPS]
         self.assertEqual(len(places), len(set(places)))
         self.assertLessEqual(max(o for o in fps.FPS if o < fps.WANT), fps.CODE_END - 4)
 
@@ -34,6 +37,11 @@ class Table(unittest.TestCase):
         for site, old, field in FLOATS:
             self.assertIn(old & 0xffe0ec00, (0x1e202800,), hex(site))             # fadd or fsub of two floats
             self.assertIn(field, ((old >> 5) & 31, (old >> 16) & 31), hex(site))
+        for site, old, field in MOVES:
+            self.assertEqual(old & 0xffe0fc00, 0x4e20d400, hex(site))             # fadd of four floats
+            self.assertIn(field, ((old >> 5) & 31, (old >> 16) & 31), hex(site))
+        for site, old in DAMPED:
+            self.assertEqual(old >> 22, 0x2f5, hex(site))                         # ldr s, [x, #n]
         for site, old in DOWN:
             self.assertEqual(old & 0xdffffc00, 0x51000400, hex(site))             # sub or subs, #1
 
@@ -86,6 +94,43 @@ class Emulated(unittest.TestCase):
                 self.assertEqual([i for i in range(31) if w[i] != v[i] and i != d], [], hex(site))
                 self.untouched(site, g, after)
 
+    def test_moves(self):
+        q = [reg.UC_ARM64_REG_Q0 + i for i in range(32)]
+        for site, old, field in MOVES:
+            d, n, m = old & 31, (old >> 5) & 31, (old >> 16) & 31
+            for step in (1.0, .5):
+                v = [[random.uniform(-90, 90) for _ in range(4)] for _ in q]
+                for r, x in zip(q, v): self.u.reg_write(r, int.from_bytes(struct.pack('<4f', *x), 'little'))
+                self.put(fps.STEP, step); self.u.emu_start(site, site + 4, count=60)
+                w = [struct.unpack('<4f', self.u.reg_read(r).to_bytes(16, 'little')) for r in q]
+                for i in range(4): self.assertAlmostEqual(w[d][i], v[field][i] + step * v[m if field == n else n][i], 3, hex(site))
+                for i in range(31):
+                    if i != d: self.assertEqual(w[i], struct.unpack('<4f', struct.pack('<4f', *v[i])), hex(site))
+
+    def test_fixed_speed(self):
+        self.u.mem_write(fps.MASTER, struct.pack('<Q', fps.SPEED))
+        for site, r in fps.FIXED:
+            for speed in (1.0, .5):
+                self.put(fps.SPEED, speed)
+                for x in self.x: self.u.reg_write(x, 5)
+                self.u.emu_start(site, site + 4, count=20)
+                self.assertEqual(self.u.reg_read(self.x[r]), struct.unpack('<I', struct.pack('<f', speed))[0], hex(site))
+                self.assertEqual([i for i in range(30) if self.u.reg_read(self.x[i]) != 5 and i != r], [], hex(site))
+
+    def test_damping(self):
+        """Two frames at half speed take off what one did."""
+        for site, old in DAMPED:
+            d, n, at = old & 31, (old >> 5) & 31, 0x4a00000
+            self.put(at + (((old >> 10) & 0xfff) << 2), .9)
+            for step, want in ((1.0, .9), (.5, .9 ** .5)):
+                for r in self.x: self.u.reg_write(r, 5)
+                for r in self.s: self.u.reg_write(r, 7)
+                self.u.reg_write(self.x[n], at); self.put(fps.STEP, step); self.u.emu_start(site, site + 4, count=60)
+                got = [self.u.reg_read(r) & ALL32 for r in self.s]
+                self.assertAlmostEqual(struct.unpack('<f', struct.pack('<I', got[d]))[0], want, 6, hex(site))
+                self.assertEqual([i for i in range(32) if got[i] != 7 and i != d], [], hex(site))
+                self.assertEqual([i for i in range(30) if self.u.reg_read(self.x[i]) != (at if i == n else 5) and i != 16], [], hex(site))
+
     def test_counts(self):
         for rows, way in ((DOWN, -1), (fps.COUNTUPS, 1)):
             for site, old in rows:
@@ -94,7 +139,7 @@ class Emulated(unittest.TestCase):
                     one = 1 if step == 1 or odd or (way < 0 and g[n] == 0) else 0   # at 0 a countdown always goes on
                     want = (g[n] + way * one) & ALL32
                     if d != 31: self.assertEqual(after[d], want, hex(site))
-                    self.assertEqual(v, w); self.untouched(site, g, after, d)
+                    self.assertEqual(v, w); self.untouched(site, g[:17] + after[17:18] + g[18:], after, d)     # x17 is free too
                     if old >> 29 & 1:
                         flags = self.u.reg_read(reg.UC_ARM64_REG_NZCV) >> 28
                         self.assertEqual((flags >> 3 & 1, flags >> 2 & 1), (want >> 31, int(want == 0)), hex(site))
