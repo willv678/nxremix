@@ -34,6 +34,8 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import host_profile                          # noqa: E402
 OLD = Path('~/games/010076F0049A2000-work/fps/w').expanduser()          # the test save and the prepared shaders of earlier runs
 WORK = Path('~/games/010076F0049A2000-work/speed-test').expanduser()
 PLACES = range(-1, 17)                      # rows of the chapter list, counted from where the cursor starts
@@ -247,14 +249,12 @@ def host_of(host: str | None) -> Path:
 
 
 REFUSED = ('this host does not run Bayonetta at 120: it was built without the recipe\'s profile (fps_max 120), and stays at 60. '
-           'Build it again with that profile, or name another with --host')
+           'Build it again: python3 tools/nxremix.py build-host --game bayonetta --recipe-profile. Or name another with --host')
 
 
 def check_host(host: Path) -> None:
-    """The profile a host was built with lies beside it, when it was not moved."""
     if not host.is_file(): raise Stop(f'no host at {host}')
-    h = host.parent / 'game_profile.h'
-    if h.is_file() and (m := re.search(r'DM_GAME_FPS_MAX (\d+)', h.read_text())) and int(m[1]) < 120: raise Stop(f'{REFUSED}: {host}')
+    if host_profile.refuses_120({'profile': {'fps_max': '120'}}, host): raise Stop(f'{REFUSED}: {host}')
 
 
 class Run:

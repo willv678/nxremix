@@ -65,6 +65,7 @@ from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
 from core import added_passes                                          # noqa: E402
 from core.res_scaler import tiers as res_tiers                          # noqa: E402
+import host_profile                                                    # noqa: E402
 import player_app                                                      # noqa: E402
 import report                                                          # noqa: E402
 import setup_mac                                                       # noqa: E402
@@ -180,6 +181,10 @@ class Game:
         """The host a shader set starts on: --host when given, else game.json `shaders.set_host[<set>]`, else `host`."""
         h = None if self.host_given else self.cfg['shaders'].get('set_host', {}).get(name)
         return Path(h).expanduser() if h else self.host
+
+    def host_wrong(self, name=None) -> list[str]:
+        """In plain words: the host does not have the recipe's own numbers (tools/host_profile.py), and what to do. Empty when all is well."""
+        return host_profile.words(self.cfg, self.set_host(name or self.state()['shaders']), self.name)
 
     def set_env(self, name) -> dict:
         """Host switches one shader set adds to game.json `env` (game.json `shaders.set_env[<set>]`). `{recipe}` in a value
@@ -685,6 +690,7 @@ class Game:
         if not host.is_file():
             if wants_hooks: problems.append(f'host {host} not found, and this setup needs its switches ({", ".join(hooks) or "DM_APP_POOL_MB / DM_TEX_OVERRIDE_DIR"})')
             else: host = self.app_host; notes.append(f'recipe host not found: using the app\'s own {host} (stock setup, the extra switches are ignored there)')
+        notes += host_profile.words(self.cfg, host, self.name)
         env = {'DM_ROOT': d, 'DM_SAVE': d / 'save', 'DM_TEMP': d / 'temp', 'DM_ALBUM_DIR': d / 'album', 'DM_SYSTEM_DIR': d / 'system',
                'DM_NVN_MISSING_KEYS': d / 'shader_missing.txt', 'DM_ROMFS': self.asset('romfs.img'), 'DM_MSL_DIR': msl, 'DM_FONT_DIR': res / 'dm/font',
                'DM_NVN_SHMAP': res / 'dm/shader_map.tsv', 'DM_AOC_DIR': self.asset('aoc'), 'DM_PSO_BUNDLE': self.asset('pso'), 'DM_LANG': 'en-US',
@@ -697,8 +703,8 @@ class Game:
         if self.cfg.get('backend') == 'vulkan' and b['res'] and tuple(b['res']) != tuple(self.profile.memory.base):
             env['DM_VK_RES'] = f'{b["res"][0]}x{b["res"][1]}'           # the window surface must match the patched targets
         profile = None
-        if self.cfg.get('profile_set') and 'DM_GAME_PROFILE' in env and not self.code_outdated():      # nxnative's numbers for this game, with the recipe's own in it
-            profile = merge_profile(Path(env['DM_GAME_PROFILE']).read_text(), self.cfg['profile_set']); env['DM_GAME_PROFILE'] = d / 'game_profile.tsv'
+        if host_profile.wanted(self.cfg) and 'DM_GAME_PROFILE' in env and not self.code_outdated():      # nxnative's numbers for this game, with the recipe's own in it
+            profile = host_profile.merge(Path(env['DM_GAME_PROFILE']).read_text(), host_profile.wanted(self.cfg)); env['DM_GAME_PROFILE'] = d / 'game_profile.tsv'
         overlays, edits = [], []
         base = tuple(self.profile.memory.base)
         shape = next((float(kv.partition('=')[2]) for kv in extra_env if kv.startswith('DM_SCREEN_ASPECT=')), None)               # a screen that is not 16:9
@@ -968,19 +974,10 @@ class Game:
                 'passes_built': not self.set_passes(st['shaders']) or (self.set_dir(st['shaders']) / 'passes/steps.txt').is_file(),
                 'shaders_built': len(json.loads(built.read_text())) if built.is_file() else 0,
                 'needs_hooks_host': self.needs_hooks(st['shaders']), 'cache': cache, 'host': plan['cmd'][0], 'host_found': Path(plan['cmd'][0]).is_file(),
-                'run': plan, 'problems': b['problems'], 'outdated': self.outdated()}
+                'host_wrong': host_profile.words(self.cfg, Path(plan['cmd'][0]), self.name), 'run': plan, 'problems': b['problems'], 'outdated': self.outdated()}
 
 
 # ---- command line ------------------------------------------------------------------------------
-def merge_profile(text: str, values: dict) -> str:
-    """A game profile with these keys set: its line changed where it has one, a line added where not."""
-    left, out = dict(values), []
-    for l in text.splitlines():
-        k = l.split('\t')[0]
-        out.append(f'{k}\t{left.pop(k)}' if k in left else l)
-    return '\n'.join(out + [f'{k}\t{v}' for k, v in left.items()]) + '\n'
-
-
 def tier_name(res) -> str:
     if not res: return 'unknown'
     name = next((n for n, v in NAMED.items() if v == tuple(res) and n != '2160p'), None)
@@ -1049,7 +1046,9 @@ def cmd_status(g, a) -> int:
     print(f'host     {s["host"]}' + ('' if s['host_found'] else '  (not found)'))
     e = s['run']['env']
     print('run      ' + ' '.join(f'{k}={e[k]}' for k in ('DM_APP_POOL_MB', 'DM_NVN_ANISO', 'DM_EXPOSE_SCENE_DEPTH', 'DM_TEX_OVERRIDE_DIR', 'DM_MSL_DIR') if k in e))
-    for n in s['run']['notes']: print(f'note     {n}')
+    for w in s['host_wrong']: print(f'WRONG    {w}')
+    for n in s['run']['notes']:
+        if n not in s['host_wrong']: print(f'note     {n}')
     for p in dict.fromkeys(s['problems'] + s['run']['problems']): print(f'PROBLEM  {p}')
     return 0
 
@@ -1155,20 +1154,16 @@ def plan_build_host(g: Game, app_pool_mb: int = 6144, mem_reserve_mb: int | None
     if reserve_mb <= app_pool_mb:
         raise RemixError(f'mem-reserve-mb ({reserve_mb}) must exceed app-pool-mb ({app_pool_mb})')
     nxn = Path(g.cfg['nxnative']).expanduser()
-    src_prof = nxn / 'dm/games' / g.title
-    if not (src_prof / 'game.tsv').is_file():
-        alt = g.build / 'profile' / g.title
-        if (alt / 'game.tsv').is_file():
-            src_prof = alt
-        else:
-            raise RemixError(f'no nxnative game.tsv found for {g.title} under {nxn / "dm/games"} or {g.build / "profile"}')
+    src_prof = host_profile.source_of(g.cfg, g.build, nxn)
+    if not src_prof:
+        raise RemixError(f'no nxnative game.tsv found for {g.title} under {nxn / "dm/games"} or {g.build / "profile"}')
     prof_root = g.work / 'host' / f'profile-{app_pool_mb}mb'
     out_prof = prof_root / g.title
     host_out = nxn / 'dm/host/gen' / g.title / 'dmhost'
-    cmd = ['make', '-C', str(nxn / 'dm/host'), f'GAME={g.title}', f'DM_GAMES_DIR={prof_root}', 'DM_GAMES_FIRST=1', 'dmhost']
+    cmd, env = host_profile.make_host(nxn, g.title, prof_root)
     return {'src_profile': src_prof, 'override_dir': out_prof, 'prof_root': prof_root,
             'app_pool_mb': app_pool_mb, 'mem_reserve_mb': reserve_mb,
-            'backup': g.work / 'host/dmhost-stock', 'host': host_out, 'cmd': cmd}
+            'backup': g.work / 'host/dmhost-stock', 'host': host_out, 'cmd': cmd, 'env': env}
 
 
 def _rewrite_tsv_pool(text: str, app_pool_mb: int, mem_reserve_mb: int) -> str:
@@ -1191,25 +1186,44 @@ def _rewrite_tsv_pool(text: str, app_pool_mb: int, mem_reserve_mb: int) -> str:
     return '\n'.join(out) + '\n'
 
 
+def rebuild_host(g: Game, shaders: str | None = None, dry_run: bool = False) -> int:
+    """Build the host this game starts on again, with the recipe's own numbers in its profile."""
+    host = g.set_host(shaders or g.state()['shaders']); want = host_profile.wanted(g.cfg)
+    if not want: print('this recipe sets no numbers of its own: nothing to build'); return 0
+    if host.is_file() and host_profile.reads_profile(host): print('this host reads the recipe\'s numbers at every start: nothing to build'); return 0
+    tree = host_profile.tree_of(host, g.title)
+    source = tree and host_profile.source_of(g.cfg, g.build, tree)
+    if not source: raise RemixError(f'{host} cannot be built again from here. Add the game again (import-nsp)')
+    root = g.guard(g.work / 'host/profile-recipe'); cmd, env = host_profile.make_host(tree, g.title, root)
+    shown = f'DM_GAMES_DIR={shlex.quote(str(root))} DM_GAMES_FIRST=1 {shlex.join(cmd)}'
+    if dry_run: print(f'dry run: would copy {source} to {root / g.title}, set {", ".join(f"{k}={v}" for k, v in want.items())}, and run\n  {shown}'); return 0
+    host_profile.write_copy(source, root, g.title, want)
+    print('building the program that runs this game, with this recipe\'s settings…', flush=True)
+    if rc := stoppable.run(cmd, env=env, stdout=subprocess.DEVNULL).returncode: return rc
+    if wrong := host_profile.differences(g.cfg, host): raise RemixError(f'built, but {host} still differs: {wrong}')
+    return 0
+
+
 def cmd_build_host(g: Game, a) -> int:
+    if a.recipe_profile: return rebuild_host(g, dry_run=a.dry_run)
     plan = plan_build_host(g, app_pool_mb=a.app_pool_mb, mem_reserve_mb=a.mem_reserve_mb)
     if a.dry_run:
         print(f'dry run: would copy {plan["src_profile"]} -> {plan["override_dir"]}')
         print(f'         set app_pool={plan["app_pool_mb"]} MiB, mem_reserve={plan["mem_reserve_mb"]} MiB')
-        print(f'         run: {" ".join(shlex.quote(c) for c in plan["cmd"])}')
+        print(f'         run: DM_GAMES_DIR={shlex.quote(str(plan["prof_root"]))} DM_GAMES_FIRST=1 {shlex.join(plan["cmd"])}')
         return 0
     if plan['override_dir'].exists():
         shutil.rmtree(plan['override_dir'])
     plan['override_dir'].parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(plan['src_profile'], plan['override_dir'])
     tsv = plan['override_dir'] / 'game.tsv'
-    tsv.write_text(_rewrite_tsv_pool(tsv.read_text(), plan['app_pool_mb'], plan['mem_reserve_mb']))
+    tsv.write_text(_rewrite_tsv_pool(host_profile.merge(tsv.read_text(), host_profile.wanted(g.cfg)), plan['app_pool_mb'], plan['mem_reserve_mb']))
     if plan['host'].is_file() and not plan['backup'].is_file():
         plan['backup'].parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(plan['host'], plan['backup'])
         print(f'backed up stock dmhost -> {plan["backup"]}')
     print(f'building {plan["app_pool_mb"]} MiB dmhost (mem_reserve {plan["mem_reserve_mb"]} MiB)...')
-    return subprocess.run(plan['cmd']).returncode
+    return subprocess.run(plan['cmd'], env=plan['env']).returncode
 
 
 def _find_built_shaders(build_dir: Path) -> Path | None:
@@ -1289,15 +1303,19 @@ def finish_host(cfg: dict, build: Path, nxn: Path) -> None:
     if player := cfg.get('own_host'):
         print('building this game\'s own player…', flush=True)
         tree = setup_mac.host_tree(cfg, nxn, branch=player['branch'])
-        own = [f'DM_GAMES_DIR={root}', 'DM_GAMES_FIRST=1'] if tsv.is_file() else []
-        stoppable.run(['make', '-C', str(tree / 'dm/host'), f'GAME={cfg["title_id"]}', *own, *player.get('make', []), 'dmhost'], check=True, stdout=subprocess.DEVNULL)
+        cmd, env = host_profile.make_host(tree, cfg['title_id'], root if tsv.is_file() else None, player.get('make', []))
+        stoppable.run(cmd, env=env, check=True, stdout=subprocess.DEVNULL)
         (build / 'tools').mkdir(parents=True, exist_ok=True)
         part = build / 'tools/dmhost-player.partial'
         shutil.copy2(tree / 'dm/host/gen' / cfg['title_id'] / player['file'], part); part.replace(build / 'tools/dmhost-player')
         return
-    if not cfg.get('profile') or not tsv.is_file() or not set_profile(tsv, cfg['profile']): return
+    host = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
+    if not cfg.get('profile') or not tsv.is_file(): return
+    # the profile can hold the values already while the host does not: something else built it in between
+    if not set_profile(tsv, cfg['profile']) and host.is_file() and not host_profile.differences(cfg, host): return
     print('building the player with this recipe\'s settings…')
-    stoppable.run(['make', '-C', str(nxn / 'dm/host'), f'GAME={cfg["title_id"]}', f'DM_GAMES_DIR={root}', 'DM_GAMES_FIRST=1', 'dmhost'], check=True, stdout=subprocess.DEVNULL)
+    cmd, env = host_profile.make_host(nxn, cfg['title_id'], root)
+    stoppable.run(cmd, env=env, check=True, stdout=subprocess.DEVNULL)
 
 
 def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build_id: str | None, recipes: Path | None = None) -> int:
@@ -1559,6 +1577,7 @@ def main(argv=None) -> int:
     bh = sub('build-host', cmd_build_host, 'build a player with more memory')
     bh.add_argument('--app-pool-mb', type=int, default=6144, help='guest application pool size in MiB (default 6144)')
     bh.add_argument('--mem-reserve-mb', type=int, help='guest memory reserve in MiB (default max(app_pool + 2048, 8192))')
+    bh.add_argument('--recipe-profile', action='store_true', help='only put the recipe\'s own numbers in (game.json `profile`), such as the highest frame rate')
     bh.add_argument('--dry-run', action='store_true')
     au = sub('auto', cmd_auto, 'a first colour grade, from a pass dump')
     au.add_argument('--passdump', action='append', required=True, help='log.txt of a run that took a pass dump in a 3D scene (repeat for more scenes)')

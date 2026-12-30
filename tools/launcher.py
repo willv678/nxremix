@@ -33,6 +33,7 @@ sys.path.insert(0, str(REPO / 'tools'))
 import nxremix  # noqa: E402
 import player_app  # noqa: E402
 import game_settings  # noqa: E402
+import host_profile  # noqa: E402
 import panel  # noqa: E402
 import setup_mac  # noqa: E402
 import stoppable  # noqa: E402
@@ -126,7 +127,15 @@ def fps120_live(g: nxremix.Game) -> bool:
 
 def has_fps120(g: nxremix.Game) -> bool:
     """120 fps is offered only when the recipe says the game keeps its speed there: raw 120 Hz runs fixed-step games at 2x."""
-    return fps120_live(g) or 'fps_unlock' in (g.cfg.get('features') or []) or fps120_testing(g)
+    return (fps120_live(g) or 'fps_unlock' in (g.cfg.get('features') or []) or fps120_testing(g)) and fps120_ready(g) != 'no'
+
+
+def fps120_ready(g: nxremix.Game, shaders: str | None = None) -> str:
+    """Would the program that runs this game go to 120? 'yes'; 'build' when it was built without the recipe's settings and can be built
+    again, which choosing 120 then does; 'no' when it cannot (tools/host_profile.py)."""
+    host = g.set_host(shaders or g.state()['shaders'])
+    if not host_profile.refuses_120(g.cfg, host): return 'yes'
+    return 'build' if host_profile.tree_of(host, g.title) else 'no'
 
 
 def fps120_testing(g: nxremix.Game) -> bool:
@@ -471,6 +480,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     upscale = 'metalfx' if want.get('upscale') else 'off'
     extra_env = [f'DM_PRESENT_UPSCALE={upscale}']
     fg = str(want.get('frame_gen') or 'off').lower()
+    if fg == 'native120' and fps120_ready(g, shaders) != 'yes': fg = 'off'         # never asked of a host that would refuse it
     if fg == 'native120' and has_fps120(g) and not fps120_live(g):
         # with its own patch the host picks 120 or 60 as the scene allows, and the game's speed with it
         extra_env.extend(['DM_FPS_TARGET=120', 'DM_PRESENT_LINK=2'] if 'fps' in g.shadow_mod.GROUPS else ['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
@@ -535,6 +545,9 @@ def _apply_and_maybe_launch(
     if isinstance(prof_name, str) and prof_name.strip() and prof_name.strip() != 'Recommended':
         updated_profiles = save_profile(g, prof_name.strip(), clean_want, active=True)['profiles']
 
+    if clean_want.get('frame_gen') == 'native120' and fps120_ready(g, clean_want['shaders']) == 'build':
+        _notify_progress(progress_cb, 'Building the game\'s player again for 120 fps. This takes a few minutes, once…', 0.0)
+        if nxremix.rebuild_host(g, clean_want['shaders']): raise nxremix.RemixError('The game\'s player could not be built again for 120 fps. Choose 60 fps to play.')
     st = g.status()
     if st.get('problems') and g.repair(): st = g.status()
     need = needs_apply(st, clean_want, g)
@@ -767,6 +780,7 @@ def _game_state(slug: str) -> dict:
             'cache_overrides': st.get('cache', {}).get('files', {}).get('albedo', 0),
             'host_found': bool(st.get('host_found')),
             'clone_made': bool(st.get('clone_made')),
+            'host_wrong': st.get('host_wrong') or [],                                                    # it can still be played at 60, so this is no problem that stops it
             'problems': probs, **why_not(g, probs, None if st.get('host_found') else str(st.get('host') or '')),
         },
     }

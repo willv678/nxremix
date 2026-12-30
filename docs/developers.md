@@ -35,6 +35,7 @@ python3 tools/nxremix.py dump --game super-mario-odyssey --keys '20:A*6/4' --at 
 
 # Rebuild a higher-memory dmhost (e.g. 6 GiB app_pool for 4K / 4096 shadows)
 python3 tools/nxremix.py build-host --game super-mario-odyssey --app-pool-mb 6144
+python3 tools/nxremix.py build-host --game bayonetta --recipe-profile      # only the recipe's own numbers (game.json `profile`)
 
 # Scaffold a new game recipe from an existing nxnative build (NVN b-<chain> or Vulkan shader/vk/)
 python3 tools/nxremix.py new-game --title <TITLE_ID> --app "/Applications/<Game>.app" --shaders <BUILD>/shader/cache/b-<chain>
@@ -58,6 +59,9 @@ These need support in the nxnative a recipe is built with (`host_ref` in its `ga
 - `"live_res": true`: the game starts with room for 4K and draws its 3D views at a share of it, so the resolution changes while it runs.
   Needs the render-scale stub (nxnative's log says `render scale`). Check 1080p and 4K in one run with `DM_CTL` `scale 0.5` and `scale 1`.
 - `"fps120": "free"`: up to 120 fps where nxnative steps the game by real time.
+- `profile`, at the top level: numbers this recipe needs in the game's nxnative profile, such as `"fps_max": "120"`. `import-nsp` builds the
+  host with them. A plain `make` in nxnative takes nxnative's own profile and loses them: `status` then says so, and choosing 120 fps builds
+  the host again (`tools/host_profile.py`).
 - `needs_cut` and `profile_set`, at the top level of `game.json`: a rewriter rule the recipe relies on, and profile keys it sets. A game built
   before that rule is rewritten once, at the next Play.
 

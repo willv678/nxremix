@@ -91,8 +91,8 @@ class Judge(unittest.TestCase):
 
     def test_host(self):
         d = Path(self.tmp.name); (d / 'dmhost').touch(); t.check_host(d / 'dmhost')
-        (d / 'game_profile.h').write_text('#define DM_GAME_FPS_MAX 120\n'); t.check_host(d / 'dmhost')
-        (d / 'game_profile.h').write_text('#define DM_GAME_FPS_MAX 60\n')
+        (d / 'game_profile.h').write_text('#define DM_GAME_FPS_MAX 120\n'); (d / 'dmhost').write_bytes(b'host'); t.check_host(d / 'dmhost')
+        (d / 'game_profile.h').write_text('#define DM_GAME_FPS_MAX 60\n'); (d / 'dmhost').write_bytes(b'an older host')
         with self.assertRaises(t.Stop): t.check_host(d / 'dmhost')
 
     def test_counter_set_anew(self):
