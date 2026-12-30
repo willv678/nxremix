@@ -43,6 +43,10 @@ class DraftLight(unittest.TestCase):
         (self.dir / 'passes.json').write_text('mine'); r, said = self.go('--log', str(LOG), '--write'); self.assertEqual((r, (self.dir / 'passes.json').read_text()), (1, 'mine')); self.assertIn('--force', said)
         self.assertEqual(self.go('--log', str(LOG), '--write', '--force')[0], 0); self.assertEqual((self.work / 'light-draft/passes.old1.json').read_text(), 'mine')
 
+    def test_passes_a_look_still_uses_are_never_dropped(self):
+        (self.dir / 'game.json').write_text(json.dumps({'shaders': {'set_passes': {'remastered': ['soft_light', 'air_light']}}})); (self.dir / 'passes.json').write_text('mine')
+        r, said = self.go('--log', str(LOG), '--write', '--force'); self.assertEqual((r, (self.dir / 'passes.json').read_text()), (1, 'mine')); self.assertIn('air_light', said)
+
     def test_a_dump_goes_by_name_too(self):
         d = self.work / 'dumps/noon'; d.mkdir(parents=True); (d / 'log.txt').write_text(LOG.read_text()); self.assertEqual(self.go('--name', 'noon')[0], 0)
         r, said = self.go('--name', 'cave'); self.assertEqual(r, 1); self.assertIn('no dump `cave`', said)

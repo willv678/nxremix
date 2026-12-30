@@ -31,6 +31,8 @@ def beside(log: Path, given: str | None, name: str) -> Path | None:
 def write(g, doc: dict, force: bool) -> list[str]:
     """Put the draft in the recipe. One that is there is kept in the work folder"""
     to, gf = g.dir / 'passes.json', g.dir / 'game.json'; said = []
+    used = {i for ids in json.loads(gf.read_text())['shaders'].get('set_passes', {}).values() for i in ids} - {p['id'] for p in doc['passes']}
+    if used: raise dl.NoDraft(f'looks of this recipe also use {", ".join(sorted(used))}, which a draft does not have: written over, the recipe would not load. Take what you need from {g.work}/light-draft/passes.json by hand')
     if to.exists():
         if not force: raise dl.NoDraft(f'{to} is there already. --force replaces it and keeps the old one in {g.work}/light-draft')
         d = g.work / 'light-draft'; n = next(i for i in range(1, 10000) if not (d / f'passes.old{i}.json').exists()); keep = g.guard(d / f'passes.old{n}.json')

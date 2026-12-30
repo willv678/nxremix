@@ -103,7 +103,7 @@ and in the number blocks the rows that can be a projection, near and far, half t
 without starting the game. Every line is a candidate. Open the pictures it numbers: colours, directions and gloss are told apart by eye.
 
 **2. Let the dump propose a `passes.json`:** `draft-light --game <game> --name noon`. It starts no game. For every part it says what it chose, how sure it is, why, and the
-alternatives in order; `--pick <part>=<number>` takes another one, `--also <dump>` adds the shaders of a second place, `--write` puts it in the recipe. The draft and the settings of the
+alternatives in order; `--pick <part>=<number>` takes another one, `--also <dump>` adds the shaders of a second place, `--write` puts it in the recipe (not over passes that its looks still use). The draft and the settings of the
 check pictures (`checks.json`) are in `<work>/light-draft`. Then go on with step 7. How it decides, and how often it was right: "How `draft-light` decides" below. Steps 3 to 6 are for what it gets wrong, and for effects other than `soft_light`.
 
 By hand instead: copy the `passes.json` of the game that is most alike and change its slots, keys and rows.
