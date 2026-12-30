@@ -19,7 +19,7 @@ RECIPE = REPO / 'recipes/fire-emblem-three-houses'
 POM = dict(normal='fp_t_tcb_C', spec='fp_t_tcb_A', albedo='fp_t_tcb_8', gloss_channel='x', pom_scale=0.015, pom_steps=14, pom_lod=[2.5, 6.0, 10.0])
 HOST_AO = Path.home() / 'dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/gfx/nvn/nvn_remix_ao.metal'
 HOST_GI = HOST_AO.with_name('nvn_remix_gi.metal')
-PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss']
+PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss', 'phase7_1440p']
 COMPOSITES = ['1abcf3e67b889673', 'b62363f4324d97db', 'd173c968bf96d599']
 
 
@@ -60,6 +60,16 @@ class Wiring(unittest.TestCase):
         self.assertEqual((f6['grass'], f6['hex'], f6['foliage']),
                          (True, True, {'NXR_FOL_LOD_NEAR': 19.0, 'NXR_FOL_LOD_FAR': 24.0, 'NXR_FOL_DENSITY': 1.25, 'NXR_GRASS_SUBSTEPS': 2}))
 
+    def test_phase7_is_the_look_in_use_with_five_changes(self):
+        """docs/phase7.md: a look beside the one in use, which stays the default."""
+        sh = json.loads((RECIPE / 'game.json').read_text())['shaders']
+        old, new = sh['sets']['phase6_fast_1440p'], sh['sets']['phase7_1440p']
+        swap = {'agx_hdr': 'rich_tone', 'env_light_p5': 'env_light_p7', 'adaptive_grade': 'adaptive_grade_p7', 'char_npr_p6_crisp': 'char_npr_p7'}
+        self.assertEqual(new, [swap.get(i, i) for i in old] + ['scene_aa'])
+        self.assertEqual(sh['set_host']['phase7_1440p'], sh['set_host']['phase6_fast_1440p'])
+        self.assertEqual(sh['set_env']['phase7_1440p'], sh['set_env']['phase6_fast_1440p'])
+        self.assertEqual([p['id'] for p in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']][-1], 'scene_aa')      # behind the rest: its sample runs first
+
     def test_pcss_is_the_handoffs_entry_narrowed_to_what_it_patches(self):
         """docs/pcss_handoff.md, section 5: the entry, full_size off (the five full-size shaders stay stock). By key, because
         apply stops on a shader a patcher refuses, and the handoff's selection reaches those five."""
@@ -74,6 +84,7 @@ class Wiring(unittest.TestCase):
         for name, ids in sets.items():
             if name.startswith('phase6') and name != 'phase6_nopcss':
                 self.assertEqual(ids.index('pcss'), ids.index('env_light_p5') + 1, name)                          # right after env_light_p5
+            elif name == 'phase7_1440p': self.assertEqual(ids.index('pcss'), ids.index('env_light_p7') + 1)
             else: self.assertNotIn('pcss', ids, name)                                                                # Phase 3, 4, 5 and the A/B set
         self.assertEqual(sets['phase6_nopcss'], [i for i in sets['phase6'] if i != 'pcss'])
         order = [x['id'] for x in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']]
@@ -344,7 +355,7 @@ class Fe3h(unittest.TestCase):
                 'sun_post_ag': [3, 3], 'sun_relay': [1, 1], 'bloom_bright': [1, 1], 'adaptive_grade': [3, 3], 'grade_key': [1, 1], 'env_sky_clouds_quad': [4, 4]}
         self.assertEqual(self.res['phase6']['patches'], want)
         self.assertEqual(self.res['phase6_1800p'], self.res['phase6'])
-        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 331, 'phase6_water': 266, 'phase6_nopcss': 264, 'phase6_fast_1440p': 407, 'phase6g_fast': 407}.get(name, 265), name)
+        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 331, 'phase6_water': 266, 'phase6_nopcss': 264, 'phase6_fast_1440p': 407, 'phase6g_fast': 407, 'phase7_1440p': 407}.get(name, 265), name)
         ng, wa = self.res['phase6_ng'], self.res['phase6_water']
         self.assertEqual([ng['patches'][i] for i in ('char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen')], [[44, 44], [10, 10], [12, 12], [71, 71]])
         self.assertEqual((ng['modules']['char_nextgen'], ng['modules']['char_backlit_rim']), (71, 127))      # behind char_npr_p6, in the same shaders

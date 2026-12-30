@@ -24,6 +24,28 @@
    "status": "run live at 4K (docs/phase1.md). Exposure, slope and power fitted offline to the live frames: the module's default exposure 0.53 assumes a white point of 11.2, the game's composite behaves like about 2.0, and the default came out 18 luma levels dark"
   },
   {
+   "id": "rich_tone",
+   "patcher": "filmic_to_agx",
+   "what": "agx_hdr with its shadows kept honest (core/shaders/rich_tone.metal): the same middle greys and highlights, the deep shade opened by up to 0.75 stops and black left black, one hue for a stone in sun and shade. agx_hdr sends a scene brown of 1 : 0.66 : 0.42 out as 1 : 0.41 : 0.14 three stops down, which is the blood-red shade on warm ground. Use instead of agx_hdr.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "defines": {
+    "NXR_AGX_EXPOSURE": "0.78"
+   },
+   "status": "Phase 7: compiles offline; tone seen on captured pictures only, not run in the game",
+   "params": {
+    "module": "rich_tone"
+   }
+  },
+  {
    "id": "gtao",
    "patcher": "scene_ao",
    "what": "The composite's HDR scene sample is multiplied by GTAO computed from the scene depth in fragment texture slot 1 (`depth2d<float> nxr_scene_depth`).",
@@ -586,6 +608,41 @@
    "status": "Phase 5 (docs/phase5.md)"
   },
   {
+   "id": "env_light_p7",
+   "patcher": "env_light",
+   "what": "env_light_p5 with more light from the sky and the fills in the shade and the softer shadow edge the game has; the sun as it was. Shade was darkened three times over (here, in the grade and in the tone curve) until bushes, pews and cloaks were black shapes.",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "deferred_light",
+    "stage": "ps",
+    "has_samplers": [
+     "sGBuf0",
+     "sGBuf1",
+     "sAmbDif"
+    ]
+   },
+   "members": {
+    "amb_dif": "sAmbDif",
+    "amb_spec": "sAmbSpc0",
+    "lpv": "sLPVBuffer",
+    "gbuf0": "sGBuf0",
+    "gbuf1": "sGBuf1",
+    "gbuf2": "sGBuf2",
+    "shadow": "sShadowBuffer",
+    "shadow_map": "sShadow"
+   },
+   "defines": {
+    "NXR_SUN_GAIN": "1.55",
+    "NXR_AMB_GAIN": "0.80",
+    "NXR_FILL_GAIN": "0.78",
+    "NXR_GGX_STRENGTH": "0.55",
+    "NXR_GGX_MAX": "2.2",
+    "NXR_LPV_GAIN": "0.85",
+    "NXR_SHADOW_POW": "1.12"
+   },
+   "status": "Phase 7: compiles offline; tone seen on captured pictures only, not run in the game"
+  },
+  {
    "id": "water_surface_p6",
    "patcher": "water_surface",
    "module": "core/shaders/env_water_p6.metal",
@@ -817,6 +874,32 @@
    "status": "proposed: compiles offline against the three composite permutations, calibrated offline on eight captured frames, not run live"
   },
   {
+   "id": "adaptive_grade_p7",
+   "patcher": "adaptive_grade",
+   "what": "adaptive_grade without its darker exterior shadows and with a little more lift in dark rooms.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "adapted": "smplAdaptedLumLast"
+   },
+   "params": {
+    "own_bloom": true
+   },
+   "status": "Phase 7: compiles offline; tone seen on captured pictures only, not run in the game",
+   "defines": {
+    "NXR_AG_SHADOW": "0.0",
+    "NXR_AG_TOE": "0.60"
+   }
+  },
+  {
    "id": "grade_key",
    "patcher": "grade_key",
    "what": "The game's luminance adaptation pass packs the frame's mean scene luminance (its own measurement, smplToneMap / last exposure) into the low bits of the 1x1 adapted exposure (R32Float): the exposure in steps of 1/1024, the key in the fraction. Shaders that do not unpack see an exposure off by 0.05% at most.",
@@ -1038,6 +1121,52 @@
     "NXR_NPR_ALPHA_MIN": "0.98",
     "NXR_NPR_RED_GUARD": "float2(1.4, 1.8)"
    }
+  },
+  {
+   "id": "char_npr_p7",
+   "patcher": "char_npr_p6",
+   "what": "char_npr_p6_crisp with the warm shadow ramp at 0.35 (at 1 it adds 0.075 red against 0.022 green and 0.008 blue to every half-lit pixel, cloth too: orange patches on chins and noses, red specks on collars) and a softer back light, so a cloak has an edge and not a white outline.",
+   "select": {
+    "role": "CHAR_CEL",
+    "sub": [
+     "deferred_light",
+     "forward"
+    ],
+    "stage": "ps",
+    "has_samplers": [
+     "sRamp"
+    ]
+   },
+   "members": {
+    "ramp": "sRamp",
+    "depth": "sDepth"
+   },
+   "params": {
+    "lit_dir": "litDir",
+    "lit_col": "litCol",
+    "eye": "vEye"
+   },
+   "defines": {
+    "NXR_NPR_SPEC_STRENGTH": "0.0",
+    "NXR_NPR_SHADOW_TINT": "float3(1.10, 0.94, 0.86)",
+    "NXR_NPR_RIM_STRENGTH": "0.15",
+    "NXR_NPR_RIM_WIDTH": "3.0",
+    "NXR_NPR_KEY_STRENGTH": "0.0",
+    "NXR_NPR_BOUNCE_STRENGTH": "0.06",
+    "NXR_TAN_HALF_FOV_Y": "0.36397",
+    "NXR_BLR_STRENGTH": "0.72",
+    "NXR_BLR_BAND": "float2(0.52, 0.76)",
+    "NXR_BLR_SIDE": "0.45",
+    "NXR_BLR_SHADE": "0.45",
+    "NXR_BLR_INNER": "0.30",
+    "NXR_BLR_EDGE_ONLY": "0.22",
+    "NXR_BLR_WIDTH": "1.75",
+    "NXR_BLR_SPEC_STRENGTH": "0.18",
+    "NXR_NPR_ALPHA_MIN": "0.98",
+    "NXR_NPR_RED_GUARD": "float2(1.4, 1.8)",
+    "NXR_NPR_RAMP_STRENGTH": "0.35"
+   },
+   "status": "Phase 7: compiles offline; tone seen on captured pictures only, not run in the game"
   },
   {
    "id": "char_ng_tag_hair",
@@ -1443,6 +1572,29 @@
    },
    "params": {
     "mip_bias": -0.85
+   }
+  },
+  {
+   "id": "scene_aa",
+   "patcher": "edge_aa",
+   "what": "Smooth outlines (core/shaders/edge_aa.metal) on the scene as the composite reads it, before occlusion, bloom and tone. The game has no edge filter of its own. Last in a set: each patch goes right after the scene sample, so the last one runs first.",
+   "select": {
+    "role": "POST_PRE_UI",
+    "sub": "post",
+    "stage": "ps",
+    "has_samplers": [
+     "smplScene",
+     "smplAdaptedLumLast"
+    ],
+    "has_filmic_curve": true
+   },
+   "members": {
+    "scene": "smplScene"
+   },
+   "defines": {},
+   "status": "Phase 7: compiles offline, not run in the game",
+   "params": {
+    "own_sampler": true
    }
   }
  ]

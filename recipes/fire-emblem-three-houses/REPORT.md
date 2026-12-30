@@ -10,14 +10,14 @@
 | Engine | KTGL |
 | Graphics | NVN |
 | Status | `verified` |
-| Shader sets | `stock`, `agx`, `phase1`, `phase2`, `phase3`, `phase3g`, `phase3lite`, `phase3nopom`, `phase3_1440p`, `phase3mid`, `phase3_1800p`, `phase4`, `phase4_1440p`, `phase5`, `phase5_1440p`, `phase5g`, `phase5_1800p`, `phase5h`, `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water` |
+| Shader sets | `stock`, `agx`, `phase1`, `phase2`, `phase3`, `phase3g`, `phase3lite`, `phase3nopom`, `phase3_1440p`, `phase3mid`, `phase3_1800p`, `phase4`, `phase4_1440p`, `phase5`, `phase5_1440p`, `phase5g`, `phase5_1800p`, `phase5h`, `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water`, `phase7_1440p` |
 
 The most complete recipe, and the one to copy methods from. The applied setup is 1152p with MetalFX, 2048 shadows and the `phase6_fast_1440p` set.
 
 Recommended: `python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --shadows 2048 --shaders phase6_fast_1440p`
 
 - Host: `nxremix-gbuf` at `a675ffeb` in https://github.com/willv678/nxnative
-- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`: `worktree-nxremix-p6-host` at `8647a56c` in https://github.com/willv678/nxnative
+- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`: `worktree-nxremix-p6-host` at `8647a56c` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -46,7 +46,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `hdr_out` | **possible** | Offered as a switch, off by default: nxnative widens the finished picture (`DM_HDR`). Nobody has judged it on an HDR screen. |
 | `raytrace` | **blocked** | The Mac used here (M2 Pro) has no ray tracing hardware. |
 | `draw_dist` | **partial** | NPC and grass distances are raised in the applied binary. No before/after walk is on record, and props and buildings are not covered. |
-| `textures` | **partial** | 191 world materials rebuilt, 33 of them from generated images, plus 64 upscaled character textures. The rest of the game keeps its own. |
+| `textures` | **partial** | 191 world materials rebuilt, 33 of them from generated images, plus 64 upscaled character textures. The rest of the game keeps its own. The one captured battle map has none of its own scenery redrawn (docs/phase7.md). |
 | `relief` | **done** | Cobbles have height; no visible tile grid |
 | `grass` | **partial** | Blades show in the monastery. They do not read on battle maps: the camera is too steep. |
 | `water_sky` | **partial** | Water was seen on Lake Teutates only. The sky cloud patch applies again but was not seen in the game since (see Confirmed). |
@@ -73,6 +73,8 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `tall`, `volumetric`, `far_view`
 - **G-buffer target 1 z is gloss for the world and 0 for characters** (shaders). Reflections can be limited to polished floors by gloss, and nothing lands on skin or cloth. It also means characters carry no metal mask there.
 - **Camera table keys are 16 digits; the library adds a suffix** (host). The lookup compared whole strings, so no camera was ever found and the bounce speckled dark pillars. Fixed in the phase 6 host at `c1c00f42`.
 - **The sky cloud patch needs the shader's own names** (shaders). The patch applies to all four sky shaders and they compile (`core/tests/test_phase6.py`). Not seen in the game since. Found by: `core/shader_patcher/apply.py` read a shader's names only for patches with `members` or a `samplers` rule. The sky patch names its two values in `params`, so it got none and skipped all four sky shaders. The names are now read for every patch that takes them.
+- **The tone curve, not the light, turns warm stone red in the shade** (shaders). Power 1.25 and saturation 1.15 act on each channel: a scene brown of 1 : 0.66 : 0.42 leaves as 1 : 0.41 : 0.14 three stops under middle grey. rich_tone keeps the scene's own ratios there. Tested offline; not seen in the game (docs/phase7.md). Found by: core/shaders/agx_hdr.metal run on made-up colours (core/tests/test_rich_tone.py) and on captured pictures (core/shaders/preview/rich_tone.py).
+- **No scenery texture of the captured battle map was redrawn** (textures). 275 captured, 9 redrawn, all shared with other places; none of the 248 seen only there. Other battle maps were never captured. List and prompts: docs/phase7.md. Found by: The hashes of texdump_battlefield (Lake Teutates) against the albedo files of every texture cache.
 
 ## Candidates (not proven)
 
