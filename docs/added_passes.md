@@ -187,6 +187,7 @@ It cannot help when the world is drawn without a depth buffer, or when no draw c
 | `soft_light` | A game that lights its surfaces itself and has corners, grass, rooms. In four of five games | The light is painted into the textures (Bayonetta: 2 to 3 ms for hardly anything), or black clothes turn grey |
 | `air_light` | Outdoor worlds with a low sun, trees and a layered sun shadow map (both Zeldas) | The game paints its own air. Mario got a grey veil, Xenoblade a pale one in the morning and a brown one in the evening; weaker settings only made it muddy |
 | `far_light` | Land you can see for a kilometre | Closed levels |
+| `sun_contact` | A game with a known sun and grass, straw, pebbles or planks that its shadow map is too coarse for | No sun, or a picture whose sun and sky light cannot be told apart |
 | `mirror_light` | Rain, with a number that says how wet the world is | No weather, or a game that wets its ground itself |
 | `water_light` | Lakes, rivers and a sea that the game draws into the pictures its light reads, with a mark of their own | Water is drawn see-through after the light: nothing says where it is |
 | `finish` | Any game, above all one with many tone maps | The picture is already crisp and saturated |
@@ -235,6 +236,22 @@ The games on this branch were moved by hand in these steps; the command that doe
   block. `NXR_SL_ROOM` names the row of that block whose x is 1 indoors. A lamp outside the picture gives nothing; it fades out at the edge.
 
 Both are off by default. A game that keeps its picture in gamma (`NXR_SL_GAMMA`) cannot use them yet.
+
+## sun_contact: the small shadows of the sun
+
+`sun_contact.metal` gives a blade of grass, a pebble, a hand and the edge of a plank the shadow that the game's map is too coarse for, by following the way to the sun for half a metre through the picture's distances.
+Beyond the map's last layer (`NXR_CAM_ENDS`) it looks a quarter of the distance far, for trees and hills. Only sunlight goes, so a shadow keeps the light of the sky. There are two places for it:
+
+- **Before the light**, where the sun's shadow has a picture of its own in red, green or blue: `sc_march`, `sc_smooth`, `sc_mask` onto that picture with `"mix": "mul"`. Breath of the Wild: `after` the blur of the occlusion
+  that shares the picture. This is the better one: the game works out the light itself, and it costs less. The keys of `camera` and `sun` must then include a shader that draws before the light.
+- **After it**, where it has not: `sc_march_left`, `sc_smooth`, `sc_add` onto the lit picture. The pass works out the sun's part as the game does (colour, not metal, sun, slope, the game's shadow, haze) and takes away no more than that.
+  Tears of the Kingdom keeps its shadow in an alpha channel, which steps cannot write; a host that could would open the first way there.
+
+- It rests under cloud, by moonlight and indoors (`// idle`), and by itself in shade.
+- Strength, as `NXR_SC_STRENGTH` / `NXR_SC_REACH` / `NXR_SC_FAR`: mild 0.45 / 0.3 / 0.4, main 0.7 / 0.45 / 0.6 (the default), strong 0.95 / 0.6 / 0.85.
+- A blade of grass is lit as if it faced up, so each one shades the next. Full strength out to the horizon turned a bright meadow olive in an earlier try inside the light shaders: hence 0.7, and `NXR_SC_AWAY` from 45 metres on.
+- What is not in the picture casts nothing: the shadow of a post whose top is outside is short, and such shadows fade at the edge. Behind something thin the sun gets past (`NXR_SC_THICK`).
+- Look at `NXR_SC_SHOW` 1 (the shadows alone: open ground must be white), 2 (the sun's part of the light: nothing in the game's own shade) and 5 (on and off by turns). 1 and 2 are for `sc_add`; `sc_mask` knows 5.
 
 ## water_light: lakes that mirror the shore
 

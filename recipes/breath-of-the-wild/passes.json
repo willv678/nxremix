@@ -6,6 +6,9 @@
    "offset": 0,
    "bytes": 944,
    "keys": [
+    "0eeb23f2b287a638",
+    "d54a8cbdf38d195e",
+    "7ccc2e7cf4055f14",
     "fd374d26e6e1e536",
     "cff15d8a730ad03f",
     "369639ac7b3d0d8e",
@@ -22,6 +25,9 @@
    "offset": 64,
    "bytes": 432,
    "keys": [
+    "0eeb23f2b287a638",
+    "d54a8cbdf38d195e",
+    "7ccc2e7cf4055f14",
     "fd374d26e6e1e536",
     "cff15d8a730ad03f",
     "369639ac7b3d0d8e",
@@ -45,6 +51,23 @@
     "bf01060d276318e4",
     "99d87736df92ee5f",
     "4d96c21688181ae8"
+   ]
+  },
+  "half_distance": {
+   "any": [
+    {
+     "texture": 12,
+     "keys": [
+      "0eeb23f2b287a638",
+      "7ccc2e7cf4055f14"
+     ]
+    },
+    {
+     "texture": 11,
+     "keys": [
+      "d54a8cbdf38d195e"
+     ]
+    }
    ]
   },
   "sun_shadow": {
@@ -71,6 +94,14 @@
     "bf01060d276318e4",
     "99d87736df92ee5f",
     "4d96c21688181ae8"
+   ]
+  },
+  "early_normals": {
+   "texture": 1,
+   "keys": [
+    "0eeb23f2b287a638",
+    "d54a8cbdf38d195e",
+    "7ccc2e7cf4055f14"
    ]
   },
   "colour": {
@@ -240,6 +271,48 @@
   }
  },
  "passes": [
+  {
+   "id": "sun_contact",
+   "idle": true,
+   "module": "sun_contact.metal",
+   "after": "72941205d99bb7a3",
+   "defines": {
+    "NXR_NORMALS": 3
+   },
+   "steps": [
+    {
+     "name": "contact_march",
+     "kernel": "sc_march",
+     "size": 1,
+     "most": 1080,
+     "format": "rg16f",
+     "in": [
+      "half_distance",
+      "early_normals",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "contact_smooth",
+     "kernel": "sc_smooth",
+     "format": "rg16f",
+     "in": [
+      "contact_march"
+     ]
+    },
+    {
+     "name": "contact_mask",
+     "fragment": "sc_mask",
+     "onto": "target",
+     "mix": "mul",
+     "in": [
+      "contact_smooth",
+      "sun"
+     ]
+    }
+   ]
+  },
   {
    "id": "soft_light",
    "module": "soft_light.metal",
