@@ -69,6 +69,28 @@
     "f7641da0e57b0700"
    ]
   },
+  "haze_left": {
+   "texture": 17,
+   "keys": [
+    "00bd5cf5e3cdac66",
+    "2337417158a6a0bb",
+    "33403743e6305824",
+    "5fb977f06d1b5cbf",
+    "6c9786f990974bf4",
+    "70a91d3c40230e1e",
+    "7ca80adcd458d725",
+    "7dfc959e53af7366",
+    "8d9e2bd73afb08bf",
+    "97e25ee5b171c506",
+    "a47a6d12557450ff",
+    "aa108798319b00e2",
+    "c23ef1f842fcfba5",
+    "c744ccf554f2b0b0",
+    "c7cbb2675dd78dea",
+    "d786063eb568fd82",
+    "f7641da0e57b0700"
+   ]
+  },
   "scene": {
    "texture": 0,
    "keys": [
@@ -332,7 +354,9 @@
       "distance",
       "normals",
       "colour",
-      "sun_shadow",
+      "sun_left",
+      "air_left",
+      "haze_left",
       "camera",
       "sun",
       "weather"
@@ -590,11 +614,11 @@
    "before": "34070de6ced34219",
    "defines": {
     "NXR_SUN_AIR": 12,
-    "NXR_AL_GLOW": 0.28,
+    "NXR_AL_GLOW": 0.25,
     "NXR_AL_SUN": 1.0,
-    "NXR_AL_STRENGTH": 2.4,
-    "NXR_AL_COVER": 0.4,
-    "NXR_AL_SHADE": 3.0,
+    "NXR_AL_STRENGTH": 1.8,
+    "NXR_AL_COVER": 0.3,
+    "NXR_AL_SHADE": 4.5,
     "NXR_AL_IDLE": 1
    },
    "steps": [
@@ -653,6 +677,35 @@
    ]
   },
   {
+   "id": "show_portrait",
+   "module": "showcase.metal",
+   "before": "34070de6ced34219",
+   "defines": {
+    "NXR_SH_LENS": 0.006
+   },
+   "steps": [
+    {
+     "name": "show_lens",
+     "kernel": "sh_lens",
+     "size": 2,
+     "most": 1080,
+     "in": [
+      "scene",
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "show_focus",
+     "fragment": "sh_focus_put",
+     "onto": "scene",
+     "in": [
+      "show_lens"
+     ]
+    }
+   ]
+  },
+  {
    "id": "show_air",
    "module": "showcase.metal",
    "before": "34070de6ced34219",
@@ -668,32 +721,12 @@
      ]
     },
     {
-     "name": "show_near",
-     "kernel": "sh_wide",
-     "size": 2,
-     "format": "rg11b10f",
-     "in": [
-      "show_small"
-     ]
-    },
-    {
      "name": "show_far",
      "kernel": "sh_wide",
      "size": 4,
      "format": "rg11b10f",
      "in": [
-      "show_near"
-     ]
-    },
-    {
-     "name": "show_lens",
-     "kernel": "sh_lens",
-     "size": 2,
-     "most": 1080,
-     "in": [
-      "scene",
-      "distance",
-      "camera"
+      "show_small"
      ]
     },
     {
@@ -701,9 +734,8 @@
      "fragment": "sh_finish",
      "onto": "scene",
      "in": [
-      "show_near",
+      "show_small",
       "show_far",
-      "show_lens",
       "distance",
       "camera",
       "sun",

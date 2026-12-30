@@ -45,14 +45,26 @@
     "air_light"
    ],
    "showcase": [
+    "sun_contact",
     "soft_light",
     "show_key",
-    "far_light",
     "mirror_light",
     "water_bed",
     "water_depth",
     "water_light",
     "show_beams",
+    "show_air"
+   ],
+   "showcase_portrait": [
+    "sun_contact",
+    "soft_light",
+    "show_key",
+    "mirror_light",
+    "water_bed",
+    "water_depth",
+    "water_light",
+    "show_beams",
+    "show_portrait",
     "show_air"
    ]
   },
@@ -67,13 +79,17 @@
    ],
    "showcase": [
     "totk_ground"
+   ],
+   "showcase_portrait": [
+    "totk_ground"
    ]
   },
   "labels": {
    "stock": "Original",
    "clear_air": "Clear air",
    "remastered": "Remastered",
-   "showcase": "Showcase"
+   "showcase": "Showcase",
+   "showcase_portrait": "Showcase portrait"
   }
  },
  "env": {
@@ -174,7 +190,8 @@
   {
    "sets": [
     "remastered",
-    "showcase"
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -202,7 +219,8 @@
   {
    "sets": [
     "remastered",
-    "showcase"
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -217,7 +235,8 @@
   {
    "sets": [
     "remastered",
-    "showcase"
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -233,7 +252,8 @@
    "sets": [
     "clear_air",
     "remastered",
-    "showcase"
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/Bootup.Nin_NX_NVN.pack.zs",
    "member": "System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml",
@@ -247,7 +267,8 @@
    "sets": [
     "clear_air",
     "remastered",
-    "showcase"
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "RSDB/ActorInfo.Product.143.rstbl.byml.zs",
    "dic": "Pack/ZsDic.pack.zs",

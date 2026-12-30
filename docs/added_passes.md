@@ -285,9 +285,12 @@ Three things made puddles look like water:
 
 `showcase.metal` changes the light so far that it shows on a phone. It is a look of its own (`showcase` in Tears of the Kingdom), never a quiet part of `remastered`. Not seen in a game yet.
 
-- `sh_key` goes onto the lit surfaces, behind `soft_light` and before haze. It works on the light, picture over surface colour, so toon steps stay steps. Another pass that takes sun away, such as contact shadows, belongs before it.
-- `sh_small`, `sh_wide` twice, `sh_lens` and `sh_finish` go onto the finished picture before the tone curve (`NXR_TONE`), as the last pass there. Leave out other contrast patches: two curves make shade black.
-- Change first: `NXR_SH_KEY` (sun), `NXR_SH_SHADE` (shade), `NXR_SH_SKY`, `NXR_SH_CURVE`. For a portrait `NXR_SH_LENS` 0.006. For tuning `NXR_SH_SHOW` 2 (what counts as sunlit), 3 (cloud shadows), 5 (on and off by turns).
+- `sh_key` takes the lit picture apart into sun, light from everywhere else and haze, and puts them together in other shares: `NXR_SH_KEY`, `NXR_SH_FILL`, `NXR_SH_HAZE` (near) and `NXR_SH_HAZE_FAR`. It needs the game's sun
+  shadow and its haze as pictures (`sun_left`, `air_left`, `haze_left`), and goes behind `sun_contact` and `soft_light`. It does the work of `far_light`: leave that out.
+- `sh_small`, `sh_wide` and `sh_finish` go onto the finished picture before the tone curve (`NXR_TONE`), as the last pass there. Leave out other contrast patches: two curves make shade black.
+- For a portrait `sh_lens` and `sh_focus_put` run before those (look `showcase_portrait`, `NXR_SH_LENS`).
+- Look first at `NXR_SH_SHOW` 1 (the sun alone), 2 (the rest), 4 (the haze: nothing near, the sky's colour far away). If 4 shows anything else, the slot is wrong and the look with it. Then 5, on and off by turns.
+- Less haze and less fill show more at the size of a thumbnail than any added detail.
 
 ## finish: the one that needs nothing but the picture
 
