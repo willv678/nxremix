@@ -879,7 +879,7 @@ class Fe3hOffline(unittest.TestCase):
                                                     'env_sky_clouds_march', 'char_npr_p6', 'char_npr_p6_crisp', 'char_mip_crisp', 'backlit_wrap_p6', 'env_pbr_hex', 'env_pbr_foliage', 'env_pbr_foliage_p6', 'gtao_p6h',
                                                     'char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen', 'water_surface_p6', 'water_light_p6', 'pcss', 'ssgi_bounce_half',
                                                     # Phase 7's
-                                                    'rich_tone', 'env_light_p7', 'adaptive_grade_p7', 'char_npr_p7', 'scene_aa')])   # alternatives, never with the patch they replace (Phase 5's: test_post_light.py)
+                                                    'rich_tone', 'env_light_p7', 'adaptive_grade_p7', 'char_npr_p7', 'scene_aa', 'rich_tone_show', 'char_npr_show', 'char_cloth_show', 'char_mip_show', 'env_light_show', 'env_leaf_show', 'water_light_show', 'env_sky_show')])   # alternatives, never with the patch they replace (Phase 5's: test_post_light.py)
 
     def test_shell_grass_goes_to_the_shaders_whose_colour_is_one_albedo(self):
         """env_pbr_grass patches what env_pbr does; the hook goes to the G-buffer shaders whose colour target is sStage0 alone, at

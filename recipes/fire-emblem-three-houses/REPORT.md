@@ -10,14 +10,14 @@
 | Engine | KTGL |
 | Graphics | NVN |
 | Status | `verified` |
-| Shader sets | `stock`, `agx`, `phase1`, `phase2`, `phase3`, `phase3g`, `phase3lite`, `phase3nopom`, `phase3_1440p`, `phase3mid`, `phase3_1800p`, `phase4`, `phase4_1440p`, `phase5`, `phase5_1440p`, `phase5g`, `phase5_1800p`, `phase5h`, `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water`, `phase7_1440p` |
+| Shader sets | `stock`, `agx`, `phase1`, `phase2`, `phase3`, `phase3g`, `phase3lite`, `phase3nopom`, `phase3_1440p`, `phase3mid`, `phase3_1800p`, `phase4`, `phase4_1440p`, `phase5`, `phase5_1440p`, `phase5g`, `phase5_1800p`, `phase5h`, `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`, `phase7_showcase` |
 
 The most complete recipe, and the one to copy methods from. The applied setup is 1152p with MetalFX, 2048 shadows and the `phase6_fast_1440p` set.
 
 Recommended: `python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --shadows 2048 --shaders phase6_fast_1440p`
 
 - Host: `nxremix-gbuf` at `a675ffeb` in https://github.com/willv678/nxnative
-- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`: `worktree-nxremix-p6-host` at `8647a56c` in https://github.com/willv678/nxnative
+- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`, `phase7_showcase`: `worktree-nxremix-p6-host` at `8647a56c` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

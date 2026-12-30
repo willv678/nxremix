@@ -71,6 +71,16 @@ class Wiring(unittest.TestCase):
         self.assertEqual(sh['set_env']['phase7_1440p'], sh['set_env']['phase6_fast_1440p'])
         self.assertEqual([p['id'] for p in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']][-1], 'scene_aa')      # behind the rest: its sample runs first
 
+    def test_the_bold_look_is_phase7_with_its_own_light_and_leaves(self):
+        """docs/phase7_showcase.md: same host and settings as phase7_1440p, never the default; what it replaces is gone from the set."""
+        sh = json.loads((RECIPE / 'game.json').read_text())['shaders']
+        base, bold = sh['sets']['phase7_1440p'], sh['sets']['phase7_showcase']
+        swap = {'rich_tone': 'rich_tone_show', 'char_npr_p7': 'char_npr_show', 'char_mip_crisp': 'char_mip_show', 'env_light_p7': 'env_light_show'}
+        added = ['char_cloth_show', 'env_leaf_show', 'water_light_show', 'env_sky_show']
+        self.assertEqual([i for i in bold if i not in added], [swap.get(i, i) for i in base])
+        self.assertEqual(len(bold), len(base) + len(added)); self.assertNotEqual(sh.get('default'), 'phase7_showcase')
+        for k in ('set_host', 'set_env'): self.assertEqual(sh[k]['phase7_showcase'], sh[k]['phase7_1440p'], k)
+
     def test_pcss_is_the_handoffs_entry_narrowed_to_what_it_patches(self):
         """docs/pcss_handoff.md, section 5: the entry, full_size off (the five full-size shaders stay stock). By key, because
         apply stops on a shader a patcher refuses, and the handoff's selection reaches those five."""
@@ -86,6 +96,7 @@ class Wiring(unittest.TestCase):
             if name.startswith('phase6') and name != 'phase6_nopcss':
                 self.assertEqual(ids.index('pcss'), ids.index('env_light_p5') + 1, name)                          # right after env_light_p5
             elif name == 'phase7_1440p': self.assertEqual(ids.index('pcss'), ids.index('env_light_p7') + 1)
+            elif name == 'phase7_showcase': self.assertEqual(ids.index('pcss'), ids.index('env_light_show') + 1)
             else: self.assertNotIn('pcss', ids, name)                                                                # Phase 3, 4, 5 and the A/B set
         self.assertEqual(sets['phase6_nopcss'], [i for i in sets['phase6'] if i != 'pcss'])
         order = [x['id'] for x in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']]

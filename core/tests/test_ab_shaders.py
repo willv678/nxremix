@@ -45,8 +45,12 @@ class AB(unittest.TestCase):
             if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler')
             self.assertEqual(r.returncode, 0, r.stderr[:1500])
 
+    def test_the_new_look_may_take_an_input_more(self):
+        out = ab_shaders.merge(shader(1), shader(2, ', float q'))
+        self.assertIn('return nxr_was::body(s, p);', out); self.assertIn('return nxr_now_body(s, p, q);', out)
+
     def test_shaders_that_do_not_match_are_refused(self):
-        with self.assertRaises(ValueError): ab_shaders.merge(shader(1), shader(2, ', float q'))
+        with self.assertRaises(ValueError): ab_shaders.merge(shader(1, ', float q'), shader(2))        # the old look needs an input the new one lost
         with self.assertRaises(ValueError): ab_shaders.merge('x', shader(2))
 
 
