@@ -133,7 +133,10 @@ Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"s
 `NXR_SUN_MOON` tells the moon from the sun: it is a clear light of its own, a fifth as strong, and without this moonbeams hang in the night as pale curtains.
 
 **5. The weather**, for `mirror_light`: one dump in rain, two or three in dry places, then `dump --name rain --dry noon --dry night --dry cave`. It lists the numbers only rain has. In Breath of the Wild
-z is a switch (1) and w beside it the wetness (0.8, rising slowly): `NXR_WEATHER_WET` names the row, and the pass reads its w, with x as "inside a building". Another layout needs a change in `mirror_light.metal`.
+z is a switch (1) and w beside it the wetness (0.8, rising slowly): `NXR_WEATHER_WET` names the row, and the pass reads its w, with x as "no rain falls here": 1 on every dry day and under a roof. It does **not** mean indoors, though dumps of a wet field and a dry room make it look so. Another layout needs a change in `mirror_light.metal`.
+
+**How enclosed the camera is**, for light that differs in rooms. Compare the number blocks of at least four enclosed places (room, cave, shrine) with four outside, **dry and wet, day and night**, and keep only
+what splits all of them. In Tears of the Kingdom it is the camera's near end: 0.1 m in all six enclosed places, 0.66 to 1 m outside, changing bit by bit. Two places are not enough: "rain against room" gave the wrong number.
 
 **6. Where it goes.** `before` a draw that comes once a frame, behind the light, onto the full-size scene. A small target means the wrong draw. When it draws somewhere else but reads the
 lit scene, watch that texture and use it in place of `target`. `finish` goes `after` the tone map.
@@ -231,9 +234,9 @@ The games on this branch were moved by hand in these steps; the command that doe
 
 - `NXR_SL_KEEP 1`: bounced light is held to a share of the light a surface has already, so dark stone beside sunlit ground keeps its darkness. `sl_gather` then takes the surface
   colours as one more texture, after `soft_small`.
-- `NXR_SL_LAMPS 8`: the strongest glowing things on the screen light what stands around them, with a shadow from the strongest. `sl_tiles` (size 16, in: small, target, colours, room block)
-  finds what is brighter than its own colour explains, `sl_lamps` (size 2, in: tiles, camera) keeps the strongest, and `sl_gather` takes them as its last texture and the room block as its last
-  block. `NXR_SL_ROOM` names the row of that block whose x is 1 indoors. A lamp outside the picture gives nothing; it fades out at the edge.
+- `NXR_SL_LAMPS 8`: the strongest glowing things on the screen light what stands around them, with a shadow from the strongest. `sl_tiles` (size 16, in: small, target, colours, camera)
+  finds what is brighter than its own colour explains, `sl_lamps` (size 2, in: tiles, camera) keeps the strongest, and `sl_gather` takes them as its last texture.
+  `NXR_SL_ROOM` names the row of the camera block whose x is the near end. A lamp outside the picture gives nothing; it fades out at the edge.
 
 Both are off by default. A game that keeps its picture in gamma (`NXR_SL_GAMMA`) cannot use them yet.
 
@@ -283,7 +286,7 @@ Three things made puddles look like water:
 
 ## showcase: light for pictures and films
 
-`showcase.metal` changes the light so far that it shows on a phone. It is a look of its own (`showcase` in Tears of the Kingdom), never a quiet part of `remastered`. Its first version was seen live; the settings for shade, relief, rain and night have not been.
+`showcase.metal` changes the light so far that it shows on a phone. It is a look of its own (`showcase` in Tears of the Kingdom), never a quiet part of `remastered`.
 
 - `sh_key` takes the lit picture apart into sun, light from everywhere else and haze, and puts them together in other shares: `NXR_SH_KEY`, `NXR_SH_FILL`, `NXR_SH_HAZE` (near) and `NXR_SH_HAZE_FAR`. It needs the game's sun
   shadow and its haze as pictures (`sun_left`, `air_left`, `haze_left`), and goes behind `sun_contact` and `soft_light`. It does the work of `far_light`: leave that out.
@@ -295,6 +298,26 @@ Three things made puddles look like water:
   before land or sky at least 6 m behind it; `NXR_SH_DAPPLE` brightens spots of sun under a tree. `NXR_SH_RELIEF` reads small relief out of the colour picture: painted dark lines count as cracks, whether they are or not.
 - Rain and cloud (`NXR_SH_GREY`, `NXR_SH_WET`) and night (`NXR_SH_MOON`) are told apart by the sun block alone: strength at or below `NXR_SUN_MOON` is night, a light weak for its strength is cloud. 0 leaves that weather as the game drew it.
 - The haze pictures are half size. Read at an edge they mix two distances and a rock takes on the haze of the water behind it, so `sh_half` picks the dot at the pixel's own distance. `NXR_SH_GLOW_HOLD` makes glow give way on dark things.
+
+### Making it for another game
+
+1. Get `soft_light` and `air_light` right first (`draft-light`). The showcase needs the same inputs, plus what the game's shadow leaves of the sun and what haze leaves of the light.
+2. Shoot the game's own look, the present look and the new one from one save at the same second. Shrink the sheet to 400 pixels wide. If the difference does not show there, detail will not save it.
+3. In order of effect: less light from everywhere else, less haze near by, a sky that is not burnt out, then rim, sheen and glow.
+4. Use the tuning views (`NXR_SH_SHOW`) in the game before judging a picture. Three columns that look alike may mean that the pass drew nothing: look for `rests` in the log, too.
+5. Faults seen, and their causes: far islands like white paper (the sky was graded, the haze before them not: grade by the share of haze); pink sand (a red sun made cooler); figures lost in the shade (fill under 0.5).
+6. Look at a room, rain, night, a beach at sunset and a shaded place before offering it.
+
+## clouds: a sky with real volume
+
+`clouds.metal` marches through heaped clouds and lights them with the game's sun. It needs the distance picture, the camera block and the sun block.
+
+- Four steps: `cl_camera` keeps the camera for the next frame, `cl_board` makes the noise once, `cl_march` draws at a third of the size, `cl_keep` joins it with the frames before. `sh_finish` with `NXR_SH_CLOUD_PIC` 1 puts the result on the sky; a look without it uses the fragment `cl_add`.
+- Where to put it: behind the draw that blends the game's sky, before particles and beams. `NXR_CL_SKY` is the distance from which there is only sky.
+- `NXR_CL_COVER` (dry) and `NXR_CL_COVER_GREY` (rain) say how much sky they take, `NXR_CL_BASE` and `NXR_CL_TALL` how high they stand, `NXR_CL_SUN` and `NXR_CL_SHADE` how bright they are.
+- A kept picture must mend itself. Games with a changing resolution cut it off, and the loss shows as smooth clouds or none. Every dot of the board has a mark, and one without it is made again.
+- `time` starts again every 3600 s. What moves with it must come back to the same place by then: `NXR_CL_WIND` counts whole maps an hour.
+- Try it at several clock times and with the camera turning. A comment at the end of a line that swallows the next statement gives an empty sky and no error.
 
 ## finish: the one that needs nothing but the picture
 

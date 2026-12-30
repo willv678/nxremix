@@ -70,7 +70,7 @@
   },
   "textures": {
    "state": "partial",
-   "note": "191 world materials rebuilt, 33 of them from generated images, plus 64 upscaled character textures. The rest of the game keeps its own."
+   "note": "191 world materials rebuilt, 33 of them from generated images, plus 64 upscaled character textures. The rest of the game keeps its own. The one captured battle map has none of its own scenery redrawn (docs/phase7.md)."
   },
   "relief": {
    "state": "done"
@@ -242,6 +242,33 @@
    ],
    "how": "cull_probe.py ranks it below the three NPC tables.",
    "evidence": "Compared with a real position distance, but what it switches on is not known. Not patched."
+  },
+  {
+   "id": "shade-turns-red",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The tone curve, not the light, turns warm stone red in the shade",
+   "offsets": [],
+   "how": "core/shaders/agx_hdr.metal run on made-up colours (core/tests/test_rich_tone.py) and on captured pictures (core/shaders/preview/rich_tone.py).",
+   "evidence": "Power 1.25 and saturation 1.15 act on each channel: a scene brown of 1 : 0.66 : 0.42 leaves as 1 : 0.41 : 0.14 three stops under middle grey. rich_tone keeps the scene's own ratios there. Tested offline; not seen in the game (docs/phase7.md)."
+  },
+  {
+   "id": "black-battle-trees",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Battle map trees are black clumps because they are shaded three times over",
+   "offsets": [],
+   "how": "The tree shader (db317250a38efe7d) writes a baked darkness into both the occlusion and the sun channel of the G-buffer; the lighting pass then adds the shadow map and ambient occlusion, and has no light through a leaf.",
+   "evidence": "Seen live on the lake battle map, 30 Dec 2026: with env_leaf_show and env_light_show the trees are green, the white patch on the water is water. The yard costs the same with either look, about 26 ms of GPU time at 1152p with other programs busy. docs/phase7_showcase.md."
+  },
+  {
+   "id": "battle-textures",
+   "area": "textures",
+   "status": "confirmed",
+   "title": "No scenery texture of the captured battle map was redrawn",
+   "offsets": [],
+   "how": "The hashes of texdump_battlefield (Lake Teutates) against the albedo files of every texture cache.",
+   "evidence": "275 captured, 9 redrawn, all shared with other places; none of the 248 seen only there. Other battle maps were never captured. List and prompts: docs/phase7.md."
   }
  ]
 }

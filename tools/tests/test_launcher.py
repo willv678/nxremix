@@ -112,7 +112,7 @@ class LauncherTests(Case):
 
         curated = launcher.visible_shader_choices(g)
         curated_ids = [sid for sid, _ in curated]
-        self.assertEqual(curated_ids, ['phase6_fast_1440p', 'phase6g_fast', 'stock'])
+        self.assertEqual(curated_ids, ['phase6_fast_1440p', 'phase6g_fast', 'stock', 'phase7_showcase'])
         self.assertNotIn('phase6_live', curated_ids)
         labels = dict(curated)
         self.assertEqual(labels['phase6_fast_1440p'], 'Remastered (Recommended)')
@@ -127,10 +127,10 @@ class LauncherTests(Case):
             'phase6_live (Active custom preset) [unbuilt — needs Metal Toolchain]',
         )
 
-        # include_dev=True exposes all 32 FE3H sets with curated entries first
+        # include_dev=True exposes all 34 FE3H sets with curated entries first
         all_choices = launcher.visible_shader_choices(g, include_dev=True)
-        self.assertEqual(len(g.sets), 32)
-        self.assertEqual(len(all_choices), 32)
+        self.assertEqual(len(g.sets), 34)
+        self.assertEqual(len(all_choices), 34)
         self.assertEqual([sid for sid, _ in all_choices[:len(curated_ids)]], curated_ids)
         self.assertEqual({sid for sid, _ in all_choices}, set(g.sets))
 
@@ -240,9 +240,9 @@ class LauncherTests(Case):
         self.assertEqual(len(state['games']), 1)
         entry = state['games'][0]
         self.assertEqual(entry['slug'], 'fire-emblem-three-houses')
-        self.assertEqual([c['id'] for c in entry['curated_choices']], ['phase6_fast_1440p', 'phase6g_fast', 'stock'])
+        self.assertEqual([c['id'] for c in entry['curated_choices']], ['phase6_fast_1440p', 'phase6g_fast', 'stock', 'phase7_showcase'])
         self.assertTrue(all('unbuilt' not in c['label'] for c in entry['curated_choices']))
-        self.assertEqual(len(entry['dev_choices']), 32)
+        self.assertEqual(len(entry['dev_choices']), 34)
         self.assertIn('has_grass', entry['curated_choices'][0])
         self.assertIn('built', entry['curated_choices'][0])
         self.assertIn('res_choices', entry)

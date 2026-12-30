@@ -53,6 +53,7 @@
     "water_depth",
     "water_light",
     "show_beams",
+    "show_clouds",
     "show_air"
    ],
    "showcase_portrait": [
@@ -64,6 +65,7 @@
     "water_depth",
     "water_light",
     "show_beams",
+    "show_clouds",
     "show_portrait",
     "show_air"
    ]

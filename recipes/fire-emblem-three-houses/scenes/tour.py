@@ -129,7 +129,7 @@ def main():
             look(f'{name}_map')
             press('A~0.2', wait=2.5); press('Left~0.2', wait=1); press('A~0.2', wait=1)
         ref = refs / f'tour_{name}.png'; t1 = time.time()
-        if ref.exists():
+        if ref.exists() and not a.no_save_refs:             # a look being compared may differ from the reference more than two places do
             while dist_to(ref) > a.arrive_thresh:
                 if not alive(): sys.exit('the host stopped during the route')
                 if time.time() - t1 > 60: sys.exit(f'{name} never showed')
@@ -139,8 +139,8 @@ def main():
             prev = None
             while True:
                 if not alive(): sys.exit('the host stopped during the route')
-                if time.time() - t1 > 60: sys.exit(f'{name} never settled')
-                p = look('route'); th = nxr.thumb(p)
+                if time.time() - t1 > 60: print(f'{name}: the picture never holds still (it changes by {moves:.1f} from one to the next): flicker? see shots/route_a.png, route_b.png', flush=True); break
+                p = look('route_a' if int(time.time() * 2) % 2 else 'route_b'); th = nxr.thumb(p); moves = sum(abs(x - y) for x, y in zip(th, prev)) / len(th) if prev is not None else 0.0
                 bright = sum(th) / len(th)
                 if prev is not None and bright > 25 and sum(abs(x - y) for x, y in zip(th, prev)) / len(th) < 3: break
                 prev = th; time.sleep(0.5)

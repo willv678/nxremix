@@ -733,7 +733,7 @@
      "name": "heap_march",
      "kernel": "cl_march",
      "size": 3,
-     "most": 480,
+     "most": 400,
      "in": [
       "distance",
       "heap_board",

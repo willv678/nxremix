@@ -43,7 +43,7 @@ using namespace metal;
 #define NXR_CL_SHADE 1.0       // light of the sky in their shade
 #endif
 #ifndef NXR_CL_STEPS
-#define NXR_CL_STEPS 128       // looks along a ray at the most
+#define NXR_CL_STEPS 96       // looks along a ray at the most
 #endif
 #ifndef NXR_CL_SKY
 #define NXR_CL_SKY 24000.0     // metres from which on the game has nothing but sky
