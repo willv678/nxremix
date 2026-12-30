@@ -101,7 +101,7 @@ def places(w: World) -> list[Option]:
     f, out = w.f, []
     if w.lights: end = w.lights[-1]
     else:                                           # lit while drawn: behind nearly all solid things. A few may come late, such as what stands in front of the HUD
-        end = w.solids[min(len(w.solids) - 1, math.ceil(0.95 * len(w.solids)))]
+        many = [i for i in w.solids if f.draws[i].n > 12] or w.solids; end = many[int(0.95 * (len(many) - 1))]
     late = next((i for i in range(end + 1, len(f.draws)) if solid(f.draws[i]) and f.draws[i].n > 12 and f.onto(f.draws[i]) and f.onto(f.draws[i]).id == w.scene.id), None) if w.lights else None
     copied = next((at for at, a, _ in f.copies if a == w.scene.id and at > end), None)
     changed = min((x for x in (late, copied) if x is not None), default=len(f.draws))
@@ -109,7 +109,7 @@ def places(w: World) -> list[Option]:
     for i in range(end + 1, len(f.draws)):
         d = f.draws[i]; r = w.slot(d, w.scene); onto = f.onto(d)
         if not screen(d) or not w.touches(d) or d.fs in w.all_lights or d.fs in {o.value['key'] for o in out}: continue
-        if r is None and not any(t.id in w.made and t.id not in w.wrote and t.kind in (HDR, COLOUR) for t in d.tex.values()): continue       # a flat thing in the world, such as a flare or smoke: it lays no picture of the frame on this one
+        if r is None and d.blend and not any(t.id in w.made and t.id not in w.wrote and t.kind in (HDR, COLOUR) for t in d.tex.values()): continue       # a flat thing in the world, such as a flare or smoke: it lays no picture of the frame on this one. One that does not blend covers all of it, such as the sky
         if r is None and not w.lights: continue
         if drawn_before(i): continue
         what = f'reads the picture in slot {r}' if r is not None else 'lays something over the picture'
@@ -235,9 +235,10 @@ def surfaces(w: World) -> tuple[list[Option], list[Option]]:
         if t.kind in (FAR, HDR): continue
         two = (t.api, t.fmt) in {('metal', 60), ('metal', 62), ('metal', 65), ('vulkan', 77), ('vulkan', 78), ('vulkan', 83)}
         srgb = t.fmt in SRGB if t.api == 'metal' else t.fmt in (43, 50, 57)
-        a = 4 * two - 4 * srgb + min(others[i], 3) - 2 * bool(masks[i]) + n / max(read.values())
+        ten = (t.api, t.fmt) in {('metal', 90), ('vulkan', 64), ('vulkan', 58)}
+        a = 4 * two + 2 * ten - 4 * srgb + min(others[i], 3) - 2 * bool(masks[i]) + n / max(read.values())
         b = 4 * srgb - 4 * two + (t.kind == COLOUR) - min(others[i], 2) - 2 * bool(masks[i]) + n / max(read.values())
-        said = [s for ok, s in ((two, 'two fine channels, as folded directions have'), (srgb, 'stored as a colour for the eye (sRGB)'), (others[i], f'also read by {others[i]} draws that make shade, shadow or fog'), (masks[i], 'used to sort surfaces by kind')) if ok]
+        said = [s for ok, s in ((two, 'two fine channels, as folded directions have'), (ten, 'ten bits a channel, finer than colours need'), (srgb, 'stored as a colour for the eye (sRGB)'), (others[i], f'also read by {others[i]} draws that make shade, shadow or fog'), (masks[i], 'used to sort surfaces by kind')) if ok]
         s = ', '.join(said) or 'read by the light'
         norm.append((a, Option(tex_name(t), s, t))); col.append((b, Option(tex_name(t), s, t)))
     out = []
@@ -363,8 +364,9 @@ def draft(log: Path, blocks: Path | None = None, pictures: Path | None = None, p
     # directions and colours
     norm, col = surfaces(w) if w.lights else ([], []); opts = []
     for i, o in enumerate(norm[:2]):
-        t = o.value; two = 'two fine' in o.why; pic = picture(pictures, t) if not two else None; kind, share = packing(pic) if pic else (None, 0)
+        t = o.value; two, ten = 'two fine' in o.why, 'ten bits' in o.why; pic = picture(pictures, t) if not two else None; kind, share = packing(pic) if pic else (None, 0)
         if two: ways = [(1, LIKELY, 'two channels hold them only this way in the games seen')]
+        elif ten: ways = [(3, LIKELY, 'ten bits leave no room for packing')]
         elif kind is not None: ways = [(kind, SURE if kind == 3 else LIKELY, f'{share:.0%} of its picture fits')]; ways.append((3 - kind, GUESS, 'the other way eight-bit directions were stored so far'))
         else: ways = [(3, GUESS, 'plain ones are the most usual; nothing in the dump tells them from packed ones'), (0, GUESS, 'the other way eight-bit directions were stored so far')]
         s, keys = slots_of(w, w.lights, t)
@@ -403,6 +405,7 @@ def draft(log: Path, blocks: Path | None = None, pictures: Path | None = None, p
                 if set(x_['keys']) <= set(light_keys): x_.pop('keys'); x_['program'] = p
             if place['at'] == 'after' and at in light_keys: at = {'program': p}
             out.notes.append(f'the light is one of many variants of {p}: all of them are watched')
+        elif len(light_keys) == 1: out.notes.append('one shader lights the whole picture. If the game has another one in other places, nothing runs there: give a dump of a second place with --also')
 
     dist = 'distance'; inputs = [[dist, 'normals' if 'normals' in watch else dist, 'camera'], [scene, 'soft_small', 'camera'], ['soft_gather', 'soft_small']]
     steps = [{**s, 'in': i} for s, i in zip(STEPS_HEAD, inputs)]
