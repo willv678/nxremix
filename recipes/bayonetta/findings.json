@@ -208,7 +208,7 @@
     "0x606558"
    ],
    "how": "Test build with group 1 frozen except Bayonetta and the stage held still; the same button presses with the master at 1.0 (one tick per frame, as at 60 fps) and at 0.5, compared per game tick with the host's `track` command.",
-   "evidence": "Punch: 2.55 against 2.54 travelled, both over after 68 to 69 ticks. Dodge: 4.86 against 4.86. Run: 2.65 against 2.69 in 25 ticks. Jump: 61 against 62 ticks in the air, but 3.92 against 4.09 high (+4 percent): gravity is applied once before the first step, so half steps start 2 percent faster."
+   "evidence": "Punch: 2.55 against 2.54 travelled, both over after 68 to 69 ticks. Dodge: 4.86 against 4.86. Run: 2.65 against 2.69 in 25 ticks. Jump: 61 against 62 ticks in the air, but 3.92 against 4.09 high (+4 percent): gravity is applied once before the first step, so half steps start 2 percent faster. Six places played at 60 and 120 by tools/bayonetta_speed_test.py: run 1.00, punch 1.00, dodge 0.99 to 1.00, time to rise 1.05, height 1.09 (limits 12 percent)."
   },
   {
    "id": "fixed-steps",

@@ -10,6 +10,8 @@ Version 1.0 of the game, at 1440p and 60 fps on an M2 Pro. 4K at 60 also works, 
   120 fps were found by reading the code (`read-in-code` and `states-at-full-speed` in the report) and not seen in play yet.
 - **To check them:** `python3 tools/bayonetta_speed_test.py` plays the opening of all 18 places in the chapter list at 60 and at
   120, reads clocks, moves, health and enemies from the game, and says passed or not. About 110 minutes, no window, no sound.
+  Passed on 2026-12-30 for the six places that open without enemies (1, 5, 6, 9, 12, 15): clocks, animation and moves at 1.00, at 120 fps.
+  The other twelve have not been run with it.
 - **The host must allow 120:** it is built with this recipe's profile (`fps_max 120`, `DM_GAMES_DIR` and `DM_GAMES_FIRST=1`). Built
   with nxnative's own profile it stays at 60. `nxremix.py status` says so, and `build-host --recipe-profile` builds it right.
 - **What 120 needs:** every frame done in 8.3 ms. On an M2 Pro at 1440p with smooth edges the GPU takes about 6 ms. One view in
