@@ -69,8 +69,9 @@ def options(g, launcher) -> list[dict]:
     if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res]))
     if has_tall(g): out.append(_option('tall', 'Screen shape', (('off', '16:9'), ('on', '16:10 (MacBook)'))))
     if has_hdr(g): out.append(_switch('hdr', 'HDR'))
-    if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('30', '30 fps'), ('60', '60 fps')) + ((('120', 'Up to 120 fps'),) if launcher.fps120_live(g) else ())))
-    elif launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps (testing)' if launcher.fps120_testing(g) else '120 fps'))))
+    later = ', needs a rebuild' if launcher.has_fps120(g) and launcher.fps120_ready(g) == 'build' else ''     # choosing it builds the host again
+    if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('30', '30 fps'), ('60', '60 fps')) + ((('120', 'Up to 120 fps' + later),) if launcher.fps120_live(g) and launcher.has_fps120(g) else ())))
+    elif launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', ('120 fps (testing)' if launcher.fps120_testing(g) else '120 fps') + later))))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
     if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
     if has_far(g): out.append(_option('far', 'People and creatures', (('off', 'Original'), ('on', 'Far (slower)'))))

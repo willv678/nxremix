@@ -140,7 +140,7 @@ class Binary(Case):
         src.unlink(); self.assertFalse(g.update_code())              # the build was cleaned up: the game stays as it is
 
     def test_a_recipe_puts_its_own_numbers_in_the_profile(self):
-        self.assertEqual(nxremix.merge_profile('a\t1\nfps_max\t60\nb\t2\n', {'fps_max': '120', 'c': '3'}), 'a\t1\nfps_max\t120\nb\t2\nc\t3\n')
+        self.assertEqual(nxremix.host_profile.merge('a\t1\nfps_max\t60\nb\t2\n', {'fps_max': '120', 'c': '3'}), 'a\t1\nfps_max\t120\nb\t2\nc\t3\n')
 
     def test_a_look_an_older_recipe_made_is_out_of_date(self):
         g = self.game(); name = next(n for n, ids in g.sets.items() if ids)
