@@ -549,7 +549,7 @@ class Phase6(Case):
         self.assertEqual((env['DM_HALF_RES_AO'], env['DM_CAMERA_BLOCK'], env['DM_HALF_RES_TEMPORAL'], env['DM_EXPOSE_SCENE_DEPTH'], env['DM_EXPOSE_SCENE_GBUF']), ('1',) * 5)
         self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], str(RECIPE / 'camera_uniforms.tsv')); self.assertTrue(Path(env['DM_CAMERA_BLOCK_TABLE']).is_file())
         self.assertEqual(env['DM_HALF_RES_AO_FS'], '1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599')
-        self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE'], env['DM_HALF_RES_AO_TUNE']), ('1', 'zoff=0.0001667', 'radius=0.12,power=1.6,fov=0.36397'))
+        self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE'], env['DM_HALF_RES_AO_TUNE']), ('1', 'zoff=0.0001667,normal=0', 'radius=0.12,power=1.6,fov=0.36397'))
         self.assertEqual(plan['problems'], []); self.assertNotIn('DM_SHELL_GRASS_LAYERS', env); self.assertNotIn('DM_NXR_HALF_KERNEL', env)
         g.cfg['shaders']['set_env']['phase6_fast']['DM_CAMERA_BLOCK_TABLE'] = '{recipe}/no_such_table.tsv'
         self.assertTrue([p for p in g.run_plan()['problems'] if 'no_such_table.tsv' in p])

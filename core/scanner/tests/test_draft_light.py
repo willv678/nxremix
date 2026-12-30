@@ -1,4 +1,4 @@
-"""core/scanner/draft_light.py on cut-down dumps of six games (core/scanner/tests/frames, made by shrink_dump.py): what it finds, and that it goes by what
+"""core/scanner/draft_light.py on cut-down dumps of seven games (core/scanner/tests/frames, made by shrink_dump.py): what it finds, and that it goes by what
 draws do and not by their names. The answers are the ones that were proven in the games by hand."""
 import hashlib
 import json
@@ -21,6 +21,8 @@ KNOWN = {
     'super-mario-odyssey': ('after', 'a5b0455ab4d891c3', 'target', 3, (22, 23), 1, (2, 0), {'NXR_UNIT': 0.01, 'NXR_CAM_TURN': 0}),
     'xenoblade-chronicles-de': ('before', '275876ab14e220fd', 'target', 'depth', 'projection', 3, (2, 1), {'NXR_CAM_GL': 1}),
     'bayonetta': ('before', '4d1def5067e3f418', 'scene', 'depth', 'projection', 2, None, {'NXR_SL_GAMMA': 1}),
+    'fire-emblem-three-houses': ('before', '6c1d95def647986d', 'scene', 'depth', 'projection', 3, (5, 4),     # folded, in the view (5): the pictures prove it, see test_level_ground_proves_directions
+                                 {'NXR_CAM_WORLD': 1, 'NXR_CAM_ACROSS': 1, 'NXR_CAM_GL': 1, 'NXR_UNIT': 0.01}),
     'pikmin-1': ('before', '8ea179e76be77671', 'scene', 'depth', 'projection', 2, None, {'NXR_SL_GAMMA': 1}),
 }
 
@@ -112,6 +114,21 @@ class Pictures(Base):
         self.assertEqual(dl.packing(self.png(lambda x, y: [round(abs(c) * 0.7 * 255) for c in way(x, y)[:2]] + [x % 4]))[0], 0)
         self.assertIsNone(dl.packing(self.png(lambda x, y: (9, 9, 9)))[0]); self.assertIsNone(dl.picture(self.tmp, Tex('8', 'metal', 70, 1, 1)))
 
+    def test_level_ground_proves_directions(self):
+        """A floor and two walls in a camera that looks down a little: each of the four ways to store them is told from the others"""
+        x = dl.world_views(Numbers.world(None, 1.0003, -0.2), 4 / 3)[0]; dot = lambda a, b: sum(p * q for p, q in zip(a, b)); right, up, back = x['axes']
+        def seen(px, py):
+            u, v = (2 * (px + 0.5) / 80 - 1) / x['zoom'][0], (1 - 2 * (py + 0.5) / 60) / x['zoom'][1]; ray = [right[k] * u + up[k] * v - back[k] for k in range(3)]
+            return min(((n, k / dot(n, ray)) for n, k in (((0, 1, 0), -1.6), ((1, 0, 0), -3), ((0, 0, 1), -5), ((-1, 0, 0), -3)) if dot(n, ray) < 0), key=lambda h: h[1])[0]
+        byte = lambda v: [round((c + 1) * 127.5) for c in v]; view = lambda n: (dot(n, right), dot(n, up), dot(n, back))
+        def folded(n):
+            s = sum(map(abs, n)); a, b, c = (k / s for k in n)
+            return byte((a, b) if c >= 0 else (dl.math.copysign(1 - abs(b), a), dl.math.copysign(1 - abs(a), b))) + [40]
+        for kind, store in ((1, folded), (4, byte), (5, lambda n: folded(view(n))), (3, lambda n: byte(view(n)))):
+            with self.subTest(kind=kind): got = dl.world_packing(self.png(lambda i, j: store(seen(i, j))), x); self.assertEqual(got and got[0], kind); self.assertGreater(got[1], 0.97)
+        self.assertIsNone(dl.world_packing(self.png(lambda i, j: (255, 128 + i, 0)), x))                                  # a mask
+        level = {**x, 'axes': ((1, 0, 0), (0, 1, 0), (0, 0, 1))}; self.assertIsNone(dl.world_packing(self.png(lambda i, j: folded(seen(i, j))), level))     # a camera held level cannot tell
+
 
 class Numbers(unittest.TestCase):
     def matrix(self, a, b): return b''.join(struct.pack('<4f', *r) for r in ((1, 0, 0, 0), (0, 16 / 9, 0, 0), (0, 0, a, b), (0, 0, -1, 0)))
@@ -121,6 +138,21 @@ class Numbers(unittest.TestCase):
         self.assertAlmostEqual(near(-(f + n) / (f - n), -2 * f * n / (f - n))['near_gl'], n, 4); self.assertAlmostEqual(near(-f / (f - n), -f * n / (f - n))['near'], n, 4)
         x = near(n / (f - n), f * n / (f - n)); self.assertTrue(x['turned']); self.assertAlmostEqual(x['near'], n, 4); self.assertAlmostEqual(x['far'], f, 1)       # near is 1, far is 0
         self.assertEqual(dl.projections(self.matrix(-1.0, -0.2), 1.0), [])                        # a square view: a shadow or a mirror
+
+    def world(self, a, b, across=False):
+        """A camera at (30, 4, -7), turned and looking down, view and projection in one"""
+        c, s, d, e = 0.8, 0.6, 0.96, 0.28; right, back = (c, 0, -s), (s * d, e, c * d); up = dl.cross(back, right); eye = (30, 4, -7); at = lambda v: -sum(p * q for p, q in zip(v, eye))
+        fw = [-v for v in back]; m = [[*right, at(right)], [*(v * 4 / 3 for v in up), at(up) * 4 / 3], [*(a * v for v in fw), a * at(fw) + b], [*fw, at(fw)]]
+        return b''.join(struct.pack('<4f', *r) for r in (zip(*m) if across else m))
+
+    def test_a_view_and_a_projection_in_one(self):
+        n, f = 0.25, 1500.0
+        for across in (False, True):
+            see = lambda a, b: dl.world_views(self.world(a, b, across), 4 / 3)[0]; x = see((f + n) / (f - n), -2 * f * n / (f - n)); self.assertEqual((x['row'], x['across'], x['turned'], x['gl']), (0, int(across), False, None))
+            self.assertAlmostEqual(x['near_gl'], n, 3); self.assertAlmostEqual(x['far'] / f, 1, 1); self.assertAlmostEqual(see(f / (f - n), -f * n / (f - n))['near'], n, 3)
+            x = see(-(f + n) / (f - n), 2 * f * n / (f - n)); self.assertEqual((x['turned'], x['gl']), (True, True)); self.assertAlmostEqual(x['near'], n, 3); self.assertAlmostEqual(x['far'] / f, 1, 1)
+            x = see(n / (f - n), f * n / (f - n)); self.assertEqual((x['turned'], x['gl']), (True, False)); self.assertAlmostEqual(x['near'], n, 3); self.assertAlmostEqual(x['far'] / f, 1, 1)
+        self.assertEqual(dl.world_views(self.world(1.0, -0.2), 1.0), []); self.assertEqual(dl.world_views(self.matrix(-1.0, -0.2), 16 / 9), [])        # another shape; a plain projection
 
     def test_vulkan_and_nvn_read_alike(self):
         a, b = Frame(FRAMES / 'pikmin-1.txt'), Frame(FRAMES / 'bayonetta.txt'); self.assertEqual((a.api, b.api), ('vulkan', 'metal'))

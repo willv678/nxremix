@@ -117,16 +117,17 @@ Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"s
 | Surfaces kept; near and far, half the view and the shadow matrices all in one block of 944 bytes | Breath of the Wild | None for the rows: 14, 17, 42 and 58 are the defaults. The sun is in the block after it, from byte 64 |
 | Surfaces kept; the rows are elsewhere; thousands of variants of the light shader | Super Mario Odyssey | `NXR_CAM_RANGE`, `NXR_CAM_VIEW`, `NXR_CAM_TURN`; whole programs in `watch`; `NXR_UNIT 0.01`, for a world in centimetres; `view` |
 | Surfaces kept; a projection matrix and no near and far; no full-size distances | Xenoblade Chronicles (its `soft_light`) | `NXR_CAM_PROJ`, a `"depth": true` watch, `NXR_CAM_GL`, `NXR_CAM_ACROSS` |
+| Surfaces kept; no projection of its own, only one matrix from the world to the screen in the vertex shaders' block; reversed depth | Three Houses | `NXR_CAM_WORLD 1` beside `NXR_CAM_PROJ`, a camera watch with `"stage": "vertex"`, `NXR_NORMALS 5`. `draft-light` finds all of it |
 | No surfaces kept: the game lights while it draws | Bayonetta, Pikmin 1 | A depth watch, `NXR_CAM_PROJ`, `NXR_NORMALS 2`, `NXR_SL_GAMMA 1` with a `sl_level` step. It hardly showed in Bayonetta: try it last |
 
 **3. Settle the four conventions.** Each looks almost right when it is wrong.
 
 | Question | Seen so far | How to tell |
 |---|---|---|
-| How are directions packed? `NXR_NORMALS` | 0: packed, towards the camera (Tears of the Kingdom). 1: two channels, in the world, turned by the rows from `NXR_CAM_TURN` (Mario). 2: none, from the depth's slope. 3: plain, `2 * rgb - 1` (Breath of the Wild, Xenoblade) | Read the light shader's Metal source where it samples the slot. Then `NXR_SL_SHOW 3`, or `NXR_ML_SHOW 4`: the ground stays green while the camera turns and tilts. A sequel may differ: Breath of the Wild was wrong for days |
+| How are directions packed? `NXR_NORMALS` | 0: packed, towards the camera (Tears of the Kingdom). 1: two channels, in the world, turned by the rows from `NXR_CAM_TURN` (Mario). 2: none, from the depth's slope. 3: plain, `2 * rgb - 1` (Breath of the Wild, Xenoblade). 4: plain, in the world. 5: two channels, in the view (Three Houses) | Read the light shader's Metal source where it samples the slot. Then `NXR_SL_SHOW 3`, or `NXR_ML_SHOW 4`: the ground stays green while the camera turns and tilts. A sequel may differ: Breath of the Wild was wrong for days |
 | Does depth run from -1 to 1? `NXR_CAM_GL` | 1 in Xenoblade; the matrices of both Zeldas and Mario are of that kind too. 0 in Bayonetta | `dump` says it when the block also holds near. Wrong, every distance is double or half |
-| Does the matrix lie across? `NXR_CAM_ACROSS`, `NXR_ONE_ACROSS` | Xenoblade only | `dump` tries both |
-| Is depth reversed (1 near, 0 far)? | In no game yet. The formula from `NXR_CAM_PROJ` follows the matrix; looks for the sky have never run on one | `dump` says "reversed depth" |
+| Does the matrix lie across? `NXR_CAM_ACROSS`, `NXR_ONE_ACROSS` | Xenoblade, Three Houses | `dump` tries both |
+| Is depth reversed (1 near, 0 far)? | Three Houses. The formula follows the matrix, and with `NXR_CAM_WORLD` so does the look for the sky | `dump` says "reversed depth" |
 
 **4. The sun**, for `air_light`, `far_light` and `mirror_light`: `NXR_SUN_WAY` is the row with a direction of length 1 that changes with the hour, `NXR_SUN_LIGHT` its colour,
 `NXR_SUN_HAZE` the haze and `NXR_SUN_AIR` the colour of lit air, where a game has one. Dump the same place at two hours: these rows change, the camera's do not.
@@ -161,9 +162,9 @@ It goes by what each draw does, never by a shader's name (`core/scanner/draft_li
 | Lit afterwards or while drawn | Afterwards when a draw over the whole picture reads two or more of the surfaces the world was drawn to |
 | Where it goes | `before` the next draw over the whole picture behind the light (or behind the solid world). `after` the light when it is a single draw and water, glass or smoke follow it: those have no distance of their own |
 | The picture | What the lights, or the solid things, draw onto. A copy of the depth buffer is never taken: its format says what it is |
-| Distances | A full-size texture made from the depth buffer that the lights read, with near and far and half the view in one of their blocks. Otherwise the depth buffer, with a projection of the picture's shape |
+| Distances | A full-size texture made from the depth buffer that the lights read, with near and far and half the view in one of their blocks. Otherwise the depth buffer, with a projection of the picture's shape, or, when no block has one, a matrix from the world straight to the screen |
 | Depth from 0 or from -1 | The game's own word in the log (`depth mode near=`) |
-| Directions, colours | By format (two fine channels or ten bits: directions; sRGB: colours) and by who else reads them. The packing of eight-bit directions only shows in a picture, which `dump` saves; without it the choice is a guess |
+| Directions, colours | By format (two fine channels or ten bits: directions; sRGB: colours) and by who else reads them. The packing of eight-bit directions only shows in a picture, which `dump` saves; without it the choice is a guess. With a matrix from the world the picture is tried each way: what is seen must face the camera, and level ground must point straight up in the world. Facing the camera is not enough: a wrong way passed that in one place with 97 % and only a dump of a second place, looked at from another height, showed it |
 | Length of a unit | The one that puts near and far where a game's camera has them. A guess: count a character's height |
 
 Its first choice beside what was found by hand (2026-12-29, `python3 -m core.scanner.score_light`; `-`: the dumps cannot tell):
@@ -177,9 +178,11 @@ Its first choice beside what was found by hand (2026-12-29, `python3 -m core.sca
 | Pikmin 1 (Vulkan) | 1 | yes | yes | yes | yes | yes | yes, none kept | - | yes | 2nd |
 | Xenoblade, kept out while the rules were written | 1 | **no** | yes | yes | yes | yes | **4th** | yes | yes | yes |
 | Xenoblade, after two rules were added for it | 1 | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| Three Houses, as it came (2026-12-30) | 1 | yes | yes | yes | **none** | - | **wrong** | yes | yes | - |
+| Three Houses, after the matrix from the world was added | 1 | yes | yes | yes | yes | yes | yes, proved | yes | yes | yes |
 
-Expect a new game to look like the first Xenoblade row: most parts right, one or two to pick. The place it chose there was a later draw over the same picture, behind 20 see-through things. The dumps were there before the tool, and no draft
-has run in a game yet. "By luck": plain directions are tried first, and that game has them. The strengths are start settings, not fitted ones.
+Expect a new game to look like the first Xenoblade row: most parts right, one or two to pick. The place it chose there was a later draw over the same picture, behind 20 see-through things. Three Houses is the first game whose
+draft ran as it was written: distances, directions and shade were right in the first run, on its newer host (nxnative branch `fe3h-host`), at 1.2 to 1.8 ms. "By luck": plain directions are tried first, and that game has them. The strengths are start settings, not fitted ones.
 
 It cannot help when the world is drawn without a depth buffer, or when no draw covers the picture behind it. It warns when the world fills only a part of its buffer in an NVN game, and when the picture has more than eight bits but no surface colours are kept.
 

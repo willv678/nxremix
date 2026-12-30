@@ -27,6 +27,8 @@ def camera_only(data: bytes, aspect: float) -> dict | None:
     rows = set(); r = rows_of(data)
     for p in dl.projections(data[:KEEP], aspect)[:2]: rows |= set(range(p['row'], p['row'] + 4))
     for x in dl.ranges(data[:KEEP], aspect)[:1]: rows |= {x['range'], x['view']}
+    if not rows:
+        for p in dl.world_views(data[:KEEP], aspect)[:1]: rows |= set(range(p['row'], p['row'] + 4))
     if not rows: return None
     rows |= {k for i in range(min(8, len(r) - 2)) if turn(r, i) for k in range(i, i + 3)}
     return {str(i): [float(f'{v:.8g}') for v in r[i]] for i in sorted(rows)}

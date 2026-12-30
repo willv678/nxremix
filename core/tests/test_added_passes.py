@@ -138,7 +138,8 @@ class AddedPasses(unittest.TestCase):
             keep = ['-DNXR_SL_KEEP=1']   # bounced light held to what a surface has
             lamps = ['-DNXR_SL_LAMPS=8']   # and glowing things that light what stands around them
             across = ['-DNXR_CAM_PROJ=0', '-DNXR_CAM_ACROSS=1', '-DNXR_CAM_GL=1', '-DNXR_AL_ONE=1', '-DNXR_ONE_ACROSS=1']   # air_light with matrices the other way round
-            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', m) for m in (forward, keep, lamps, lamps + keep)] + [(ap.MODULES / 'air_light.metal', across)]:
+            world = ['-DNXR_CAM_PROJ=0', '-DNXR_CAM_WORLD=1', '-DNXR_CAM_ACROSS=1', '-DNXR_CAM_GL=1']   # one matrix from the world to the screen
+            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', m) for m in (forward, keep, lamps, lamps + keep, [*world, '-DNXR_NORMALS=1'], [*world, '-DNXR_NORMALS=4'], [*world, '-DNXR_NORMALS=5'])] + [(ap.MODULES / 'air_light.metal', across)]:
                 r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', *more, '-c', str(f), '-o', f'{d}/x.air'], capture_output=True, text=True)
                 if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler here')
                 with self.subTest(module=f.name, more=more): self.assertEqual(r.returncode, 0, r.stderr[-1500:])

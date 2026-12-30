@@ -490,7 +490,7 @@
     "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
     "DM_HALF_RES_TEMPORAL": "1",
     "DM_HALF_RES_SSGI": "1",
-    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667"
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667,normal=0"
    },
    "phase6_fast_1440p": {
     "DM_HALF_RES_AO": "1",
@@ -500,7 +500,7 @@
     "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
     "DM_HALF_RES_TEMPORAL": "1",
     "DM_HALF_RES_SSGI": "1",
-    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667",
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667,normal=0",
     "DM_PRESENT_UPSCALE": "metalfx"
    },
    "phase6g_fast": {
@@ -513,7 +513,7 @@
     "DM_SHELL_GRASS_CULL": "1",
     "DM_SHELL_GRASS_LAYERS": "6",
     "DM_HALF_RES_SSGI": "1",
-    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667",
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667,normal=0",
     "DM_NVN_ANISO": "8",
     "DM_PRESENT_UPSCALE": "metalfx"
    },
@@ -533,7 +533,7 @@
     "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
     "DM_HALF_RES_TEMPORAL": "1",
     "DM_HALF_RES_SSGI": "1",
-    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667"
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667,normal=0"
    },
    "phase7_1440p": {
     "DM_HALF_RES_AO": "1",
@@ -543,7 +543,7 @@
     "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
     "DM_HALF_RES_TEMPORAL": "1",
     "DM_HALF_RES_SSGI": "1",
-    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667",
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667,normal=0",
     "DM_PRESENT_UPSCALE": "metalfx"
    },
    "phase7_showcase": {
@@ -554,7 +554,7 @@
     "DM_CAMERA_BLOCK_TABLE": "{recipe}/camera_uniforms.tsv",
     "DM_HALF_RES_TEMPORAL": "1",
     "DM_HALF_RES_SSGI": "1",
-    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667",
+    "DM_HALF_RES_SSGI_TUNE": "zoff=0.0001667,normal=0",
     "DM_PRESENT_UPSCALE": "metalfx"
    }
   },
@@ -580,7 +580,8 @@
    "phase7_showcase": "Showcase",
    "phase6g_fast": "Remastered + Shell Grass",
    "stock": "Original (Stock)"
-  }
+  },
+  "passes": "passes.json"
  },
  "env": {
   "DM_NVN_ANISO": "16",

@@ -77,5 +77,28 @@ class SoftLight(unittest.TestCase):
                 with self.subTest(share=(lo, hi), side=side): self.assertGreater(len(got), 20); self.assertAlmostEqual(sum(got) / len(got), true, delta=0.06)
 
 
+    def test_one_matrix_from_the_world_gives_the_same_camera(self):
+        """The distance and the direction in the small picture, from near and far with view directions, and from a turned world matrix with world directions"""
+        right, up, back = (0.8, 0.0, -0.6), (0.36, 0.8, 0.48), (0.48, -0.6, 0.64); eye = (120.0, 7.0, -40.0); r = self.run_; planes = [across(30), plane(0.0, 1.0, 0.0, -1.6)]
+        r.openness(planes); w, h = W // 2, H // 2; want = r.kernel('sl_small', w, h, W, H, [('distance', W, H), ('normals', W, H)])
+        far = struct.unpack(f'<{W * H * 4}f', (r.d / 'distance').read_bytes()); n = struct.unpack(f'<{W * H * 4}f', (r.d / 'normals').read_bytes()); dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+        for turned in (False, True):
+            for lies in (False, True):
+                a, b = (-(FAR + NEAR) / (FAR - NEAR), 2 * FAR * NEAR / (FAR - NEAR)) if turned else ((FAR + NEAR) / (FAR - NEAR), -2 * FAR * NEAR / (FAR - NEAR))        # -1 to 1; turned: near is 1
+                row = lambda v, k: [*(c * k for c in v), -k * dot(v, eye)]; fw = row(back, -1.0); m = [row(right, 1 / HALF_X), row(up, 1 / HALF_Y), [a * c for c in fw[:3]] + [a * fw[3] + b], fw]
+                if lies: m = [list(x) for x in zip(*m)]
+                (r.d / 'camera').write_bytes(struct.pack('<256f', *sum(m, []), *[0.0] * 240)); depth, world = [], []
+                for i in range(0, len(far), 4):
+                    z = far[i] * (FAR - NEAR) + NEAR; d = 1.0 - far[i] if turned and far[i] == 1.0 else (a + b / z) * 0.5 + 0.5; depth += [d, d, d, 1.0]
+                    v = [c * 2 - 1 for c in n[i:i + 3]]; world += [(v[0] * right[k] + v[1] * up[k] + v[2] * back[k]) * 0.5 + 0.5 for k in range(3)] + [1.0]
+                (r.d / 'depth').write_bytes(struct.pack(f'<{len(depth)}f', *depth)); (r.d / 'world').write_bytes(struct.pack(f'<{len(world)}f', *world))
+                (r.d / 'm.metal').write_text(f'#define NXR_NORMALS 4\n#define NXR_CAM_WORLD 1\n#define NXR_CAM_PROJ 0\n#define NXR_CAM_GL 1\n#define NXR_CAM_ACROSS {int(lies)}\n' + MODULE.read_text())
+                got = r.kernel('sl_small', w, h, W, H, [('depth', W, H), ('world', W, H)])
+                with self.subTest(turned=turned, across=lies):
+                    off = [(abs(got[i + 2] / want[i + 2] - 1), abs(got[i] - want[i]) + abs(got[i + 1] - want[i + 1])) for i in range(0, len(want), 4) if want[i + 2] < 100]
+                    self.assertGreater(len(off), 500); self.assertLess(max(o[0] for o in off), 0.01); self.assertLess(max(o[1] for o in off), 0.01)
+                    self.assertEqual([i for i in range(2, len(want), 4) if (want[i] > 50000) != (got[i] > 50000)], [])
+
+
 if __name__ == '__main__':
     unittest.main()

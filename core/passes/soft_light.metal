@@ -96,6 +96,9 @@ using namespace metal;
 #ifndef NXR_CAM_ACROSS
 #define NXR_CAM_ACROSS 0       // 1: that matrix lies the other way round, its columns are the block's rows (Xenoblade)
 #endif
+#ifndef NXR_CAM_WORLD
+#define NXR_CAM_WORLD 0        // 1: that matrix goes from the world straight to the screen, the view and the projection in one (Three Houses). Everything a pass needs is taken out of it, the turn for NXR_NORMALS 1 and 4 too
+#endif
 #ifndef NXR_SL_GAMMA
 #define NXR_SL_GAMMA 0         // 1: the game's scene is gamma coded and it keeps no surface colours: light and shade scale what is there, in linear light
 #endif
@@ -106,7 +109,7 @@ using namespace metal;
 #define NXR_SL_PALE 1.0        // with NXR_SL_GAMMA: how much of the grey part of bounced light is kept. Below 1 its hue stays and the pale veil on black clothes and dark stone goes
 #endif
 #ifndef NXR_NORMALS
-#define NXR_NORMALS 0          // 0: Tears of the Kingdom's packed view normals. 3: plain ones, 2 * rgb - 1 (Breath of the Wild). 1: world normals folded into two channels, turned into the view by the rows from NXR_CAM_TURN. 2: none kept, taken from the depth's slope
+#define NXR_NORMALS 0          // 0: Tears of the Kingdom's packed view normals. 3: plain ones, 2 * rgb - 1 (Breath of the Wild). 1: world normals folded into two channels, turned into the view by the rows from NXR_CAM_TURN or by NXR_CAM_WORLD. 4: plain ones in the world, turned the same way. 5: folded into two channels, in the view already (Three Houses). 2: none kept, taken from the depth's slope
 #endif
 #ifndef NXR_CAM_TURN
 #define NXR_CAM_TURN 0
@@ -125,7 +128,17 @@ struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct sl_cam { float4 r[64]; };
 constexpr sampler sl_near(coord::normalized, address::clamp_to_edge, filter::nearest);
 constexpr sampler sl_lin(coord::normalized, address::clamp_to_edge, filter::linear);
-#if NXR_CAM_PROJ >= 0
+#if NXR_CAM_WORLD
+// The matrix's rows: across the picture times the zoom, up times the zoom, depth, and forward. Depth is a * distance + b along forward, whatever way it runs
+static inline float4 sl_row(constant sl_cam& c, int k) { constant float4* m = c.r + NXR_CAM_PROJ; return NXR_CAM_ACROSS ? float4(m[0][k], m[1][k], m[2][k], m[3][k]) : m[k]; }
+static inline float sl_dist(float d, constant sl_cam& c)
+{
+    float4 z = sl_row(c, 2), w = sl_row(c, 3); float a = dot(z.xyz, w.xyz) / dot(w.xyz, w.xyz), q = (NXR_CAM_GL ? 2.0 * d - 1.0 : d) - a;
+    return abs(q) < 1e-7 ? 1e6 : min(abs((z.w - a * w.w) / q), 1e6) * float(NXR_UNIT);
+}
+static inline bool sl_sky(float d, constant sl_cam& c) { float4 z = sl_row(c, 2), w = sl_row(c, 3); bool turned = (z.w * dot(w.xyz, w.xyz) - dot(z.xyz, w.xyz) * w.w) > 0.0; return turned ? d <= 1e-7 : d >= 1.0 - 1e-7; }     // where nothing was drawn: at the far end
+static inline float2 sl_half(constant sl_cam& c) { return 1.0 / float2(length(sl_row(c, 0).xyz), length(sl_row(c, 1).xyz)); }
+#elif NXR_CAM_PROJ >= 0
 static inline float sl_dist(float d, constant sl_cam& c) { float4 z = c.r[NXR_CAM_PROJ + 2]; if (NXR_CAM_ACROSS) z.w = c.r[NXR_CAM_PROJ + 3].z; float q = (NXR_CAM_GL ? 2.0 * d - 1.0 : d) + z.z; return abs(q) < 1e-7 ? 1e6 : min(abs(z.w / q), 1e6) * float(NXR_UNIT); }
 static inline bool sl_sky(float d, constant sl_cam& c) { return sl_dist(d, c) > 20000.0; }
 static inline float2 sl_half(constant sl_cam& c) { return 1.0 / float2(c.r[NXR_CAM_PROJ].x, c.r[NXR_CAM_PROJ + 1].y); }
@@ -139,10 +152,16 @@ static inline float3 sl_pos(float2 uv, float dist, constant sl_cam& c) { float2 
 static inline float2 sl_fold(float3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * select(float2(-1.0), float2(1.0), n.xy >= 0.0); }
 static inline float3 sl_open(float2 e) { float3 n = float3(e, 1.0 - abs(e.x) - abs(e.y)); float t = saturate(-n.z); n.xy += select(float2(t), float2(-t), n.xy >= 0.0); return normalize(n); }
 // The game's normal, in view space
-#if NXR_NORMALS == 1
+#if NXR_NORMALS == 5
+static inline float3 sl_normal(float4 g, constant sl_cam&) { return normalize(sl_open(g.xy * 2.0 - 1.0) + float3(0.0, 0.0, 1e-5)); }
+#elif NXR_NORMALS == 1 || NXR_NORMALS == 4
 static inline float3 sl_normal(float4 g, constant sl_cam& c)
 {
-    float3 n = sl_open(g.xy * 2.0 - 1.0); constant float4* m = c.r + NXR_CAM_TURN;
+    float3 n = NXR_NORMALS == 1 ? sl_open(g.xy * 2.0 - 1.0) : normalize(g.xyz * 2.0 - 1.0 + float3(0.0, 0.0, 1e-5));
+#if NXR_CAM_WORLD
+    float3 x = normalize(sl_row(c, 0).xyz), z = -normalize(sl_row(c, 3).xyz); return normalize(float3(dot(x, n), dot(cross(z, x), n), dot(z, n)) + float3(0.0, 0.0, 1e-5));
+#endif
+    constant float4* m = c.r + NXR_CAM_TURN;
     return normalize(float3(dot(m[0].xyz, n), dot(m[1].xyz, n), dot(m[2].xyz, n)) + float3(0.0, 0.0, 1e-5));
 }
 #elif NXR_NORMALS == 2

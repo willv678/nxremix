@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from itertools import product
 import struct
 import sys
 import zlib
@@ -147,6 +148,29 @@ def projections(data: bytes, aspect: float) -> list[dict]:
     return out
 
 
+def cross(a, b): return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def world_views(data: bytes, aspect: float) -> list[dict]:
+    """Every matrix from the world straight to the screen: a view and a projection in one. As `projections`, and `axes`: right, up and back in the world, `zoom`"""
+    r, out = rows_of(data), []; dot = lambda a, b: sum(x * y for x, y in zip(a[:3], b[:3])); size = lambda a: math.sqrt(dot(a, a))
+    for i in range(len(r) - 3):
+        for across in (0, 1):
+            m = r[i:i + 4] if not across else [tuple(r[i + k][c] for k in range(4)) for c in range(4)]
+            if not all(math.isfinite(v) and abs(v) < 1e9 for x in m for v in x): continue
+            x, y, z, w = m; lx, ly = size(x), size(y)
+            if abs(size(w) - 1) > 1e-3 or not 0.05 < lx < 100 or abs(ly / lx / aspect - 1) > 0.01: continue
+            if max(abs(dot(x, y)) / (lx * ly), abs(dot(x, w)) / lx, abs(dot(y, w)) / ly) > 2e-3: continue                # three ways square to each other
+            a = dot(z, w); b = z[3] - a * w[3]
+            if abs(size(z) - abs(a)) > 1e-3 or not b or w[:3] == (0, 0, 1) or w[:3] == (0, 0, -1): continue                # depth is counted along the view; a camera that is not turned at all is a plain projection
+            # depth is a + b / distance: 0 or -1 near and 1 far, or, turned, 1 near and 0 or -1 far. Turned, the numbers say which of the two
+            turned = b > 0; reach = lambda v: min(abs(b / v), 1e7) if v else 1e7
+            zero, gl, far = (reach(1 - a), reach(1 - a), reach(a if abs(a) < 0.5 else 1 + a)) if turned else (reach(a), reach(1 + a), reach(1 - a))
+            right, back = tuple(v / lx for v in x[:3]), tuple(-v for v in w[:3])
+            out.append({'row': i, 'across': across, 'near': zero, 'near_gl': gl, 'far': far, 'turned': turned, 'half': (1 / lx, 1 / ly), 'gl': abs(a) > 0.5 if turned else None, 'world': True, 'axes': (right, cross(back, right), back), 'zoom': (lx, ly), 'where': tuple(round(v, 2) for v in w)}); break
+    return out
+
+
 def ranges(data: bytes, aspect: float) -> list[dict]:
     """Rows with near and far and rows with half the view, of the same camera"""
     r = rows_of(data); near = [i for i, x in enumerate(r) if 0.001 <= x[0] <= 1000 and x[1] >= 300 * x[0] and 100 <= x[1] <= 1e7 and abs(x[1] - round(x[1])) <= 1e-3 * x[0] + 1e-9 * x[1]]
@@ -173,7 +197,7 @@ def told(w: World, draws: list, folder, find, most=400) -> list[tuple]:
             if data not in seen: seen[data] = find(data[:16384], w.aspect)
             for rank, x in enumerate(seen[data]):
                 key = (k, x.get('row'), x.get('across'), x.get('range'), x.get('view')); e = out.setdefault(key, [Counter(), rank, x, set()])
-                e[0][d.fs] += 1; e[3].add((round(x['near'], 5), round(x.get('far', 0), 1)))
+                e[0][d.fs] += 1; e[3].add((round(x['near'], 5), round(x.get('far', 0), 1), x.get('where')))
     # a shader whose draws do not all have the same camera is no safe place to look
     return sorted(((k[0], c, x, rank, len(cams)) for k, (c, rank, x, cams) in out.items()), key=lambda e: (e[4] > 1, e[3], -sum(e[1].values()), e[0][0] != 'pixel', str(e[0][1])))
 
@@ -216,6 +240,32 @@ def packing(pic: tuple) -> tuple[int | None, float]:
             n += 1; plain += abs(math.sqrt(sum((c / 127.5 - 1) ** 2 for c in (r, g, b))) - 1) < 0.06; round_ += r * r + g * g <= 1.02 * 255 * 255
     if n < 50: return None, 0.0
     return (3, plain / n) if plain > 0.8 * n else (0, round_ / n) if plain < 0.6 * n and round_ > 0.97 * n else (None, 0.0)
+
+
+def fits(pic: tuple, x: dict, kind: int) -> tuple[float, float]:
+    """Directions unpacked as `kind` (NXR_NORMALS 1, 3, 4 or 5): the share of the pixels that look towards the camera, as all that is seen does, and the share that is level ground"""
+    w, h, ch, px = pic; right, up, back = x['axes']; zx, zy = x['zoom']; n = good = level = 0; world = kind in (1, 4)
+    to_x, to_y, to_z = (right, up, back) if world else ((1, 0, 0), (0, 1, 0), (0, 0, 1)); sky = (0, 1, 0) if world else (right[1], up[1], back[1])        # the way up, as the game would store it
+    for j in range(h // 40, h, max(1, h // 90)):
+        for i in range(w // 40, w, max(1, w // 90)):
+            r, g, b = px[(j * w + i) * ch:(j * w + i) * ch + 3]
+            if r == g == b: continue
+            a, c, d = r / 127.5 - 1, g / 127.5 - 1, b / 127.5 - 1
+            if kind in (1, 5):
+                d = 1 - abs(a) - abs(c)
+                if d < 0: a, c = math.copysign(1 - abs(c), a), math.copysign(1 - abs(a), c)
+            size = math.sqrt(a * a + c * c + d * d) or 1.0; a, c, d = a / size, c / size, d / size
+            u, v = (2 * (i + 0.5) / w - 1) / zx, (1 - 2 * (j + 0.5) / h) / zy; to = [to_x[k] * u + to_y[k] * v - to_z[k] for k in range(3)]
+            n += 1; good += (a * to[0] + c * to[1] + d * to[2]) / math.sqrt(sum(k * k for k in to)) < 0.05; level += a * sky[0] + c * sky[1] + d * sky[2] > 0.99
+    return (good / n, level / n) if n >= 50 else (0.0, 0.0)
+
+
+def world_packing(pic: tuple, x: dict) -> tuple | None:
+    """(NXR_NORMALS, share facing the camera, share of level ground) with the camera's turn as the judge, or None. Facing the camera alone proves little: in one view several ways pass.
+    Level ground settles it, stored as straight up in the world and tilted with the camera in the view. So the camera must look down or up, over some flat ground"""
+    if abs(x['axes'][2][1]) < 0.15: return None
+    tried = sorted(((*reversed(fits(pic, x, k)), k) for k in ((3, 4) if packing(pic)[0] == 3 else (1, 5))), reverse=True); level, face, kind = tried[0]
+    return (kind, face, level) if face >= 0.9 and level > 0.03 and level > 2 * tried[1][0] else None
 
 
 # ---- the choices --------------------------------------------------------------------------------
@@ -265,7 +315,7 @@ def distances(w: World, place: dict, folder) -> list[Option]:
     if w.depth:
         same = lambda d: f.passes[d.at].depth and f.passes[d.at].depth.id == w.depth.id
         who = [place['draw']] if place['at'] == 'before' and same(d0) else []
-        cams = told(w, [*who, *w.lights, *reversed(w.solids)], folder, projections); solids = Counter(f.draws[i].fs for i in w.solids)
+        look = [*who, *w.lights, *reversed(w.solids)]; cams = told(w, look, folder, projections) or told(w, look, folder, world_views); solids = Counter(f.draws[i].fs for i in w.solids)
         # a shader that also draws into another picture, such as a mirror, may leave that one's numbers behind
         clean = [k for k, _ in solids.most_common() if all(f.onto(d) and f.onto(d).id == w.main.id for d in f.draws if d.fs == k and f.onto(d) and f.onto(d).w >= 0.5 * w.size[0])]
         def usable(c): return [k for k in c[1] if k == d0.fs and who or k in clean]
@@ -281,6 +331,8 @@ def depth_ranges(f: Frame, log: Path | None, cam: dict | None) -> list[Option]:
     """Whether depth runs from -1 to 1 in the projection. value: NXR_CAM_GL"""
     no, yes = Option('from 0 to 1', value=0), Option('from -1 to 1 (NXR_CAM_GL 1)', value=1)
     says = None
+    if cam and cam.get('gl') is not None:
+        best = [no, yes][cam['gl']]; best.sure, best.why = SURE, 'near is 1 in the matrix, and what far is there says the rest'; return [best, yes if best is no else no]
     if f.api == 'metal' and log:
         with open(log, errors='replace') as h: says = next((0 if 'near=0' in l else 1 for l in h if 'depth mode' in l and 'near=' in l), None)
     if says is not None: best = [no, yes][says]; best.sure, best.why = SURE, 'the game says so to the graphics driver (the log\'s "depth mode" line)'
@@ -310,7 +362,7 @@ def program_of(w: World, shader_map: dict | None, keys: list) -> str | None:
 STEPS_HEAD = [{'name': 'soft_small', 'kernel': 'sl_small', 'size': 2, 'most': 900}, {'name': 'soft_gather', 'kernel': 'sl_gather', 'size': 2, 'most': 900},
               {'name': 'soft_smooth', 'kernel': 'sl_smooth'}]
 GAMMA = {'NXR_SL_GAMMA': 1, 'NXR_SL_REACH': 2.0, 'NXR_SL_WIDE': 0.2, 'NXR_SL_THICK': 0.8, 'NXR_SL_TAPS': 5, 'NXR_SL_PALE': 0.25, 'NXR_SL_MOST': 0.35}
-PACKED = {0: 'packed, towards the camera', 1: 'folded into two channels, in the world', 2: 'none: taken from the slope of the distances', 3: 'plain, 2 * rgb - 1'}
+PACKED = {0: 'packed, towards the camera', 1: 'folded into two channels, in the world', 2: 'none: taken from the slope of the distances', 3: 'plain, 2 * rgb - 1', 4: 'plain, in the world', 5: 'folded into two channels, in the view'}
 
 
 def draft(log: Path, blocks: Path | None = None, pictures: Path | None = None, picks: dict | None = None, shader_map: dict | None = None) -> Draft:
@@ -338,7 +390,7 @@ def draft(log: Path, blocks: Path | None = None, pictures: Path | None = None, p
     def cam_option(c, i):
         (st, slot), who, x = c[0], c[1], c[2]
         if v['plain']: s = f'near and far in row {x["range"]}, half the view in row {x["view"]}'; y = f'near {tidy(x["near"])}, far {tidy(x["far"])}' + ('; the projection in the same block agrees' if x['agrees'] else '')
-        else: s = f'a projection in row {x["row"]}' + (', lying across' if x['across'] else ''); y = f'its shape is the picture\'s, {sum(who.values())} of the draws looked at have it' + (', near is 1 and far is 0' if x['turned'] else '')
+        else: s = f'{"a view and a projection in one" if x.get("world") else "a projection"} in row {x["row"]}' + (', lying across' if x['across'] else ''); y = f'its shape is the picture\'s, {sum(who.values())} of the draws looked at have it' + (', near is 1 and far is 0' if x['turned'] else '')
         return Option(f'{st} block {slot}: {s}', y + ('; the draws do not all agree on its numbers' if c[4] > 1 else ''), c, (SURE if i == 0 and c[4] == 1 and (x.get('agrees', True)) else LIKELY))
     c = take('camera', [cam_option(c, i) for i, c in enumerate(v['cams'][:5])])
     x = None
@@ -351,6 +403,7 @@ def draft(log: Path, blocks: Path | None = None, pictures: Path | None = None, p
         else:
             watch['camera'] = {'block': slot, 'offset': 16 * x['row'], 'bytes': 64, 'keys': want}; defines |= {'NXR_CAM_PROJ': 0}
             if x['across']: defines['NXR_CAM_ACROSS'] = 1
+            if x.get('world'): defines['NXR_CAM_WORLD'] = 1
         if st == 'vertex': watch['camera']['stage'] = 'vertex'
     else:
         out.notes.append('no camera found' + ('' if blocks else ': give the folder of number blocks with --blocks') + '. Without it the draft cannot run')
@@ -365,16 +418,18 @@ def draft(log: Path, blocks: Path | None = None, pictures: Path | None = None, p
     norm, col = surfaces(w) if w.lights else ([], []); opts = []
     for i, o in enumerate(norm[:2]):
         t = o.value; two, ten = 'two fine' in o.why, 'ten bits' in o.why; pic = picture(pictures, t) if not two else None; kind, share = packing(pic) if pic else (None, 0)
-        if two: ways = [(1, LIKELY, 'two channels hold them only this way in the games seen')]
+        proved = world_packing(pic_, x) if x and x.get('world') and (pic_ := picture(pictures, t)) else None
+        if proved: ways = [(proved[0], SURE, f'{proved[1]:.0%} of what is seen looks towards the camera then, and {proved[2]:.0%} is level ground')]
+        elif two: ways = [(1, LIKELY, 'two channels hold them only this way in the games seen')]
         elif ten: ways = [(3, LIKELY, 'ten bits leave no room for packing')]
         elif kind is not None: ways = [(kind, SURE if kind == 3 else LIKELY, f'{share:.0%} of its picture fits')]; ways.append((3 - kind, GUESS, 'the other way eight-bit directions were stored so far'))
         else: ways = [(3, GUESS, 'plain ones are the most usual; nothing in the dump tells them from packed ones'), (0, GUESS, 'the other way eight-bit directions were stored so far')]
         s, keys = slots_of(w, w.lights, t)
-        opts += [Option(f'{o.said}, {PACKED[k]}', f'{o.why}; {y}', {'mode': k, 'tex': t, 'slot': s, 'keys': keys}, min((o.sure, sure), key=(GUESS, LIKELY, SURE).index)) for k, sure, y in ways]
-    first = opts[:1]; slope = Option(PACKED[2], 'works in every game, but shows the flat sides of things and less of their detail' if opts else 'this game keeps no directions', {'mode': 2}, LIKELY if opts else SURE)
+        opts += [Option(f'{o.said}, {PACKED[k]}', f'{o.why}; {y}', {'mode': k, 'tex': t, 'slot': s, 'keys': keys, 'proved': bool(proved)}, sure if proved else min((o.sure, sure), key=(GUESS, LIKELY, SURE).index)) for k, sure, y in ways]
+    opts.sort(key=lambda o: not o.value['proved']); first = opts[:1]; slope = Option(PACKED[2], 'works in every game, but shows the flat sides of things and less of their detail' if opts else 'this game keeps no directions', {'mode': 2}, LIKELY if opts else SURE)
     n = take('normals', [*first, *opts[1:2], slope, *opts[2:]] if opts else [slope]); defines['NXR_NORMALS'] = n.value['mode']
     if n.value['mode'] != 2: watch['normals'] = {'texture': n.value['slot'], 'keys': n.value['keys']}
-    if n.value['mode'] == 1 and c:                   # turned into the view by three rows of the camera's block
+    if n.value['mode'] == 1 and c and not x.get('world'):                   # turned into the view by three rows of the camera's block
         (st, slot) = c.value[0]; data = next((b for i in w.lights if (b := f.read(f.draws[i], (st, slot), blocks))), b''); r = rows_of(data[:1024]); turns = [i for i in range(len(r) - 2) if turn(r, i)]
         if turns: defines['NXR_CAM_TURN'] = turns[0]; watch['camera']['bytes'] = max(watch['camera']['bytes'], 16 * (turns[0] + 3)); out.notes.append(f'directions are turned by the rows from {turns[0]} of the camera\'s block; other turns there: {", ".join(map(str, turns[1:5])) or "none"}')
         else: out.notes.append('no rows that turn directions into the view were found: pick normals=2, or look by hand')

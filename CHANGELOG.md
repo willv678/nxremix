@@ -20,6 +20,7 @@ The first version meant for someone else's Mac.
 - **A shorter way to a new game's remaster, for coding agents.** `seed` makes the test save, `dump` writes down one frame and names where the game keeps its
   camera, sun and light, `import-nsp --branch` moves a game to the nxnative with added light, and `compare` takes added light by name.
 - **Added light for a new game starts from a draft.** `draft-light` reads a dumped frame and proposes where soft light goes and what it reads, says how sure it is, and names the pictures that prove it.
+  Its latest game, Three Houses, was new to it: with two rules added for that engine, the draft ran in the game as written.
 - **The app is a launcher.** A picture of the chosen game with Play and its mode on top, your games below, settings in the same window.
   Keyboard and controller work.
   Add Game is in the top bar; Change Picture in the menu beside it puts your own picture behind a game.
