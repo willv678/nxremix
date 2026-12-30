@@ -42,6 +42,17 @@
     "water_depth",
     "water_light",
     "air_light"
+   ],
+   "showcase": [
+    "soft_light",
+    "show_key",
+    "far_light",
+    "mirror_light",
+    "water_bed",
+    "water_depth",
+    "water_light",
+    "show_beams",
+    "show_air"
    ]
   },
   "sets": {
@@ -52,12 +63,16 @@
    "remastered": [
     "totk_ground",
     "totk_tone"
+   ],
+   "showcase": [
+    "totk_ground"
    ]
   },
   "labels": {
    "stock": "Original",
    "clear_air": "Clear air",
-   "remastered": "Remastered"
+   "remastered": "Remastered",
+   "showcase": "Showcase"
   }
  },
  "env": {
@@ -157,7 +172,8 @@
   },
   {
    "sets": [
-    "remastered"
+    "remastered",
+    "showcase"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -184,7 +200,8 @@
   },
   {
    "sets": [
-    "remastered"
+    "remastered",
+    "showcase"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -198,7 +215,8 @@
   },
   {
    "sets": [
-    "remastered"
+    "remastered",
+    "showcase"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -213,7 +231,8 @@
   {
    "sets": [
     "clear_air",
-    "remastered"
+    "remastered",
+    "showcase"
    ],
    "file": "Pack/Bootup.Nin_NX_NVN.pack.zs",
    "member": "System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml",
@@ -226,7 +245,8 @@
   {
    "sets": [
     "clear_air",
-    "remastered"
+    "remastered",
+    "showcase"
    ],
    "file": "RSDB/ActorInfo.Product.143.rstbl.byml.zs",
    "dic": "Pack/ZsDic.pack.zs",

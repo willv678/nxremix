@@ -343,6 +343,15 @@
    "offsets": [],
    "how": "core/passes/water_light.metal. An added pass and not a change to the water shader: only a pass behind the light has the finished scene to reflect. It takes the place of the cube's share where a ray meets something on the screen and leaves the cube everywhere else. It rests in frames without a water draw, because a step whose watch was not seen is left out.",
    "evidence": "First on a made-up lake (own shore, trees, rocks, ripples, the game's packing of directions, its marks and camera rows), looked at by day, against a low sun, from above, from below the surface, at 16:10 and in four frames of a moving camera. On an M2 Pro at 4K with another game running: 0.8 ms on top of the soft light with a fifth of the picture water, 1.35 ms with two thirds. A first version (trace at 900 dots of height, 18 looks, four reads in the last step) took 2.7 ms by itself with two thirds water, this one 2.1 to 2.3; at 540 dots the trace still looked right. Clouds are not in the picture yet at this place in the frame, so water keeps the cube's sky. A river that slopes is mirrored as if it were level. Seen live on 29 Dec 2026 at 4K: Lurelin beach at noon and at 18:00, and the lake by Woodland Stable at 10:00, in rain at 15:00 and at 22:00. Fence, trees, hill and Link are mirrored; before, a blur. It adds 0.5 ms of 14.1 (three swaps in one run). Not seen: rivers on a slope, waterfalls, under water."
+  },
+  {
+   "id": "showcase-look",
+   "area": "shaders",
+   "status": "candidate",
+   "title": "A look for pictures and films: strong sun, coloured shade, a sky with depth",
+   "offsets": [],
+   "how": "core/passes/showcase.metal, look `showcase`, beside `remastered` and not in its place. show_key divides the lit picture by the surface colour, which gives the light a surface gets, and reshapes that before haze and clouds: more sun, bluer shade, shadows of drifting clouds, sun through leaves, sheen, an edge of light. show_air works on the finished picture before the tone curve: it brings back the burnt out sky, sets the evening sky's hue by height and by the way to the sun while its brightness stays the game's, adds coloured distance, glow, a film curve and, with NXR_SH_LENS 0.006, a blurred background. show_beams is air_light with stronger beams. totk_tone is left out: with a second curve shade turned black.",
+   "evidence": "Not seen in the game yet. Offline on one recorded frame with its true colours, directions and distances but a made-up sun, and on six pictures of today's look taken back through the tone curve, with guessed distances and guessed surface colours. At 400 pixels the evening skies and the wood differ at a glance, the open noon meadows only a little. Beams, the shadow map's part, and faces close up were not tested. Bench at 4K: 8.9 ms, 10.3 with the lens, where today's soft, far and mirror light read 13.2, so the bench reads high and the live cost is open."
   }
  ]
 }

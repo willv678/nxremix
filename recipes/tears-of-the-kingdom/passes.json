@@ -228,6 +228,27 @@
    ]
   },
   {
+   "id": "show_key",
+   "module": "showcase.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "show_light",
+     "fragment": "sh_key",
+     "onto": "target",
+     "in": [
+      "distance",
+      "normals",
+      "colour",
+      "sun_shadow",
+      "camera",
+      "sun",
+      "weather"
+     ]
+    }
+   ]
+  },
+  {
    "id": "far_light",
    "module": "far_light.metal",
    "before": "23d54406e7d3b34c",
@@ -466,6 +487,135 @@
       "distance",
       "camera",
       "sun"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "show_beams",
+   "idle": true,
+   "module": "air_light.metal",
+   "before": "34070de6ced34219",
+   "defines": {
+    "NXR_SUN_AIR": 12,
+    "NXR_AL_GLOW": 0.28,
+    "NXR_AL_SUN": 1.0,
+    "NXR_AL_STRENGTH": 2.4,
+    "NXR_AL_COVER": 0.4,
+    "NXR_AL_SHADE": 3.0,
+    "NXR_AL_IDLE": 1
+   },
+   "steps": [
+    {
+     "name": "beam_usual",
+     "kernel": "al_usual",
+     "size": 8,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "beam_around",
+     "kernel": "al_around",
+     "size": 4,
+     "in": [
+      "beam_usual",
+      "sun"
+     ]
+    },
+    {
+     "name": "beam_march",
+     "kernel": "al_march",
+     "size": 3,
+     "most": 600,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "beam_around",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "beam_smooth",
+     "kernel": "al_smooth",
+     "in": [
+      "beam_march",
+      "sun"
+     ]
+    },
+    {
+     "name": "beam_beams",
+     "fragment": "al_add",
+     "onto": "scene",
+     "in": [
+      "beam_smooth",
+      "distance",
+      "camera",
+      "sun"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "show_air",
+   "module": "showcase.metal",
+   "before": "34070de6ced34219",
+   "steps": [
+    {
+     "name": "show_small",
+     "kernel": "sh_small",
+     "size": 4,
+     "most": 540,
+     "format": "rg11b10f",
+     "in": [
+      "scene"
+     ]
+    },
+    {
+     "name": "show_near",
+     "kernel": "sh_wide",
+     "size": 2,
+     "format": "rg11b10f",
+     "in": [
+      "show_small"
+     ]
+    },
+    {
+     "name": "show_far",
+     "kernel": "sh_wide",
+     "size": 4,
+     "format": "rg11b10f",
+     "in": [
+      "show_near"
+     ]
+    },
+    {
+     "name": "show_lens",
+     "kernel": "sh_lens",
+     "size": 2,
+     "most": 1080,
+     "in": [
+      "scene",
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "show_finish",
+     "fragment": "sh_finish",
+     "onto": "scene",
+     "in": [
+      "show_near",
+      "show_far",
+      "show_lens",
+      "distance",
+      "camera",
+      "sun",
+      "weather"
      ]
     }
    ]

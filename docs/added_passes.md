@@ -264,6 +264,14 @@ Three things made puddles look like water:
 - In puddles the ray's first steps are small, so the grass at the edge is mirrored.
 - Raindrops make rings (`NXR_ML_RINGS`), in standing water only. On wet planks the same rings look like dents.
 
+## showcase: light for pictures and films
+
+`showcase.metal` changes the light so far that it shows on a phone. It is a look of its own (`showcase` in Tears of the Kingdom), never a quiet part of `remastered`. Not seen in a game yet.
+
+- `sh_key` goes onto the lit surfaces, behind `soft_light` and before haze. It works on the light, picture over surface colour, so toon steps stay steps. Another pass that takes sun away, such as contact shadows, belongs before it.
+- `sh_small`, `sh_wide` twice, `sh_lens` and `sh_finish` go onto the finished picture before the tone curve (`NXR_TONE`), as the last pass there. Leave out other contrast patches: two curves make shade black.
+- Change first: `NXR_SH_KEY` (sun), `NXR_SH_SHADE` (shade), `NXR_SH_SKY`, `NXR_SH_CURVE`. For a portrait `NXR_SH_LENS` 0.006. For tuning `NXR_SH_SHOW` 2 (what counts as sunlit), 3 (cloud shadows), 5 (on and off by turns).
+
 ## finish: the one that needs nothing but the picture
 
 `finish.metal` smooths edges, sharpens a little and makes colour richer on the finished picture, before the HUD. Put it `after` the tone map. Prefer it to
