@@ -3,7 +3,7 @@
 A shader patch changes one pass of a game and sees only what that pass has bound. Some effects need more: the finished sky, the distances and the
 sun's shadow map at once, a blur of their own, half the picture's size, or the frame before. For those, a recipe can add passes of its own.
 
-The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc` on the branch `nxremaster-next`; `nxremaster-host` does not have it) watches the shaders a recipe names, remembers what they have bound in this frame,
+The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc` on the branch `nxremaster-next`; `nxremaster-host` does not have it; for Vulkan games its branch `vk-steps`) watches the shaders a recipe names, remembers what they have bound in this frame,
 and runs our steps right before a draw the recipe names. Nothing in the game's code changes. When a scene does not draw one of the watched passes
 (a menu, a cave without sun), the steps that need it are left out and the game's own picture stays.
 
@@ -48,6 +48,23 @@ Shortened: a real one names every input it uses under `watch`. Full ones: `recip
 A kernel gets its output as `texture(0)`, its texture inputs from `texture(1)`, `nst_params` as `buffer(0)` and the number blocks from `buffer(1)`.
 What moves goes by `time` in `nst_params` (seconds), never by `frame`: games run at 30, 60 or 120. An older host gives 0 there, so a pass has to look right standing still.
 A fragment gets its textures from `texture(0)`.
+
+## A game on Vulkan
+
+`passes.json`, the modules and the switches are the same. Three things are named in another way:
+
+- A shader key is the first 16 hex digits of the SHA-256 of the shader's SPIR-V, as in the build's `shader/vk/vk_shaders.tsv`.
+- `texture` and `block` are text: `"<set>.<binding>"`, with `.<element>` behind it for one of an array, such as `"0.0"`. A block can also be `"push"`, the push constants;
+  with `"stage": "vertex"` the vertex shader's.
+- `crop` on a texture or depth watch takes only part of the buffer: `"draw"`, the viewport of the watched draw, or the name of another watch, whose draw says it. `crop` beside
+  `watch` does the same for `target`. For a game that draws its world into the corner of a larger buffer (Nintendo's GameCube emulator Hagi does). Depth is then also counted from the
+  viewport's own depth range, so it fits the projection matrix when the game turns it round. The part must start at the top left corner of a texture that is drawn onto.
+
+`passdump 1` through `DM_CTL` prints for each pass its targets and, for the first draw of each pipeline, the shader keys (`fs`, `vs`), the viewport, and what each slot holds. It also says
+`a perspective projection from byte <n>` where a block has one: that is the `offset` of a 64 byte camera watch with `NXR_CAM_PROJ` 0. `DM_NVN_CBDUMP=<dir>` saves the blocks.
+
+`after` runs before the next draw or at the end of the render pass, whichever comes first. A block that the GPU writes in the same submission is seen as it was before.
+`recipes/pikmin-1/passes.json` is an example worked out from logs. It has not been tried in the game, and no look uses it.
 
 ## Keeping a pass cheap at 4K
 

@@ -1,0 +1,103 @@
+{
+ "how_to_read": "Untried: worked out from logs, no look uses it yet (game.json names no passes). Meant for a host with nxnative's branch vk-steps. docs/added_passes.md says what each part is. The world is in the upper 3840x2160 of a 3840x3168 buffer, so everything is cropped to what the world's draws drew to.",
+ "watch": {
+  "distance": {
+   "depth": true,
+   "crop": "draw",
+   "keys": [
+    "0095ae916becac32",
+    "ea65e00e16b61296",
+    "1bf702f3e14e3867",
+    "db546d769ba3394c",
+    "25641cd1a4c07c20"
+   ]
+  },
+  "camera": {
+   "block": "push",
+   "stage": "vertex",
+   "offset": 48,
+   "bytes": 64,
+   "keys": [
+    "0095ae916becac32",
+    "ea65e00e16b61296",
+    "1bf702f3e14e3867",
+    "db546d769ba3394c",
+    "25641cd1a4c07c20"
+   ]
+  },
+  "scene": {
+   "texture": "0.0",
+   "crop": "distance",
+   "keys": [
+    "5509bb4ab4668c3d"
+   ]
+  }
+ },
+ "passes": [
+  {
+   "id": "soft_light",
+   "module": "soft_light.metal",
+   "before": "5509bb4ab4668c3d",
+   "defines": {
+    "NXR_CAM_PROJ": 0,
+    "NXR_NORMALS": 2,
+    "NXR_SL_GAMMA": 1,
+    "NXR_UNIT": 0.1,
+    "NXR_SL_FAR": 500.0
+   },
+   "steps": [
+    {
+     "name": "soft_small",
+     "kernel": "sl_small",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "distance",
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_gather",
+     "kernel": "sl_gather",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "scene",
+      "soft_small",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_smooth",
+     "kernel": "sl_smooth",
+     "in": [
+      "soft_gather",
+      "soft_small"
+     ]
+    },
+    {
+     "name": "soft_level",
+     "kernel": "sl_level",
+     "size": 8,
+     "format": "r16f",
+     "in": [
+      "scene"
+     ]
+    },
+    {
+     "name": "soft_add",
+     "fragment": "sl_add",
+     "onto": "scene",
+     "in": [
+      "soft_smooth",
+      "soft_small",
+      "distance",
+      "soft_level",
+      "camera"
+     ]
+    }
+   ]
+  }
+ ]
+}

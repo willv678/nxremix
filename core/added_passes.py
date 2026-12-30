@@ -13,7 +13,8 @@ A recipe lists them in `passes.json` (game.json `shaders.passes`), and a look ta
                          {"name": "...", "fragment": "...", "onto": "<texture watch>", "in": [...]}]}]}
 
 `keys_of` takes the shader list of a patch in shader_patches.json; `program` takes every fragment shader of a program by the
-name of its file in the game (nxnative's shader_map.tsv), such as "alDeferredShading.sharcb". `before` can be a list too. What the parts mean is in docs/added_passes.md.
+name of its file in the game (nxnative's shader_map.tsv), such as "alDeferredShading.sharcb". `before` can be a list too.
+In a Vulkan game a slot is text, "<set>.<binding>" (or "push" for a block), and `crop` takes only the part of a buffer a draw drew to. What the parts mean is in docs/added_passes.md.
 
 `"idle": true` in a pass: the host leaves out all its steps in frames where the module's own rules say that it adds nothing.
 """
@@ -24,7 +25,8 @@ from pathlib import Path
 MODULES = Path(__file__).resolve().parent / 'passes'
 FORMATS = ('rgba16f', 'r16f', 'rg16f', 'r8', 'rg11b10f', 'r32f')
 KEY, NAME = re.compile(r'[0-9a-f]{16}'), re.compile(r'[a-z][a-z0-9_]{0,22}')
-LIMITS = {'watches': 48, 'steps': 24, 'inputs': 12, 'keys': 8192, 'idle': 4}      # nxnative dm/gfx/nvn/nvn_steps.inc
+VK_SLOT = re.compile(r'[0-7]\.\d{1,3}(\.\d{1,4})?')                              # set.binding[.element], as nxnative's Vulkan pass dump prints it
+LIMITS = {'watches': 48, 'steps': 24, 'inputs': 12, 'keys': 8192, 'idle': 4}      # nxnative dm/gfx/nvn/nvn_steps_core.inc
 
 
 class PassError(ValueError):
@@ -54,6 +56,21 @@ def watch_keys(name, w, patches, shader_map=None) -> list:
     else: keys = w.get('keys') or []
     _need(keys and len(keys) <= LIMITS['keys'] and all(KEY.fullmatch(k) for k in keys), f'watch `{name}`: 1 to {LIMITS["keys"]} shader keys of 16 hex digits')
     return keys
+
+
+def slot(name, w, kind):
+    """Where a watched texture or block is bound: a number in an NVN game, "<set>.<binding>" or "push" in a Vulkan one."""
+    s = w[kind]
+    _need(type(s) is int and s >= 0 or isinstance(s, str) and (VK_SLOT.fullmatch(s) or kind == 'block' and s == 'push'),
+          f'watch `{name}`: `{kind}` is a slot number, or in a Vulkan game "<set>.<binding>"' + (' or "push"' if kind == 'block' else ''))
+    return s
+
+
+def crop(doc, name, of) -> str:
+    """The part of a buffer to take: `draw`, what the watched draw itself drew to, or a watch whose draw says it."""
+    w = doc['watch'].get(of, {}) if isinstance(of, str) else {}
+    _need(of == 'draw' or 'texture' in w or w.get('depth'), f'{name}: `crop` is "draw" or a watch of a texture or depth')
+    return f'crop {of}'
 
 
 def module_defines(text) -> set:
@@ -148,21 +165,30 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
             where = f' {place} {",".join(at)} '   # an `early` pass looks at the picture before the draws of this place: they then follow each other and cost one pass over the picture, not one each
             first = next((i for i, l in enumerate(lines) if l.startswith('draw ') and where in l), len(lines)) if p.get('early') and not draw else len(lines)
             lines.insert(first, line + ' in ' + ' '.join(source(p['id'], s, i) for i in s['in'])); steps.add(s['name'])
-    _need(len(steps) <= LIMITS['steps'], 'too many steps'); _need(len(use) <= LIMITS['watches'], 'too many watches')
+    _need(len(steps) <= LIMITS['steps'], 'too many steps')
     head = ['# written by tools/nxremix.py apply from the recipe\'s passes.json']
     if 'view' in doc:
         _need(isinstance(doc['view'], int) and doc['view'] > 0, '`view` is a width in pixels')
         head.append(f'view {doc["view"]}')
+    if 'crop' in doc:
+        head.append(crop(doc, 'the target', doc['crop']))
+        if doc['crop'] != 'draw' and doc['crop'] not in use: use.append(doc['crop'])
+    for n in use:                                                             # grows while a `crop` names a watch no step reads
+        of = doc['watch'][n].get('crop')
+        if of and of != 'draw' and of in doc['watch'] and of not in use: use.append(of)
+    _need(len(use) <= LIMITS['watches'], 'too many watches')
     for n in use:
         w = doc['watch'][n]; keys = ','.join(watch_keys(n, w, patches, shader_map))
         _need(NAME.fullmatch(n), f'watch `{n}` is not a plain word')
-        if 'texture' in w: head.append(f'watch {n} tex {keys} {w["texture"]}')
-        elif w.get('depth'): head.append(f'watch {n} depth {keys}')
+        part = ' ' + crop(doc, f'watch `{n}`', w['crop']) if 'crop' in w else ''
+        _need(not part or 'block' not in w, f'watch `{n}`: a block has no `crop`')
+        if 'texture' in w: head.append(f'watch {n} tex {keys} {slot(n, w, "texture")}{part}')
+        elif w.get('depth'): head.append(f'watch {n} depth {keys}{part}')
         else:
             off, size = w.get('offset', 0), w.get('bytes', 0)
             _need(0 < size <= 1024 and not (size | off) & 15, f'watch `{n}`: a block piece is 16 to 1024 bytes, in steps of 16')
             _need(w.get('stage', 'pixel') in ('pixel', 'vertex'), f'watch `{n}`: stage is pixel or vertex')
-            head.append(f'watch {n} {"cbv" if w.get("stage") == "vertex" else "cb"} {keys} {w["block"]} {off} {size}')
+            head.append(f'watch {n} {"cbv" if w.get("stage") == "vertex" else "cb"} {keys} {slot(n, w, "block")} {off} {size}')
     return '\n'.join(head + lines) + '\n', files
 
 
