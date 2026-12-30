@@ -231,7 +231,7 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
                        texture2d<float> air [[texture(4)]], texture2d<float> haze [[texture(5)]], constant nst_params& p [[buffer(0)]], constant sh_block& c [[buffer(1)]], constant sh_block& s [[buffer(2)]], constant sh_block& weather [[buffer(3)]])
 {
     const float4 none = float4(0.0, 0.0, 0.0, 1.0); if (sh_off(p)) return none;
-    float outside = 1.0 - sh_room(c), day = sh_day(s) * outside, grey = sh_grey(s) * outside, moon = sh_moon(s) * outside, all_of_it = min(day + grey + moon, 1.0); if (all_of_it <= 0.0) return none;
+    float outside = 1.0 - sh_room(c), fair = sh_fair(s), day = max(sh_day(s), fair) * outside, grey = sh_grey(s) * (1.0 - fair) * outside, moon = sh_moon(s) * outside, all_of_it = min(day + grey + moon, 1.0); if (all_of_it <= 0.0) return none;
     float2 uv = pos.xy * p.out_size.zw; float d = depth.sample(sh_near, uv).x; if (d >= 0.995) return none;
     float dist = sh_dist(d, c); float3 ray = sh_ray(uv, c), at = ray * dist, look = normalize(ray), l = -normalize(sh_way(c, s));
     float4 g = normals.sample(sh_near, uv), a = paint.sample(sh_near, uv); float3 n = sh_normal(g), sun = sh_sun(s), hue = sun / max(sh_max(sun), 1e-3), up = sh_up(c); float nl = saturate(dot(n, l));

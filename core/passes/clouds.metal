@@ -202,7 +202,7 @@ kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture
     float day = is_sun * dry, grey = is_sun * (1.0 - dry), moon = 1.0 - is_sun;
     if (moon > 0.99 && dot(haze, float3(0.2126, 0.7152, 0.0722)) < 0.03) { out.write(none, px); return; }        // the Depths
     float low = max(1.0 - smoothstep(0.20, 0.60, l.y), smoothstep(1.35, 2.0, hue.x / max(hue.z, 1e-3))); cl_sky k;      // some games colour an evening and leave the sun up
-    k.eye = o.xz; hue = mix(hue, float3(0.96, 1.00, 0.99), grey); k.cover = mix(float(NXR_CL_COVER), float(NXR_CL_COVER_GREY), grey); k.wind = float2(p.time / 3600.0 * float(NXR_CL_WIND) * float(NXR_CL_SIZE) * float(cl_cells), 0.0);
+    k.eye = o.xz; float air_y = max(dot(haze, float3(0.2126, 0.7152, 0.0722)), 1e-3); float3 dull = mix(float3(0.96, 1.00, 0.99), haze / air_y, 0.6) * (NXR_SUN_OWN ? 1.0 : clamp(air_y / 0.26, 0.2, 1.15)); /* a grey sky lights its clouds with its own colour: rain has haze of 0.26, snow and storms less */ hue = mix(hue, dull, grey); k.cover = mix(float(NXR_CL_COVER), float(NXR_CL_COVER_GREY), grey); k.wind = float2(p.time / 3600.0 * float(NXR_CL_WIND) * float(NXR_CL_SIZE) * float(cl_cells), 0.0);
     // Where the ray is between the two shells
     float r = cl_round + o.y, a = r * d.y, lo = cl_round + float(NXR_CL_BASE), hi = lo + float(NXR_CL_TALL), in = a * a + (lo - r) * (lo + r), ex = a * a + (hi - r) * (hi + r), t0 = 0.0, t1;
     if (ex <= 0.0) { out.write(none, px); return; }
@@ -210,8 +210,8 @@ kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture
     t0 = max(t0, cl_from.x); t1 = min(t1, float(NXR_CL_FAR) * 1.25); if (t1 <= t0) { out.write(none, px); return; }
     float x = dot(d, l), ring = 0.75 * cl_lobe(x, 0.62) * 0.55 + 0.45 * cl_lobe(x, -0.18), soft = cl_lobe(x, 0.25);
     float3 key = mix(hue, mix(hue, float3(1.15, 0.74, 0.38), 0.8), low * is_sun) * float(NXR_CL_SUN) * (day * mix(1.32, 1.30, low) + grey * 0.24 + moon * 0.085 * float3(0.75, 0.9, 1.25));
-    float3 above = float(NXR_CL_SHADE) * (day * mix(float3(0.27, 0.40, 0.66), float3(0.42, 0.31, 0.40), low) + grey * float3(0.115, 0.130, 0.140) + moon * float3(0.018, 0.026, 0.050));
-    float3 below = float(NXR_CL_SHADE) * (day * mix(float3(0.12, 0.18, 0.29), float3(0.23, 0.14, 0.19), low) + grey * float3(0.045, 0.052, 0.058) + moon * float3(0.008, 0.011, 0.020));
+    float3 above = float(NXR_CL_SHADE) * (day * mix(float3(0.27, 0.40, 0.66), float3(0.42, 0.31, 0.40), low) + grey * dull * float3(0.120, 0.130, 0.141) + moon * float3(0.018, 0.026, 0.050));
+    float3 below = float(NXR_CL_SHADE) * (day * mix(float3(0.12, 0.18, 0.29), float3(0.23, 0.14, 0.19), low) + grey * dull * float3(0.047, 0.052, 0.059) + moon * float3(0.008, 0.011, 0.020));
     float dot_ = fract(52.9829189 * fract(dot(float2(px), float2(0.06711056, 0.00583715))) + 0.61803399 * float(p.frame & 1023u)), dot2 = fract(cl_hash(int3(int2(px), 7)) + 0.75487767 * float(p.frame & 1023u)), t = t0, left = 1.0, seen = 0.0, sum_t = 0.0; float3 light = 0.0;
     float ds = clamp((t1 - t0) / float(NXR_CL_STEPS) * 1.1, 60.0, 330.0); float step0 = ds; ds = step0 * clamp(t / 14000.0, 0.4, 1.6); t += ds * dot_; int empty = 0; bool leapt = false;        // every look lies on one grid that the offset moves: anything else draws lines
     for (int i = 0; i < NXR_CL_STEPS && t < t1 && left > 0.02; i++) {
