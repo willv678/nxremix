@@ -313,6 +313,8 @@ Three things made puddles look like water:
 `clouds.metal` marches through heaped clouds and lights them with the game's sun. It needs the distance picture, the camera block and the sun block.
 
 - Four steps: `cl_camera` keeps the camera for the next frame, `cl_board` makes the noise once, `cl_march` draws at a third of the size, `cl_keep` joins it with the frames before. `sh_finish` with `NXR_SH_CLOUD_PIC` 1 puts the result on the sky; a look without it uses the fragment `cl_add`.
+- For another game: `nxremix.py add-sky --game <game> --write` makes the passes and the look from what `passes.json` names (`camera`, `sun`, `distance`, `scene`). In Breath of the Wild it took settings alone.
+- No picture of what haze leaves: `NXR_SH_AIR_PIC` 0. Far land is then graded by its distance (`NXR_SH_HAZE_LAND`).
 - Where to put it: behind the draw that blends the game's sky, before particles and beams. `NXR_CL_SKY` is the distance from which there is only sky.
 - `NXR_CL_COVER` (dry) and `NXR_CL_COVER_GREY` (rain) say how much sky they take, `NXR_CL_BASE` and `NXR_CL_TALL` how high they stand, `NXR_CL_SUN` and `NXR_CL_SHADE` how bright they are.
 - Water: `water_light` with `NXR_WL_CLOUDS` 1 and `prev:heap_keep` as its last picture shows the clouds where a ray meets nothing else.

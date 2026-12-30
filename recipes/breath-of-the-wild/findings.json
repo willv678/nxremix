@@ -386,6 +386,15 @@
    "offsets": [],
    "how": "core/passes/sun_contact.metal, before the light. The game draws the sun's shadow with the clouds into red of a half-size picture and the occlusion into green and blue (0eeb23f2b287a638, d54a8cbdf38d195e, 7ccc2e7cf4055f14), blurs the occlusion and writes it back into blue (72941205d99bb7a3); the light then reads the picture. The pass multiplies red `after` that last draw, so only sunlight goes and the game does the rest. `camera` and `sun` are now taken at those three shaders, earlier in the frame, from the same addresses the light shaders read; every other pass gets them from there too. Water has a shadow of its own and is not touched. If the game leaves out the blur of the occlusion, the pass does not run.",
    "evidence": "Slots, write mask and addresses are from a pass dump and the shaders' code. No frame with distances was recorded in this game. Checked offline only, 29 Dec 2026, against ray casting on a made-up scene (ground, blades, pebbles, a box, a figure, a tiled wall, trees, a far hill; sun high, low and against the camera): open ground and round things stay white, a meadow against the evening sun gets 0.361 of green where rays say 0.330 and the map alone 0.400. A small sideways move changes far grass and bare ground by up to 0.4 of 255 levels more than the map alone and by less than true shadows would. 16:10 gives the same picture as 16:9. Faults seen: shadows of thin blades are wider and softer than real ones, with a faint comb at double size; of the evening shadows in grass that the map misses only 30 to 45 of 100 are found; beyond the map's end only tree feet and a hill's flank change. On a mask like the game's, green and blue stay as they are. Cost at 4K on an M2 Pro while a game ran at 4K beside it: 0.8 ms."
+  },
+  {
+   "id": "cloud-sky",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The clouds and sky of Tears of the Kingdom work here with settings alone",
+   "offsets": [],
+   "how": "Look `showcase`: core/passes/clouds.metal and sh_finish of showcase.metal before f7ee6fe10b925543, water_light with NXR_WL_CLOUDS. Camera and sun blocks have the rows of Tears of the Kingdom. There is no picture of what haze leaves, so NXR_SH_AIR_PIC is 0 and far land is graded by its distance. `add-sky` makes the same passes.",
+   "evidence": "Seen in the game with 0 red lines from three towers in the morning, at noon and at sunset, and in Kakariko, where rock hides the sky. GPU on towers 18.0 and 19.2 ms against 16.7 and 17.5 for `remastered`, with the frame limit off, M2 Pro: `remastered` stays the recommended look. Also a fishing village at noon and in rain at night, and a dark shrine entrance. Not seen: the inside of a house or shrine, clouds in water. Clouds go on after particles here and cover those that stand before the sky."
   }
  ]
 }

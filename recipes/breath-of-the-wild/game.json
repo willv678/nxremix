@@ -40,6 +40,11 @@
     "botw_edges",
     "botw_ground",
     "botw_rock"
+   ],
+   "showcase": [
+    "botw_edges",
+    "botw_ground",
+    "botw_rock"
    ]
   },
   "passes": "passes.json",
@@ -52,7 +57,23 @@
     "water_depth",
     "water_light",
     "air_light"
+   ],
+   "showcase": [
+    "sun_contact",
+    "soft_light",
+    "far_light",
+    "mirror_light",
+    "water_depth",
+    "water_clouds",
+    "air_light",
+    "show_clouds",
+    "show_air"
    ]
+  },
+  "labels": {
+   "stock": "Original",
+   "remastered": "Remastered",
+   "showcase": "Showcase"
   }
  },
  "env": {

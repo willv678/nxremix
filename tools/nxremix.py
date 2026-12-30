@@ -1093,6 +1093,11 @@ def cmd_seed(g, a) -> int:
     return bring_up.cmd_seed(g, a, REAL_DATA / g.title / 'save', run_pid)
 
 
+def cmd_add_sky(g, a) -> int:
+    import add_sky
+    return add_sky.cmd(g, a)
+
+
 def cmd_draft_light(g, a) -> int:
     import draft_light
     return draft_light.cmd(g, a)
@@ -1534,6 +1539,8 @@ def main(argv=None) -> int:
     import bring_up
     bring_up.add_seed_args(sub('seed', cmd_seed, 'make the test save every run starts from a copy of'))
     bring_up.add_dump_args(sub('dump', cmd_dump, 'one frame of a scene, and where the game keeps its camera, sun and light'))
+    import add_sky
+    add_sky.add_args(sub('add-sky', cmd_add_sky, 'clouds, sky and glow of the showcase look for a recipe that names its camera, sun, distance and scene'))
     import draft_light
     draft_light.add_args(sub('draft-light', cmd_draft_light, 'a first passes.json for added light, worked out from a dump'))
     import compare

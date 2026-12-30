@@ -91,7 +91,16 @@ compare --game <game> --a stock --b stock+soft_light --define-b soft_light:NXR_S
 
 A draft is a proposal. It prints three check pictures (distances, directions, shade), what each must look like, and which part to change when it does not:
 `--pick normals=2` takes the second choice, with `--write --force`. Look at all three before judging any picture. When a part has no choice that works, find it by hand: `docs/added_passes.md`, "Finding the inputs in a new game".
-A draft holds `soft_light` only. The other effects need the sun and the weather, which one frame does not give away: the same document, and "Which effects, and when to stop". Not every game wants every effect. Then the same place by day, in the evening, at night and in rain: the game's own colours stay, no grey veil, no orange or brown cast.
+A draft holds `soft_light` only. The other effects need the sun and the weather, which one frame does not give away: the same document, and "Which effects, and when to stop". Not every game wants every effect.
+
+Once `passes.json` also names the sun, the biggest change for the least work is the sky:
+
+```zsh
+add-sky --game <game>              # what it would add, or which input is missing
+add-sky --game <game> --write      # clouds, graded sky, glow and clouds in the water, as the look `showcase`
+```
+
+The same place by day, in the evening, at night and in rain: the game's own colours stay, no grey veil, no orange or brown cast.
 
 ## 5. Modes
 

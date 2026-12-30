@@ -104,6 +104,12 @@ using namespace metal;
 #ifndef NXR_SH_MOON
 #define NXR_SH_MOON 1.0        // the look at night: moonlight with a side it comes from, a deeper sky, lamps that carry. 0 leaves the night alone
 #endif
+#ifndef NXR_SH_AIR_PIC
+#define NXR_SH_AIR_PIC 1       // 0 for a game without a picture of what haze leaves: sh_finish then goes by the distance, and air_left is left out of its list
+#endif
+#ifndef NXR_SH_HAZE_LAND
+#define NXR_SH_HAZE_LAND 1500.0, 12000.0       // metres, without that picture: clear up to the first, all haze at the second
+#endif
 #ifndef NXR_SH_CLOUD_PIC
 #define NXR_SH_CLOUD_PIC 0     // 1: sh_finish also puts the clouds of clouds.metal on the sky, as its last picture
 #endif
@@ -312,9 +318,12 @@ static inline float3 sh_sky(float3 x, float to, float rise, float high_sun, floa
     x = mix(x, eve / sh_y(eve) * y * mix(0.70, 0.30, smoothstep(0.02, 0.45, rise) * (1.0 - 0.7 * pow(to, 8.0))), 0.85 * float(NXR_SH_SKY) * day * low);
     return x;
 }
-fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], texture2d<float> near_glow [[texture(0)]], texture2d<float> far_glow [[texture(1)]], texture2d<float> depth [[texture(2)]], texture2d<float> air_left [[texture(3)]],
+fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], texture2d<float> near_glow [[texture(0)]], texture2d<float> far_glow [[texture(1)]], texture2d<float> depth [[texture(2)]],
+#if NXR_SH_AIR_PIC
+                          texture2d<float> air_left [[texture(3)]],
+#endif
 #if NXR_SH_CLOUD_PIC
-                          texture2d<float> clouds [[texture(4)]],
+                          texture2d<float> clouds [[texture(3 + NXR_SH_AIR_PIC)]],
 #endif
                           constant nst_params& p [[buffer(0)]], constant sh_block& c [[buffer(1)]], constant sh_block& s [[buffer(2)]])
 {
@@ -325,7 +334,12 @@ fragment float4 sh_finish(float4 pos [[position]], float4 now [[color(0)]], text
         float to = saturate(dot(look, l) * 0.5 + 0.5), rise = saturate(dot(look, sh_up(c))); float level = max(sh_y(haze), 0.05);
         float3 blue = float3(0.55, 0.90, 1.75) * level, gold = sun / max(sh_max(sun), 1e-3) * float3(1.0, 0.88, 0.70) * level * 2.6; float3 air = mix(blue, gold, pow(to, 6.0));
         // How much of what is seen here is haze: the sky is all of it, a far island most of it. The haze is graded as the sky behind it is, or the far land would stand before a deep sky as pale paper
-        float w = dist >= 24000.0 ? 0.0 : saturate(air_left.sample(sh_lin, uv).w); if (w > 0.0 && w < 0.97) w = saturate(air_left.sample(sh_lin, sh_half(uv, dist, depth, air_left, c)).w); float veil = dist >= 24000.0 ? 1.0 : smoothstep(0.05, 0.85, 1.0 - w);
+#if NXR_SH_AIR_PIC
+        float w = dist >= 24000.0 ? 0.0 : saturate(air_left.sample(sh_lin, uv).w); if (w > 0.0 && w < 0.97) w = saturate(air_left.sample(sh_lin, sh_half(uv, dist, depth, air_left, c)).w);
+#else
+        float w = 1.0 - smoothstep(float2(NXR_SH_HAZE_LAND).x, float2(NXR_SH_HAZE_LAND).y, dist);      // no such picture: haze grows with the distance alone
+#endif
+        float veil = dist >= 24000.0 ? 1.0 : smoothstep(0.05, 0.85, 1.0 - w);
         if (veil < 1.0) { float part = float(NXR_SH_AIR) * day * (1.0 - exp(-max(dist - 80.0, 0.0) / float(NXR_SH_AIR_FAR) * 2.0)); x = mix(x, air, part * (1.0 - veil)); }
         if (veil > 0.0) {
             float3 graded = sh_sky(x, to, rise, dot(l, sh_up(c)), day);

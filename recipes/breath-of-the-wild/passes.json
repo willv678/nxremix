@@ -517,6 +517,101 @@
    }
   },
   {
+   "id": "water_clouds",
+   "early": true,
+   "module": "water_light.metal",
+   "before": "3e8567da37eb28a1",
+   "steps": [
+    {
+     "name": "water_trace",
+     "kernel": "wl_trace",
+     "size": 2,
+     "most": 540,
+     "in": [
+      "lit",
+      "distance",
+      "kind",
+      "prev:heap_keep",
+      "camera",
+      "water"
+     ]
+    },
+    {
+     "name": "water_smooth",
+     "kernel": "wl_smooth",
+     "in": [
+      "water_trace"
+     ]
+    },
+    {
+     "name": "water_add",
+     "fragment": "wl_add",
+     "in": [
+      "water_smooth",
+      "normals",
+      "kind",
+      "camera",
+      "sun"
+     ],
+     "onto": "lit"
+    }
+   ],
+   "defines": {
+    "NXR_NORMALS": 3,
+    "NXR_WL_KIND": 0.0862745,
+    "NXR_WL_CLOUDS": 1
+   }
+  },
+  {
+   "id": "show_clouds",
+   "module": "clouds.metal",
+   "before": "f7ee6fe10b925543",
+   "steps": [
+    {
+     "name": "heap_camera",
+     "kernel": "cl_camera",
+     "size": 16,
+     "format": "r32f",
+     "in": [
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "heap_board",
+     "kernel": "cl_board",
+     "size": 1,
+     "in": [
+      "distance",
+      "prev:heap_board"
+     ],
+     "most": 1100
+    },
+    {
+     "name": "heap_march",
+     "kernel": "cl_march",
+     "size": 3,
+     "most": 400,
+     "in": [
+      "distance",
+      "heap_board",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "heap_keep",
+     "kernel": "cl_keep",
+     "in": [
+      "heap_march",
+      "prev:heap_keep",
+      "prev:heap_camera",
+      "camera"
+     ]
+    }
+   ]
+  },
+  {
    "id": "air_light",
    "idle": true,
    "module": "air_light.metal",
@@ -584,6 +679,60 @@
      ]
     }
    ]
+  },
+  {
+   "id": "show_air",
+   "module": "showcase.metal",
+   "before": "f7ee6fe10b925543",
+   "steps": [
+    {
+     "name": "show_small",
+     "kernel": "sh_small",
+     "size": 4,
+     "most": 540,
+     "format": "rg11b10f",
+     "in": [
+      "scene",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "show_near",
+     "kernel": "sh_wide",
+     "format": "rg11b10f",
+     "in": [
+      "show_small"
+     ]
+    },
+    {
+     "name": "show_far",
+     "kernel": "sh_wide",
+     "size": 4,
+     "format": "rg11b10f",
+     "in": [
+      "show_near"
+     ]
+    },
+    {
+     "name": "show_finish",
+     "fragment": "sh_finish",
+     "onto": "scene",
+     "in": [
+      "show_near",
+      "show_far",
+      "distance",
+      "heap_keep",
+      "camera",
+      "sun"
+     ]
+    }
+   ],
+   "defines": {
+    "NXR_SH_CLOUD_PIC": 1,
+    "NXR_SH_AIR_PIC": 0,
+    "NXR_SH_HAZE_LAND": "4000.0, 26000.0"
+   }
   }
  ]
 }
