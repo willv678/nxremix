@@ -1,5 +1,5 @@
 {
- "how_to_read": "Untried: worked out from logs, no look uses it yet (game.json names no passes). Meant for a host with nxnative's branch vk-steps. docs/added_passes.md says what each part is. The world is in the upper 3840x2160 of a 3840x3168 buffer, so everything is cropped to what the world's draws drew to.",
+ "how_to_read": "Effects of ours that run as passes of their own inside a frame (docs/added_passes.md). Only in the look `light_trial`, which needs a host of the branch nxremaster-next. Distances and directions were seen to be right in the game (Impact Site, day 5); these settings were judged on a made-up scene and, for `finish`, on one picture of the game. The world is in the upper 16:9 part of a higher buffer (2560x1440 of 2560x2112), so all is cropped to what the world's draws drew to. The camera is in the push constants, depth is 1 near and 0 far, one of the game's units is taken for 5 cm: Olimar is about 35 units high, so 1.75 m. Order of a frame: world; 5509bb4ab4668c3d copies the depth buffer; f98b6e2937f3aa94 lays the picture of the frame BEFORE over the scene by distance (out of focus); 8ea179e76be77671 copies the finished scene for the next frame; glows and HUD follow. So both effects go right after that copy: before it, the next frame would take them in and get them a second time, and so on.",
  "watch": {
   "distance": {
    "depth": true,
@@ -9,7 +9,9 @@
     "ea65e00e16b61296",
     "1bf702f3e14e3867",
     "db546d769ba3394c",
-    "25641cd1a4c07c20"
+    "25641cd1a4c07c20",
+    "5f29890051342c4e",
+    "09b8d79044a999a9"
    ]
   },
   "camera": {
@@ -22,14 +24,16 @@
     "ea65e00e16b61296",
     "1bf702f3e14e3867",
     "db546d769ba3394c",
-    "25641cd1a4c07c20"
+    "25641cd1a4c07c20",
+    "5f29890051342c4e",
+    "09b8d79044a999a9"
    ]
   },
   "scene": {
    "texture": "0.0",
    "crop": "distance",
    "keys": [
-    "5509bb4ab4668c3d"
+    "8ea179e76be77671"
    ]
   }
  },
@@ -37,13 +41,16 @@
   {
    "id": "soft_light",
    "module": "soft_light.metal",
-   "before": "5509bb4ab4668c3d",
+   "after": "8ea179e76be77671",
    "defines": {
     "NXR_CAM_PROJ": 0,
     "NXR_NORMALS": 2,
     "NXR_SL_GAMMA": 1,
-    "NXR_UNIT": 0.1,
-    "NXR_SL_FAR": 500.0
+    "NXR_UNIT": 0.05,
+    "NXR_SL_FAR": 300.0,
+    "NXR_SL_REACH": 3.0,
+    "NXR_SL_SHADE": 1.5,
+    "NXR_SL_BOUNCE": 1.5
    },
    "steps": [
     {
@@ -95,6 +102,36 @@
       "distance",
       "soft_level",
       "camera"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "finish",
+   "module": "finish.metal",
+   "after": "8ea179e76be77671",
+   "defines": {
+    "NXR_FN_CONTRAST": 0.35,
+    "NXR_FN_PIVOT": 0.32,
+    "NXR_FN_COLOUR": 0.45,
+    "NXR_FN_LEAF": 0.55,
+    "NXR_FN_SHARP": 0.3,
+    "NXR_FN_EDGE": 0.08
+   },
+   "steps": [
+    {
+     "name": "finish_make",
+     "kernel": "fn_make",
+     "in": [
+      "scene"
+     ]
+    },
+    {
+     "name": "finish_put",
+     "fragment": "fn_put",
+     "onto": "scene",
+     "in": [
+      "finish_make"
      ]
     }
    ]

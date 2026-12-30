@@ -49,7 +49,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 |---|---|---|
 | `fire-emblem-three-houses` | The full stack. Applied: 1152p + MetalFX, 2048 shadows, `phase6_fast_1440p` | 33 to 45 fps at 1800p; battle-map grass; five generated materials nobody has judged |
 | `super-mario-odyssey` | 1440p and 4K at 60, 4096 shadows, soft shade and a finish pass in every kingdom. New nxnative (`nxremaster-next`) | Rare crash in Cap Kingdom; sun beams gain nothing so far; textures, pop-in |
-| `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
+| `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | Look `light_trial` (added passes, host `nxremaster-next`) waits for a live judgement; that host lacks the sun shadows (`DM_VK_LIGHT`). The shader patchers do not read Vulkan shaders |
 | `breath-of-the-wild` | 4K at 60, 1440p at about 100 fps, both changed while playing, 16:10, longer view. New nxnative (`nxremaster-next`) | Shrines, cutscenes and physics above 60; a look at it in a real window |
 | `tears-of-the-kingdom` | 1800p at 60, up to 120 fps lower, both changed while playing; day tone, light shafts, ground, grass, longer view. The one Will plays | A stutter after a tower launch, a look in a real window above 60 |
 | `bayonetta` | 1440p and 4K at 60, 1440p at 120 as a testing option | Nobody has played it through at 120 |
