@@ -278,10 +278,16 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Gold evenings, puddles back in the rain, green shade on grass, noon sand not burnt out.
 - [x] Showcase is the recommended look for this game.
 - [ ] Not seen yet: a sun shower after its fix, snow, thunder, flying at cloud height.
-- [ ] Stutter when a new area loads and at the tower launch: untouched.
+- [x] Stutter: every slow frame of Will's last session (10 min, 28 Dec) sorted by cause, and a dive from 3000 m run twice (30 Dec).
+  In view: 80 of 31,810 frames ran long, mostly by one 8 ms screen tick. The one-second gaps are the window being covered or the settings
+  panel pausing the game. New pipelines slowed frames on the loading screen, and only two later. The dive has no slow frame of its own.
+  Nothing to fix there. Not measured: a tower launch itself, which that session may not contain.
 - [ ] Bayonetta speed test: stopped for this, starts again from the beginning.
 - [x] The method on a second game: Breath of the Wild has the same sky as the look Showcase, by settings alone. `add-sky` does it in one command for any recipe that names camera, sun, distance and scene.
 - [x] `add-sky` in Mario, which has no sun block, another unit and its own exposure per kingdom: seen at five saves.
 - [x] Bayonetta at 120: the speed test passes in all 18 places. Open: a whole chapter by hand.
 - [x] Three Houses battle ground textures: tried, not worth it (branch `fe3h-battle-textures`).
-- [ ] `add-sky` for Xenoblade (on a copy) and Three Houses: neither has a passes.json yet.
+- [x] Shared passes in Three Houses (30 Dec): `draft-light` found its inputs once it could read a matrix from the world to the screen.
+  soft_light ran as drafted in the yard and on a battle map. passes.json is in the recipe; no look uses it, because the installed host takes no added passes.
+- [ ] Sky for Three Houses: clouds.metal and showcase.metal need the camera from that same matrix, and the game's look has to move to the host `fe3h-host`.
+  Xenoblade: decided against (its sky is painted, little GPU time left).
