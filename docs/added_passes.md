@@ -140,7 +140,7 @@ z is a switch (1) and w beside it the wetness (0.8, rising slowly): `NXR_WEATHER
 what splits all of them. Two places are not enough: "rain against room" gave the wrong number.
 **Then count the number in every frame of a walk with the camera turning, inside and outside, before a pass believes it.** One dump a place is one frame. In Tears of the Kingdom the camera's near end split twelve dumps cleanly and was wrong:
 outdoors it moves all the time and falls below its value in rooms, so the whole look went off and on as the player walked. Prefer a number that means what you ask. There it is the wind: the game keeps the wind in the open and what of it is left
-where the player stands (`NXR_SHELTER`, a block with the first in row 2 w and the second in row 1 z). A game with grass or cloth that moves is likely to have such a pair.
+where the player stands (`NXR_SHELTER`, a block with the first in row 2 w and the second in row 1 z). A game with grass or cloth that moves is likely to have such a pair: `dump` outdoors names it on the line `wind`. Breath of the Wild has the same one in a shorter block.
 
 **6. Where it goes.** `before` a draw that comes once a frame, behind the light, onto the full-size scene. A small target means the wrong draw. When it draws somewhere else but reads the
 lit scene, watch that texture and use it in place of `target`. `finish` goes `after` the tone map.
@@ -242,7 +242,7 @@ The games on this branch were moved by hand in these steps; the command that doe
   colours as one more texture, after `soft_small`.
 - `NXR_SL_LAMPS 8`: the strongest glowing things on the screen light what stands around them, with a shadow from the strongest. `sl_tiles` (size 16, in: small, target, colours, camera)
   finds what is brighter than its own colour explains, `sl_lamps` (size 2, in: tiles, camera) keeps the strongest, and `sl_gather` takes them as its last texture.
-  `NXR_SL_ROOM` names the row of the camera block whose x is the near end. A lamp outside the picture gives nothing; it fades out at the edge.
+  Indoors is told by `NXR_SHELTER` 1 with the wind block last; without one, `NXR_SL_ROOM` names the row of the camera block whose x is the near end. A lamp outside the picture gives nothing; it fades out at the edge.
 
 Both are off by default. A game that keeps its picture in gamma (`NXR_SL_GAMMA`) cannot use them yet.
 

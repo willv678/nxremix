@@ -11,6 +11,8 @@ The first version meant for someone else's Mac.
 - **Showcase, a bolder look for Tears of the Kingdom.** Tall clouds lit by the game's own sun, mirrored in open water, a deeper sky, stronger sunlight and
   shade. It follows the hour and the weather: gold evenings, dark thunderstorms, sun showers, snow. 1440p at 60 fps on an M2 Pro.
 - **The same sky in Breath of the Wild and Super Mario Odyssey,** as a look you can pick. Mario's Moon and night kingdom keep their own.
+- **The look holds steady while you walk** in Tears of the Kingdom and Breath of the Wild. It used to take a camera close to the ground for a room. For new games, `dump` names the number that tells indoors from outdoors,
+  and `add-sky` uses it.
 - **For coding agents: `add-sky`** gives a recipe that sky in one command, from the inputs it already names, and says which one is missing.
 - **Bayonetta's 120 fps is tested.** A script plays the openings of all 18 places at 60 and at 120 and compares clocks, moves and enemies: the same speed
   everywhere. Still marked as testing until a whole chapter was played by hand.

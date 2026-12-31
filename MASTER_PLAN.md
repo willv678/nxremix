@@ -297,4 +297,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 
 - [x] Tears of the Kingdom switched between two looks while walking (seen by Will). Cause: the camera's near end was taken for "indoors", and it moves outdoors too. The wind says it now (`NXR_SHELTER`), counted in about 1,400 frames in each of 14 places.
 - [x] Thunderstorms look like storms; grass in the shade is green, not teal.
-- [ ] Breath of the Wild asks the same near end: count it, then give it the same answer.
+- [x] Breath of the Wild had the same fault (16 jumps in 910 frames). The same wind block is there, so the same answer went in with recipe settings alone.

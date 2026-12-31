@@ -63,17 +63,24 @@ def add(doc, game, before=None, sky=None, only_clouds=False) -> tuple[dict, dict
     if own:
         said.append('no block for the sun: its way comes from the camera, its colour from NXR_SUN_SET')
         for s in steps + heaps: s['in'] = ['air' if i == 'sun' else i for i in s['in']]
+    wind = 'wind' in doc['watch'] and not own
+    if wind:        # how sheltered the player is, asked of the game's wind: always the last input
+        air['NXR_SHELTER'] = 1
+        for s in steps + heaps:
+            if s['name'] in ('heap_march', 'show_small', 'show_finish'): s['in'].append('wind')
+    elif not own and air.get('NXR_CAM_ROOM', 1): said.append("no block for the wind (`wind`): the camera's near end says what is indoors. Count it while walking outdoors: where it moves, the look goes off and on (docs/added_passes.md)")
     if sky: air['NXR_SH_SKY_FROM'] = float(sky)
     if only_clouds: heaps.append({'name': 'heap_add', 'fragment': 'cl_add', 'onto': 'scene', 'in': ['heap_keep', 'distance', 'camera']})
     if 'air_left' in doc['watch']: steps[-1]['in'].insert(3, 'air_left')
     elif only_clouds: pass
     else: air['NXR_SH_AIR_PIC'] = 0; air['NXR_SH_HAZE_LAND'] = '4000.0, 26000.0'; said.append('no picture of what haze leaves (`air_left`): far land is graded by its distance')
     clouds = {'id': 'show_clouds', 'module': 'clouds.metal', 'before': before, 'steps': heaps}
-    if (d := {**shared(doc, 'clouds.metal'), **own, **({'NXR_CL_SKY': float(sky)} if sky else {})}): clouds['defines'] = d
+    if (d := {**shared(doc, 'clouds.metal'), **own, **({'NXR_CL_SKY': float(sky)} if sky else {}), **({'NXR_SHELTER': 1} if wind else {})}): clouds['defines'] = d
     sets = game['shaders'].setdefault('set_passes', {}); base = 'remastered' if 'remastered' in sets else next(iter(sets), None)
     look = list(sets.get(base, [])) if base else []
     if 'water_light' in have:
         w = copy.deepcopy(have['water_light']); w['id'] = 'water_clouds'; w.setdefault('defines', {})['NXR_WL_CLOUDS'] = 1; t = next(s for s in w['steps'] if s.get('kernel') == 'wl_trace'); t['in'].insert(3, 'prev:heap_keep')
+        if wind: w['defines']['NXR_SHELTER'] = 1; t['in'].append('wind')
         doc['passes'].insert(next(i for i, p in enumerate(doc['passes']) if p['id'] == 'water_light') + 1, w); look = ['water_clouds' if i == 'water_light' else i for i in look]; said.append('open water shows the clouds')
     doc['passes'] += [clouds] + ([] if only_clouds else [{'id': 'show_air', 'module': 'showcase.metal', 'before': before, 'defines': air, 'steps': steps}])
     game['shaders']['sets']['showcase'] = list(game['shaders']['sets'].get(base, [])); sets['showcase'] = look + ['show_clouds'] + ([] if only_clouds else ['show_air'])

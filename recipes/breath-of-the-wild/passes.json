@@ -268,6 +268,16 @@
      ]
     }
    ]
+  },
+  "wind": {
+   "stage": "vertex",
+   "block": 12,
+   "offset": 0,
+   "bytes": 624,
+   "keys": [
+    "3e8567da37eb28a1",
+    "f7ee6fe10b925543"
+   ]
   }
  },
  "passes": [
@@ -337,7 +347,8 @@
      "in": [
       "lit",
       "soft_small",
-      "camera"
+      "camera",
+      "wind"
      ]
     },
     {
@@ -362,7 +373,8 @@
     }
    ],
    "defines": {
-    "NXR_NORMALS": 3
+    "NXR_NORMALS": 3,
+    "NXR_SHELTER": 1
    }
   },
   {
@@ -533,7 +545,8 @@
       "kind",
       "prev:heap_keep",
       "camera",
-      "water"
+      "water",
+      "wind"
      ]
     },
     {
@@ -559,7 +572,8 @@
    "defines": {
     "NXR_NORMALS": 3,
     "NXR_WL_KIND": 0.0862745,
-    "NXR_WL_CLOUDS": 1
+    "NXR_WL_CLOUDS": 1,
+    "NXR_SHELTER": 1
    }
   },
   {
@@ -596,7 +610,8 @@
       "distance",
       "heap_board",
       "camera",
-      "sun"
+      "sun",
+      "wind"
      ]
     },
     {
@@ -609,7 +624,10 @@
       "camera"
      ]
     }
-   ]
+   ],
+   "defines": {
+    "NXR_SHELTER": 1
+   }
   },
   {
    "id": "air_light",
@@ -694,7 +712,8 @@
      "in": [
       "scene",
       "camera",
-      "sun"
+      "sun",
+      "wind"
      ]
     },
     {
@@ -724,14 +743,16 @@
       "distance",
       "heap_keep",
       "camera",
-      "sun"
+      "sun",
+      "wind"
      ]
     }
    ],
    "defines": {
     "NXR_SH_CLOUD_PIC": 1,
     "NXR_SH_AIR_PIC": 0,
-    "NXR_SH_HAZE_LAND": "4000.0, 26000.0"
+    "NXR_SH_HAZE_LAND": "4000.0, 26000.0",
+    "NXR_SHELTER": 1
    }
   }
  ]

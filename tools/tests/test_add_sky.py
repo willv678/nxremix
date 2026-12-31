@@ -33,6 +33,10 @@ class AddSky(unittest.TestCase):
         text, files = ap.steps_file(doc, game['shaders']['set_passes']['showcase'], g.patches['patches'], g.shader_map)
         self.assertIn('heap_march', text); self.assertIn('show_finish', text); self.assertTrue(files)
 
+    def test_without_the_wind_it_says_that_the_near_end_is_asked(self):
+        doc, game = without(self.doc, self.game); del doc['watch']['wind']; new, _, said = add_sky.add(doc, game)
+        self.assertTrue(any('wind' in s for s in said)); self.assertFalse(any('wind' in s['in'] for p in new['passes'] if p['id'] in add_sky.IDS for s in p['steps']))
+
     def test_a_missing_input_is_named_and_twice_is_refused(self):
         doc, game = without(self.doc, self.game); del doc['watch']['sun']
         with self.assertRaisesRegex(add_sky.SkyError, 'sun'): add_sky.add(doc, game)

@@ -78,6 +78,11 @@ class FrameInputs(unittest.TestCase):
         rain = self.frame('rain', [(LIGHT, 1)], pack((1, 5, 0, 0), (0, 0, 0, 0.8))); dry = [self.frame(n, [(LIGHT, 1)], pack((1, 5, 0, 0), (0, 0, 0, 0))) for n in ('noon', 'night')]
         self.assertEqual(len(said := fi.wet([rain, *dry])), 1); self.assertIn('slot 1, 32 bytes, row 1 w: 0.8 in rain', said[0]); self.assertIn(LIGHT, said[0])
 
+    def test_the_wind_is_told_from_other_directions(self):
+        pair = lambda here, y=0.0: pack((8, 40, 240, 0), (0, 1, here, 1), (0.6, y, -0.8, 2.5), (0, 0, 0, 0))
+        self.assertEqual(fi.wind_rows(pair(2.0)), 2)
+        for other in (pair(9.0), pair(0.0), pair(-1.0), pair(2.0, 0.1), camera()): self.assertIsNone(fi.wind_rows(other))
+
     def test_no_3d(self):
         f = self.tmp / 'x.txt'; f.write_text('nothing\n'); self.assertIn('No 3D pass', fi.tell(fi.Frame(f))[0])
 

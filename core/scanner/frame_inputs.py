@@ -134,6 +134,26 @@ def describe(data: bytes, aspect: float) -> list[str]:
     return out
 
 
+def wind_rows(data: bytes) -> int | None:
+    """The row with the way of the wind in the open and its strength (w), when the row before it has in z what of that is left at the player: a level direction, and a share of 0.1 to 1.4"""
+    r = rows_of(data)
+    for i in range(1, len(r)):
+        (x, y, z, w), here = r[i], r[i - 1][2]
+        if all(map(math.isfinite, (x, y, z, w, here))) and y == 0 and abs(x * x + z * z - 1) < 1e-3 and 0.3 < w < 60 and 0.1 * w <= here <= 1.4 * w and r[i - 1][0] == 0 and r[i - 1][1] in (0, 1) and 0 <= r[i - 1][3] <= 1: return i
+    return None
+
+
+def wind(f: Frame, folder: Path) -> list[str]:
+    """Blocks with such a pair, each once by slot and size: what says how sheltered the player is (NXR_SHELTER). Take the dump outdoors: without wind there is nothing to find"""
+    found = OrderedDict()
+    for (k, st), slots in f.blocks.items():
+        for slot, (size, name) in slots.items():
+            b = folder / name
+            if size <= 4096 and b.is_file() and (i := wind_rows(d := b.read_bytes())): found.setdefault((slot, size, i), []).append((k, st, rows_of(d)[i - 1][2] / rows_of(d)[i][3]))
+    return [f'wind        slot {slot}, {size} bytes: row {i} w is the wind in the open, row {i - 1} z what is left of it here ({v[0][2]:.0%}); bound at ' + ', '.join(dict.fromkeys(f'{k} {"fragment" if st == 1 else "vertex"}' for k, st, _ in v[:4]))
+            + '. Near 100% outdoors, a third in a house, no wind in a cave: then watch it as `wind` for NXR_SHELTER' for (slot, size, i), v in found.items()]
+
+
 def wet(frames: list) -> list[str]:
     """Numbers one frame (the first, in rain) has and all the others (dry places) do not: they agree with each other and not with it"""
     seen = []
@@ -175,6 +195,7 @@ def tell(f: Frame, blocks: Path | None = None, rows: int = 6) -> list[str]:
     for k, r, t in d['shadow']: keep.setdefault((t['ser'], f'{name(t)} {t["w"]}x{t["h"]}, {t["n"]} layer(s)'), []).append(f'{k} slot {r}')
     out += [f'shadow map  {n}: {", ".join(v[:4])}{" ..." if len(v) > 4 else ""}' for (s, n), v in keep.items()] or ['shadow map  none read in this frame: is the sun out?']
     if not blocks: return out
+    out += wind(f, blocks)
     who = list(dict.fromkeys([*d['lights'], *([d['after']] if d['after'] else []), *(k for k, _, _ in d['shadow']), *(k for k, _, _ in d['tone'])]))
     if not d['lights']: who = list(dict.fromkeys([*who, *(k for k, _ in d['gbuffer']['draws'].most_common(3))]))
     told = {}
