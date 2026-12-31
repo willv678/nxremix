@@ -9,7 +9,7 @@ The first version meant for someone else's Mac.
 - **Clear answers when a game cannot be added:** no key file, a key file that does not fit, a folder without a game, only an update, two games at once, too
   little space, or an update the remaster is not for. Most are said before anything is downloaded or built.
 - **Showcase, a bolder look for Tears of the Kingdom.** Tall clouds lit by the game's own sun, mirrored in open water, a deeper sky, stronger sunlight and
-  shade. It follows the hour and the weather: gold evenings, grey storms, sun showers, snow. 1440p at 60 fps on an M2 Pro.
+  shade. It follows the hour and the weather: gold evenings, dark thunderstorms, sun showers, snow. 1440p at 60 fps on an M2 Pro.
 - **The same sky in Breath of the Wild and Super Mario Odyssey,** as a look you can pick. Mario's Moon and night kingdom keep their own.
 - **For coding agents: `add-sky`** gives a recipe that sky in one command, from the inputs it already names, and says which one is missing.
 - **Bayonetta's 120 fps is tested.** A script plays the openings of all 18 places at 60 and at 120 and compares clocks, moves and enemies: the same speed

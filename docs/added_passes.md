@@ -137,7 +137,10 @@ Name it in `game.json`: `"passes": "passes.json"` under `shaders`, and later `"s
 z is a switch (1) and w beside it the wetness (0.8, rising slowly): `NXR_WEATHER_WET` names the row, and the pass reads its w, with x as "no rain falls here": 1 on every dry day and under a roof. It does **not** mean indoors, though dumps of a wet field and a dry room make it look so. Another layout needs a change in `mirror_light.metal`.
 
 **How enclosed the camera is**, for light that differs in rooms. Compare the number blocks of at least four enclosed places (room, cave, shrine) with four outside, **dry and wet, day and night**, and keep only
-what splits all of them. In Tears of the Kingdom it is the camera's near end: 0.1 m in all six enclosed places, 0.66 to 1 m outside, changing bit by bit. Two places are not enough: "rain against room" gave the wrong number.
+what splits all of them. Two places are not enough: "rain against room" gave the wrong number.
+**Then count the number in every frame of a walk with the camera turning, inside and outside, before a pass believes it.** One dump a place is one frame. In Tears of the Kingdom the camera's near end split twelve dumps cleanly and was wrong:
+outdoors it moves all the time and falls below its value in rooms, so the whole look went off and on as the player walked. Prefer a number that means what you ask. There it is the wind: the game keeps the wind in the open and what of it is left
+where the player stands (`NXR_SHELTER`, a block with the first in row 2 w and the second in row 1 z). A game with grass or cloth that moves is likely to have such a pair.
 
 **6. Where it goes.** `before` a draw that comes once a frame, behind the light, onto the full-size scene. A small target means the wrong draw. When it draws somewhere else but reads the
 lit scene, watch that texture and use it in place of `target`. `finish` goes `after` the tone map.
@@ -322,7 +325,7 @@ Look at the game's own sky first. Three Houses has painted clouds that move and 
 - Four steps: `cl_camera` keeps the camera for the next frame, `cl_board` makes the noise once, `cl_march` draws at a third of the size, `cl_keep` joins it with the frames before. `sh_finish` with `NXR_SH_CLOUD_PIC` 1 puts the result on the sky; a look without it uses the fragment `cl_add`.
 - For another game: `nxremix.py add-sky --game <game> --write` makes the passes and the look from what `passes.json` names (`camera`, `sun`, `distance`, `scene`). In Breath of the Wild it took settings alone.
 - No block for the sun: `NXR_SUN_OWN` 1. The way to it is then a row of the camera block (`NXR_CAM_SUN`), its colour a setting (`NXR_SUN_SET`), and it counts as night when the haze is dark (`NXR_SUN_DARK`). `add-sky` does this for a recipe whose beams use `NXR_AL_ONE`.
-- A camera block with only the way from the world to the view: `NXR_CAM_FROM_WORLD`. Another unit of length: `NXR_UNIT`. A near end that does not change indoors: `NXR_CAM_ROOM` 0; then see for yourself what the clouds do in caves and rooms.
+- A camera block with only the way from the world to the view: `NXR_CAM_FROM_WORLD`. Another unit of length: `NXR_UNIT`. How enclosed the camera is: `NXR_SHELTER` 1 with the wind block as the last input, or `NXR_CAM_ROOM` 0 for a game that has neither; then see for yourself what the clouds do in caves and rooms. Without either the near end is asked, which is right only in a game that never moves it outdoors.
 - Clouds like black smoke in a bright picture, or glaring ones: the game counts brightness on another scale. `NXR_CL_WHITE` sets it; 0 takes it from the haze, which is the default without a sun block and follows a game whose places each have their own exposure (Super Mario Odyssey).
 - Timing: let two looks take turns more than once. The chip changes its clock between runs, and one pair can say 4 ms too much or too little.
 - `add-sky --sky <metres>` for a game that sees less far than 24 km, `--only-clouds` for one whose own sky colours should stay.

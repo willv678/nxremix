@@ -75,6 +75,9 @@ using namespace metal;
 #ifndef NXR_CAM_FROM_WORLD
 #define NXR_CAM_FROM_WORLD -1  // for a camera block that only has the way from the world to the view: the first of its three rows. NXR_CAM_TO_WORLD is not used then
 #endif
+#ifndef NXR_SHELTER
+#define NXR_SHELTER 0          // 1: a step that asks how enclosed the camera is gets the game's wind block last: row 2 w is the wind in the open (none: a cave, a shrine, no sky), row 1 z what of it is left here (a third in a house, but also under its eaves). 0: the near end is asked, which some games move outdoors too
+#endif
 #ifndef NXR_CAM_ROOM
 #define NXR_CAM_ROOM 1         // 0 for a game whose near end says nothing about being indoors
 #endif
@@ -227,18 +230,29 @@ kernel void cl_camera(texture2d<float, access::write> out [[texture(0)]], consta
     float v = q.x == 0 ? cl_half(c).x : q.x == 1 ? cl_half(c).y : cl_row(int(q.x - 2) / 3, c)[(q.x - 2) % 3]; out.write(float4(v), q);
 }
 
+#if NXR_SHELTER
+// 1 where there is no wind at all: under the ground, with no sky
+static inline float cl_under(constant cl_block& w) { return 1.0 - smoothstep(0.05, 0.40, w.r[2].w); }
+#endif
+#if NXR_SHELTER
+#define CL_WIND constant cl_block& wind [[buffer(3 + (NXR_SUN_OPEN >= 0))]],
+#define CL_ROOM (cl_under(wind) > 0.99)
+#else
+#define CL_WIND
+#define CL_ROOM (NXR_CAM_ROOM && c.r[NXR_CAM_RANGE].x < 0.3)
+#endif
 #if NXR_SUN_OPEN >= 0
 #define CL_WEATHER constant cl_block& weather [[buffer(3)]],
 #else
 #define CL_WEATHER
 #endif
 // xyz light that comes from the clouds, w what they leave of the sky behind
-kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture2d<float> depth [[texture(1)]], texture2d<float> board [[texture(2)]], constant nst_params& p [[buffer(0)]], constant cl_block& c [[buffer(1)]], constant cl_block& s [[buffer(2)]], CL_WEATHER uint2 px [[thread_position_in_grid]])
+kernel void cl_march(texture2d<float, access::write> out [[texture(0)]], texture2d<float> depth [[texture(1)]], texture2d<float> board [[texture(2)]], constant nst_params& p [[buffer(0)]], constant cl_block& c [[buffer(1)]], constant cl_block& s [[buffer(2)]], CL_WEATHER CL_WIND uint2 px [[thread_position_in_grid]])
 {
     if (any(px >= uint2(p.out_size.xy))) return;
     const float4 none = float4(0.0, 0.0, 0.0, 1.0); float2 uv = (float2(px) + 0.5) * p.out_size.zw;
     float sky = 0.0; for (int i = 0; i < 5; i++) { float2 o = i == 4 ? float2(0.0) : (float2(i & 1, i >> 1) * 2.0 - 1.0) * 1.5; sky = max(sky, cl_dist(depth.sample(cl_near, uv + o * p.out_size.zw, level(0)).x, c)); }
-    if (NXR_CAM_ROOM && c.r[NXR_CAM_RANGE].x < 0.3 || sky < float(NXR_CL_SKY)) { out.write(none, px); return; }        // a room, or land all around
+    if (CL_ROOM || sky < float(NXR_CL_SKY)) { out.write(none, px); return; }        // a room, or land all around
     float3 d = normalize(cl_turn(cl_ray(uv, c), c)), o = cl_eye(c), l = normalize(cl_turn(-cl_way(c, s), c));
     // The light: the sun out, a grey day, or the moon
     float3 sun = cl_sun(s), haze = cl_haze(s), hue = sun / max(cl_max(sun), 1e-3); float way = cl_might(s);

@@ -218,6 +218,15 @@
    "keys": [
     "23d54406e7d3b34c"
    ]
+  },
+  "wind": {
+   "stage": "vertex",
+   "block": 12,
+   "offset": 0,
+   "bytes": 992,
+   "keys": [
+    "23d54406e7d3b34c"
+   ]
   }
  },
  "passes": [
@@ -277,7 +286,8 @@
     "NXR_SL_KEEP": 1,
     "NXR_SL_LAMPS": 8,
     "NXR_SL_SHADE": 0.9,
-    "NXR_SL_DEEP": 0.6
+    "NXR_SL_DEEP": 0.6,
+    "NXR_SHELTER": 1
    },
    "steps": [
     {
@@ -299,7 +309,8 @@
       "soft_small",
       "target",
       "colour",
-      "camera"
+      "camera",
+      "wind"
      ]
     },
     {
@@ -321,7 +332,8 @@
       "soft_small",
       "colour",
       "soft_lamps",
-      "camera"
+      "camera",
+      "wind"
      ]
     },
     {
@@ -364,12 +376,14 @@
       "haze_left",
       "camera",
       "sun",
-      "weather"
+      "weather",
+      "wind"
      ]
     }
    ],
    "defines": {
-    "NXR_SUN_OPEN": 3
+    "NXR_SUN_OPEN": 3,
+    "NXR_SHELTER": 1
    }
   },
   {
@@ -563,7 +577,8 @@
       "kind",
       "prev:heap_keep",
       "camera",
-      "water"
+      "water",
+      "wind"
      ]
     },
     {
@@ -587,7 +602,8 @@
     }
    ],
    "defines": {
-    "NXR_WL_CLOUDS": 1
+    "NXR_WL_CLOUDS": 1,
+    "NXR_SHELTER": 1
    }
   },
   {
@@ -796,7 +812,8 @@
       "heap_board",
       "camera",
       "sun",
-      "weather"
+      "weather",
+      "wind"
      ]
     },
     {
@@ -811,7 +828,8 @@
     }
    ],
    "defines": {
-    "NXR_SUN_OPEN": 3
+    "NXR_SUN_OPEN": 3,
+    "NXR_SHELTER": 1
    }
   },
   {
@@ -828,7 +846,8 @@
      "in": [
       "scene",
       "camera",
-      "sun"
+      "sun",
+      "wind"
      ]
     },
     {
@@ -861,14 +880,16 @@
       "near_by",
       "camera",
       "sun",
-      "weather"
+      "weather",
+      "wind"
      ]
     }
    ],
    "defines": {
     "NXR_SH_CLOUD_PIC": 1,
     "NXR_SH_NEAR_PIC": 1,
-    "NXR_SUN_OPEN": 3
+    "NXR_SUN_OPEN": 3,
+    "NXR_SHELTER": 1
    }
   }
  ]

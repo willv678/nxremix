@@ -39,6 +39,9 @@ using namespace metal;
 #ifndef NXR_CAM_TO_WORLD
 #define NXR_CAM_TO_WORLD 11    // three rows from the view to the world: the middle one is the world's up as the view sees it
 #endif
+#ifndef NXR_SHELTER
+#define NXR_SHELTER 0          // 1: a step that asks how enclosed the camera is gets the game's wind block last: row 2 w is the wind in the open (none: a cave, a shrine, no sky), row 1 z what of it is left here (a third in a house, but also under its eaves). 0: the near end is asked, which some games move outdoors too
+#endif
 #ifndef NXR_CAM_RANGE
 #define NXR_CAM_RANGE 14       // the camera's rows, as in soft_light.metal
 #endif
@@ -65,6 +68,10 @@ struct wl_block { float4 r[64]; };
 constexpr sampler wl_near(coord::normalized, address::clamp_to_edge, filter::nearest);
 constexpr sampler wl_lin(coord::normalized, address::clamp_to_edge, filter::linear);
 static inline float wl_dist(float d, constant wl_block& c) { return (d * (c.r[NXR_CAM_RANGE].y - c.r[NXR_CAM_RANGE].x) + c.r[NXR_CAM_RANGE].x) * float(NXR_UNIT); }
+#if NXR_SHELTER && NXR_WL_CLOUDS
+// 1 where there is no wind at all: under the ground, with no sky
+static inline float wl_under(constant wl_block& w) { return 1.0 - smoothstep(0.05, 0.40, w.r[2].w); }
+#endif
 static inline float3 wl_ray(float2 uv, constant wl_block& c) { float2 v = abs(c.r[NXR_CAM_VIEW].xy); return float3((uv * 2.0 - 1.0) * float2(v.x, -v.y), -1.0); }
 static inline float2 wl_uv(float3 P, constant wl_block& c) { float2 v = abs(c.r[NXR_CAM_VIEW].xy); return P.xy / (-P.z) / float2(v.x, -v.y) * 0.5 + 0.5; }
 static inline float3 wl_normal(float4 g)
@@ -88,7 +95,11 @@ kernel void wl_trace(texture2d<float, access::write> out [[texture(0)]], texture
 #if NXR_WL_CLOUDS
                      texture2d<float> clouds [[texture(4)]],
 #endif
-                     constant nst_params& p [[buffer(0)]], constant wl_block& c [[buffer(1)]], uint2 q [[thread_position_in_grid]])
+                     constant nst_params& p [[buffer(0)]], constant wl_block& c [[buffer(1)]]
+#if NXR_WL_CLOUDS && NXR_SHELTER
+                     , constant wl_block& wind [[buffer(3)]]
+#endif
+                     , uint2 q [[thread_position_in_grid]])
 {
     if (any(q >= uint2(p.out_size.xy))) return;
     float2 uv = (float2(q) + 0.5) * p.out_size.zw; if (!wl_water(kind.sample(wl_near, uv).x)) { out.write(float4(0.0, 0.0, 0.0, -1.0), q); return; }
@@ -114,7 +125,11 @@ kernel void wl_trace(texture2d<float, access::write> out [[texture(0)]], texture
     }
 #if NXR_WL_CLOUDS
     if (hit == 0.0) {        // nothing in the way: the clouds that stand there, so far off that only the way counts
+#if NXR_SHELTER
+        if (!p.prev_ok || wl_under(wind) > 0.5) return;
+#else
         if (!p.prev_ok || c.r[NXR_CAM_RANGE].x < 0.3) return;
+#endif
         float2 at = wl_uv(R, c), e = smoothstep(float2(-0.05, 0.0), float2(0.03, 0.10), at) * smoothstep(float2(-0.05, 0.0), float2(0.03, 0.02), 1.0 - at); float4 v = clouds.sample(wl_lin, at, level(0));
         out.write(float4(min(v.xyz, float(NXR_WL_MOST)), 1.0 - v.w) * (e.x * e.y), q); return;
     }

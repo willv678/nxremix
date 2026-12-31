@@ -365,11 +365,11 @@
   {
    "id": "enclosed-camera",
    "area": "shaders",
-   "status": "confirmed",
-   "title": "The camera tells how enclosed it is: its near end comes from 1 m to 0.1 m",
+   "status": "dead_end",
+   "title": "The camera's near end does not tell rooms from outdoors, though one picture a place says so",
    "offsets": [],
-   "how": "Number blocks of twelve places compared: a lamp-lit room, a house, two shrines, a cave and a well against a sky island, a beach, a forest and a lookout in rain and at night. Row 14 x of the camera block is 0.1 in all six enclosed places, 1.0 in four outside and 0.66 at the lookout in rain. The number used before (row 1 x of the weather block) is 1 on every dry day as well.",
-   "evidence": "With the old number the showcase and sun_contact drew nothing in dry weather, and soft_light deepened corners outdoors as in a room. With the near end the showcase draws outside and rests in a shrine and a room. Seen in the game."
+   "how": "Row 14 x of the camera block was 0.1 in one dump of each of six enclosed places and 0.66 to 1 in five outside. Counted in every frame of a walk with the camera turning, it falls outdoors as well, down to 0.05, and stands at exactly 0.1 in 4 to 15 percent of the frames outside; in the lamp-lit tower room in only half of them. The number used before it (row 1 x of the weather block) is 1 on every dry day. Use `shelter`.",
+   "evidence": "30 Dec 2026. The player saw the colours jump between two looks while walking over a cloudy field: every time the near end fell, the showcase took the field for a room and rested, and its clouds with it. soft_light changed its corners and lamps the same way."
   },
   {
    "id": "cloud-sky",
@@ -388,6 +388,24 @@
    "offsets": [],
    "how": "Texture 0 of 23d54406e7d3b34c, half size: colour, and in w what it lets through. sh_finish with NXR_SH_NEAR_PIC 1 takes it off, grades the sky, puts our clouds in and lays it back on top. Far shapes as blue as the sky (floating islands in haze) and the closed cover of a grey day are in the same picture; those are still graded with the sky.",
    "evidence": "30 Dec 2026. Before, a cloud around the player whitened trees but not the sky between them, near clouds were dull blue or beige, and our clouds were drawn over them. Seen fixed from the air at noon, afternoon and sunset, at a lake, in snow, and with a cloud passing over an island. The first version of it, seen at night, in the Depths and in a lamp-lit room, changed nothing there. 0 red lines, GPU time the same within what runs differ by (0.4 ms). A first try without the rule for blue shapes cut pale holes into the sky, and without the rule for grey days the storm clouds were gone."
+  },
+  {
+   "id": "shelter",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The wind tells how sheltered the player is, and whether there is a sky at all",
+   "offsets": [],
+   "how": "The 992-byte block at slot 12 is bound for all stages from the first grass or cloth draw on and is still there at 23d54406e7d3b34c (watch `wind`, stage vertex). Row 2: way and strength (w) of the wind in the open. Row 1 z: what of it is left at the player. NXR_SHELTER 1 reads both. No wind in the open: a shrine, a cave, a well; there the sky, the clouds and the day's light rest. Little of it left: a house, but also the eaves outside it, so only what stands within 15 to 60 m is lit as a room is, and the sky and far land stay outdoors.",
+   "evidence": "31 Dec 2026, about 1,400 frames a place, walking with the camera turning. What is left of the wind: at most 0.56 in a house and the tower room, at least 0.91 in a field, a forest, a lookout, by a lake, on a sky island, in the air and in the Depths; 0.39 under the eaves of a house in Hateno, outdoors. Wind in the open: 0 in a shrine, a cave and a well, at least 0.83 elsewhere. The colours no longer jump in the field: 0 of 31 pictures standing and 0 of 18 walking, 3 of 31 before. Not counted: a thunderstorm. About 1 ms more GPU time in a cloudy field, where the clouds are now always there."
+  },
+  {
+   "id": "sun-comes-through",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The game says how much of the sun comes through the cloud",
+   "offsets": [],
+   "how": "Row 3 z of the 64-byte block 0 of a7b2bd11515cec8b (watch `weather`): 1 clear and in a sun shower, 0.6 cloudy, 0.25 rain, 0.2 thunderstorm, 0.08 snow. NXR_SUN_OPEN 3 reads it in the showcase, the clouds and the beams.",
+   "evidence": "30 Dec 2026. Before, the weather was told from the sun's colour, which a thunderstorm leaves as strong as a clear day's: beams, a white cloud and a blotched sky in a storm. Seen fixed in a thunderstorm, rain, snow, a sun shower, clear and cloudy weather."
   }
  ]
 }
