@@ -1488,6 +1488,48 @@
    "status": "compiles offline on the three composites; the host side has never drawn a game pass (nxnative docs/phase6_host_handoff.md); not run in the game"
   },
   {
+   "id": "env_light_show",
+   "patcher": "showcase_light",
+   "what": "env_light with the light taken apart (core/shaders/showcase_light.metal): a stronger warm sun, a sky dome that colours the shade by direction, stone, sand and wood told apart, light through leaves, haze cut near and blue far away. Use instead of env_light_p7.",
+   "select": {
+    "role": "ENV_WORLD",
+    "sub": "deferred_light",
+    "stage": "ps",
+    "has_samplers": [
+     "sGBuf0",
+     "sGBuf1",
+     "sAmbDif"
+    ]
+   },
+   "members": {
+    "amb_dif": "sAmbDif",
+    "amb_spec": "sAmbSpc0",
+    "lpv": "sLPVBuffer",
+    "gbuf0": "sGBuf0",
+    "gbuf1": "sGBuf1",
+    "gbuf2": "sGBuf2",
+    "shadow": "sShadowBuffer",
+    "shadow_map": "sShadow",
+    "water": "sRefractionMap"
+   },
+   "defines": {},
+   "params": {
+    "light_defines": {
+     "NXR_SUN_GAIN": "2.70",
+     "NXR_AMB_GAIN": "1.15",
+     "NXR_FILL_GAIN": "0.62",
+     "NXR_GGX_STRENGTH": "0.45",
+     "NXR_GGX_MAX": "2.2",
+     "NXR_LPV_GAIN": "0.90",
+     "NXR_SHADOW_POW": "1.12",
+     "NXR_SUN_TINT": "float3(1.12, 1.00, 0.74)",
+     "NXR_AMB_TINT": "float3(0.97, 1.00, 1.05)",
+     "NXR_FILL_TINT": "float3(0.80, 1.00, 1.35)"
+    }
+   },
+   "status": "Not run in the game yet"
+  },
+  {
    "id": "pcss",
    "patcher": "pcss",
    "what": "Contact-hardening sun shadows (core/shaders/env_pcss.metal): PCSS in the screen-space shadow resolve and a penumbra-aware filter on the shadow buffer read. Selected by key: the six shaders the patcher takes with full_size off (the shadow resolve and the lighting permutations that read the shadow buffer). The five that sample the map at the full render size stay stock; the patcher leaves them alone unless a second entry names them with params.full_size true (docs/pcss_handoff.md, section 5).",
@@ -1497,6 +1539,7 @@
      "1ee0c80f1898d47c",
      "29e98c0cf34da3f1",
      "7b35ad356a867f43",
+     "eb1eed7f602631ad",
      "ed28c12e694a22ff",
      "f54830a75e07e14a"
     ],
@@ -1691,48 +1734,6 @@
    },
    "what": "char_mip_crisp at -0.35: at -0.85 thin embroidery broke into white dashes.",
    "defines": {},
-   "status": "Not run in the game yet"
-  },
-  {
-   "id": "env_light_show",
-   "patcher": "showcase_light",
-   "what": "env_light with the light taken apart (core/shaders/showcase_light.metal): a stronger warm sun, a sky dome that colours the shade by direction, stone, sand and wood told apart, light through leaves, haze cut near and blue far away. Use instead of env_light_p7.",
-   "select": {
-    "role": "ENV_WORLD",
-    "sub": "deferred_light",
-    "stage": "ps",
-    "has_samplers": [
-     "sGBuf0",
-     "sGBuf1",
-     "sAmbDif"
-    ]
-   },
-   "members": {
-    "amb_dif": "sAmbDif",
-    "amb_spec": "sAmbSpc0",
-    "lpv": "sLPVBuffer",
-    "gbuf0": "sGBuf0",
-    "gbuf1": "sGBuf1",
-    "gbuf2": "sGBuf2",
-    "shadow": "sShadowBuffer",
-    "shadow_map": "sShadow",
-    "water": "sRefractionMap"
-   },
-   "defines": {},
-   "params": {
-    "light_defines": {
-     "NXR_SUN_GAIN": "2.70",
-     "NXR_AMB_GAIN": "1.15",
-     "NXR_FILL_GAIN": "0.62",
-     "NXR_GGX_STRENGTH": "0.45",
-     "NXR_GGX_MAX": "2.2",
-     "NXR_LPV_GAIN": "0.90",
-     "NXR_SHADOW_POW": "1.12",
-     "NXR_SUN_TINT": "float3(1.12, 1.00, 0.74)",
-     "NXR_AMB_TINT": "float3(0.97, 1.00, 1.05)",
-     "NXR_FILL_TINT": "float3(0.80, 1.00, 1.35)"
-    }
-   },
    "status": "Not run in the game yet"
   },
   {

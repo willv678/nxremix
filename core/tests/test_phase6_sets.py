@@ -90,7 +90,9 @@ class Wiring(unittest.TestCase):
         self.assertEqual(p['members'], {'shadow_map': 'sShadow', 'shadow': 'sShadowBuffer', 'depth': 'sDepth'})
         self.assertEqual({k: v for k, v in p['select'].items() if k != 'keys'},
                          {'role': ['SHADOW_DEPTH', 'ENV_WORLD', 'CHAR_CEL'], 'sub': ['shadow_resolve', 'deferred_light'], 'stage': 'ps', 'has_samplers_any': ['sShadow', 'sShadowBuffer']})
-        self.assertEqual(len(p['select']['keys']), 6); self.assertIn('7b35ad356a867f43', p['select']['keys'])        # the resolve
+        self.assertEqual(len(p['select']['keys']), 7); self.assertIn('7b35ad356a867f43', p['select']['keys'])        # the resolve
+        order = list(by)                                                        # patches run in the order of this file, not of the set: the light's shadow power must
+        for light in ('env_light_p5', 'env_light_p7', 'env_light_show'): self.assertLess(order.index(light), order.index('pcss'), light)      # get the filtered value
         sets = json.loads((RECIPE / 'game.json').read_text())['shaders']['sets']
         for name, ids in sets.items():
             if name.startswith('phase6') and name != 'phase6_nopcss':
@@ -363,7 +365,7 @@ class Fe3h(unittest.TestCase):
         for name in PHASE6: self.assertEqual(self.res[name]['problems'], [], name)
 
     def test_coverage(self):
-        want = {'agx_hdr': [3, 3], 'gtao_p5': [3, 3], 'char_npr_p6': [127, 127], 'env_pbr_hex': [119, 119], 'bloom_warm': [2, 2], 'env_light_p5': [8, 8], 'pcss': [6, 6],
+        want = {'agx_hdr': [3, 3], 'gtao_p5': [3, 3], 'char_npr_p6': [127, 127], 'env_pbr_hex': [119, 119], 'bloom_warm': [2, 2], 'env_light_p5': [8, 8], 'pcss': [7, 7],
                 'sun_post_ag': [3, 3], 'sun_relay': [1, 1], 'bloom_bright': [1, 1], 'adaptive_grade': [3, 3], 'grade_key': [1, 1], 'env_sky_clouds_quad': [4, 4]}
         self.assertEqual(self.res['phase6']['patches'], want)
         self.assertEqual(self.res['phase6_1800p'], self.res['phase6'])
@@ -391,7 +393,7 @@ class Fe3h(unittest.TestCase):
         for name in ('phase6h', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'):
             env = json.loads((RECIPE / 'game.json').read_text())['shaders']['set_env'][name]
             self.assertEqual(env['DM_HALF_RES_AO_FS'].split(','), COMPOSITES, name)
-        self.assertEqual(self.res['phase6']['modules']['env_pcss'], 6); self.assertNotIn('env_pcss', self.res['phase6_nopcss']['modules'])
+        self.assertEqual(self.res['phase6']['modules']['env_pcss'], 7); self.assertNotIn('env_pcss', self.res['phase6_nopcss']['modules'])
         self.assertEqual({k: v for k, v in self.res['phase6_fast']['patches'].items() if k != 'ssgi_bounce_half'}, self.res['phase6h']['patches'])
         self.assertEqual(self.res['phase6_fast']['patches']['ssgi_bounce_half'], [3, 3])                        # verify() compared it with the patched texts
 

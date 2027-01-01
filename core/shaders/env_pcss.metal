@@ -112,6 +112,19 @@
 #define NXR_PCSS_FILTER_FULL 0.6          // and where it is all that counts
 #endif
 
+#ifndef NXR_PCSS_SHADE_KEEP
+#define NXR_PCSS_SHADE_KEEP 0.42          // where no sun reaches (indoors, in a building's shade): share of the light a character's shadow leaves
+#endif
+#ifndef NXR_PCSS_SHADE_FROM
+#define NXR_PCSS_SHADE_FROM 0.02          // baked sun up to which a place counts as shade (the game's floor for it is 0.01)
+#endif
+#ifndef NXR_PCSS_SHADE_TO
+#define NXR_PCSS_SHADE_TO 0.15            // and from which the game's own rule holds unchanged
+#endif
+#ifndef NXR_PCSS_DARK_KEEP
+#define NXR_PCSS_DARK_KEEP 0.70           // the game's extra darkening of a full shadow (-0.05) never takes more than the rest of this
+#endif
+
 constexpr sampler nxr_pcss_smp(filter::nearest, mip_filter::none, address::clamp_to_edge);
 
 static inline float nxr_pcss_ign(float2 pixel)   // interleaved gradient noise, 0..1
@@ -312,6 +325,22 @@ static inline float nxr_pcss(texture2d<float> map, float4 s0, float4 s1, float3 
     if (n > 0.5) v.x = mix(v.x, acc / n, v.y);
 #endif
     return v.x * c.fd;
+}
+
+// How much sun a world pixel gets. s: the real-time shadow (1 = lit), baked: the light map's sun, never under 0.01. The game takes
+// min(s, baked). In the open that is right. Indoors the 0.01 is all the light a floor has, and the min turns every soft edge
+// into on / off (lit from s = 0.01 up) with black inside. There the shadow scales the light instead, and leaves a part of it.
+static inline float nxr_pcss_sun(float s, float baked)
+{
+    float shade = baked * mix(NXR_PCSS_SHADE_KEEP, 1.0, saturate(s));
+    return mix(shade, min(max(s, 0.0), baked), smoothstep(NXR_PCSS_SHADE_FROM, NXR_PCSS_SHADE_TO, baked));
+}
+
+// The game adds a constant (`extra`, -0.05) to each channel where the shadow is complete, as a switch. In a dim hall that is most of
+// the light: a cut-out with its blue gone. Here it comes in with the shadow and keeps a share of each channel.
+static inline float nxr_pcss_dark(float c, float extra, float s)
+{
+    return max(c + extra * (1.0 - saturate(s)), min(c, c * mix(NXR_PCSS_DARK_KEEP, 1.0, saturate(s))));
 }
 
 // The shadow buffer read: s is the game's own bilinear sample at uv (1 = lit). A box of 2 n - 1 texels a side

@@ -237,3 +237,9 @@ $S/pcss_preview core/shaders/env_pcss.metal $S/frame                 # frame_sto
 $S/pcss_preview core/shaders/env_pcss.metal $S/frame view=shadow     # the shadow value alone
 $S/pcss_preview core/shaders/env_pcss.metal $S/x bench=100           # the timing table
 ```
+
+## Shade rules (31 December 2026)
+
+The world light has two more rules on the shadow, and both undo a soft edge where no sun reaches: `min(shadow, max(baked, 0.01))`, and `if (shadow <= 0) colour += -0.05`. The patcher
+follows them with `nxr_pcss_sun` and `nxr_pcss_dark` (`find_sun`, `find_dark`). Where the baked sun is above `NXR_PCSS_SHADE_TO` the first is the game's own number. `eb1eed7f602631ad`, one
+of the five full-size shaders, gets the first rule only: its filter stays the game's. So the entry now names seven shaders.

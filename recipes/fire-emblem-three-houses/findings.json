@@ -361,7 +361,7 @@
    "title": "Black patches with straight edges on floors: an empty shadow map counted as a shadow",
    "offsets": [],
    "how": "The soft shadows take the casters' constant bias back out by adding 0.0022 to the receiver's depth. Where the floor lies at the far end of the map's range (468 cm here) that passes 1, the value the map is cleared to, and every empty texel was 'nearer the light'. The comparison stops at 1 now (core/shaders/env_pcss.metal). Found by taking one patch at a time out of the look at the same spot.",
-   "evidence": "Entrance Hall, camera down, three views: patches in phase6_fast_1440p and phase7_showcase, none in the original, none without `pcss`, none after the fix, 31 Dec 2026. The black floor seen once in combat by a lake with an older look fits; not tried again."
+   "evidence": "Entrance Hall, camera down, three views: patches in phase6_fast_1440p and phase7_showcase, none in the original, none without `pcss`, none after the fix, 31 Dec 2026. The black floor in combat by the lake is another thing: a sunken square whose baked shading is black in the original too (same fight in both, 31 Dec 2026)."
   },
   {
    "id": "all-materials-by-eye",
@@ -371,6 +371,15 @@
    "offsets": [],
    "how": "`tools/remake_textures.py sheets` over the texture dumps and the cache, a third of each picture.",
    "evidence": "187 faithful and sharper. Two made again (see `nano-judged`). Two taken out, so the game draws its own: the sheet with the cork board `f495aa118ecdc607` (flakes, torn edges, seen on the notice board in the start room) and the canvas `2b12483c5fd258f1` (a square seam, black dots). Jobs for both are ready in the work folder's `two_props`; the image quota ran out. The 64 character textures too: faces and hair keep their shapes with cleaner lines; the weave of a few cloths (`27f5f5074b5aea63`) is smoothed away."
+  },
+  {
+   "id": "indoor-shadow-cut-out",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Indoors a character's shadow was a black cut-out: two rules of the game's own light shader",
+   "offsets": [],
+   "how": "The world light takes min(shadow, max(baked sun, 0.01)), and adds -0.05 to each channel where the shadow is exactly 0. In the open neither shows. In a hall the 0.01 is most of the floor's light: every soft edge becomes on / off and the inside loses its blue, then goes black. `pcss` now scales the light by the shadow where no sun reaches and fades the -0.05 in with it (nxr_pcss_sun, nxr_pcss_dark). Found with one pass dump of the frame (DM_NVN_TEXDUMP, DM_NVN_PASSDUMP): the shadow buffer was smooth, the light buffer jumped from 77 to 24 thousandths at shadow 0.",
+   "evidence": "Seen in the Entrance Hall and the Knights' Hall in phase7_showcase and phase6_fast_1440p, and in sun at the stable, academy, pond and a battle (battle: phase7_showcase only). The original has the cut-out. Also: patches run in the order of shader_patches.json, not of the set, so Showcase put its shadow power before the filter; moved."
   }
  ]
 }

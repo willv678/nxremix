@@ -151,6 +151,42 @@ class BufferFilter(unittest.TestCase):
         self.assertEqual(lines[at + 1:at + 3], [f'    _782 = nxr_pcss_filter({N}16, {UV}, _782);', '    _782 = nxr_light_shadow_all(_782);'])
         if HAVE_METAL: self.assertEqual(apply_mod.metal_check(t), '')
 
+    def shade_pass(self):
+        """The world light's two rules on the shadow, as the translator writes them: min(shadow, max(baked, 0.01)), and -0.05 a channel at a full shadow."""
+        c1 = '(*spvDescriptorSet0.fp_c3)._m0[1]'.replace('fp_c3', 'fp_c1')
+        rules = ['    float _1318 = precise::max(_160.y, 0.01000213623046875);'.replace('_160.y', '_164'), '    int _1320 = as_type<int>(_1318);', '    float _1368 = precise::max(0.0, _782);',
+                 '    int _1370 = as_type<int>(_1368);', '    int _1372 = _1370 | _1320;', '    bool _1376 = (_1372 << 1) == 0;',
+                 '    float _1378 = precise::min(as_type<float>(_1370), as_type<float>(_1320));', '    float _1380 = _1376 ? as_type<float>(_1372) : _1378;',
+                 f'    bool _2772 = _782 <= {c1}.y;', '    float _2990 = 0.0;']
+        for i, x in enumerate(('_1246', '_1248', '_1252')):
+            rules += ['    if (_2772)', '    {', f'        float _{3000 + i} = {x} + {c1}.z;', f'        _2990 += _{3000 + i};', '    }']
+        t = test_env_light.light_pass(); at = '    out.m_40.x = '
+        self.assertEqual(t.count(at), 1)
+        return t.replace(at, '\n'.join(['    float _164 = _160.y;'] + rules) + '\n' + at)
+
+    def test_shade_rules_follow_the_soft_shadow(self):
+        """Indoors the baked sun is the 0.01 floor: a min with it makes every soft edge on / off, and the game's -0.05 at exactly 0 cuts the rest to black."""
+        t, r = pcss.apply(self.shade_pass(), shadow=self.LIGHT['shadow'])
+        self.assertTrue(r['sun'] and r['dark']); L = t.split('\n')
+        at = next(i for i, l in enumerate(L) if l.startswith('    float _1380 = ')); self.assertEqual(L[at + 1], '    _1380 = nxr_pcss_sun(as_type<float>(_1370), as_type<float>(_1320));')
+        at = next(i for i, l in enumerate(L) if l.startswith('    bool _2772 = ')); self.assertEqual(L[at + 1], '    _2772 = true;')
+        self.assertEqual([l.strip().split(',')[0] for l in L if ' = nxr_pcss_dark(' in l], [f'_{3000 + i} = nxr_pcss_dark({x}' for i, x in enumerate(('_1246', '_1248', '_1252'))])
+        t, r = pcss.apply(self.shade_pass(), shadow=self.LIGHT['shadow'], sun=False); self.assertNotIn('sun', r); self.assertNotIn('_2772 = true', t)
+
+    def test_shade_rules_meet_the_games_own_where_the_sun_reaches(self):
+        """The two functions written out: in the open the game's numbers, in the shade a shadow with a soft edge that is never black."""
+        d = {k: float(v) for k, v in re.findall(r'#define (NXR_PCSS_(?:SHADE|DARK)_\w+) ([\d.]+)', (REPO / 'core/shaders/env_pcss.metal').read_text())}
+        mix = lambda a, b, k: a + (b - a) * k                                                                         # noqa: E731
+        def sun(s, b):
+            k = min(max((b - d['NXR_PCSS_SHADE_FROM']) / (d['NXR_PCSS_SHADE_TO'] - d['NXR_PCSS_SHADE_FROM']), 0), 1); k = k * k * (3 - 2 * k)
+            return mix(b * mix(d['NXR_PCSS_SHADE_KEEP'], 1, s), min(s, b), k)
+        dark = lambda c, s: max(c - .05 * (1 - s), min(c, c * mix(d['NXR_PCSS_DARK_KEEP'], 1, s)))                    # noqa: E731
+        for b in (.15, .5, 1):
+            for s in (0, .3, 1): self.assertAlmostEqual(sun(s, b), min(s, b))
+        steps = [sun(s / 10, .01) for s in range(11)]
+        self.assertTrue(all(x < y for x, y in zip(steps, steps[1:]))); self.assertAlmostEqual(steps[-1], .01); self.assertGreater(steps[0], .003)
+        self.assertAlmostEqual(dark(.4, 0), .35); self.assertEqual(dark(.4, 1), .4); self.assertGreater(dark(.02, 0), .013)
+
     def test_a_lighting_pass_without_either_hook_is_refused(self):
         with self.assertRaises(PatchError): pcss.apply(test_env_light.light_pass(shadow=False), shadow=self.LIGHT['shadow'])
 
@@ -218,15 +254,18 @@ class Fe3hOffline(unittest.TestCase):
         self.assertEqual(self.world_light_keys(), sorted(self.DIRECT + self.BUFFER + self.NONE))
         r = self.report['pcss']
         for k in self.BUFFER + [self.RESOLVE]: self.assertIn(k, r['keys'])
-        for k in self.NONE + self.DIRECT: self.assertNotIn(k, r['keys'])        # NONE: not selected (neither sampler). DIRECT: left stock
-        self.assertEqual(dict(r['skipped']), {pcss.FULL_SIZE_OFF: 5})           # two world and three character permutations
+        shade = 'eb1eed7f602631ad'                                              # full size too: its filter stays the game's, only the shade rule goes in
+        self.assertIn(shade, r['keys']); self.assertIn(' = nxr_pcss_sun(', self.texts[shade]); self.assertNotIn(' - nxr_pcss(', self.texts[shade])
+        for k in self.NONE + self.DIRECT:
+            if k != shade: self.assertNotIn(k, r['keys'])                       # NONE: not selected (neither sampler). DIRECT: left stock
+        self.assertEqual(dict(r['skipped']), {pcss.FULL_SIZE_OFF: 4})           # one world and three character permutations
         self.assertEqual(sorted(self.full_report['pcss']['keys']), sorted(self.DIRECT + self.BUFFER + self.CHAR_BUFFER + self.CHAR_DIRECT + [self.RESOLVE]))
 
     def test_hooks(self):
         r = self.report['pcss']
         chars = [k for k in r['keys'] if self.roles['shaders'][k]['role'] == 'CHAR_CEL']
         self.assertEqual(sorted(chars), sorted(self.CHAR_BUFFER))
-        self.assertEqual((r['selected'], r['patched']), (11, 6))
+        self.assertEqual((r['selected'], r['patched']), (11, 7)); self.assertEqual((r['hooks']['sun'], r['hooks']['dark']), (3, 2))
         self.assertEqual(r['hooks']['resolve'], 1); self.assertEqual(r['hooks']['lod'], 1); self.assertEqual(r['hooks']['filter_hooks'], 5)
         self.assertNotIn('split', r['hooks'])
         f = self.full_report['pcss']                                            # full_size: every full-size sampler of the map too
