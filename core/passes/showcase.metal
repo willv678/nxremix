@@ -48,7 +48,7 @@ using namespace metal;
 #define NXR_SH_SHEEN 0.5       // sheen of smooth stone, wood and metal in the sun
 #endif
 #ifndef NXR_SH_RIM
-#define NXR_SH_RIM 1.1         // the edge of light around what stands near, on the side of the sun
+#define NXR_SH_RIM 0.8         // the edge of light around what stands near, on the side of the sun
 #endif
 #ifndef NXR_SH_AIR
 #define NXR_SH_AIR 0.12        // the most that coloured air covers far away
@@ -90,7 +90,7 @@ using namespace metal;
 #define NXR_SH_FORM 1.0        // form in the shade: what faces the sky gets more of its light, what faces down less and the ground's warmth. 0 for even light. Mild 0.5, strong 1.3
 #endif
 #ifndef NXR_SH_OPEN
-#define NXR_SH_OPEN 1.6        // in the shade, a cool edge of light on the side where the picture opens to far land or sky
+#define NXR_SH_OPEN 0.56        // in the shade, a cool edge of light on the side where the picture opens to far land or sky
 #endif
 #ifndef NXR_SH_DAPPLE
 #define NXR_SH_DAPPLE 1.2      // spots of sun in the shade of a tree, brighter by this
@@ -364,20 +364,24 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
     if (nl > 0.0 && dist < 200.0 && green < 1.0) sheen = pow(saturate(dot(n, normalize(l - look))), mix(12.0, 90.0, gloss)) * (0.25 + gloss) * nl * (1.0 - green) * (1.0 - skin) * float(NXR_SH_SHEEN) * (1.0 - 0.5 * low) * bump * (1.0 - smoothstep(60.0, 200.0, dist));
     // The edge of light: where the picture falls away behind this place, on the side of the sun. Grass is all edges and gets none
     float turned = smoothstep(-0.1, 0.5, dot(n.xy, side)) * (1.0 - green) * (1.0 - smoothstep(14.0, 40.0, dist));
-    if (turned > 0.0) {
-        float px = clamp(0.012 / dist / sh_angle(c).y, p.out_size.w, 0.006), behind = 0.0, nv = saturate(dot(n, -look));
+    // Only where the surface itself turns away: on a flat board the same light is a line drawn around it
+    float round_ = smoothstep(0.30, 0.85, 1.0 - saturate(dot(n, -look)));
+    if (turned * round_ > 0.0) {
+        float px = clamp(0.012 / dist / sh_angle(c).y, p.out_size.w, 0.006), behind = 0.0;
         for (int i = 1; i <= 3; i++) behind += smoothstep(0.5, 1.5, sh_dist(depth.sample(sh_near, uv + float2(side.x * p.out_size.y * p.out_size.z, -side.y) * px * float(i)).x, c) - dist) / 3.0;
-        rim = behind * (0.35 + 0.65 * (1.0 - nv) * (1.0 - nv)) * turned * (0.35 + 0.65 * against) * float(NXR_SH_RIM);
+        rim = behind * round_ * turned * (0.35 + 0.65 * against) * float(NXR_SH_RIM);
     }
     if (leaf + sheen + rim > 0.002) {
         to += sun * gild / M_PI_F * (open * (1.0 - cloud)) * (a.xyz * float3(1.25, 1.15, 0.45) * leaf + sheen * mix(float3(0.35), a.xyz * 2.0, a.w) + rim * mix(hue, a.xyz * 2.0, 0.35));
     }
     // The open side of a figure in the shade: far land or sky beside it lights its edge
     float3 dome_light = sh_haze(s) * mix(float3(0.75, 0.95, 1.35), float3(1.0), 0.5 * low); float still = max(shade * day, max(0.15 * grey, 0.8 * moon));
-    if (float(NXR_SH_OPEN) > 0.0 && dist < 25.0 && still * (1.0 - green) > 0.05) {
+    if (float(NXR_SH_OPEN) > 0.0 && dist < 25.0 && still * (1.0 - green) * round_ > 0.02) {
         float edge = 0.0, px = clamp(0.010 / dist / sh_angle(c).y, p.out_size.w, 0.005); const float2 way[3] = {float2(0.0, 1.0), float2(-0.9, 0.3), float2(0.9, 0.3)};
-        for (int i = 0; i < 3; i++) { float out = saturate(dot(n.xy, way[i]) * 1.5 - 0.1); if (out > 0.0) edge = max(edge, out * smoothstep(6.0, 25.0, sh_dist(depth.sample(sh_near, uv + float2(way[i].x * p.out_size.y * p.out_size.z, -way[i].y) * px * 1.5).x, c) - dist)); }
-        to += dome_light * (edge * still * (1.0 - green) * float(NXR_SH_OPEN) * mix(1.0, 0.5, skin)) * (0.25 + a.xyz);
+        for (int i = 0; i < 3; i++) { float out = saturate(dot(n.xy, way[i]) * 1.5 - 0.1); if (out <= 0.0) continue;
+            float open_air = 0.0; for (int j = 1; j <= 3; j++) open_air += smoothstep(6.0, 25.0, sh_dist(depth.sample(sh_near, uv + float2(way[i].x * p.out_size.y * p.out_size.z, -way[i].y) * px * 0.7 * float(j)).x, c) - dist) / 3.0;      // three steps, so that it fades inward
+            edge = max(edge, out * open_air); }
+        to += dome_light * (edge * round_ * still * (1.0 - green) * float(NXR_SH_OPEN) * mix(1.0, 0.5, skin)) * (0.25 + a.xyz);
     }
     // Rain on stone, wood and leaves: at a flat angle they show the sky
     float wet = saturate(weather.r[1].w) * grey * float(NXR_SH_WET); if (wet > 0.0) { float side_on = 1.0 - saturate(dot(n, -look)); float flat_ = side_on * side_on; flat_ *= flat_ * side_on; to = to * (1.0 - 0.30 * wet) + dome_light * (wet * (0.02 + 0.55 * flat_) * saturate(0.25 + 0.75 * rise) * (1.0 - smoothstep(40.0, 120.0, dist))); }

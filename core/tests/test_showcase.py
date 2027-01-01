@@ -18,11 +18,11 @@ class Showcase(unittest.TestCase):
         self.doc = ap.load(RECIPE / 'passes.json'); self.game = json.loads((RECIPE / 'game.json').read_text())
         self.patches = json.loads((RECIPE / 'shader_patches.json').read_text())['patches']; self.looks = self.game['shaders']['set_passes']
 
-    def test_the_light_comes_before_the_haze_and_the_curve_last(self):
+    def test_the_light_comes_before_the_haze_then_the_curve_then_the_edges(self):
         text, files = ap.steps_file(self.doc, self.looks['showcase'], self.patches)
         names = [l.split()[1] for l in text.splitlines() if l.startswith(('step ', 'draw '))]
         self.assertLess(names.index('contact_add'), names.index('soft_add')); self.assertLess(names.index('soft_add'), names.index('show_light'))
-        self.assertLess(names.index('beam_beams'), names.index('show_small')); self.assertEqual(names[-1], 'show_finish')
+        self.assertLess(names.index('beam_beams'), names.index('show_small')); self.assertEqual(names[-3:], ['show_finish', 'edges_make', 'edges_put'])      # edges are smoothed on the finished picture
         self.assertLessEqual(len(names), ap.LIMITS['steps']); self.assertIn('show_key.metal', files)
 
     def test_the_portrait_blurs_before_the_curve(self):

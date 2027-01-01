@@ -891,6 +891,33 @@
     "NXR_SUN_OPEN": 3,
     "NXR_SHELTER": 1
    }
+  },
+  {
+   "id": "edges",
+   "module": "finish.metal",
+   "after": "22a61cb1ec732aef",
+   "defines": {
+    "NXR_FN_CONTRAST": 0,
+    "NXR_FN_COLOUR": 0,
+    "NXR_FN_SHARP": 0.2
+   },
+   "steps": [
+    {
+     "name": "edges_make",
+     "kernel": "fn_make",
+     "in": [
+      "target"
+     ]
+    },
+    {
+     "name": "edges_put",
+     "fragment": "fn_put",
+     "onto": "target",
+     "in": [
+      "edges_make"
+     ]
+    }
+   ]
   }
  ]
 }

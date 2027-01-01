@@ -42,7 +42,8 @@
     "water_bed",
     "water_depth",
     "water_light",
-    "air_light"
+    "air_light",
+    "edges"
    ],
    "showcase": [
     "sun_contact",
@@ -54,7 +55,8 @@
     "water_clouds",
     "show_beams",
     "show_clouds",
-    "show_air"
+    "show_air",
+    "edges"
    ],
    "showcase_portrait": [
     "sun_contact",
@@ -67,7 +69,8 @@
     "show_beams",
     "show_clouds",
     "show_portrait",
-    "show_air"
+    "show_air",
+    "edges"
    ]
   },
   "sets": {

@@ -166,11 +166,11 @@
   {
    "id": "edges",
    "area": "shaders",
-   "status": "dead_end",
-   "title": "Replacing the game's edge smoothing gains nothing",
+   "status": "confirmed",
+   "title": "The game's edge smoothing looks at four pixels: long edges stay stairs at any resolution",
    "offsets": [],
-   "how": "22a61cb1ec732aef is the game's own filter, the last pass before the HUD. `aa_cas` fits with replace_at in.m_27.xy.",
-   "evidence": "Three crops at ten times: no smoother, and the sharpening made one bright edge harsher."
+   "how": "22a61cb1ec732aef is its own filter (the small FXAA made for consoles), the last pass before the HUD. Nearly upright and nearly level edges need a filter that follows them to both ends: `finish` does, as an added pass `after` that shader, with its colour off and a little sharpness. Replacing the game's filter with `aa_cas` did not help (December 2026): that one looks no further.",
+   "evidence": "Crops at three times at 4K and the recipe's own settings, 31 Dec 2026: gate beams, cloth and shadow lines smooth in Showcase and Remastered, textures as sharp. GPU 27.3 and 27.8 ms without, 28.7 and 27.8 with. Still pictures only; flicker in motion not judged."
   },
   {
    "id": "gpu-clock",
@@ -406,6 +406,24 @@
    "offsets": [],
    "how": "Row 3 z of the 64-byte block 0 of a7b2bd11515cec8b (watch `weather`): 1 clear and in a sun shower, 0.6 cloudy, 0.25 rain, 0.2 thunderstorm, 0.08 snow. NXR_SUN_OPEN 3 reads it in the showcase, the clouds and the beams.",
    "evidence": "30 Dec 2026. Before, the weather was told from the sun's colour, which a thunderstorm leaves as strong as a clear day's: beams, a white cloud and a blotched sky in a storm. Seen fixed in a thunderstorm, rain, snow, a sun shower, clear and cloudy weather."
+  },
+  {
+   "id": "sticker-edges",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The Showcase look drew a pale line around things in front of the sky",
+   "offsets": [],
+   "how": "Two of show_key's own effects, the edge of light and the open side of a figure in the shade, asked only whether the picture falls away behind. A flat board does that all along its edge. Both now need the surface to turn away from the eye, fade inward over three steps, and are weaker (NXR_SH_OPEN 1.6 to 0.56, NXR_SH_RIM 1.1 to 0.8). Found by leaving out one added pass at a time and looking at crops at five times.",
+   "evidence": "Gate, chains, hood, bow and a birch trunk at four places, before and after, 31 Dec 2026. The pale glow around the goddess statue in Hateno is the game's own. No other recipe uses show_key."
+  },
+  {
+   "id": "near-walls",
+   "area": "textures",
+   "status": "dead_end",
+   "title": "Grain on walls, wood and houses: it works and can hardly be seen",
+   "offsets": [],
+   "how": "Near solid things are drawn by 70 shaders that write exactly colour targets 1 and 3 with 0 in the first one's fourth channel (found by painting each family one colour); Link, people, plants and the statue are not among them. `detail_layers` with plain=true fits 69. It must leave reads of one channel alone: that is baked shade, drawn very large. Not kept: at the usual distance the textures are not stretched, and 69 changed shaders are new pipelines, built while playing.",
+   "evidence": "Four places at 4K side by side: only a dark post beside the camera gained anything."
   }
  ]
 }
