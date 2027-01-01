@@ -6,6 +6,7 @@
   remake_textures.py collect <job>                            takes in what is in <job>/drop
   remake_textures.py status <job>
   remake_textures.py join <job> <out>                         finished textures, under their original names
+  remake_textures.py sheets <originals> <remade> <out>        every remade picture under its original, same spot, to judge by eye
 
 By hand: each folder in <job>/todo holds the pictures still to make and the prompt.txt for them. Save the results
 into <job>/drop under any name: `collect` finds the piece each one belongs to by its content.
@@ -199,6 +200,34 @@ def join(j: Job, out: Path) -> int:
     print(f'{n} textures -> {out}'); return 1 if miss else 0
 
 
+def remade(folder: Path) -> dict[str, Path]:
+    """Name of the original → its remade picture: `<name>.png`, or `<name>_albedo.ktx2` of a packed set."""
+    return {**{p.stem: p for p in sorted(folder.glob('*.png'))}, **{p.name[:-len('_albedo.ktx2')]: p for p in sorted(folder.glob('*_albedo.ktx2'))}}
+
+
+def picture(p: Path) -> Image.Image:
+    if p.suffix != '.ktx2': return Image.open(p).convert('RGB')
+    if str(REPO / 'core/assets') not in sys.path: sys.path.insert(0, str(REPO / 'core/assets'))
+    import ktx2
+    return Image.fromarray(ktx2.decode_level(ktx2.read_ktx2(p))[..., :3])
+
+
+def sheets(originals: Path, folder: Path, out: Path, across: int = 8, cell: int = 230) -> int:
+    """Sheets of `across` x 2 pairs: a third of the original above, the same spot of the remake below. Numbers pass what an eye refuses at once:
+    stone that turned into brush strokes, drawn outlines, a square seam, a torn edge that eats into the neighbour on the same sheet."""
+    from PIL import ImageDraw
+    src = {p.stem: p for p in sorted(originals.rglob('*.png'))}; new = remade(folder); names = sorted(set(src) & set(new)); out.mkdir(parents=True, exist_ok=True)
+    row = cell * 2 + 14
+    for s in range(0, len(names), across * 2):
+        o = Image.new('RGB', (cell * across, row * 2)); d = ImageDraw.Draw(o)
+        for i, n in enumerate(names[s:s + across * 2]):
+            x, y = i % across * cell, i // across * row; a, b = picture(src[n]), picture(new[n]); c = max(1, min(a.size) // 3); u, v = a.width // 4, a.height // 4; k = b.width / a.width
+            o.paste(a.crop((u, v, u + c, v + c)).resize((cell - 2,) * 2, Image.BICUBIC), (x, y))
+            o.paste(b.crop(tuple(round(q * k) for q in (u, v, u + c, v + c))).resize((cell - 2,) * 2, Image.LANCZOS), (x, y + cell)); d.text((x + 2, y + cell * 2), n[:34], fill='white')
+        o.save(out / f'{s // (across * 2):02d}.jpg', quality=88)
+    print(f'{len(names)} pairs on {-(-len(names) // (across * 2))} sheets -> {out}; {len(set(new) - set(src))} without an original'); return 0 if names else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
@@ -206,7 +235,10 @@ def main(argv=None) -> int:
     for n in ('auto', 'collect', 'status', 'join'): sp.add_parser(n).add_argument('job')
     sp.choices['auto'].add_argument('--at-once', type=int, default=2); sp.choices['auto'].add_argument('--limit', type=int)
     sp.choices['join'].add_argument('out')
-    a = ap.parse_args(argv); sys.path.insert(0, str(REPO)); d = outside(a.job)
+    s = sp.add_parser('sheets'); s.add_argument('originals'); s.add_argument('remade'); s.add_argument('out')
+    a = ap.parse_args(argv); sys.path.insert(0, str(REPO))
+    if a.cmd == 'sheets': return sheets(Path(a.originals).expanduser(), Path(a.remade).expanduser(), outside(a.out))
+    d = outside(a.job)
     if a.cmd == 'split': return split(Path(a.originals).expanduser(), d, a.style, json.loads(Path(a.materials).expanduser().read_text()))
     j = Job(d)
     return {'auto': lambda: auto(j, a.at_once, a.limit), 'collect': lambda: collect(j), 'status': lambda: status(j),

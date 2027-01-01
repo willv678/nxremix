@@ -58,7 +58,7 @@ Find a way to a wide outdoor view with a character in it, and keep the buttons f
 4. **Haze and contrast.** Look for fog and colour settings in the game's own files before writing a shader. Then `auto --passdump <work>/dumps/noon/log.txt` for a first grade, or `clear_tone` in the tone map. Do not pick the
    tone map by its text alone: thousands of others look like it. Which shader does what: `playbooks/shader_classification.md`.
 5. **Light**: step 4. And **grain up close** (`detail_layers`).
-6. **Textures**, when the originals are the weak part: `playbooks/remake_textures.md`.
+6. **Textures**, when the originals are the weak part: `playbooks/remake_textures.md`. Look at every remade one beside its original (`remake_textures.py sheets`) before it goes in.
 7. **A MacBook's 16:10 screen.** The cameras need the new ratio, and menus from Nintendo layout files are moved by `core/assets/layout.py`: name them under `layouts` in `romfs_edits`, and ask the tool which rows it tore (`torn`).
 
 Change one thing, compare, decide:

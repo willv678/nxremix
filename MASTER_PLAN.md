@@ -308,4 +308,5 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Breath of the Wild: rain, night and the first cave seen with the showcase, light steady while walking
 - [x] Three Houses: black patches on floors (Entrance Hall), in both looks since the soft shadows came in. Cause and fix in the recipe's findings
 - [x] The five materials nobody had judged: three good, two made again
-- [ ] The other ~190 remade materials were only ever checked by numbers, apart from those on the scenes looked at: a contact sheet and a look by eye
+- [x] All 191 remade materials looked at beside their originals: 187 good, two made again, two taken out
+- [ ] Make those two again when there are images left: `auto` on the job in `two_props`, then gloss and bumps

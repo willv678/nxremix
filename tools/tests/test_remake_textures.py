@@ -50,6 +50,14 @@ class Remake(unittest.TestCase):
             self.assertEqual(R.main(['auto', str(self.d / 'job'), '--at-once', '1']), 3)
         self.assertEqual(m.call_count, 1)
 
+    def test_sheets_pair_each_remake_with_its_original(self):
+        (self.d / 'new').mkdir(); self.im.resize((1024, 1024)).save(self.d / 'new/rock.png'); self.im.save(self.d / 'new/stranger.png')
+        self.assertEqual(R.main(['sheets', str(self.d / 'src'), str(self.d / 'new'), str(self.d / 'eye')]), 0)
+        a = np.asarray(Image.open(self.d / 'eye/00.jpg').convert('RGB'), np.float32); self.assertEqual(len(list((self.d / 'eye').iterdir())), 1)
+        self.assertLess(np.abs(a[4:220, 4:220] - a[234:450, 4:220]).mean(), 6)                       # the same spot, above and below
+        self.assertEqual(R.main(['sheets', str(self.d / 'src'), str(self.d / 'job'), str(self.d / 'eye2')]), 1)
+        with self.assertRaises(SystemExit): R.main(['sheets', str(self.d / 'src'), str(self.d / 'new'), str(REPO / 'eye')])
+
     def test_jobs_stay_out_of_the_repository(self):
         with self.assertRaises(SystemExit): R.main(['status', str(REPO / 'job')])
 

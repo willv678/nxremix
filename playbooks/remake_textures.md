@@ -16,7 +16,12 @@ It and `core/assets/texpack.py` need numpy and Pillow: run `sh core/assets/setup
    - **By hand, any image model.** For each folder in `<job>/todo`, attach one picture and paste `prompt.txt`. Save the
      results into `<job>/drop` under any name, then `collect <job>`. An agent should tell the user those two paths and wait.
 5. `join <job> <out>`, then pack `<out>` the way the game needs (Pikmin: `tools/pikmin_textures.py pack`).
-6. Compare in the game, same place and same moment, with `core/critic/compare.py`. Look at it moving as well: fine grass can
+6. **Look at every one: `sheets <originals> <remade> <out>`**, original above, remake below. The checks pass what an eye refuses at once. In Three Houses
+   4 of 191 had been in the game for weeks: slate as brush strokes, outlines drawn around inlays, cork as big flakes with a torn edge, a square seam
+   in canvas. What the description must say for them: "photographed", what must not appear (outline, bevel, torn edge), and for a sheet of several
+   things that each stays inside its own rectangle. Gloss and bumps are made from the new picture again: the old ones keep the fault.
+   No good remake yet? Leave the texture out; the game's own is better than a broken one.
+7. Compare in the game, same place and same moment, with `core/critic/compare.py`. Look at it moving as well: fine grass can
    shimmer. Show the user before making more.
 
 `collect` refuses a result whose shapes moved. `join` takes the colours in the large from the original, which is what
