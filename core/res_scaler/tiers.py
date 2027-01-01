@@ -25,6 +25,14 @@ NAMED_ULTRAWIDE = {
 ALL_NAMED = {**NAMED, **NAMED_ULTRAWIDE}
 
 
+def tall(w: int, h: int) -> tuple[int, int]:
+    """The 16:10 size as wide as a 16:9 one"""
+    return w, w * 10 // 16
+
+
+def is_tall(w: int, h: int) -> bool: return w * 10 == h * 16
+
+
 def parse_resolution(text: str, allow_aspect: bool = False) -> tuple[int, int]:
     """'1440p', '4k' or '2560x1440' (plus ultrawide aliases when allow_aspect=True) → (width, height)."""
     t = text.strip().lower()

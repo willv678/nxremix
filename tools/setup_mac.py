@@ -22,6 +22,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import stoppable  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 NXN_REPO, NXN_BRANCH = 'https://github.com/willv678/nxnative.git', 'nxremaster-host'
 BREW = ('xcodegen', 'zstd', 'glslang')
@@ -69,6 +72,11 @@ def brew() -> str | None:
     return shutil.which('brew') or next((p for p in ('/opt/homebrew/bin/brew',) if Path(p).is_file()), None)
 
 
+def unused_xcode(apps: Path = Path('/Applications')) -> Path | None:
+    """An Xcode that is installed but not chosen: whoever had Apple's Command Line Tools (or Homebrew) first keeps those until told otherwise."""
+    return next((p for p in sorted(apps.glob('Xcode*.app')) if (p / 'Contents/Developer/usr/bin/xcodebuild').is_file()), None)
+
+
 def python_for_venv() -> str | None:
     """An arm64 Python 3.12 or newer: nxnative's tools need it."""
     test = 'import sys, platform; sys.exit(0 if sys.version_info >= (3, 12) and platform.machine() == "arm64" else 1)'
@@ -85,8 +93,10 @@ def checks(nxn: Path | None = None) -> list[dict]:
     major = int((platform.mac_ver()[0] or '0').split('.')[0])
     row('macos', 'macOS 26 or later', major >= 26, f'This Mac has macOS {platform.mac_ver()[0]}.', 'Update macOS in System Settings.')
     xcode = 'Xcode.app' in out(['xcode-select', '-p']) or ok(['xcodebuild', '-version'])
-    row('xcode', 'Xcode', xcode, 'Xcode builds the games\' graphics.', 'Install Xcode from the App Store and open it once, then check again.')
-    row('metal', 'Metal Toolchain', xcode and ok(['xcrun', 'metal', '--version']), 'A part of Xcode that is a separate download.', '' if xcode else 'Install Xcode first.', [['xcodebuild', '-downloadComponent', 'MetalToolchain']] if xcode else [])
+    unused = None if xcode else unused_xcode()
+    if unused: row('xcode', 'Xcode', False, 'Xcode is installed, but this Mac still uses the smaller Command Line Tools. Switching asks for your password.', '', [['sudo', 'xcode-select', '-s', str(unused / 'Contents/Developer')]])
+    else: row('xcode', 'Xcode', xcode, 'Xcode builds the games\' graphics.', 'Install Xcode from the App Store and open it once, then check again.')
+    row('metal', 'Metal Toolchain', xcode and ok(['xcrun', 'metal', '--version']), 'A part of Xcode that is a separate download.', '' if xcode else 'Get Xcode ready first.', [['xcodebuild', '-downloadComponent', 'MetalToolchain']] if xcode else [])
     b = brew()
     row('brew', 'Homebrew', b, 'It installs three small tools.', 'Install it from https://brew.sh, then check again.')
     lack = [t for t in BREW if not (shutil.which(t) or Path('/opt/homebrew/bin', t).is_file())]
@@ -94,7 +104,7 @@ def checks(nxn: Path | None = None) -> list[dict]:
     py = python_for_venv()
     row('python', 'Python 3.12 or later', py, 'The build tools need it.', '' if b else 'Install Homebrew first.', [[b, 'install', 'python']] if b else [])
     have = (nxn / 'scripts/build_ipa_from_nsp.py').is_file()
-    row('nxnative', 'nxnative', have, 'The part that runs Switch games.', '', [['git', 'clone', '--branch', NXN_BRANCH, NXN_REPO, str(nxn)]])
+    row('nxnative', 'nxnative', have, 'The part that runs Switch games. The download is about 200 MB and takes 1.2 GB on the disk.', '', [['git', 'clone', '--filter=blob:none', '--branch', NXN_BRANCH, NXN_REPO, str(nxn)]])
     vp = venv_python(nxn)
     packs = vp.is_file() and ok([str(vp), '-c', 'import lz4, capstone, fontTools, nsz, zbic'])
     row('packages', 'Python packages', packs, 'They read and check the game files.', '', [[py or 'python3', '-m', 'venv', str(nxn / '.venv')], [str(vp), '-m', 'pip', 'install', '-q', *PACKAGES]])
@@ -133,10 +143,35 @@ def host_tree(cfg: dict, nxn: Path, make: bool = True, branch: str | None = None
     for tree in (nxn, own, nxn.with_name(f'nxnative-{branch}')):
         if (tree / 'scripts').is_dir() and branch_of(tree) == branch: return tree
     tree = nxn.with_name(f'nxnative-{branch}')
-    if (tree / 'scripts').is_dir() or not make: return tree
-    subprocess.run(['git', '-C', str(nxn), 'fetch', '-q', NXN_REPO, f'{branch}:refs/remotes/nxremaster/{branch}'], check=True)
-    subprocess.run(['git', '-C', str(nxn), 'worktree', 'add', '--detach', str(tree), f'refs/remotes/nxremaster/{branch}'], check=True)
+    if not make: return tree
+    ref = f'refs/remotes/nxremaster/{branch}'; git = ['git', '-C', str(nxn)]; fetch = [*git, 'fetch', '-q', NXN_REPO, f'+{branch}:{ref}']
+    if (tree / 'scripts').is_dir():
+        if branch_of(tree) == '': update_tree(tree, fetch, ref)
+        return tree
+    stoppable.run(fetch, check=True)
+    part = tree.with_name(tree.name + '.partial')                          # under its own name only when all of it is there: a half one would be taken for good
+    def clear(): shutil.rmtree(part, ignore_errors=True); subprocess.run([*git, 'worktree', 'prune'])
+    if part.exists(): clear()
+    try:
+        stoppable.run([*git, 'worktree', 'add', '--detach', str(part), ref], check=True)
+        stoppable.run([*git, 'worktree', 'move', str(part), str(tree)], check=True)
+    except BaseException: clear(); raise
     return tree
+
+
+def update_tree(tree: Path, fetch: list, ref: str) -> None:
+    """Bring a checkout this tool made (on no branch) to the newest version. Without a network, or with changes of someone's own in it, it stays as it is."""
+    git = ['git', '-C', str(tree)]
+    say = lambda *c: subprocess.run([*git, *c], capture_output=True, text=True).stdout.strip()
+    if stoppable.run(fetch).returncode: print(f'Could not look for a newer nxnative; using the one in {tree}'); return
+    half = Path(say('rev-parse', '--absolute-git-dir')) / 'nxremaster-updating'      # there while files change: an update that was stopped is done again, over what it left
+    if not half.exists():
+        if say('rev-parse', 'HEAD') == say('rev-parse', ref): return
+        if say('status', '--porcelain', '--untracked-files=no'): print(f'{tree} has changes in it, so it was not updated'); return
+    half.touch()
+    if half.with_name('index.lock').exists(): half.with_name('index.lock').unlink()   # of the stopped one
+    stoppable.run([*git, 'checkout', '-q', '-f', '--detach', ref], check=True)
+    half.unlink()
 
 
 # ---- which game a file is ----------------------------------------------------------------------
@@ -157,6 +192,27 @@ def packages_in(folder: Path, title: str | None = None) -> list[Path]:
         if title and ids and base_title(title) not in ids: continue        # Xenoblade's own ID ends in 001
         out.setdefault(f.name, f)
     return list(out.values())
+
+
+def needs_keys(src: Path) -> bool:
+    """Whether a game file or folder is locked: everything but a .nup file and the folders of a dump."""
+    if src.is_file(): return src.suffix.lower() in GAME_FILES
+    return bool(packages_in(src)) and not any(f.suffix.lower() == '.nup' for f in src.iterdir())
+
+
+def no_game_in(folder: Path) -> bool:
+    """No game file and no dump (code in a folder called exefs) anywhere in it."""
+    return not any(f.name.lower() == 'exefs' or f.suffix.lower() in (*GAME_FILES, '.nup') and not f.name.startswith('.') for f in folder.rglob('*'))
+
+
+def without_update(version: str | None) -> bool:
+    """A recipe for the game as it was sold, before any update."""
+    return version in ('1.0', '1.0.0')
+
+
+def has_update(path: Path, title: str) -> bool:
+    """An update of this game is among the files, as far as their names show."""
+    return any(t.endswith('800') and base_title(t) == title.upper() for t in titles_in(path))
 
 
 def titles_in(path: Path) -> list[str]:

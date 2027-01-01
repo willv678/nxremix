@@ -262,3 +262,68 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Our light costs less at 4K: draws share one pass, and its working size stops growing at 1800p. About 1.6 ms of 26.7 in Kakariko with rain forced on
 - [ ] Xenoblade: soft shade and bounced light are ready on the branch `xenoblade-light-2`. Will's app is only replaced when he says yes
 - [x] Three Houses keeps its own shade, bounced light and god rays. The shared passes would do the same again
+
+### Open after 29 Dec, evening
+
+- `check` without `DM_KEYS` measures the title menu. In the loaded save: Tears of the Kingdom 30 fps at 4K (24.7 ms), Breath of the Wild 59.2, Mario 60.
+- `idle` saves nothing that can be measured in Breath of the Wild. `DM_FPS_60_FREE` helps frames just over 16.7 ms (30 to 37 fps in one room) but makes really late frames worse: keep it off.
+- Flat walls no longer shade themselves (soft_light, all games). Seen live in Tears of the Kingdom (shrine, tower room, birch forest, Hateno in rain), Breath of the Wild (Kakariko) and Mario (Moon). Not seen: Xenoblade, Mario's Cap Kingdom.
+- Haze settings for caves and shrines are not judged yet.
+- Bayonetta's light works live in the first fight, but hardly shows beside the original: a trial look, not offered.
+- Unmerged branches: `vk-steps` (also in nxnative; Pikmin untried), `xenoblade-light-2` (waits for a yes), `water` (in work).
+
+## Night of 30 December: Tears of the Kingdom
+
+- [x] Real clouds (`core/passes/clouds.metal`): day, sunset, rain, night, mirrored in open water. Seen live in 10 places and on a 3-minute walk, 0 red lines.
+- [x] Gold evenings, puddles back in the rain, green shade on grass, noon sand not burnt out.
+- [x] Showcase is the recommended look for this game.
+- [ ] Not seen yet: a sun shower after its fix, snow, thunder, flying at cloud height.
+- [x] Stutter: every slow frame of Will's last session (10 min, 28 Dec) sorted by cause, and a dive from 3000 m run twice (30 Dec).
+  In view: 80 of 31,810 frames ran long, mostly by one 8 ms screen tick. The one-second gaps are the window being covered or the settings
+  panel pausing the game. New pipelines slowed frames on the loading screen, and only two later. The dive has no slow frame of its own.
+  Nothing to fix there. Not measured: a tower launch itself, which that session may not contain.
+- [ ] Bayonetta speed test: stopped for this, starts again from the beginning.
+- [x] The method on a second game: Breath of the Wild has the same sky as the look Showcase, by settings alone. `add-sky` does it in one command for any recipe that names camera, sun, distance and scene.
+- [x] `add-sky` in Mario, which has no sun block, another unit and its own exposure per kingdom: seen at five saves.
+- [x] Bayonetta at 120: the speed test passes in all 18 places. Open: a whole chapter by hand.
+- [x] Three Houses battle ground textures: tried, not worth it (branch `fe3h-battle-textures`).
+- [x] Shared passes in Three Houses (30 Dec): `draft-light` found its inputs once it could read a matrix from the world to the screen.
+  soft_light ran as drafted in the yard and on a battle map. passes.json is in the recipe; no look uses it, because the installed host takes no added passes.
+- [x] Sky for Three Houses (30 Dec): tried, not worth it. The clouds ran in the right place, but the game's own painted clouds already move and suit it,
+  and ours cost 1.5 to 3 ms. `clouds.metal` and `showcase.metal` now read such a game's camera and sun, for the next one.
+  Xenoblade: decided against (its sky is painted, little GPU time left).
+
+## 31 December: the colours that jumped
+
+- [x] Tears of the Kingdom switched between two looks while walking (seen by Will). Cause: the camera's near end was taken for "indoors", and it moves outdoors too. The wind says it now (`NXR_SHELTER`), counted in about 1,400 frames in each of 14 places.
+- [x] Thunderstorms look like storms; grass in the shade is green, not teal.
+- [x] Breath of the Wild had the same fault (16 jumps in 910 frames). The same wind block is there, so the same answer went in with recipe settings alone.
+
+## 31 December, evening: Three Houses in 16:10
+- [x] Menus, world, movies, battle cards and the battle wheel fill a 16:10 screen, nothing stretched but full-screen backdrops. In Settings, Screen shape. Will's choice stays 16:9 until he changes it
+- [x] The first spell no longer stops the game for 2.3 seconds: recipes can bring the list of pipelines to prepare
+- [ ] Not seen at 16:10: story cutscenes drawn by the game itself, scenes with two views, the window on the MacBook's own screen (the log has the right shape), combat scenes above 2048x1280
+- [x] Settings say in one line what Original, Remastered and Showcase are
+- [x] Every 16:10 size the app offers loads a save and reaches a battle. 4K crashed with the memory first set for it; fixed the same evening
+- [x] Breath of the Wild: rain, night and the first cave seen with the showcase, light steady while walking
+- [x] Tears of the Kingdom: no dark specks on fine textures and no pale lines around things (Showcase); edges a little smoother, measured while the camera turns too. Grain on walls tried: not worth it
+- [x] Tears of the Kingdom: frames joined over time in Showcase at 4K (`join_frames`), for calm edges in motion. Not at 1440p: 2 to 3 fps too dear there
+- [ ] Edges that are really smooth need several frames put together (temporal): motion and a shifted camera. The finest wires and seams still step
+- [x] Three Houses: soft shadows indoors instead of black cut-outs, both looks; the black pit in the lake fights is the original's own
+- [x] Three Houses: black patches on floors (Entrance Hall), in both looks since the soft shadows came in. Cause and fix in the recipe's findings
+- [x] The five materials nobody had judged: three good, two made again
+- [x] All 191 remade materials looked at beside their originals: 187 good, two made again, two taken out
+- [x] Those two made again and seen in the game: notice boards and the market tent
+- [x] Three Houses: pale squares on dark clothes, in both looks. Our own bounce light, too few rays and no smoothing; fixed in the host
+
+## 1 January 2027: Tears of the Kingdom, textures
+- [x] Every flat colour texture of the game read by name from its files (`core/assets/textogo.py`), without playing through it
+- [x] People and gear redrawn larger: not visible, dropped. Walls and planks enlarged by a network: almost nothing to see, dropped
+- [x] Link's edges are smooth on the inventory screen (`menu_edges`)
+- [x] Cut-out textures (torn plaster, flowers) kept no holes in our packs and stood in black boxes. Found on the first look in the game, fixed. Xenoblade's pack has none of that kind
+- [x] One wall in Hateno repainted by an image model and seen in the game: real stone. This is the way
+- [x] A painter that runs on the Mac (`core/assets/paint_local.py`): no account, no quota. 23 textures that fill the screen repainted, 15 kept, no cost in speed
+- [x] Woods and barks of the whole game the same way: 195 kept. Clear up close, small from a distance
+- [x] The pale ghost around Link on wet floors (our rain's own fault)
+- Stone, walls and metal: stopped at Will's word, 1 Jan 2027: the gain is too small. So is rounded light on people: the two tones are the art style
+- [x] The ground (121 layers in one texture) looked at: photographs already, not worth repainting

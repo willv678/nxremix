@@ -6,6 +6,12 @@ using namespace metal;
 #ifndef NXR_FN_EDGE
 #define NXR_FN_EDGE 0.09       // how much of the brighter side two pixels must differ to be an edge
 #endif
+#ifndef NXR_FN_DARK
+#define NXR_FN_DARK 0.03       // and by how much at least: lower finds the seams of dark boards
+#endif
+#ifndef NXR_FN_LONG
+#define NXR_FN_LONG 0          // 1: follow an edge for 60 pixels instead of 20, for lines that are almost upright or level at 4K
+#endif
 #ifndef NXR_FN_THIN
 #define NXR_FN_THIN 0.4        // smoothing of single pixels: ropes, far railings
 #endif
@@ -20,6 +26,9 @@ using namespace metal;
 #endif
 #ifndef NXR_FN_COLOUR
 #define NXR_FN_COLOUR 0.22     // richer colour, most where there is little: what is vivid already stays as it is
+#endif
+#ifndef NXR_FN_LEAF
+#define NXR_FN_LEAF 0.0        // dull yellow-brown grass and moss turn this much toward green, 0 to 1: richer colour alone makes them orange. Wood, skin, stone and clear yellow stay
 #endif
 #ifndef NXR_FN_GRAIN
 #define NXR_FN_GRAIN 0.0018    // noise against bands in skies
@@ -39,15 +48,19 @@ kernel void fn_make(texture2d<float, access::write> out [[texture(0)]], texture2
            w = pic.sample(fn_lin, uv, level(0), int2(-1, 0)).rgb, e = pic.sample(fn_lin, uv, level(0), int2(1, 0)).rgb;
     float lm = fn_y(m), ln = fn_y(n), ls = fn_y(s), lw = fn_y(w), le = fn_y(e), hi = max(lm, max(max(ln, ls), max(lw, le))), lo = min(lm, min(min(ln, ls), min(lw, le))), range = hi - lo;
     float3 c = m; float moved = 0.0;
-    if (range > max(0.03, hi * float(NXR_FN_EDGE))) {
+    if (range > max(float(NXR_FN_DARK), hi * float(NXR_FN_EDGE))) {
         // Along the edge to both of its ends; how near the closer end is says how far this pixel leans to the other side (FXAA 3.11's idea)
         float nw = fn_y(pic.sample(fn_lin, uv, level(0), int2(-1, -1)).rgb), ne = fn_y(pic.sample(fn_lin, uv, level(0), int2(1, -1)).rgb), sw = fn_y(pic.sample(fn_lin, uv, level(0), int2(-1, 1)).rgb), se = fn_y(pic.sample(fn_lin, uv, level(0), int2(1, 1)).rgb);
         float across = abs(nw + sw - 2.0 * lw) + 2.0 * abs(ln + ls - 2.0 * lm) + abs(ne + se - 2.0 * le), down = abs(nw + ne - 2.0 * ln) + 2.0 * abs(lw + le - 2.0 * lm) + abs(sw + se - 2.0 * ls);
         bool flat = across >= down; float a = flat ? ln : lw, b = flat ? ls : le, ga = abs(a - lm), gb = abs(b - lm); bool up = ga >= gb;
         float2 to = (flat ? float2(0.0, px.y) : float2(px.x, 0.0)) * (up ? -1.0 : 1.0), along = flat ? float2(px.x, 0.0) : float2(0.0, px.y), at = uv + 0.5 * to;
         float mid = 0.5 * (lm + (up ? a : b)), stop = 0.25 * max(ga, gb), d0 = 0.0, d1 = 0.0, e0 = 0.0, e1 = 0.0; bool f0 = false, f1 = false;
-        const float hop[8] = {1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 4.0, 8.0};
-        for (int i = 0; i < 8 && !(f0 && f1); i++) {
+#if NXR_FN_LONG
+        const int hops = 13; const float hop[13] = {1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 2.0, 4.0, 4.0, 8.0, 8.0, 12.0, 14.0};
+#else
+        const int hops = 8; const float hop[8] = {1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 4.0, 8.0};
+#endif
+        for (int i = 0; i < hops && !(f0 && f1); i++) {
             if (!f0) { d0 += hop[i]; e0 = fn_y(pic.sample(fn_lin, at - along * d0, level(0)).rgb) - mid; f0 = abs(e0) >= stop; }
             if (!f1) { d1 += hop[i]; e1 = fn_y(pic.sample(fn_lin, at + along * d1, level(0)).rgb) - mid; f1 = abs(e1) >= stop; }
         }
@@ -63,6 +76,10 @@ kernel void fn_make(texture2d<float, access::write> out [[texture(0)]], texture2
 #endif
     // Contrast on the brightness alone, so no hue shifts; then colour
     float y = saturate(fn_y(c)), to = y + float(NXR_FN_CONTRAST) * 4.0 * y * (1.0 - y) * (y - float(NXR_FN_PIVOT)) * 0.5; c *= to / max(y, 1e-4);
+    if (float(NXR_FN_LEAF) > 0.0 && c.r > c.b && c.g > c.b) {     // by hue (0.5 wood, 0.8 dry grass, 1 yellow, more is green) and by how full the colour is
+        float has = max(c.r, c.g), span = has - c.b, hue = (c.g - c.b) / max(c.r - c.b, 1e-4), sat = span / max(has, 1e-4);
+        c.r -= float(NXR_FN_LEAF) * 0.4 * span * smoothstep(0.55, 0.8, hue) * (1.0 - smoothstep(1.1, 1.6, hue)) * smoothstep(0.2, 0.42, sat) * (1.0 - smoothstep(0.65, 0.88, sat)); c *= to / max(fn_y(c), 1e-4);
+    }
     float top = max(c.r, max(c.g, c.b)), full = top > 1e-4 ? (top - min(c.r, min(c.g, c.b))) / top : 0.0; c = to + (c - to) * (1.0 + float(NXR_FN_COLOUR) * (1.0 - full) * smoothstep(0.02, 0.12, full));
     float grain = fract(52.9829189 * fract(dot(float2(q) + float(p.frame % 64u) * 5.588, float2(0.06711056, 0.00583715)))) - 0.5;
     out.write(float4(saturate(c + grain * float(NXR_FN_GRAIN)), 1.0), q);

@@ -30,6 +30,14 @@ def looks(g, launcher) -> list[tuple[str, str]]:
     return out
 
 
+LOOK_NOTES = {'Original': 'As the game came.', 'Remastered': 'The same game, cleaned up. Close to the original colours.', 'Showcase': 'The boldest one: new light, air and surfaces.'}
+
+
+def look_note(g, label: str) -> str:
+    """The line under the look a player has chosen; a recipe can say its own (game.json `launcher.look_notes`, by label)."""
+    return {**LOOK_NOTES, **((g.cfg.get('launcher') or {}).get('look_notes') or {})}.get(label, '')
+
+
 def light_env(g) -> str | None:
     """The host switch that is the whole remastered look of a game without shader sets (game.json `launcher.look_env`)."""
     return (g.cfg.get('launcher') or {}).get('look_env')
@@ -64,13 +72,16 @@ def shadow_labels(sizes, stock) -> list[tuple[str, str]]:
 def options(g, launcher) -> list[dict]:
     out, groups = [], g.shadow_mod.GROUPS
     look = looks(g, launcher)
-    if look: out.append(_option('look', 'Look', look))
+    if look:
+        out.append(_option('look', 'Look', look))
+        for c in out[-1]['choices']: c['note'] = look_note(g, c['label'])
     res = launcher._game_res_choices(g)
     if len(res) > 1: out.append(_option('res', 'Resolution', [(r, '4K' if r == '4k' else r) for r in res]))
     if has_tall(g): out.append(_option('tall', 'Screen shape', (('off', '16:9'), ('on', '16:10 (MacBook)'))))
     if has_hdr(g): out.append(_switch('hdr', 'HDR'))
-    if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('30', '30 fps'), ('60', '60 fps')) + ((('120', 'Up to 120 fps'),) if launcher.fps120_live(g) else ())))
-    elif launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', '120 fps (testing)' if launcher.fps120_testing(g) else '120 fps'))))
+    later = ', needs a rebuild' if launcher.has_fps120(g) and launcher.fps120_ready(g) == 'build' else ''     # choosing it builds the host again
+    if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('30', '30 fps'), ('60', '60 fps')) + ((('120', 'Up to 120 fps' + later),) if launcher.fps120_live(g) and launcher.has_fps120(g) else ())))
+    elif launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', ('120 fps (testing)' if launcher.fps120_testing(g) else '120 fps') + later))))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
     if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
     if has_far(g): out.append(_option('far', 'People and creatures', (('off', 'Original'), ('on', 'Far (slower)'))))

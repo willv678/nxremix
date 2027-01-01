@@ -10,13 +10,13 @@
 | Engine | Nintendo EPD (sead/agl) |
 | Graphics | NVN |
 | Status | `verified` |
-| Shader sets | `stock`, `remastered` |
+| Shader sets | `stock`, `remastered`, `showcase` |
 
 1440p and 4K with 4096 shadows hold 60 fps in Cap Kingdom, on the Dark Side, in New Donk City and in Sand Kingdom, with the new look on. The look is soft shade and a little bounced light, clean edges and richer colour. It works in every kingdom because it hooks whole programs, not single shaders. It is a clear step, not a new game: the game's own light is already good.
 
 Recommended: `python3 tools/nxremix.py apply --game super-mario-odyssey --res 4k --shadows 4096 --shaders remastered`
 
-- Host: no published commit. Draws our added passes in this game, and has the shader chain this game was built with. `DM_APP_POOL_MB` gives it the memory for 1440p and 4K.
+- Host: the newest `nxremaster-next` in https://github.com/willv678/nxnative. Draws our added passes in this game, and has the shader chain this game was built with. `DM_APP_POOL_MB` gives it the memory for 1440p and 4K.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -67,11 +67,13 @@ Not tried: `mip_bias`, `fps60`, `input_lag`, `ultrawide`, `tall`, `temporal`, `s
 - **Where the light pass keeps its inputs** (shaders). Textures: 0 colours, 2 normals (octahedral, in world space), 3 distances, 7 shade and shadow. Block 1, rows of four: 0-2 world to view, 21 the way to the sun in view space, 22 near and far (25 and 500000), 23 half the view. One unit is a centimetre. Sun shadows: shader `75f5ae483a206246`, texture 1 the map, block 0 rows 10-13 from a view position to its place in it. Found by: One frame's number blocks (`DM_NVN_CBDUMP`) read beside the shaders.
 - **Cap Kingdom lights a 512 pixel side view before the picture** (shaders). Steps that ran at the first light draw of the frame took that one, and the picture got nothing. `view` in passes.json leaves small targets out.
 - **The new look costs about 3 ms at 4K** (shaders). New Donk City, 4K, 4096 shadows, parts switched live in one run: without 9.7 ms GPU, soft_light 10.4, finish 9.8, both 12.5, all at 60.0 fps. The chip lowers its clock when it has time, so milliseconds from separate runs do not compare. Standing still at 4K: New Donk 60.0, Sand 60.0, Moon 60.0, Cap 59.9 fps. At 1440p one New Donk run of five gave 57.9; the others 60.0. Walking 40 s in New Donk and Sand: 60.0 at both sizes.
+- **Real clouds in the kingdoms with a day sky, by `add-sky` alone** (shaders). Seen at five saves with 0 red lines: Sand Kingdom (tall white clouds behind its painted ones), New Donk City (soft, over the skyline); none on the Moon, in Cap Kingdom's night and under the Sand Kingdom's closed orange sky, as it should be. GPU at 1440p, M2 Pro: less than 0.5 ms; the chip's clock changes between runs (the same look took 10 or 14.7 ms), so no closer number. Not seen: the other kingdoms, caves, rooms and flat 2D parts. `remastered` stays the recommended look. Found by: `add-sky --game super-mario-odyssey --sky 4900 --only-clouds --write`. There is no block for the sun: its way is row 21 of the camera block, and the camera has only the rows from the world to the view. Every kingdom has its own exposure: a fixed brightness gave black clouds, so it is taken from the haze (NXR_CL_WHITE 0). The game's own sky colours stay.
 
 ## Candidates (not proven)
 
 - **FE3H's ambient occlusion works here with the depth reversed** (shaders). `scene_ao` on `fp_t_tcb_8`, listed before `smo_aa_cas`, with `NXR_DEPTH_FORWARD_Z`: near is 0 in this game. Radius 0.15, power 2, strength 1, bright protection 4 shows on the pale moon rock; 0.08 / 1.5 / 0.85 / 0.5 cannot be told from off. The half-size pass drew stripes because each sample sat on the corner of four pixels; sampling a pixel centre removed them. Final pass, GPU ms: 1.8 now, 3.0 with the edge fix, 5.6 with occlusion too, plus 1.7 for the kernel. Removing the in-shader fallback saved nothing; why the read is that dear is not known.
 - **Rare crash inside Metal while the host saves its shader cache** (crash). Once in 37 test runs, with the usual host: SIGSEGV in MultiLevelFunctionCache::newFunctionWithKey under arch_capture_try, just as a cache write ended. Same family as the two archive crashes in nxnative's docs/reference/rendering.md, but a different function. Not reproduced, not reported upstream.
+- **Flat walls shaded themselves: mended, with new strengths for soft_light** (shaders). Not seen in the game yet. Two frames with true distances (directions taken from their slope): Cap Kingdom's corners 0.48 before, 0.43 now; the Dark Side's 0.35 before, 0.51 now; its flat ground 0.76 before, 0.99 now. Found by: sl_sectors took the width of what covers a surface before holding it to the surface's own plane, so half of every flat wall's view counted as covered from one side. Now both ends are held first, a distance is used at the pixel it was taken from, and what is not above the plane counts for nothing. NXR_SL_SHADE 1.1 to 1.5, NXR_SL_BOUNCE 2.8 to 2.5. The same depth in every corner would take 1.4 to 2.4, but from 2 on the tightest corners turn black.
 
 ## Binary sites this recipe patches
 

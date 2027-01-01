@@ -21,7 +21,13 @@ Two hooks, either or both in one shader, found by structure:
   the same set, apply pcss after it: the lines of a later patch go nearest the sample, so the filter then runs on
   the buffer's own value and the power on its result.
 
-A shader with neither hook raises PatchError. The forward-lit materials that take their shadow coordinate from
+* sun: a world lighting pass takes `min(shadow, max(baked sun, 0.01))`. Right after it the value is set again to
+  nxr_pcss_sun(shadow, baked): the same in the open, a soft partial shadow where no sun reaches (see env_pcss.metal).
+
+* dark: `if (shadow <= 0) colour += -0.05;`, channel by channel, becomes nxr_pcss_dark: the same at a full shadow in a bright
+  place, faded in with the shadow, and a share of each channel is always left.
+
+A shader with none of these hooks raises PatchError. The forward-lit materials that take their shadow coordinate from
 the vertex shader have no matrix in the pixel shader and are left alone.
 """
 import re
@@ -98,10 +104,43 @@ def _viewz(msl, depth, uniforms, buf):
     return None
 
 
+def find_sun(msl, *shadows):
+    """The world light's `min(shadow, max(baked, 0.01))` → (line, result, shadow, baked), or None. The translator writes the min behind a
+    both-are-zero test: `float X = precise::min(as_type<float>(S), as_type<float>(B));` then `float V = c ? as_type<float>(d) : X;`."""
+    floor = {m[1] for _, l in msl.body() if (m := re.match(r'^    float (_\d+) = precise::max\(_\d+, 0\.01000\d*\);$', l))}
+    shadows = [s for s in shadows if s and s in msl.members]
+    if not floor or not shadows: return None
+    body = list(msl.body()); deps = msl.deps()
+    for _, l in body:
+        m = re.match(r'^    float (_\d+) = precise::min\(as_type<float>\((_\d+)\), as_type<float>\((_\d+)\)\);$', l)
+        if not m: continue
+        for s, b in ((m[2], m[3]), (m[3], m[2])):
+            if not floor & set(deps.get(b, ())) or not any(_reaches(msl, s, t) for t in shadows): continue
+            for i, k in body:
+                if v := re.match(rf'^    float (_\d+) = _\d+ \? as_type<float>\(_\d+\) : {m[1]};$', k): return i, v[1], s, b
+    return None
+
+
+def find_dark(msl, shadow):
+    """The switch on a full shadow → (line of `bool C = shadow <= const;`, C, shadow, [(line, result, colour, constant)]), or None."""
+    if not shadow or shadow not in msl.members: return None
+    sampled = {s.var for s in msl.samples(shadow)}; body = list(msl.body()); K = C3.format(buf='fp_c1', row=r'\d+') + r'\.[xyzw]'
+    for i, l in body:
+        m = re.match(r'^    bool (_\d+) = (_\d+) <= ' + K + ';$', l)
+        if not m or m[2] not in sampled: continue
+        adds, inside = [], False
+        for j, k in body:
+            if k == f'    if ({m[1]})': inside = True
+            elif k == '    }': inside = False
+            elif inside and (a := re.match(rf'^        float (_\d+) = (_\d+) \+ ({K});$', k)): adds.append((j, a[1], a[2], a[3]))
+        if len(adds) == 3: return i, m[1], m[2], adds
+    return None
+
+
 FULL_SIZE_OFF = 'the shadow map is sampled at the full render size with no buffer filter after it: left stock (full_size)'
 
 
-def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=None, buf='fp_c3', resolve=True, filter=True, full_size=False, **_):  # noqa: A002
+def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=None, buf='fp_c3', resolve=True, filter=True, full_size=False, sun=True, **_):  # noqa: A002
     """shadow_map: the shadow map (sShadow); shadow: the resolved shadow buffer (sShadowBuffer); depth: the scene
     depth (sDepth). Argument-buffer members, any may be absent. uniforms: the shader's reflection."""
     from .patchers import module_text
@@ -144,7 +183,13 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
             if s.type != 'float' or s.ind != '    ' or s.extra: continue
             msl.insert_after(s.line, [f'{s.ind}{s.var} = nxr_pcss_filter({tex}, {s.coord}, {s.var});'])
             report['filter_hooks'] += 1
-    if not report['resolve'] and not report['filter_hooks']:
+    if sun and (h := find_sun(msl, shadow, shadow_map)):
+        msl.insert_after(h[0], [f'    {h[1]} = nxr_pcss_sun(as_type<float>({h[2]}), as_type<float>({h[3]}));']); report['sun'] = True
+    if sun and (h := find_dark(msl, shadow)):
+        msl.insert_after(h[0], [f'    {h[1]} = true;'])
+        for line, var, colour, k in h[3]: msl.insert_after(line, [f'        {var} = nxr_pcss_dark({colour}, {k}, {h[2]});'])
+        report['dark'] = True
+    if not report['resolve'] and not report['filter_hooks'] and not report.get('sun'):
         raise PatchError(why or 'no shadow map filter and no shadow buffer read to hook')
     if why: report['resolve_off'] = why
     msl.add_module('env_pcss', module_text('env_pcss.metal', defines))

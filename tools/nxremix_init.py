@@ -148,6 +148,7 @@ def game_json(a, slug, chain, binary_rel, backend='nvn'):
         'app': tilde(Path(a.app).expanduser()), 'work': tilde(work), 'build': tilde(build),
         'extract': 'extract', 'chain': chain or (backend if backend != 'nvn' else 'UNKNOWN'),
         'nxnative': tilde(nxn), 'host': tilde(host),
+        **({'host_ref': {'repo': 'willv678/nxnative', 'branch': a.branch}} if getattr(a, 'branch', None) else {}),
         'binary': binary_rel,
         'res_profile': 'res_profile.py',
         'shadows': {'module': 'shadow_patches.py', 'group': 'shadow', 'stock': a.shadow_stock, 'sizes': [a.shadow_stock]},
@@ -214,7 +215,7 @@ tools/nxremix.py calls. Fill SHADOW from the `shadow` rows of res_candidates.tsv
 and add the sizes to game.json `shadows.sizes`. A shadow map is rarely one word: FE3H needed the target
 size, a second fixed object and the caster's scissor rectangle (docs/phase1.md).
 """
-SIZE = {size}
+SIZE = ({size},)       # another nxnative makes a file of another size: add it here
 
 SHADOW = {{}}
 GROUPS = {{'shadow': SHADOW}}
@@ -236,7 +237,7 @@ def state(data, table):
 def plan(data, wanted):
     """wanted: {{group: choice or 'stock'}} → ([(offset, new bytes)], [problems]). Nothing is written here."""
     writes, problems = [], []
-    if len(data) != SIZE: problems.append(f'file is {{len(data)}} bytes, expected {{SIZE}}')
+    if len(data) not in SIZE: problems.append(f'file is {{len(data)}} bytes, expected {{SIZE}}')
     for group, choice in wanted.items():
         table = GROUPS[group]
         if not table and choice != 'stock': problems.append('no shadow-map site is confirmed for this game yet (shadow_patches.py)'); continue
@@ -254,7 +255,7 @@ def texture_rules(title):
     return ('# NXRemix texture rules: texture hash -> class, for core/assets/build_pbr_cache.py.\n'
             '# Hash = xxHash64 of the texture\'s level 0 as nxnative\'s DM_TEX_DUMP_DIR names it.\n'
             '# Holds hashes and labels only, never pixels. Set `source: manual` on an entry to keep it on rerun.\n'
-            '# Fill it by dumping a scene (DM_CTL `texdump_scene`) and running core/assets/classify_mlx.py on the dump.\n'
+            '# How to fill it: playbooks/remake_textures.md. (core/assets/classify_mlx.py reads a dump only Fire Emblem\'s own hosts can make.)\n'
             f'# Classes: {", ".join(TEXTURE_CLASSES)}.\n'
             'version: 1\n'
             f'game: "{title}"\n'
@@ -314,18 +315,10 @@ Candidates are places to look. A size in a table can be a UI design size that mu
 
 ## Order of work
 
-1. Check every path in `game.json` (`app`, `build`, `work`, `nxnative`, `host`, `chain`, `binary`).
-   `python3 tools/nxremix.py status --game {slug}` must print no PROBLEM line.
-2. One repeatable scene: a seed save in the work folder, a scene script, a stock capture with
-   `DM_DETCLOCK`. Take a pass dump of the arrival frame and rerun the scanner with `--passdump`.
-3. Draw the HUD boxes of that scene into `ui_masks.json`; a stock-vs-stock strict run must report 0.
-4. Complete one patch in `shader_patches.json` (start with `agx_hdr`: one composite, easiest to judge):
-   fill in what its `todo` names, add a set to `game.json` `shaders.sets`, then
-   `python3 tools/nxremix.py apply --game {slug} --shaders <set>`.
-5. Confirm render-size sites one at a time on the work-folder clone and move them into `res_profile.py`.
-6. Dump the scene's textures, classify them into `texture_rules.yaml`, build the PBR cache.
+`skills/nxremaster/SKILL.md`, from step 2. In this folder: confirm render-size sites one at a time on the work copy, then move them from
+`res_candidates.tsv` into `res_profile.py`; fill in a patch of `shader_patches.json` (its `todo` says what is missing) and name it in a set in `game.json`.
 
-Rules that hold for every game: never save in the game, never write to the real save folder, never
+Rules that hold for every game: never write to the real save folder, never
 commit anything dumped or captured from the game.
 '''
 
@@ -447,6 +440,7 @@ def add_arguments(s):
     s.add_argument('--name'); s.add_argument('--slug'); s.add_argument('--binary'); s.add_argument('--build'); s.add_argument('--work')
     s.add_argument('--engine'); s.add_argument('--version', help='game version string (e.g. 1.2.0)')
     s.add_argument('--nxnative', default='~/dev/nxnative'); s.add_argument('--host')
+    s.add_argument('--branch', help='the nxnative branch the game was built with (game.json host_ref)')
     s.add_argument('--passdump', action='append', default=[]); s.add_argument('--base', help='the game\'s own render size, WxH (default: read from the binary)')
     s.add_argument('--shadow-stock', type=int, default=1024, help='the stock shadow-map size, when known (default 1024)')
     s.add_argument('--min-confidence', type=float, default=0.6); s.add_argument('--jobs', type=int, default=4)

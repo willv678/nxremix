@@ -10,14 +10,14 @@
 | Engine | KTGL |
 | Graphics | NVN |
 | Status | `verified` |
-| Shader sets | `stock`, `agx`, `phase1`, `phase2`, `phase3`, `phase3g`, `phase3lite`, `phase3nopom`, `phase3_1440p`, `phase3mid`, `phase3_1800p`, `phase4`, `phase4_1440p`, `phase5`, `phase5_1440p`, `phase5g`, `phase5_1800p`, `phase5h`, `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water` |
+| Shader sets | `stock`, `agx`, `phase1`, `phase2`, `phase3`, `phase3g`, `phase3lite`, `phase3nopom`, `phase3_1440p`, `phase3mid`, `phase3_1800p`, `phase4`, `phase4_1440p`, `phase5`, `phase5_1440p`, `phase5g`, `phase5_1800p`, `phase5h`, `phase6`, `phase6_1800p`, `phase6_1440p`, `phase6g`, `phase6h`, `phase6_gi`, `phase6_ng`, `phase6_water`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_nopcss`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`, `phase7_showcase` |
 
 The most complete recipe, and the one to copy methods from. The applied setup is 1152p with MetalFX, 2048 shadows and the `phase6_fast_1440p` set.
 
 Recommended: `python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --shadows 2048 --shaders phase6_fast_1440p`
 
 - Host: `nxremix-gbuf` at `a675ffeb` in https://github.com/willv678/nxnative
-- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`: `worktree-nxremix-p6-host` at `8647a56c` in https://github.com/willv678/nxnative
+- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`, `phase7_showcase`: `nxremix-p6-shape` at `99955218` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -46,7 +46,7 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 | `hdr_out` | **possible** | Offered as a switch, off by default: nxnative widens the finished picture (`DM_HDR`). Nobody has judged it on an HDR screen. |
 | `raytrace` | **blocked** | The Mac used here (M2 Pro) has no ray tracing hardware. |
 | `draw_dist` | **partial** | NPC and grass distances are raised in the applied binary. No before/after walk is on record, and props and buildings are not covered. |
-| `textures` | **partial** | 191 world materials rebuilt, 33 of them from generated images, plus 64 upscaled character textures. The rest of the game keeps its own. |
+| `textures` | **partial** | 191 world materials rebuilt, 33 of them from generated images, plus 64 upscaled character textures. The rest of the game keeps its own. The one captured battle map has none of its own scenery redrawn (docs/phase7.md). |
 | `relief` | **done** | Cobbles have height; no visible tile grid |
 | `grass` | **partial** | Blades show in the monastery. They do not read on battle maps: the camera is too steep. |
 | `water_sky` | **partial** | Water was seen on Lake Teutates only. The sky cloud patch applies again but was not seen in the game since (see Confirmed). |
@@ -61,6 +61,8 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `tall`, `volumetric`, `far_view`
 - **Growing GPU pool A alone, or taking the memory from pool B** (memory). `0x4c880c`, `0x4c882c`. A +256 or +512 MB fills the main heap; A +256 with B -256 fills B at boot. The stock host also has no room for a larger heap: it needs `DM_APP_POOL_MB`.
 - **Bloom made with full-size taps in the composite** (shaders). 18 taps cost about 8 ms at 4K. Changing the bright pass of the game's own quarter-size bloom chain gives the look for almost nothing.
 - **Shell grass on battle maps** (textures). Four battlefield ground textures were tagged as grass and the shells drew, but from the steep battle camera the ground only turns softer. It needs blades that lean along the ground or real geometry.
+- **Clouds of volume run in this game but add nothing to its sky** (shaders). Monastery yard, 30 Dec 2026: right place and right cover behind walls (drawn black to be sure), 0 red lines, GPU about 7 ms without and 8.5 to 10 ms with. The game already has soft painted clouds that move and fit its style, and most views show little sky. Not in passes.json. Found by: clouds.metal with NXR_CAM_WORLD 1, NXR_SUN_WORLD 1, NXR_SUN_HAZE -1, NXR_CL_SKY 900 (metres). The sun is in block 0 of the sky shader aaf44c8c56ed0efb from byte 64, way and colour, in the world; taking it from there keeps the clouds out of frames without a sky. The sky is a flat plane with depth, 1200 m away in the monastery and 950 m on the battle map.
+- **Moving every small picture that touches the top edge** (resolution). The turn counter in battle is 208 high and starts at 0: it left its number behind. Only corners and strips under 100 high move now. Found by: The first rule took any picture under 400 high.
 
 ## Confirmed
 
@@ -72,15 +74,57 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `tall`, `volumetric`, `far_view`
 - **A larger shadow map needs no shader change** (shaders). All 241 shaders that read the shadow map take its size from the uniform `scSM`, which the engine fills from the real size.
 - **G-buffer target 1 z is gloss for the world and 0 for characters** (shaders). Reflections can be limited to polished floors by gloss, and nothing lands on skin or cloth. It also means characters carry no metal mask there.
 - **Camera table keys are 16 digits; the library adds a suffix** (host). The lookup compared whole strings, so no camera was ever found and the bounce speckled dark pillars. Fixed in the phase 6 host at `c1c00f42`.
+- **Five generated materials the checks flagged, judged by eye** (textures). Side by side at full size, 31 Dec 2026: mossy brick `d71b22b0d0a56a32` and marbles `c596ac0d667eead2`, `3d98a6aa85297422` are good. Slate `63df566c654c3c5e` had turned into brush strokes and the gold mosaic `424d55dea3be0022` into drawn outlines, in the gloss as well: both made again with tools/remake_textures.py (a description that asks for photographed stone and rules out outlines and bevels), gloss and bumps from the new picture at the old averages. The mosaic seen in the Cathedral; the slate not yet seen in the game.
 - **The sky cloud patch needs the shader's own names** (shaders). The patch applies to all four sky shaders and they compile (`core/tests/test_phase6.py`). Not seen in the game since. Found by: `core/shader_patcher/apply.py` read a shader's names only for patches with `members` or a `samplers` rule. The sky patch names its two values in `params`, so it got none and skipped all four sky shaders. The names are now read for every patch that takes them.
+- **The tone curve, not the light, turns warm stone red in the shade** (shaders). Power 1.25 and saturation 1.15 act on each channel: a scene brown of 1 : 0.66 : 0.42 leaves as 1 : 0.41 : 0.14 three stops under middle grey. rich_tone keeps the scene's own ratios there. Tested offline; not seen in the game (docs/phase7.md). Found by: core/shaders/agx_hdr.metal run on made-up colours (core/tests/test_rich_tone.py) and on captured pictures (core/shaders/preview/rich_tone.py).
+- **Battle map trees are black clumps because they are shaded three times over** (shaders). Seen live on the lake battle map, 30 Dec 2026: with env_leaf_show and env_light_show the trees are green, the white patch on the water is water. The yard costs the same with either look, about 26 ms of GPU time at 1152p with other programs busy. docs/phase7_showcase.md. Found by: The tree shader (db317250a38efe7d) writes a baked darkness into both the occlusion and the sun channel of the G-buffer; the lighting pass then adds the shadow map and ambient occlusion, and has no light through a leaf.
+- **No scenery texture of the captured battle map was redrawn** (textures). 275 captured, 9 redrawn, all shared with other places; none of the 248 seen only there. Other battle maps were never captured. List and prompts: docs/phase7.md. Found by: The hashes of texdump_battlefield (Lake Teutates) against the albedo files of every texture cache.
+- **The shared passes run in this game: passes.json holds its inputs** (shaders). soft_light with the draft as written, 30 Dec 2026: distances, directions and shade right at three camera angles in the yard, 0 red lines, 0.9 to 2 ms. On the battle map distances were right and it ran with 0 red lines, seen behind the preparation menu only. The installed host takes no added passes, so no look uses them. Found by: dump of one stock frame in the monastery yard and one on the Lake Teutates map (host branch fe3h-host), then draft-light. The game gives its shaders one matrix from the world straight to the screen and no projection: NXR_CAM_WORLD, near 25 cm, depth reversed.
+- **The G-buffer keeps directions in the view, not in the world** (shaders). The bounced light took them for world directions and turned them a second time. All looks with it now rebuild directions from the depth (DM_HALF_RES_SSGI_TUNE normal=0), 30 Dec 2026: same GPU time, no difference to the eye in the yard, monastery and battle run without new red lines. A host that reads them as they are would keep the fine relief. Found by: Target 1, octahedral in xy. Level ground is stored as (0, 0.8) with the camera 12 degrees down and as (0, 0.5) with it 41 degrees down; in the world it would be (0, 1) in both.
+- **16:10 without stretching: menus on 1920x1200, more world above and below** (resolution). `0x385244`, `0x397870`, `0x399480`, `0x399a70`, `0x39a540`, `0x39b940`, `0x39c530`, `0x39d010`, `0x39da80`, `0x39eb60`, `0x53b7b0`, `0xa32c20`, `0xcb801c`, `0x1a2f78c`, `0xafe320`. 31 Dec 2026, phase7_showcase at 1920x1200: monastery, map, lessons, tea party, results, calendar, shops, certifications, menu book, roster, world map, save list, title, movies, battle prep, units, conditions, battle, combat, level up. 60 fps throughout, about 10% more GPU time than 1920x1080. The larger sizes as far as the lake battle's map, M2 Pro, same look: 2048x1280 60 fps and a whole fight, 2560x1600 about 47, 3200x2000 about 31, 3840x2400 about 22. 3840x2400 needs DM_APP_POOL_MB=7168: with 6144 loading a save crashed at main+0x5b0320, a null from an allocation. Found by: Each kind of 2D piece is scaled in a function of its own. All of them now go through one rule in the empty space after the code (screen_16x10.s): a piece moves down by 60, one from top to bottom is stretched to 1200, one as wide as the screen reaches the real edge, and a picture in a corner or a thin strip stays at its edge. To find which pieces touch an edge, every one that does was logged through a week and a battle (DM_PROBE on a spare instruction).
+- **Menus with depth are Nintendo's layout library: a full-screen pane is 1920x1080 in its own units** (resolution). `0x7f42dc`, `0x7fcaa0`, `0x7ee680`, `0x3876b4`. The battle's title card left strips of the map at the top and bottom, and the tint behind the battle wheel ended early; both fill the screen now, as do the cards between classes in the title demo. Found by: nn::ui2d keeps a pane's width and height at +0x50 and its matrix at +0x70. Picture::DrawSelf and Window::DrawSelf both call Pane::DrawSelf first; the two calls go through a check that makes a pane 1920 or wider and 1080 high 1200 high. The library's camera sees 1/0.9 more up and down. Any game with this library can use the same two places.
+- **The first spell stopped the game for 2.3 seconds** (shaders). Battle at Lake Teutates: one frame of 2.3 s with 12 new pipelines, 15 s in an older run with nothing built. With the list and an empty cache the same fight, spell and level-ups had a longest stop of 0.18 s (9 pipelines the list does not foresee); 278 were built in the background during the first seconds. Found by: The host builds the pipelines it has met before at the start. A new install has met none. pipelines.tsv is the list from the test runs, and it joins the player's own before each start.
+- **Black patches with straight edges on floors: an empty shadow map counted as a shadow** (shaders). Entrance Hall, camera down, three views: patches in phase6_fast_1440p and phase7_showcase, none in the original, none without `pcss`, none after the fix, 31 Dec 2026. The black floor in combat by the lake is another thing: a sunken square whose baked shading is black in the original too (same fight in both, 31 Dec 2026). Found by: The soft shadows take the casters' constant bias back out by adding 0.0022 to the receiver's depth. Where the floor lies at the far end of the map's range (468 cm here) that passes 1, the value the map is cleared to, and every empty texel was 'nearer the light'. The comparison stops at 1 now (core/shaders/env_pcss.metal). Found by taking one patch at a time out of the look at the same spot.
+- **All 191 remade materials looked at beside their originals: four were bad** (textures). 187 faithful and sharper. Two made again (see `nano-judged`). Two were taken out and made again on 1 Jan 2027: the sheet with the cork board `f495aa118ecdc607` (notice boards, barrels, books) and the market tent's canvas `2b12483c5fd258f1`. On the sheet the model turned leather into bark and lost a book's title, with the shapes still matching: five parts of it stay the game's own (`join --keep`). Both seen in the game. The 64 character textures too: faces and hair keep their shapes with cleaner lines; the weave of a few cloths (`27f5f5074b5aea63`) is smoothed away. Found by: `tools/remake_textures.py sheets` over the texture dumps and the cache, a third of each picture.
+- **Indoors a character's shadow was a black cut-out: two rules of the game's own light shader** (shaders). Seen in the Entrance Hall and the Knights' Hall in phase7_showcase and phase6_fast_1440p, and in sun at the stable, academy, pond and a battle (battle: phase7_showcase only). The original has the cut-out. Also: patches run in the order of shader_patches.json, not of the set, so Showcase put its shadow power before the filter; moved. Found by: The world light takes min(shadow, max(baked sun, 0.01)), and adds -0.05 to each channel where the shadow is exactly 0. In the open neither shows. In a hall the 0.01 is most of the floor's light: every soft edge becomes on / off and the inside loses its blue, then goes black. `pcss` now scales the light by the shadow where no sun reaches and fades the -0.05 in with it (nxr_pcss_sun, nxr_pcss_dark). Found with one pass dump of the frame (DM_NVN_TEXDUMP, DM_NVN_PASSDUMP): the shadow buffer was smooth, the light buffer jumped from 77 to 24 thousandths at shadow 0.
+- **Four glowing world materials were never drawn** (shaders). 3556d004e1e149b0, 609171068bfcfe23, 6873b1c7352b6fd6 and 8ddebcbbd1b5211a (world, emissive) load without error and the lake battle plays through at 60 fps, 1 Jan 2027. No place that shows one of them has been found yet. Found by: Red lines at every start: 'reflection conversion failed: more than 4 fetch outputs'. The library allows 8 colour outputs, the host read 4 and refused the shader. Fixed in the host (nvn_refl.h fo_color[8]). A red line about a shader is a missing object: look it up in shader_roles.json.
+- **Pale squares on dark clothes in both looks** (shaders). Byleth's coat in the market, switch on and off: squares gone in Remastered and Showcase, 60 fps. Test at a wall's foot: 15 times less rough, 2 percent off in brightness; 0.4 ms at 1080p. 1 Jan 2027. Found by: The half-size bounce light (DM_HALF_RES_SSGI) had two rays a pixel and a 3x3 blur: where few rays find a light, each hit stayed a square. The host now smooths the result along each surface (nxr_gi_smooth, two 5x5 passes), outside the history.
 
 ## Candidates (not proven)
 
-- **Five generated materials the checks flagged and nobody has judged by eye** (textures). Mossy brick `d71b22b0d0a56a32` and marbles `424d55dea3be0022`, `63df566c654c3c5e`, `c596ac0d667eead2`, `3d98a6aa85297422`.
 - **Sets that were built but never run live** (shaders). `phase6h`, `phase6_live`, and any phase 6 set at 4K.
 - **A fourth distance table: 1000, 2500, 3500, 5000, 6000** (culling). `0xce2cb8`, `0x1f2620`. Compared with a real position distance, but what it switches on is not known. Not patched. Found by: cull_probe.py ranks it below the three NPC tables.
 
 ## Binary sites this recipe patches
+
+**shape**: 16:10: menus laid out on 1920x1200, the camera as wide as before with more above and below, movies between black bars
+
+| offset | what |
+|---|---|
+| `0xcb801c` | the shape the 3D cameras are made for |
+| `0x1a2f78c` | design height of the menus over 2 (ladder entry 7): 540 -> 600 |
+| `0x4b48c4` | movie rectangle, top |
+| `0x4b48c8` | movie rectangle, width |
+| `0x4b48cc` | movie rectangle, bottom |
+| `0x4b48d0` | movie rectangle: store it |
+| `0x4b48e8` | movie rectangle: keep it |
+| `0x385244` | screen_16x10.s |
+| `0x3876b4` | screen_16x10.s |
+| `0x397870` | screen_16x10.s |
+| `0x399480` | screen_16x10.s |
+| `0x399a70` | screen_16x10.s |
+| `0x39a540` | screen_16x10.s |
+| `0x39b940` | screen_16x10.s |
+| `0x39c530` | screen_16x10.s |
+| `0x39d010` | screen_16x10.s |
+| `0x39da80` | screen_16x10.s |
+| `0x39eb60` | screen_16x10.s |
+| `0x4b48ec` | screen_16x10.s |
+| `0x53b7b0` | screen_16x10.s |
+| `0x7f42dc` | screen_16x10.s |
+| `0x7fcaa0` | screen_16x10.s |
+| `0xa32c20` | screen_16x10.s |
+| `0xafe320` | screen_16x10.s |
 
 **res**: the game's own render size: resolution ladder entry 0, docked display size, render target row 4, swap chain
 

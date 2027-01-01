@@ -1,6 +1,6 @@
 # Contributing to NXRemaster
 
-Thank you for helping grow the community library of Switch game remaster recipes!
+How to share a recipe, or make one better.
 
 ## The Golden Rule: Zero Game Files
 Every recipe in `recipes/<slug>/` must contain **only** metadata, shader keys, binary offsets/words, patch rules, and prompts:

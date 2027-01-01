@@ -151,6 +151,7 @@ static inline float3 nxr_gi_normal(depth2d<float> d, float2 uv, float3 p, float 
     return dot(n, p) > 0.0 ? -n : n;
 }
 // The G-buffer's world normal: octahedral in xy (FE3H ENV_WORLD deferred_light decodes it so).
+// Found on 30 Dec 2026: Three Houses keeps it in the view, not in the world (findings.json, gbuffer-directions). With has_view 1 this module turns it twice; no look does that now.
 static inline float3 nxr_gi_oct(float2 e)
 {
     float2 f = e * 2.0 - 1.0;

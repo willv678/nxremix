@@ -33,8 +33,10 @@ sys.path.insert(0, str(REPO / 'tools'))
 import nxremix  # noqa: E402
 import player_app  # noqa: E402
 import game_settings  # noqa: E402
+import host_profile  # noqa: E402
 import panel  # noqa: E402
 import setup_mac  # noqa: E402
+import stoppable  # noqa: E402
 
 PRIORITY_SETS = (
     'phase6_fast_1440p',
@@ -118,6 +120,11 @@ def room_res(g: nxremix.Game, res: str) -> str:
     return '4k' if live_res(g) and res in LIVE_SCALE else res
 
 
+def own_tall(g: nxremix.Game) -> bool:
+    """16:10 is a patch of the game's code in the recipe, not the host's."""
+    return bool(getattr(g.profile, 'shape_group', None))
+
+
 def fps120_live(g: nxremix.Game) -> bool:
     """Up to 120 fps at the game's own speed, whatever rate the Mac reaches (game.json `launcher.fps120`: "free"): the host steps the game by real time."""
     return (g.cfg.get('launcher') or {}).get('fps120') == 'free'
@@ -125,7 +132,15 @@ def fps120_live(g: nxremix.Game) -> bool:
 
 def has_fps120(g: nxremix.Game) -> bool:
     """120 fps is offered only when the recipe says the game keeps its speed there: raw 120 Hz runs fixed-step games at 2x."""
-    return fps120_live(g) or 'fps_unlock' in (g.cfg.get('features') or []) or fps120_testing(g)
+    return (fps120_live(g) or 'fps_unlock' in (g.cfg.get('features') or []) or fps120_testing(g)) and fps120_ready(g) != 'no'
+
+
+def fps120_ready(g: nxremix.Game, shaders: str | None = None) -> str:
+    """Would the program that runs this game go to 120? 'yes'; 'build' when it was built without the recipe's settings and can be built
+    again, which choosing 120 then does; 'no' when it cannot (tools/host_profile.py)."""
+    host = g.set_host(shaders or g.state()['shaders'])
+    if not host_profile.refuses_120(g.cfg, host): return 'yes'
+    return 'build' if host_profile.tree_of(host, g.title) else 'no'
 
 
 def fps120_testing(g: nxremix.Game) -> bool:
@@ -227,7 +242,7 @@ def _res_label(res) -> str:
         return '1080p'
     tup = tuple(res)
     for choice in nxremix.RES_CHOICES:
-        if nxremix.NAMED.get(choice) == tup:
+        if nxremix.NAMED[choice] == tup or nxremix.tall_size(*nxremix.NAMED[choice]) == tup:
             return choice
     return '1080p'
 
@@ -450,6 +465,8 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
             binary_dirty = True
     if game is not None and 'fps' in game.shadow_mod.GROUPS and status.get('fps') != ('120' if want.get('frame_gen') == 'native120' else 'stock'):
         binary_dirty = True
+    if game is not None and own_tall(game) and bool(status.get('res') and nxremix.is_tall(*status['res'])) != bool(want.get('tall')):
+        binary_dirty = True
     if game is not None and game_settings.has_far(game) and status.get('draw_dist') != ('far' if want.get('far') else 'stock'):
         binary_dirty = True
     binary_dirty = binary_dirty or any((status.get('outdated') or {}).get(k) for k in ('binary', 'code'))                  # the recipe was updated since
@@ -459,7 +476,9 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
     # A look with surface relief is built for one render size: another size needs it built again.
     if game is not None and has_res and game.sets.get(want['shaders']):
         built_for = game.set_viewport(want['shaders'])
-        if built_for and room in nxremix.RES_CHOICES and tuple(built_for) != tuple(nxremix.parse_resolution(room)):
+        size = tuple(nxremix.parse_resolution(room)) if room in nxremix.RES_CHOICES else None
+        if size and own_tall(game) and want.get('tall'): size = nxremix.tall_size(*size)
+        if built_for and room in nxremix.RES_CHOICES and tuple(built_for) != size:
             shaders_dirty = True
     return {'binary': binary_dirty, 'shaders': shaders_dirty}
 
@@ -470,6 +489,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     upscale = 'metalfx' if want.get('upscale') else 'off'
     extra_env = [f'DM_PRESENT_UPSCALE={upscale}']
     fg = str(want.get('frame_gen') or 'off').lower()
+    if fg == 'native120' and fps120_ready(g, shaders) != 'yes': fg = 'off'         # never asked of a host that would refuse it
     if fg == 'native120' and has_fps120(g) and not fps120_live(g):
         # with its own patch the host picks 120 or 60 as the scene allows, and the game's speed with it
         extra_env.extend(['DM_FPS_TARGET=120', 'DM_PRESENT_LINK=2'] if 'fps' in g.shadow_mod.GROUPS else ['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
@@ -483,7 +503,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
         # the picture as it is, with only its bright parts brighter; nxnative's own curve lifts everything, menus included.
         # Also with HDR off: control-command-H turns it on while the game runs
         extra_env.extend([f"DM_HDR={1 if want.get('hdr') else 0}", 'DM_HDR_GLOW=3'])
-    if want.get('tall') and game_settings.has_tall(g):
+    if want.get('tall') and game_settings.has_tall(g) and not own_tall(g):
         extra_env.extend(['DM_SCREEN_ASPECT=1.6', f'DM_SCREEN_WIDTH={max(1920, nxremix.parse_resolution(room_res(g, want["res"]))[0])}'])
     if panel.offered(g): extra_env.extend(panel.env(g, want, sys.modules[__name__]))
     return {
@@ -534,7 +554,12 @@ def _apply_and_maybe_launch(
     if isinstance(prof_name, str) and prof_name.strip() and prof_name.strip() != 'Recommended':
         updated_profiles = save_profile(g, prof_name.strip(), clean_want, active=True)['profiles']
 
-    need = needs_apply(g.status(), clean_want, g)
+    if clean_want.get('frame_gen') == 'native120' and fps120_ready(g, clean_want['shaders']) == 'build':
+        _notify_progress(progress_cb, 'Building the game\'s player again for 120 fps. This takes a few minutes, once…', 0.0)
+        if nxremix.rebuild_host(g, clean_want['shaders']): raise nxremix.RemixError('The game\'s player could not be built again for 120 fps. Choose 60 fps to play.')
+    st = g.status()
+    if st.get('problems') and g.repair(): st = g.status()
+    need = needs_apply(st, clean_want, g)
     if need['binary']:
         if g.code_outdated():
             _notify_progress(progress_cb, 'Updating the game. This takes about a minute, once…', 0.0)
@@ -546,6 +571,7 @@ def _apply_and_maybe_launch(
         clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
         gd_arg = ('far' if clean_want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
         far_arg = {'draw_dist': 'far' if clean_want.get('far') else 'stock'} if game_settings.has_far(g) else {}
+        if own_tall(g): far_arg['tall'] = bool(clean_want.get('tall'))
         if 'fps' in g.shadow_mod.GROUPS: far_arg['fps'] = '120' if clean_want.get('frame_gen') == 'native120' else 'stock'
         g.apply_binary(res_arg, sh_arg, clouds=clouds_arg, grass_dist=gd_arg, **far_arg)
     if need['shaders']:
@@ -659,6 +685,28 @@ def set_options(g: nxremix.Game, chosen: dict, reset: bool = False) -> dict:
     return {'ok': True}
 
 
+ADD_AGAIN = 'Add the game again to repair it. Your saves are kept.'
+REPLACE = 'Move the game to the Trash, then add it again. Your saves are kept.'
+
+
+def why_not(g: nxremix.Game, problems: list[str], host: str | None = None) -> dict:
+    """Why a game cannot start and what to do about it, in the player's words (`why`), the button for that (`fix`: `add` or `replace`), and `details`:
+    the same for whoever helps, which the app only copies. `host`: the program it starts with, when that is not there."""
+    out = {'why': '', 'fix': '', 'details': '\n'.join([display_title(g), *problems, *([f'no program at {host}'] if host else [])])}
+    if player_app.spec(g):
+        if not problems: return {**out, 'details': ''}
+        why = 'A part of this game is missing.' if player_app.missing(player_app.bundle(g)) else 'This game was made for an older NXRemaster.'
+        return {**out, 'why': f'{why} {REPLACE}', 'fix': 'replace'}
+    if problems:
+        code, needs = g.res / 'dm' / g.cfg['binary'], g.cfg.get('game_version')
+        other = code.is_file() and nxremix.nxremix_init.main_build_id(g.app) not in ('', g.cfg.get('build_id'))
+        if other: why = 'This is another version of the game than the remaster is for. ' + (f'Add version {needs}: ' + ('only the game itself, without its update.' if setup_mac.without_update(needs) else 'the game and that update, in one folder.') if needs else 'Add the version it is for.')
+        else: why = f'Some of this game\'s files are damaged or missing. {ADD_AGAIN}'
+        return {**out, 'why': why, 'fix': 'add'}
+    if host: return {**out, 'why': f'The part that runs this game is missing. {ADD_AGAIN}', 'fix': 'add'}
+    return {**out, 'details': ''}
+
+
 def _player_state(g: nxremix.Game) -> dict:
     """dump_state_json for such a game. `Current` is what the next start uses, also when it was set in the game's own window."""
     cur = player_app.read_choices(g)
@@ -679,7 +727,7 @@ def _player_state(g: nxremix.Game) -> dict:
         'options': game_settings.grouped([{'id': o['env'], 'label': o['label'], 'note': o.get('note', ''), 'advanced': bool(o.get('advanced')),
                      'choices': [{'id': v, 'label': t} for v, t in o['options']]} for o in player_app.offered(g)]),
         'summary': player_app.summary(g, cur), **_shelf(g), 'values': cur, 'modes': game_settings.with_custom(g, player_app.modes(g), cur), 'recommended': have_rec, 'original': player_app.original_look(g),
-        'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs},
+        'status': {'res': '', 'shadows': '', 'host_found': found, 'clone_made': True, 'problems': probs, **why_not(g, probs)},
     }
 
 
@@ -702,6 +750,7 @@ def _game_state(slug: str) -> dict:
     if player_app.spec(g):
         return _player_state(g)
     st = g.status()
+    probs = [] if (st.get('outdated') or {}).get('binary') or not st.get('problems') or g.good_source() else list(st['problems'])     # Play makes the copy again
     active_name, profiles = load_profiles(g)
     found = game_settings.modes(g, me)
     app_path = g.app.expanduser() if getattr(g, 'app', None) else Path(str(g.cfg.get('app', ''))).expanduser()
@@ -741,7 +790,8 @@ def _game_state(slug: str) -> dict:
             'cache_overrides': st.get('cache', {}).get('files', {}).get('albedo', 0),
             'host_found': bool(st.get('host_found')),
             'clone_made': bool(st.get('clone_made')),
-            'problems': [] if (st.get('outdated') or {}).get('binary') else list(st.get('problems', [])),     # an older recipe's copy: Play makes it again
+            'host_wrong': st.get('host_wrong') or [],                                                    # it can still be played at 60, so this is no problem that stops it
+            'problems': probs, **why_not(g, probs, None if st.get('host_found') else str(st.get('host') or '')),
         },
     }
 
@@ -753,7 +803,9 @@ def _broken_state(slug: str, error: Exception) -> dict:
     app = Path(str(cfg.get('app') or '/')).expanduser()
     return {'slug': slug, 'title': cfg.get('name') or slug, 'recipe_status': cfg.get('status') or 'draft', 'app': str(app), 'app_found': bool(cfg.get('app')) and app.exists(),
             'icon_path': None, 'hero_path': None, 'running_pid': None, 'tagline': '', 'save_note': '', 'last_played': 0,
-            'options': [], 'modes': [], 'values': {}, 'recommended': {}, 'original': {}, 'status': {'host_found': True, 'problems': [str(error) or type(error).__name__]}}
+            'options': [], 'modes': [], 'values': {}, 'recommended': {}, 'original': {}, 'status': {
+                'host_found': True, 'problems': [str(error) or type(error).__name__], 'fix': '', 'details': f'{slug}\n{type(error).__name__}: {error}',
+                'why': 'NXRemaster cannot read this game. Press Copy Details and report it on GitHub, from the Help menu.'}}
 
 
 def dump_state_json(game_filter: str | None = None) -> dict:
@@ -823,6 +875,19 @@ def import_problem(lines: list[str]) -> str:
     last_step = next((l[len(player_app.FAILED):].strip() for l in reversed(lines) if l.startswith(player_app.FAILED)), None)
     if last_step and 'no space left' not in low:
         return last_step
+    if m := re.search(r'less than (\d+) gb free', low):
+        return f'Your Mac does not have enough free space for this game. It needs {m[1]} GB. Free some space and try again.'
+    if not last_step and ('header key is incorrect' in low or 'prod.keys has no ' in low or 'no title key for' in low):
+        return ('Your key file does not open this game, or the game file is damaged.\n\n'
+                'Copy prod.keys from your Switch again, from the console the game is on, and choose it in Add Game. If that does not help, copy the game again.')
+    if 'no game file in' in low:
+        return 'There is no game in that folder.\n\nUse an .nsp, .xci or .nup file, or a folder with them.'
+    if 'more than one game in the folder' in low:
+        return 'There is more than one game in that folder.\n\nPut one game, its update and its DLC in a folder of their own.'
+    if 'no base game nsp found' in low:
+        return 'That is only an update or DLC.\n\nPut it in one folder with the game itself, and add the folder.'
+    if 'no game package with a readable' in low or 'not a folder or a nup file' in low:
+        return 'That is not a game file, or it is damaged. Copy it from your Switch again.'
     if not last_step and ('prod.keys' in low or 'no keys' in low or 'keyset' in low):
         return 'This game file is locked. It needs the key file (prod.keys) from your own Switch. Choose it in Add Game.'
     if 'no space left' in low or 'not enough space' in low or 'free space' in low:
@@ -837,12 +902,20 @@ def _import_with_progress(cmd: list[str], progress_cb=None) -> str | None:
     """Run an import; its output stays out of ours, which is one JSON result. → what it says when it left a game as it was."""
     _notify_progress(progress_cb, 'Checking the files…', 0.0)
     tail: list[str] = []
-    proc = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-    for line in proc.stdout:
-        tail = (tail + [line.rstrip()])[-60:]
-        step = import_progress(line)
-        if step: _notify_progress(progress_cb, *step)
-    if proc.wait() != 0:
+    mine: list[subprocess.Popen] = []
+    with stoppable.catching():                                              # Cancel in the app asks this program to end
+        try:
+            # in a group of its own: the Mac app's signal goes to this program's whole group, and a second one makes nxnative's script cut its tidying up short
+            proc = stoppable.start(cmd, mine, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', start_new_session=True)
+            for line in proc.stdout:
+                tail = (tail + [line.rstrip()])[-60:]
+                step = import_progress(line)
+                if step: _notify_progress(progress_cb, *step)
+            rc = proc.wait()
+        except BaseException:                                               # also when the app itself is gone and nobody reads the progress
+            if mine: stoppable.stop(mine[0], 3 * stoppable.GRACE)
+            raise
+    if rc != 0:
         raise nxremix.RemixError(import_problem(tail))
     _notify_progress(progress_cb, 'Done.', 1.0)
     return next((l[len(player_app.KEPT):].strip() for l in tail if l.startswith(player_app.KEPT)), None)
@@ -861,7 +934,14 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
         src_path = Path(source).expanduser()
         if not src_path.exists():
             raise nxremix.RemixError(f'source not found: {src_path}')
-        cmd = [sys.executable, str(REPO / 'tools/nxremix.py'), 'import-nsp', str(src_path)]
+        known = setup_mac.recipe_for(src_path)
+        if known and not player_app.target(known[1]):                    # it may be on the shelf already: its app is replaced at the end
+            g = nxremix.Game(known[0])
+            if running_pid(g): raise nxremix.RemixError(f'{display_title(g)} is open.\n\nClose it first, then add it again.')
+            print('NXR_STATUS: ' + json.dumps({'message': 'Checking the files…', 'game': g.name}), file=sys.stderr, flush=True)
+        if known and setup_mac.without_update(known[1].get('game_version')) and setup_mac.has_update(src_path, known[1]['title_id']):
+            raise nxremix.RemixError(f"This remaster is for {known[1]['game_version']}, the game without its update.\n\nAdd only the file of the game itself.")
+        cmd = ['/usr/bin/nice', '-n', '10', sys.executable, str(REPO / 'tools/nxremix.py'), 'import-nsp', str(src_path)]
         name = payload.get('name')
         if isinstance(name, str) and name.strip():
             cmd += ['--name', name.strip()]
@@ -1430,6 +1510,9 @@ def main(argv=None) -> int:
                 result = run_cli_action(payload, progress_cb=emit_progress)
             print(json.dumps(result), file=real_stdout, flush=True)
             return 0
+        except stoppable.Stopped:
+            print(json.dumps({'ok': False, 'cancelled': True}), file=real_stdout, flush=True)
+            return 1
         except Exception as exc:
             known = isinstance(exc, nxremix.RemixError) and str(exc)         # anything else was not written for a player
             print(json.dumps({'ok': False, 'error': known or f'That did not work.\n\n{type(exc).__name__}: {exc}'}), file=real_stdout, flush=True)

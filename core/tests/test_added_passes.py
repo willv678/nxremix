@@ -41,6 +41,43 @@ class AddedPasses(unittest.TestCase):
         self.assertEqual([l.split()[1] for l in text.splitlines() if l.startswith(('step ', 'draw '))], ['march', 'smooth', 'march2', 'smooth2', 'beams', 'beams2'])
         self.assertIn(' size 2 most 900 fmt ', text)
 
+    def test_passes_of_a_large_picture(self):
+        doc = copy.deepcopy(DOC); b = copy.deepcopy(doc['passes'][0]); b.update(id='second', from_height=2160, replaces=['air_light'])
+        for s in b['steps']: s['in'] = [i.replace('march', 'march2').replace('smooth', 'smooth2') for i in s['in']]; s['name'] += '2'
+        b['steps'][1]['jitter'] = True; doc['passes'].append(b); ids = ['air_light', 'second']
+        self.assertEqual(ap.heights(doc, ids), [2160]); self.assertEqual(ap.heights(doc, ['air_light']), [])
+        self.assertEqual([ap.at_height(doc, ids, h) for h in (0, 1440, 2160, 2400)], [['air_light'], ['air_light'], ['second'], ['second']])
+        text = ap.steps_file(doc, ap.at_height(doc, ids, 2160), PATCHES)[0]; self.assertEqual(text.splitlines()[-1], 'jitter smooth2')
+        self.assertNotIn('jitter', ap.steps_file(doc, ap.at_height(doc, ids, 0), PATCHES)[0])
+        b['steps'][2]['jitter'] = True
+        with self.assertRaisesRegex(ap.PassError, 'jitter'): ap.steps_file(doc, ['second'], PATCHES)
+
+    def test_idle(self):
+        def words(change=lambda d: None):
+            doc = copy.deepcopy(DOC); p = doc['passes'][0]; p['idle'] = True; p['defines'].update(NXR_SUN_WAY=1, NXR_SUN_LIGHT=0); change(doc)
+            return ap.steps_file(doc, ['air_light'], PATCHES)[0]
+        lines = [l for l in words().splitlines() if l.startswith(('step ', 'draw '))]
+        for l in lines: self.assertIn(' idle sun:0,1,2<=0.665*sun:7 in ', l)
+        self.assertNotIn(' idle ', ap.steps_file(DOC, ['air_light'], PATCHES)[0])                        # only a pass that asks: an older host refuses the word
+        self.assertIn('watch sun ', words(lambda d: d['passes'][0]['steps'][0]['in'].remove('sun')))     # the rule needs it even when no step reads it
+        self.assertNotIn(' idle ', words(lambda d: d['passes'][0]['defines'].update(NXR_AL_SHOW=1)))
+        for change, what in ((lambda d: d['passes'][0]['defines'].update(NXR_AL_ONE=1), 'always has something to do'), (lambda d: d['watch'].update(sun={'texture': 0, 'keys': [K1]}), 'number block called `sun`'),
+                             (lambda d: d['passes'][0]['defines'].update(NXR_SUN_WAY=2), 'ends before NXR_SUN_WAY')):
+            with self.assertRaisesRegex(ap.PassError, what): words(change)
+        wet = {'id': 'mirror_light', 'module': 'mirror_light.metal', 'before': K2, 'idle': True, 'defines': {'NXR_ML_GLOSS': 0, 'NXR_ML_METAL': 0}, 'steps': [{'name': 'wet', 'fragment': 'ml_add', 'onto': 'scene', 'in': ['distance', 'weather']}]}
+        doc = {'watch': {**DOC['watch'], 'weather': {'block': 3, 'offset': 0, 'bytes': 64, 'keys': [K1]}}, 'passes': [wet]}
+        self.assertIn(' idle weather:7<=0 idle 1<=weather:4 in ', ap.steps_file(doc, ['mirror_light'])[0])
+        wet['defines'] = {'NXR_ML_METAL': 0}                                                             # smooth floors mirror in any weather
+        with self.assertRaisesRegex(ap.PassError, 'always has something to do'): ap.steps_file(doc, ['mirror_light'])
+
+    def test_one_thing_in_different_slots(self):
+        d = copy.deepcopy(DOC); d['watch']['distance'] = {'any': [{'texture': 1, 'keys': [K1]}, {'texture': 4, 'keys': [K2]}]}
+        text = ap.steps_file(d, ['air_light'], PATCHES)[0]
+        self.assertIn(f'watch distance tex {K1} 1\nwatch distance tex {K2} 4\n', text)
+        for bad in ([], [{'texture': 1, 'keys': [K1]}, {'block': 0, 'bytes': 16, 'keys': [K2]}], [{'any': []}]):
+            d['watch']['distance'] = {'any': bad}
+            with self.assertRaisesRegex(ap.PassError, 'any'): ap.steps_file(d, ['air_light'], PATCHES)
+
     def test_a_whole_program(self):
         m = {K1: {'stage': 'pixel', 'source': '/a/light.szs/light.sharcb#x'}, K2: {'stage': 'pixel', 'source': '/a/haze.szs/haze.sharcb#x'},
              '3' * 16: {'stage': 'vertex', 'source': '/a/light.szs/light.sharcb#x'}}
@@ -68,6 +105,21 @@ class AddedPasses(unittest.TestCase):
         doc['watch']['camera']['stage'] = 'compute'
         with self.assertRaisesRegex(ap.PassError, 'pixel or vertex'): ap.steps_file(doc, ['air_light'], PATCHES)
 
+    def test_a_vulkan_game(self):
+        doc = copy.deepcopy(DOC); doc['watch']['distance'] = {'depth': True, 'keys': [K1], 'crop': 'draw'}
+        doc['watch']['scene'] = {'texture': '0.0', 'keys': [K2], 'crop': 'distance'}
+        doc['watch']['camera'] = {'block': 'push', 'stage': 'vertex', 'offset': 48, 'bytes': 64, 'keys': [K1]}
+        doc['watch']['sun_shadow']['texture'] = '1.0.2'; doc['watch']['sun']['block'] = '0.1'
+        text = ap.steps_file(doc, ['air_light'], PATCHES)[0]
+        for line in (f'watch distance depth {K1} crop draw', f'watch scene tex {K2} 0.0 crop distance', f'watch camera cbv {K1} push 48 64', f'watch sun_shadow tex {K1} 1.0.2', f'watch sun cb {K1},{K2} 0.1 64 32'):
+            self.assertIn(line + '\n', text)
+        doc['watch']['far'] = {'depth': True, 'keys': [K2]}; doc['watch']['scene']['crop'] = 'far'; doc['crop'] = 'draw'     # a watch only `crop` names is written too
+        text = ap.steps_file(doc, ['air_light'], PATCHES)[0]; self.assertIn(f'watch far depth {K2}\n', text); self.assertIn('\ncrop draw\n', text)
+        for name, change, words in (('scene', {'texture': 'push'}, 'slot number'), ('scene', {'texture': '0'}, 'slot number'), ('sun', {'block': '0.1x'}, 'slot number'),
+                                    ('scene', {'crop': 'sun'}, 'crop'), ('sun', {'crop': 'draw'}, 'has no `crop`')):
+            with self.subTest(change=change), self.assertRaisesRegex(ap.PassError, words):
+                bad = copy.deepcopy(doc); bad['watch'][name].update(change); ap.steps_file(bad, ['air_light'], PATCHES)
+
     def test_mistakes_are_named(self):
         def bad(change, words):
             doc = copy.deepcopy(DOC); change(doc)
@@ -87,7 +139,7 @@ class AddedPasses(unittest.TestCase):
         for f in REPO.glob('recipes/*/passes.json'):
             cfg = json.loads((f.parent / 'game.json').read_text())['shaders']; patches = json.loads((f.parent / cfg['patches']).read_text())['patches']
             own = json.loads((f.parent / 'game.json').read_text()).get('player', {}).get('passes')          # a game that is one finished app names its passes there
-            for look, ids in (cfg.get('set_passes') or {'player': own}).items():
+            for look, ids in (cfg.get('set_passes') or {'player': own or [p['id'] for p in ap.load(f)['passes']]}).items():       # or no look has them yet
                 with self.subTest(recipe=f.parent.name, look=look): self.assertTrue(ap.steps_file(ap.load(f), ids, patches)[0])
 
     def test_what_a_host_cannot_read(self):
@@ -104,7 +156,8 @@ class AddedPasses(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for f in sorted(REPO.glob('recipes/*/passes.json')):
                 doc, x = ap.load(f), Path(d) / 'x.metal'; patches = json.loads((f.parent / 'shader_patches.json').read_text())['patches']
-                for name, text in ap.steps_file(doc, [p['id'] for p in doc['passes']], patches)[1].items():
+                game = json.loads((f.parent / 'game.json').read_text()); looks = [*game['shaders'].get('set_passes', {}).values(), *([game['player']['passes']] if 'passes' in game.get('player', {}) else [])]   # every look a player can pick
+                for name, text in {n: t for ids in looks for n, t in ap.steps_file(doc, ids, patches)[1].items()}.items():
                     x.write_text(text); r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', '-c', str(x), '-o', f'{d}/x.air'], capture_output=True, text=True)
                     if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler here')
                     with self.subTest(recipe=f.parent.name, module=name): self.assertEqual(r.returncode, 0, r.stderr[-1500:])
@@ -112,12 +165,33 @@ class AddedPasses(unittest.TestCase):
     @unittest.skipUnless(shutil.which('xcrun'), 'needs Xcode')
     def test_modules_compile(self):
         with tempfile.TemporaryDirectory() as d:
-            forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1']   # soft_light in a game with only a depth buffer
+            forward = ['-DNXR_CAM_PROJ=4', '-DNXR_NORMALS=2', '-DNXR_SL_GAMMA=1', '-DNXR_SL_PALE=0.25']   # soft_light in a game with only a depth buffer
+            keep = ['-DNXR_SL_KEEP=1']   # bounced light held to what a surface has
+            lamps = ['-DNXR_SL_LAMPS=8']   # and glowing things that light what stands around them
             across = ['-DNXR_CAM_PROJ=0', '-DNXR_CAM_ACROSS=1', '-DNXR_CAM_GL=1', '-DNXR_AL_ONE=1', '-DNXR_ONE_ACROSS=1']   # air_light with matrices the other way round
-            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', forward), (ap.MODULES / 'air_light.metal', across)]:
+            world = ['-DNXR_CAM_PROJ=0', '-DNXR_CAM_WORLD=1', '-DNXR_CAM_ACROSS=1', '-DNXR_CAM_GL=1']   # one matrix from the world to the screen
+            for f, more in [(f, []) for f in sorted(ap.MODULES.glob('*.metal'))] + [(ap.MODULES / 'soft_light.metal', m) for m in (forward, keep, lamps, lamps + keep, [*world, '-DNXR_NORMALS=1'], [*world, '-DNXR_NORMALS=4'], [*world, '-DNXR_NORMALS=5'])] + [(ap.MODULES / 'air_light.metal', across)] + [(ap.MODULES / f'{n}.metal', ['-DNXR_SHELTER=1', *m]) for n, m in (('soft_light', []), ('soft_light', lamps + keep), ('clouds', []), ('clouds', ['-DNXR_SUN_OPEN=3']), ('water_light', []), ('water_light', ['-DNXR_WL_CLOUDS=1']))]:
                 r = subprocess.run(['xcrun', '-sdk', 'macosx', 'metal', '-Werror', *more, '-c', str(f), '-o', f'{d}/x.air'], capture_output=True, text=True)
                 if 'missing Metal Toolchain' in r.stderr: self.skipTest('no Metal compiler here')
                 with self.subTest(module=f.name, more=more): self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+
+
+class OlderHosts(unittest.TestCase):
+    STEPS = 'watch sun cb abc fs 3 64\nstep a before 12 m.metal k size 2 most 900 fmt rgba16f idle sun:4,5<=0.6*sun:3 idle 1<=2 in target sun\n'
+
+    def test_words_that_only_save_time_go(self):
+        s, lacks = ap.for_host(b'DM_NVN_STEPS', self.STEPS)
+        self.assertEqual(lacks, []); self.assertIn('step a before 12 m.metal k size 2 fmt rgba16f in target sun\n', s)
+
+    def test_jitter_goes_as_a_line(self):
+        steps = self.STEPS + 'jitter a\n'; self.assertNotIn('jitter', ap.for_host(b'DM_NVN_STEPS', steps)[0])
+        self.assertEqual(ap.for_host(b'DM_NVN_STEPS most is a height in pixels idle is <a><=<b> expected jitter <step>', steps), (steps, []))
+
+    def test_a_new_host_gets_it_as_it_is(self):
+        self.assertEqual(ap.for_host(b'DM_NVN_STEPS most is a height in pixels idle is <a><=<b>', self.STEPS), (self.STEPS, []))
+
+    def test_what_the_picture_needs_is_named(self):
+        self.assertEqual(ap.for_host(b'DM_NVN_STEPS', self.STEPS.replace('before', 'after'))[1], ['after'])
 
 
 if __name__ == '__main__':

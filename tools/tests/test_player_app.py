@@ -51,13 +51,35 @@ class PlayerApp(unittest.TestCase):
         import json, tempfile
         with tempfile.TemporaryDirectory() as t, mock.patch.object(player_app, 'bundle', lambda g: Path(t)):
             dm = Path(t) / 'Contents/Resources/dm'; dm.mkdir(parents=True)
-            (Path(t) / 'Contents/Info.plist').write_text(''); (dm / 'main.words.tsv').write_bytes((self.g.dir / 'patches.tsv').read_bytes())
+            self._parts(Path(t)); (dm / 'main.words.tsv').write_bytes((self.g.dir / 'patches.tsv').read_bytes())
             have = [{'env': o['env']} for o in player_app.options(self.g) if o['env'] != 'DM_NVN_STEPS']
             (dm / 'launcher.json').write_text(json.dumps({'settings': have}))
             st = launcher._player_state(self.g); shown = [o['id'] for o in st['options']]
             self.assertEqual(st['status']['problems'], [])                      # a problem takes Play away
             self.assertNotIn('DM_NVN_STEPS', shown); self.assertEqual(len(shown), len(have))
             (dm / 'launcher.json').write_text('broken'); self.assertEqual(player_app.offered(self.g), player_app.options(self.g))
+
+    def _parts(self, app):
+        for f in ('Info.plist', 'MacOS/nxnative', 'MacOS/dmhost', 'Resources/dm/main.patched.bin', 'Resources/dm/env.txt'):
+            (app / 'Contents' / f).parent.mkdir(parents=True, exist_ok=True); (app / 'Contents' / f).write_text('')
+
+    def test_a_missing_part_says_so_in_plain_words(self):
+        import json, plistlib, tempfile
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(player_app, 'bundle', lambda g: Path(t)):
+            c = Path(t) / 'Contents'; dm = c / 'Resources/dm'; self._parts(Path(t))
+            (dm / 'main.words.tsv').write_bytes((self.g.dir / 'patches.tsv').read_bytes())
+            (dm / 'launcher.json').write_text(json.dumps({'settings': [{'env': o['env']} for o in player_app.options(self.g)]}))
+            self.assertEqual(player_app.problems(self.g), [])                # made without a texture pack: nothing is missing
+            (c / '_CodeSignature').mkdir(); (c / '_CodeSignature/CodeResources').write_bytes(plistlib.dumps({'files2': {'Resources/dm/characters.nxtp': {}}}))
+            for part in ('Resources/dm/characters.nxtp', 'Resources/dm/env.txt', 'MacOS/dmhost'):
+                (c / part).unlink(missing_ok=True)
+                st = launcher._player_state(self.g)['status']
+                self.assertIn(part, st['problems'][0]); self.assertIn(part, st['details'])
+                self.assertEqual((st['why'], st['fix']), ('A part of this game is missing. ' + launcher.REPLACE, 'replace'))
+                (c / part).write_text('')
+            self.assertEqual(launcher._player_state(self.g)['status']['why'], '')
+            (dm / 'main.words.tsv').write_text('older'); why = launcher._player_state(self.g)['status']['why']
+            self.assertIn('older NXRemaster', why); self.assertNotIn('make_app', why)
 
     def test_the_original_app_blocks_a_start(self):
         exe = f'{self.g.app}/Contents/MacOS/dmhost /x'
@@ -114,7 +136,7 @@ class AddingTheGame(unittest.TestCase):
             self.packed += 1; self.pack(**pack); (self.work / 'build/shader').mkdir(parents=True, exist_ok=True)
             return mock.Mock(returncode=0)
         said = io.StringIO()
-        with mock.patch.object(nxremix.subprocess, 'run', side_effect=run), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        with mock.patch.object(nxremix.stoppable, 'run', side_effect=run), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
             rc = nxremix.main(['import-nsp', str(src or self.src), '--work-dir', str(self.work), '--app-out', str(self.app), '--nxnative', str(self.nxn), *more])
         return rc, said.getvalue()
 

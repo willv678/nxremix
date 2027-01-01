@@ -108,6 +108,9 @@ using namespace metal;
 #define AL_LIT(at, t) al_lit(at, t, shadow, c)
 #define AL_LAST 2
 #endif
+#ifndef NXR_SUN_OPEN
+#define NXR_SUN_OPEN -1        // the row of the weather block (the last one a step gets) whose z says how much of the sun comes through, 1 to 0. -1: the weather is told from the sun's colour, which a thunderstorm can leave as it is
+#endif
 #ifndef NXR_AL_IDLE
 #define NXR_AL_IDLE 0          // 1: every kernel gets, as its last block, the one al_add takes the sun and haze from, and does nothing under a sky that shows no beams
 #endif
@@ -115,6 +118,8 @@ struct nst_params { float4 out_size, in_size; uint frame, prev_ok, pad[2]; };
 struct al_cam { float4 r[64]; };
 struct al_sun { float4 r[64]; };
 // How clear the weather is, 0 to 1. Under 0.01 al_add draws nothing
+// The same for the host, which then leaves out every step (core/added_passes.py `idle`): at 0.665 it is 0.009. Change it with al_clear
+// idle with NXR_AL_ONE 0: sun[NXR_SUN_LIGHT].xyz <= 0.665*sun[NXR_SUN_WAY].w
 #if NXR_AL_ONE
 static inline float al_clear(constant al_sun& s) { float3 haze = s.r[NXR_SUN_HAZE].xyz; return smoothstep(NXR_ONE_CLEAR, max(haze.x, max(haze.y, haze.z))); }
 #else
@@ -220,14 +225,22 @@ kernel void al_smooth(texture2d<float, access::write> out [[texture(0)]], textur
     out.write(float4(sum / all, m.z, 0.0), q);
 }
 fragment float4 al_add(float4 pos [[position]], texture2d<float> air [[texture(0)]], texture2d<float> depth [[texture(1)]],
-                       constant nst_params& p [[buffer(0)]], constant al_cam& c [[buffer(1)]], constant al_sun& s [[buffer(2)]])
+                       constant nst_params& p [[buffer(0)]], constant al_cam& c [[buffer(1)]], constant al_sun& s [[buffer(2)]]
+#if NXR_SUN_OPEN >= 0
+                       , constant al_sun& weather [[buffer(3)]]
+#endif
+                       )
 {
 #if NXR_AL_ONE
     float3 haze = s.r[NXR_SUN_HAZE].xyz;
 #else
     float most = al_most(s);
 #endif
-    float clear = al_clear(s); if (clear < 0.01) return float4(0.0, 0.0, 0.0, 1.0);
+    float clear = al_clear(s);
+#if NXR_SUN_OPEN >= 0
+    clear *= smoothstep(0.35, 0.85, weather.r[NXR_SUN_OPEN].z);
+#endif
+    if (clear < 0.01) return float4(0.0, 0.0, 0.0, 1.0);
     constexpr sampler near(coord::normalized, address::clamp_to_edge, filter::nearest);
     float2 uv = pos.xy * p.out_size.zw; float dist = al_dist(depth.sample(near, uv).x, c);
 #if !NXR_AL_ONE

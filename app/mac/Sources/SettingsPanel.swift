@@ -62,6 +62,9 @@ struct SettingsPanel: View {
     HStack(spacing: 16) {
       VStack(alignment: .leading, spacing: 2) {
         Text(option.label)
+        if let note = option.choices.first(where: { $0.id == model.value(option, of: game) })?.note, !note.isEmpty {
+          Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
         if let usual = defaults[option.id], usual != model.value(option, of: game), let choice = option.choices.first(where: { $0.id == usual }) {
           Text("Default: \(choice.label)").font(.caption).foregroundStyle(.secondary)
         }

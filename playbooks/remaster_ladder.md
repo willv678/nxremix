@@ -16,7 +16,9 @@ Each recipe's `findings.json` records where that game stands on each row, by the
 | `untried` | nobody has looked (a row left out of `findings.json` counts as this) |
 
 GPU costs were measured on an M2 Pro in FE3H unless the row says otherwise. "not measured" means exactly that.
-Games on Vulkan (`"backend": "vulkan"`) cannot use the shader rows yet: the patchers read NVN shaders only.
+Games on Vulkan (`"backend": "vulkan"`) cannot use the shader rows or the added passes: both are for NVN only. Their way to `native_res` is the config file or
+`res_profile.py`, with `DM_VK_RES` on nxnative's branch `nxremaster-host`.
+`DM_EXPOSE_SCENE_DEPTH`, `DM_EXPOSE_SCENE_GBUF` and `DM_TEX_OVERRIDE_DIR` exist only in Fire Emblem's own hosts. In any other game take the added pass where a row names one.
 
 ## A. Clean image and smooth play
 
@@ -27,7 +29,7 @@ Try these first. They need the least per-game work and every later row looks bet
 | `native_res` | Crisp edges everywhere (1440p, 4K) | First try the host switch `DM_TARGET_SCALE=2` (`game.json` `target_scale`): no patch, HUD stays right (Bayonetta). Only if that looks wrong: render size, clamp, crop and memory pool sites | `res_profile.py` with `core/res_scaler`; `playbooks/viewport_2d_scaling.md` | Follows pixel count | Pass dump: the G-buffer has the new size. The picture fills the frame, HUD included |
 | `aniso` | Sharp floors and walls at a low angle | Nothing | Host switch `DM_NVN_ANISO=16` | not measured | Compare a floor seen at a low angle |
 | `shaders_ahead` | No hitches in new areas | Nothing | nxnative builds every shader before the first start | none | No missing keys in `shader_missing.txt` |
-| `edge_aa` | Less shimmer on ropes, hair and railings | The composite shader before the UI | `finish` as an added pass (every scene at once); else the `aa_cas` patcher (`cas.metal`, `edge_aa.metal`) | not measured | Thin lines in motion, not only in stills |
+| `edge_aa` | Less shimmer on ropes, hair and railings | The composite shader before the UI | `finish` as an added pass (every scene at once; `NXR_FN_CONTRAST` and `NXR_FN_COLOUR` 0 leave the colours alone); else the `aa_cas` patcher (`cas.metal`, `edge_aa.metal`). Also where the game smooths edges itself: old console filters look at four pixels, and long edges stay stairs at 4K. Then `finish` goes `after` the game's own filter with `NXR_FN_LONG`. Judge it by switching it on and off within one run: two runs never show the same picture | not measured | Thin lines in motion, not only in stills |
 | `mip_bias` | Distant surfaces keep their detail | Texture samples in the material shaders | `mip_bias` in `core/shader_patcher/char_nextgen.py` (characters only) | not measured | Distant character faces; look for shimmer in motion |
 | `present_upscale` | Closer to 4K on a 4K screen at a lower render size | Nothing (NVN games) | Host switch `DM_PRESENT_UPSCALE=metalfx` | not measured | Fullscreen on a 4K display; HUD text stays clean |
 | `fps60` | A 30 fps game at 60 | Game logic that is separate from drawing, or takes a time step | nxnative's per-game cuts; read the game's note there first | Twice the frames | Time a stopwatch in the game against a real one: it must read 1.00x |
@@ -35,15 +37,15 @@ Try these first. They need the least per-game work and every later row looks bet
 | `input_lag` | Snappier controls | Nothing | Host switches `DM_PRESENT_LATENCY`, `DM_PRESENT_DEPTH`. Measure before changing | none | Press to picture, filmed at 240 fps |
 | `ultrawide` | Fills wide monitors | Aspect ratio sites | `f32_aspect` / `f64_aspect` sites in `core/res_scaler` | Follows pixel count | Culling at the new screen edges, HUD anchors |
 | `tall` | A 16:10 MacBook screen filled, nothing stretched | The cameras' ratio, the output size, and menus in Nintendo layout files (`.bflyt` in `.blarc` / `.arc`) | `launcher.tall`, a `layouts` entry in `romfs_edits`, `core/assets/layout.py` (`python3 -m core.assets.layout` lists what it would move), host support for `DM_SCREEN_ASPECT` | Follows pixel count | Every kind of screen once: title, loading, map, inventory, dialogue. Rows of buttons that came apart, strips at the top and bottom |
-| `temporal` | No crawling edges; near-4K looks at 1440p cost | Motion vectors, camera jitter, a pass that can keep history | Not built. `temporal_reproject.metal` and `docs/temporal_pipeline_spec.md` are the groundwork | not measured | Ghosting behind moving characters |
+| `temporal` | No crawling edges; near-4K looks at 1440p cost | Motion vectors, camera jitter, a pass that can keep history | `join_frames` as an added pass (docs/added_passes.md, Joining frames); needs the distances, the camera and a host with `jitter` | about 2.4 ms at 4K | Ghosting behind moving characters |
 
 Frame generation is not on this list on purpose. It adds delay between the button and the picture, and that costs
 more than the extra frames give. Slow, turn-based games may be worth another look later.
 
 ## B. Light
 
-The biggest jump in looks. All of these are Metal shader patches, so they need confirmed shader roles first
-(`playbooks/shader_classification.md`).
+The biggest jump in looks. **Added passes** (`docs/added_passes.md`) come first: they need a dump and a `passes.json`, which `draft-light` proposes from the dump. The rest are
+Metal shader patches and need confirmed shader roles (`playbooks/shader_classification.md`).
 
 | id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
 |---|---|---|---|---|---|
@@ -71,7 +73,7 @@ The biggest jump in looks. All of these are Metal shader patches, so they need c
 | `detail` | Ground and rock keep fine grain up close instead of turning to mush | Ground kept as layers of one texture and drawn very large (look for one array texture that hundreds of draws bind) | `detail_layers`: reads the same layer again, about five times smaller, where it is stretched. No files, no memory | about 0.4 ms at 1440p (Breath of the Wild) | Rock and dirt at Link's feet; paving and carved floors must be in `skip` |
 | `relief` | Cobbles have height; no visible tile grid | Replaced materials with height | `env_pbr` parallax, `env_hextile` | about 5 to 10 ms at 4K | Low angles; edges of the parallax range |
 | `grass` | Real blades instead of a painted lawn | Grass textures tagged in the rules | `shell_grass.metal`, `foliage_v2.metal`, host shell drawing | about 4 ms at 4K, 13 ms in the later version | From above as well as from the ground |
-| `water_sky` | Ripples, foam, moving clouds | Water and sky shader roles | `water_surface`, `water_light`, `sky_clouds` | about 3 ms for water at 1800p | Shorelines; the horizon line |
+| `water_sky` | Ripples, foam, moving clouds | Water and sky shader roles | `clouds` by `add-sky` (section 4 of the skill), `water_surface`, `water_light`, `sky_clouds` | about 3 ms for water at 1800p; clouds and sky 1 to 2 ms at 1440p | Shorelines; the horizon line |
 | `weather` | Wet ground and puddles in rain, snow that builds up | A number that says how wet the world is (dump the number blocks in rain and in dry weather and compare), normals, distances, the view-to-world rows | Rain: `mirror_light`, an added pass (`docs/added_passes.md`). Snow: not built | 0.8 ms in full rain, 0.25 ms dry (1440p, M2 Pro) | Grass up close (no grey blades), rain starting and stopping, under roofs |
 | `models` | Round barrels, no flat props | Model files and a way to replace them | Not built, hard | not measured | - |
 
@@ -124,4 +126,5 @@ Judge the first five surfaces in the game before making fifty.
 - **A switch for every feature**, and a before/after pair from the same frame.
 - **Speed.** Hold the game's frame rate in its heaviest scene, not only in a quiet one.
 - **Motion.** Judge a moving clip too: stills hide shimmer.
+- **Added light.** The places, hours and costs under "Which effects, and when to stop" in `docs/added_passes.md`.
 - **Report.** Fill in `findings.json`, dead ends included, and run `python3 tools/report.py`.

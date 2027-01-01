@@ -1,0 +1,117 @@
+{
+ "how_to_read": "The inputs of the shared passes (core/passes) in this game, as `nxremix.py draft-light` found them in one dumped frame of the monastery with a second of a battle map. docs/added_passes.md says what each part is. No look uses them: the looks in use light the game with shader patches, on a host that takes no added passes. They run on the nxnative branch fe3h-host.",
+ "watch": {
+  "scene": {
+   "texture": 0,
+   "keys": [
+    "6c1d95def647986d",
+    "2e7a0d00b92877b6"
+   ]
+  },
+  "distance": {
+   "depth": true,
+   "keys": [
+    "6c1d95def647986d",
+    "765f636b8206e97c",
+    "db317250a38efe7d",
+    "469ced503d457d73",
+    "7b97298f7693dbc1",
+    "32b92b60639473d1",
+    "cd55ad3d0536a9c3",
+    "9b3a060c1ef401f8",
+    "629463cc801979de"
+   ]
+  },
+  "camera": {
+   "block": 0,
+   "offset": 16,
+   "bytes": 64,
+   "keys": [
+    "765f636b8206e97c",
+    "bc154525250076ca",
+    "cd55ad3d0536a9c3",
+    "629463cc801979de",
+    "b6e3b0a9f8594888",
+    "469ced503d457d73",
+    "32b92b60639473d1",
+    "7b97298f7693dbc1",
+    "db317250a38efe7d",
+    "9b3a060c1ef401f8"
+   ],
+   "stage": "vertex"
+  },
+  "normals": {
+   "texture": 5,
+   "keys": [
+    "094a2d11253f126c",
+    "cc18889aa0fe28b5"
+   ]
+  },
+  "colour": {
+   "texture": 4,
+   "keys": [
+    "094a2d11253f126c",
+    "cc18889aa0fe28b5"
+   ]
+  }
+ },
+ "passes": [
+  {
+   "id": "soft_light",
+   "module": "soft_light.metal",
+   "before": "6c1d95def647986d",
+   "defines": {
+    "NXR_CAM_PROJ": 0,
+    "NXR_CAM_ACROSS": 1,
+    "NXR_CAM_WORLD": 1,
+    "NXR_CAM_GL": 1,
+    "NXR_UNIT": 0.01,
+    "NXR_NORMALS": 5
+   },
+   "steps": [
+    {
+     "name": "soft_small",
+     "kernel": "sl_small",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "distance",
+      "normals",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_gather",
+     "kernel": "sl_gather",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "scene",
+      "soft_small",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_smooth",
+     "kernel": "sl_smooth",
+     "in": [
+      "soft_gather",
+      "soft_small"
+     ]
+    },
+    {
+     "name": "soft_add",
+     "fragment": "sl_add",
+     "onto": "scene",
+     "in": [
+      "soft_smooth",
+      "soft_small",
+      "distance",
+      "colour",
+      "camera"
+     ]
+    }
+   ]
+  }
+ ]
+}

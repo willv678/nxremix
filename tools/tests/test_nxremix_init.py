@@ -112,7 +112,7 @@ class Scaffold(Case):
         self.assertIn(f'game: "{TITLE}"', rules); self.assertIn('textures: {}', rules); self.assertIn('version: 1', rules)
         self.assertEqual((out / 'critic_rubric.txt').read_text(), (REPO / 'core/critic/rubric_default.txt').read_text())
         readme = (out / 'README.md').read_text()
-        self.assertIn('| `GBUF_WORLD` | 1 |', readme); self.assertIn('status --game some-game-the-sequel', readme)
+        self.assertIn('| `GBUF_WORLD` | 1 |', readme); self.assertIn('skills/nxremaster/SKILL.md', readme)
 
     def test_no_shader_text_reaches_the_recipe(self):
         out, _ = self.make()
@@ -222,7 +222,7 @@ class LoadsInNxremix(Case):
         """docs/v1_platform_handoff.md gave three lines and the line each goes after. They are in tools/nxremix.py since the
         Phase 6 merge: check each one is there, once, after its anchor, and drive new-game and status through its main()."""
         src = (REPO / 'tools/nxremix.py').read_text()
-        edits = (("from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402\n",
+        edits = (("from core.res_scaler.tiers import NAMED, is_tall, parse_resolution, tall as tall_size              # noqa: E402\n",
                   "sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402\n"),
                  ("    sp = ap.add_subparsers(dest='cmd', required=True)\n", "    nxremix_init.add_subcommand(sp)\n"),
                  ("    a = ap.parse_args(argv)\n", "    if a.cmd == 'new-game': return a.f(a)\n"))

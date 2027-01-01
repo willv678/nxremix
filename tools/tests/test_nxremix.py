@@ -9,7 +9,7 @@ profile and its shadow table are what is exercised. Shader patching and building
 recording stand-ins (they need the game's build and the Metal compiler; core/tests covers them).
 Process start is replaced too: a test that reaches subprocess.Popen without asking for it fails.
 """
-import argparse, contextlib, io, json, os, shutil, struct, sys, tempfile, unittest
+import argparse, contextlib, dataclasses, io, json, os, shutil, struct, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -17,12 +17,24 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'tools'), str(REPO)]
 import nxremix                                                   # noqa: E402
 import nxr                                                       # noqa: E402
+from core.res_scaler.asm import digest                           # noqa: E402
 from core.res_scaler import patcher as res_patcher               # noqa: E402
 from core.res_scaler.tiers import NAMED                          # noqa: E402
 
 GAME = 'fire-emblem-three-houses'
 RECIPE = REPO / 'recipes' / GAME
 CFG = json.loads((RECIPE / 'game.json').read_text())
+
+
+def _load_for_zeros(path, _load=nxremix.load_module):
+    """A recipe's module; its `code` sites expect the zeros of the made-up game file here, since the game's own bytes are not in this repository."""
+    m = _load(path)
+    if any(s.kind == 'code' for s in getattr(getattr(m, 'PROFILE', None), 'sites', ())):
+        m.PROFILE = dataclasses.replace(m.PROFILE, sites=tuple(dataclasses.replace(s, stock=digest(bytes(s.width))) if s.kind == 'code' else s for s in m.PROFILE.sites))
+    return m
+
+
+nxremix.load_module = _load_for_zeros
 PROFILE = nxremix.load_module(RECIPE / CFG['res_profile']).PROFILE
 SHADOW = nxremix.load_module(RECIPE / CFG['shadows']['module'])
 REAL_USE = nxremix.use_existing
@@ -31,7 +43,8 @@ POOL_MB = {'1080p': None, '1152p': 3840, '1440p': 4096, '1800p': 6144, '4k': 614
 
 def stock_image() -> bytearray:
     data = bytearray(PROFILE.file_size)
-    for s in PROFILE.sites: struct.pack_into('<Q' if s.width == 8 else '<I', data, s.offset, s.stock)
+    for s in PROFILE.sites:
+        if s.kind != 'code': struct.pack_into('<Q' if s.width == 8 else '<I', data, s.offset, s.stock)
     for off, (_, stock, _) in SHADOW.GROUPS[CFG['shadows']['group']].items(): data[off:off + len(stock) // 2] = bytes.fromhex(stock)
     return data
 
@@ -140,7 +153,7 @@ class Binary(Case):
         src.unlink(); self.assertFalse(g.update_code())              # the build was cleaned up: the game stays as it is
 
     def test_a_recipe_puts_its_own_numbers_in_the_profile(self):
-        self.assertEqual(nxremix.merge_profile('a\t1\nfps_max\t60\nb\t2\n', {'fps_max': '120', 'c': '3'}), 'a\t1\nfps_max\t120\nb\t2\nc\t3\n')
+        self.assertEqual(nxremix.host_profile.merge('a\t1\nfps_max\t60\nb\t2\n', {'fps_max': '120', 'c': '3'}), 'a\t1\nfps_max\t120\nb\t2\nc\t3\n')
 
     def test_a_look_an_older_recipe_made_is_out_of_date(self):
         g = self.game(); name = next(n for n, ids in g.sets.items() if ids)
@@ -292,7 +305,7 @@ class Shaders(Case):
         for name, members in CFG['shaders']['sets'].items(): self.assertLessEqual(set(members), ids, name)
         self.assertEqual(list(CFG['shaders']['sets']), ['stock', 'agx', 'phase1', 'phase2', 'phase3', 'phase3g', 'phase3lite', 'phase3nopom', 'phase3_1440p', 'phase3mid', 'phase3_1800p', 'phase4', 'phase4_1440p', 'phase5', 'phase5_1440p', 'phase5g', 'phase5_1800p', 'phase5h',
                           'phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water',
-                          'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss', 'phase6_live', 'phase6_fast_water'])
+                          'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss', 'phase6_live', 'phase6_fast_water', 'phase7_1440p', 'phase7_showcase'])
         g = self.game()
         self.assertEqual((g.needs_hooks('stock'), g.needs_hooks('agx'), g.needs_hooks('phase1'), g.needs_hooks('phase2')),
                          ([], [], ['gtao'], ['gtao', 'env_pbr']))
@@ -300,6 +313,31 @@ class Shaders(Case):
 
 class Run(Case):
     def plan(self, g=None, **kw): return (g or self.game()).run_plan(**kw)
+
+    def test_the_recipes_pipelines_join_the_players_own(self):
+        g = self.game(); mine = g.pipelines('phase5') / 'pso_user.tsv'; mine.parent.mkdir(parents=True); mine.write_text('S\tmine_b\t1\n')
+        want = len((RECIPE / 'pipelines.tsv').read_text().splitlines())
+        self.assertEqual(g.learn_pipelines('phase5'), want); self.assertEqual(mine.read_text().splitlines()[0], 'S\tmine_b\t1')
+        self.assertEqual(g.learn_pipelines('phase5'), 0); self.assertEqual(len(mine.read_text().splitlines()), want + 1)
+
+    def test_16_10_and_back(self):
+        g = self.game(); g.apply_binary('1080p', 2048, tall=True)
+        b = g.binary_state(); self.assertEqual((b['res'], b['problems'], b['groups']['shape']), ((1920, 1200), [], 'patched'))
+        self.assertEqual(b['app_pool_mb'], 6144)
+        env = g.run_plan('t')['env']; self.assertEqual(env['DM_SCREEN_ASPECT'], '1.6')
+        g.apply_binary(None, 2048); self.assertEqual(g.binary_state()['res'], (1920, 1200))                       # something else changed: the shape stays
+        g.apply_binary('1440p', 2048); self.assertEqual(g.binary_state()['res'], (2560, 1600))
+        g.apply_binary('1440p', 2048, tall=False)
+        b = g.binary_state(); self.assertEqual((b['res'], b['problems'], b['groups']['shape']), ((2560, 1440), [], 'stock'))
+        self.assertNotIn('DM_SCREEN_ASPECT', g.run_plan('t')['env'])
+        g.apply_binary('1080p', 1024); self.assertEqual(g.binary.read_bytes(), self.stock)
+
+    def test_the_camera_angle_follows_the_shape(self):
+        g = self.game(); wide, tall = g.patches_for_viewport((1920, 1080)), g.patches_for_viewport((1920, 1200))
+        at = lambda doc, pid: next(p for p in doc['patches'] if p['id'] == pid)['defines']
+        self.assertEqual(at(wide, 'env_pbr_hex')['NXR_POM_TAN_HALF_FOV_Y'], '0.36397')
+        self.assertAlmostEqual(float(at(tall, 'env_pbr_hex')['NXR_POM_TAN_HALF_FOV_Y']), 0.36397 / 0.9, 4)
+        self.assertAlmostEqual(float(at(tall, 'ssgi_bounce_half')['NXR_SSGI_TAN_HALF_FOV_Y']), 0.36397 / 0.9, 4)      # a module's own default
 
     def test_dry_run_across_resolution_tiers(self):
         """The pool the host is started with follows the bytes in the binary, tier by tier; the recipe's switches are always there."""
@@ -515,7 +553,7 @@ class Phase6(Case):
         g = nxremix.Game(GAME, work=self.work, app=self.app)                                     # no --host: the recipe decides
         g.patch_shaders, g.build_shader = self.game().patch_shaders, self.game().build_shader
         self.assertEqual(g.set_host('phase6'), g.host)
-        self.assertEqual(g.set_host('phase6h').name, 'dmhost-ac039319bdb1'); self.assertIn('nxremix-p6-host', str(g.set_host('phase6h')))
+        self.assertEqual(g.set_host('phase6h').name, 'dmhost-ac039319bdb1'); self.assertIn('nxremix-p6-shape', str(g.set_host('phase6h')))
         self.assertEqual(self.game().set_host('phase6h'), self.host)                             # --host wins
         g = self.game(); g.apply_binary('4k'); g.apply_shaders('phase6h')
         plan = g.run_plan()
@@ -541,6 +579,13 @@ class Phase6(Case):
         out = self.cli('run', '--dry-run', '--fps')
         self.assertIn('DM_AUDIO=1', out); self.assertIn('DM_METAL_HUD=1', out); self.assertIn('MTL_HUD_ENABLED=1', out)
 
+    def test_a_texture_pack_is_used_once_it_is_made_and_not_for_the_original_look(self):
+        g = self.game(); g.cfg['texture_pack'] = 'textures/people.nxtp'; g.apply_binary('4k'); g.apply_shaders('phase6_fast')
+        self.assertNotIn('DM_NVN_TEXPACK', g.run_plan()['env'])
+        f = self.work / 'textures/people.nxtp'; f.parent.mkdir(parents=True); f.write_bytes(b'x')
+        self.assertEqual(g.run_plan()['env']['DM_NVN_TEXPACK'], str(f))
+        g.apply_shaders('stock'); self.assertNotIn('DM_NVN_TEXPACK', g.run_plan()['env'])
+
     def test_the_fast_sets_start_the_pinned_host_with_the_camera_block_and_the_history(self):
         g = nxremix.Game(GAME, work=self.work, app=self.app)
         for name in ('phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'): self.assertEqual(g.set_host(name).name, 'dmhost-ac039319bdb1', name)
@@ -549,7 +594,7 @@ class Phase6(Case):
         self.assertEqual((env['DM_HALF_RES_AO'], env['DM_CAMERA_BLOCK'], env['DM_HALF_RES_TEMPORAL'], env['DM_EXPOSE_SCENE_DEPTH'], env['DM_EXPOSE_SCENE_GBUF']), ('1',) * 5)
         self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], str(RECIPE / 'camera_uniforms.tsv')); self.assertTrue(Path(env['DM_CAMERA_BLOCK_TABLE']).is_file())
         self.assertEqual(env['DM_HALF_RES_AO_FS'], '1abcf3e67b889673,b62363f4324d97db,d173c968bf96d599')
-        self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE'], env['DM_HALF_RES_AO_TUNE']), ('1', 'zoff=0.0001667', 'radius=0.12,power=1.6,fov=0.36397'))
+        self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE'], env['DM_HALF_RES_AO_TUNE']), ('1', 'zoff=0.0001667,normal=0', 'radius=0.12,power=1.6,fov=0.36397'))
         self.assertEqual(plan['problems'], []); self.assertNotIn('DM_SHELL_GRASS_LAYERS', env); self.assertNotIn('DM_NXR_HALF_KERNEL', env)
         g.cfg['shaders']['set_env']['phase6_fast']['DM_CAMERA_BLOCK_TABLE'] = '{recipe}/no_such_table.tsv'
         self.assertTrue([p for p in g.run_plan()['problems'] if 'no_such_table.tsv' in p])
@@ -652,7 +697,7 @@ class CommandLine(Case):
         s = json.loads(self.cli('status', '--json'))
         self.assertEqual((s['res'], s['shadows'], s['app_pool_mb'], s['binary_is_stock'], s['shaders'], s['clone_made'], s['backup_kept']),
                          ([3840, 2160], 2048, 6144, False, 'stock', True, True))
-        self.assertEqual(s['groups'], {'res': '3840x2160', 'pools': 'patched', 'output': '3840x2160', 'ui2d': 'patched', 'text': 'stock'})
+        self.assertEqual(s['groups'], {'shape': 'stock', 'res': '3840x2160', 'pools': 'patched', 'output': '3840x2160', 'ui2d': 'patched', 'text': 'stock'})
         self.assertEqual(s['run']['env']['DM_APP_POOL_MB'], '6144'); self.assertEqual(s['cache']['exists'], False)
         out = self.cli('status')
         self.assertIn('binary   patched: 3840x2160 (4k), shadow map 2048', out); self.assertIn('run      DM_APP_POOL_MB=6144 DM_NVN_ANISO=16 DM_EXPOSE_SCENE_DEPTH=1', out)
@@ -742,6 +787,18 @@ class CommandLine(Case):
             self.assertIn(f'recipes/{GAME}/', out.getvalue())
             self.assertNotIn('scaffold', out.getvalue())
 
+    def test_import_stops_before_it_fetches_anything(self):
+        """No keys, or no game in the folder: said at once, not after another nxnative was downloaded for the recipe."""
+        self._fake_nxnative(); folder = self.tmp / 'in'; folder.mkdir()
+        def said():
+            err = io.StringIO()
+            with mock.patch.object(nxremix.setup_mac, 'keys_file', return_value=self.tmp / 'none'), mock.patch.object(nxremix.setup_mac, 'host_tree', side_effect=AssertionError('fetched')), \
+                 mock.patch.object(nxremix.stoppable, 'run', side_effect=AssertionError('built')), contextlib.redirect_stderr(err):
+                self.assertEqual(nxremix.main(['import-nsp', str(folder), '--nxnative', str(self.nxn)]), 1)
+            return err.getvalue()
+        self.assertIn('no game file', said())
+        (folder / f'Game [{CFG["title_id"]}].nsp').write_bytes(b'x'); self.assertIn('prod.keys', said())
+
     def _import(self, title, build_id):
         """import-nsp with the build faked → (exit code, output, the commands that were started)."""
         src, work, app = self.tmp / 'Game.nup', self.tmp / 'nxn', self.tmp / 'Game.app'
@@ -757,7 +814,7 @@ class CommandLine(Case):
             (app / 'Contents/Resources/dm/main.fixups.tsv').write_text(f'# BUILD_ID\t{build_id}\n')
             return mock.Mock(returncode=0)
         out = io.StringIO()
-        with mock.patch.object(nxremix.subprocess, 'run', side_effect=run), contextlib.redirect_stdout(out):
+        with mock.patch.object(nxremix.stoppable, 'run', side_effect=run), contextlib.redirect_stdout(out):
             rc = nxremix.main(['import-nsp', str(src), '--slug', 'some-game', '--work-dir', str(work), '--app-out', str(app), '--nxnative', str(self.nxn)])
         return rc, out.getvalue(), ran
 

@@ -61,15 +61,18 @@ if sys.version_info < (3, 12) and __name__ == '__main__':              # a new M
     sys.exit(setup_mac.on_old_python(str(Path(__file__).resolve()), sys.argv[1:]))
 sys.path.insert(0, str(REPO))
 from core.res_scaler import patcher as res_patcher                     # noqa: E402
-from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
+from core.res_scaler.tiers import NAMED, is_tall, parse_resolution, tall as tall_size              # noqa: E402
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
 from core import added_passes                                          # noqa: E402
 from core.res_scaler import tiers as res_tiers                          # noqa: E402
+import host_profile                                                    # noqa: E402
 import player_app                                                      # noqa: E402
 import report                                                          # noqa: E402
 import setup_mac                                                       # noqa: E402
+import stoppable                                                       # noqa: E402
 
 LOCAL_KEYS = ('app', 'build', 'work', 'host', 'nxnative')
+OWN_ANGLES = {'ssgi_bounce': {'NXR_SSGI_TAN_HALF_FOV_Y': '0.36397'}, 'sun_post': {'NXR_PL_TAN_HALF_FOV_Y': '0.36397'}}      # a module's own default, by patcher
 RES_CHOICES = ('1080p', '1152p', '1440p', '1800p', '4k')
 REAL_DATA = Path.home() / 'Library/Application Support/nxnative'       # real saves: never a write target
 
@@ -180,6 +183,10 @@ class Game:
         h = None if self.host_given else self.cfg['shaders'].get('set_host', {}).get(name)
         return Path(h).expanduser() if h else self.host
 
+    def host_wrong(self, name=None) -> list[str]:
+        """In plain words: the host does not have the recipe's own numbers (tools/host_profile.py), and what to do. Empty when all is well."""
+        return host_profile.words(self.cfg, self.set_host(name or self.state()['shaders']), self.name)
+
     def set_env(self, name) -> dict:
         """Host switches one shader set adds to game.json `env` (game.json `shaders.set_env[<set>]`). `{recipe}` in a value
         is this recipe's folder (a table the host reads, such as camera_uniforms.tsv)."""
@@ -231,9 +238,13 @@ class Game:
 
     def passes_files(self, name) -> dict:
         """{file name: text}: what the host needs for a look's added passes. Our own code and shader keys, nothing of the game's."""
-        try: steps, files = added_passes.steps_file(self.passes, self.set_passes(name), self.patches['patches'], self.shader_map)
+        ids = self.set_passes(name); out = {}
+        try:
+            for h in [0, *added_passes.heights(self.passes, ids)]:           # one list for each height of the picture from which the passes are others; run_env takes the one that fits
+                steps, files = added_passes.steps_file(self.passes, added_passes.at_height(self.passes, ids, h), self.patches['patches'], self.shader_map)
+                out.update({f'steps.{h}.txt' if h else 'steps.txt': steps, **files})
         except added_passes.PassError as e: raise RemixError(f'{self.name}/passes.json: {e}')
-        return {'steps.txt': steps, **files}
+        return out
 
     def write_passes(self, name):
         d = self.set_dir(name) / 'passes'; files = self.passes_files(name) if self.set_passes(name) else {}
@@ -312,6 +323,7 @@ class Game:
         for name in prof.default_groups:
             if name != 'res' and res and groups[name] in ('mixed', 'unknown'): problems.append(f'group `{name}` is {groups[name]}')
         stock_res = res == prof.memory.base
+        if prof.shape_group and res and (groups[prof.shape_group] != 'stock') != is_tall(*res): problems.append(f'the 16:10 parts are {groups[prof.shape_group]} while the render size is {res[0]}x{res[1]}: apply --res again')
         for name in prof.default_groups:
             if res and name != 'res' and (groups[name] == 'stock') != stock_res:
                 problems.append(f'group `{name}` is {groups[name]} while the render size is {res[0]}x{res[1]}: apply --res again')
@@ -368,9 +380,16 @@ class Game:
             shutil.copyfile(src / self.cfg['binary'], self.backup)
             self.save_state(stock_sha256=sha256(self.backup))
 
-    def plan_binary(self, data, res=None, shadows=None, clouds=None, grass_dist=None, draw_dist=None, fps=None):
-        """→ (res writes, shadow/binary writes, problems) for a bytearray; nothing is written."""
+    def plan_binary(self, data, res=None, shadows=None, clouds=None, grass_dist=None, draw_dist=None, fps=None, tall=None):
+        """→ (res writes, shadow/binary writes, problems) for a bytearray; nothing is written.
+        `tall`: draw 16:10, as wide as `res` (or as now). None keeps the shape the copy has."""
         rw, sw, problems = [], [], []
+        if tall and not self.profile.shape_group: problems.append('this recipe has no 16:10 patch')
+        elif self.profile.shape_group and (res is not None or tall is not None):
+            now = self.binary_state(data)['res'] or self.profile.memory.base
+            w, h = (parse_resolution(res) if isinstance(res, str) else res) if res is not None else now
+            if is_tall(w, h): tall = tall is not False
+            res = tall_size(w, h) if (is_tall(*now) if tall is None else tall) else (w, w * 9 // 16)
         # Resolve effective shadow size so shadow_mod.POOL_HEADROOM can bump resolution pools when needed.
         eff_sh = None
         if shadows is not None:
@@ -411,7 +430,8 @@ class Game:
                 mp = MemoryPlan(sizes=sizes, growth_mb=target.memory.growth_mb + growth_add // MB,
                                 app_pool_mb=app_mb, app_pool_floor_mb=floor_mb, app_pool_verified=target.memory.app_pool_verified)
                 target = res_patcher.Target(w, h, mp)
-            rw, p = res_patcher.plan(self.profile, data, target, self.profile.default_groups); problems += p
+            original = self.backup.read_bytes() if self.profile.shape_group and self.backup.is_file() else None
+            rw, p = res_patcher.plan(self.profile, data, target, self.profile.default_groups, original); problems += p
         wanted = {}
         if shadows is not None:
             c = self.cfg['shadows']
@@ -440,14 +460,14 @@ class Game:
             w2, p = self.shadow_mod.plan(data, wanted); sw += w2; problems += p
         return rw, sw, problems
 
-    def apply_binary(self, res=None, shadows=None, dry_run=False, clouds=None, grass_dist=None, draw_dist=None, fps=None) -> int:
+    def apply_binary(self, res=None, shadows=None, dry_run=False, clouds=None, grass_dist=None, draw_dist=None, fps=None, tall=None) -> int:
         if dry_run and not self.binary.is_file(): data = bytearray(self.binary_source().read_bytes())
         else:
             self.ensure_clone(); data = bytearray(self.binary.read_bytes())
         if self.outdated()['binary'] and self.binary_state(data)['problems'] and not self.binary_state(self.backup.read_bytes())['problems']:
             data = bytearray(self.backup.read_bytes())                          # words of an older recipe this one cannot read: start from the kept original
         stray = self.undo_strays(data)
-        rw, sw, problems = self.plan_binary(data, res, shadows, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps)
+        rw, sw, problems = self.plan_binary(data, res, shadows, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps, tall=tall)
         if problems: raise RemixError('binary not changed:\n  ' + '\n  '.join(problems))
         if (rw or sw or stray or self.outdated()['binary']) and not dry_run:
             res_patcher.apply_to(data, rw)
@@ -471,6 +491,18 @@ class Game:
             for o in range(a, min(a + step, len(data)), 4):
                 if data[o:o + 4] != stock[o:o + 4] and o not in ours: data[o:o + 4] = stock[o:o + 4]; n += 1
         return n
+
+    def good_source(self) -> Path | None:
+        """Game code this recipe can read: the copy, else the original kept beside it, else the app's own."""
+        own = self.res / 'dm' / self.cfg['binary']
+        return next((f for f in ((self.binary, self.backup, own) if self.binary.is_file() else (own,)) if f.is_file() and not self.binary_state(f.read_bytes())['problems']), None)
+
+    def repair(self) -> bool:
+        """Replace a copy this recipe cannot read (damaged, or of another version of the game) by a good original. The next apply sets it up. → whether it did."""
+        if not self.binary.is_file() or (src := self.good_source()) in (None, self.binary): return False
+        if src == self.backup: write_atomic(self.guard(self.binary), src.read_bytes()); return True
+        shutil.rmtree(self.guard(self.clone)); self.guard(self.backup).unlink(missing_ok=True)
+        self.ensure_clone(); return True
 
     def revert_binary(self) -> bool:
         """Put the kept stock binary back. → True when the file changed."""
@@ -514,7 +546,14 @@ class Game:
         out = json.loads(json.dumps(self.patches))
         for p in out['patches']:
             if 'viewport' in p.get('params', {}): p['params']['viewport'] = [int(res[0]), int(res[1])]
+            if k := self.taller(res):                                        # the camera sees that much more above and below
+                d = p.setdefault('defines', {})
+                for name, was in {**OWN_ANGLES.get(p['patcher'], {}), **{n: v for n, v in d.items() if n.endswith('_TAN_HALF_FOV_Y')}}.items(): d[name] = f'{float(was) * k:.5f}'
         return out
+
+    def taller(self, res) -> float | None:
+        """How much more than at 16:9 the camera sees up and down in a 16:10 picture this recipe draws; None at 16:9."""
+        return (16 / 9) / (res[0] / res[1]) if self.profile.shape_group and res and is_tall(*res) else None
 
     def set_viewport(self, name):
         """The render size a built set's parallax was made for (its viewport.json), or None."""
@@ -646,6 +685,16 @@ class Game:
 
     def pipelines(self, shaders) -> Path: return self.work / 'pipelines' / shaders
 
+    def learn_pipelines(self, shaders) -> int:
+        """Give the player's list of pipelines to build at the start what the recipe's testers met (`pipelines.tsv`: shader keys and render states, as the host
+        writes them), so a first spell does not stop the game while the Mac compiles. → lines added"""
+        src, mine = self.dir / 'pipelines.tsv', self.pipelines(shaders) / 'pso_user.tsv'
+        if not src.is_file(): return 0
+        have = mine.read_text().splitlines() if mine.is_file() else []
+        new = sorted(set(src.read_text().splitlines()) - set(have) - {''})
+        if new: write_atomic(self.guard(mine), ('\n'.join(have + new) + '\n').encode())
+        return len(new)
+
     def patch_by_id(self, pid) -> dict:
         return next((p for p in self.patches['patches'] if p['id'] == pid), {})
 
@@ -672,6 +721,7 @@ class Game:
         if not host.is_file():
             if wants_hooks: problems.append(f'host {host} not found, and this setup needs its switches ({", ".join(hooks) or "DM_APP_POOL_MB / DM_TEX_OVERRIDE_DIR"})')
             else: host = self.app_host; notes.append(f'recipe host not found: using the app\'s own {host} (stock setup, the extra switches are ignored there)')
+        notes += host_profile.words(self.cfg, host, self.name)
         env = {'DM_ROOT': d, 'DM_SAVE': d / 'save', 'DM_TEMP': d / 'temp', 'DM_ALBUM_DIR': d / 'album', 'DM_SYSTEM_DIR': d / 'system',
                'DM_NVN_MISSING_KEYS': d / 'shader_missing.txt', 'DM_ROMFS': self.asset('romfs.img'), 'DM_MSL_DIR': msl, 'DM_FONT_DIR': res / 'dm/font',
                'DM_NVN_SHMAP': res / 'dm/shader_map.tsv', 'DM_AOC_DIR': self.asset('aoc'), 'DM_PSO_BUNDLE': self.asset('pso'), 'DM_LANG': 'en-US',
@@ -684,8 +734,8 @@ class Game:
         if self.cfg.get('backend') == 'vulkan' and b['res'] and tuple(b['res']) != tuple(self.profile.memory.base):
             env['DM_VK_RES'] = f'{b["res"][0]}x{b["res"][1]}'           # the window surface must match the patched targets
         profile = None
-        if self.cfg.get('profile_set') and 'DM_GAME_PROFILE' in env and not self.code_outdated():      # nxnative's numbers for this game, with the recipe's own in it
-            profile = merge_profile(Path(env['DM_GAME_PROFILE']).read_text(), self.cfg['profile_set']); env['DM_GAME_PROFILE'] = d / 'game_profile.tsv'
+        if host_profile.wanted(self.cfg) and 'DM_GAME_PROFILE' in env and not self.code_outdated():      # nxnative's numbers for this game, with the recipe's own in it
+            profile = host_profile.merge(Path(env['DM_GAME_PROFILE']).read_text(), host_profile.wanted(self.cfg)); env['DM_GAME_PROFILE'] = d / 'game_profile.tsv'
         overlays, edits = [], []
         base = tuple(self.profile.memory.base)
         shape = next((float(kv.partition('=')[2]) for kv in extra_env if kv.startswith('DM_SCREEN_ASPECT=')), None)               # a screen that is not 16:9
@@ -706,16 +756,28 @@ class Game:
             notes.append('game files served changed: ' + ', '.join('{} ({})'.format(e['file'], e['to'] if 'to' in e else 'menus for this screen' if 'layouts' in e else f'{len(e.get("set") or e["rules"])} settings') for e in edits))
         tex = self.work / self.cfg['texture_overlay'] if self.cfg.get('texture_overlay') else None
         if tex and tex.is_dir(): overlays.append(tex); notes.append(f'remade textures: {tex} (move the folder away to see the original ones)')
+        pack = self.work / self.cfg['texture_pack'] if self.cfg.get('texture_pack') else None      # made on this Mac from the player's own game (playbooks/remake_textures.md)
+        if pack and pack.is_file() and self.sets.get(shaders): env['DM_NVN_TEXPACK'] = pack; notes.append(f'redrawn textures: {pack} (move the file away to see the original ones)')
         if self.set_env(shaders):
             env.update(self.set_env(shaders))
+            if (k := self.taller(b['res'])) and 'fov=' in env.get('DM_HALF_RES_AO_TUNE', ''):
+                env['DM_HALF_RES_AO_TUNE'] = re.sub(r'(?<=\bfov=)[\d.]+', lambda m: f'{float(m[0]) * k:.5f}', env['DM_HALF_RES_AO_TUNE'])
             notes.append(f'shader set `{shaders}` adds ' + ' '.join(f'{k}={v}' for k, v in self.set_env(shaders).items()) + ' (game.json shaders.set_env)')
         if self.set_passes(shaders):
-            f = self.set_dir(shaders) / 'passes/steps.txt'; env['DM_NVN_STEPS'] = f
+            f = self.set_dir(shaders) / 'passes/steps.txt'
+            for h in sorted(int(x.name.split('.')[1]) for x in f.parent.glob('steps.[0-9]*.txt')):
+                if b['res'] and b['res'][1] >= h: f = f.with_name(f'steps.{h}.txt')
+            env['DM_NVN_STEPS'] = f
             if not f.is_file(): problems.append(f'shader set `{shaders}` has added passes that are not built: apply it again')
+            elif host.is_file():                                           # an older nxnative drops the whole file over one word it does not know
+                steps = f.read_text(); fit, lacks = added_passes.for_host(host.read_bytes(), steps)
+                if lacks: problems.append(f'this game was built with an nxnative that is too old for the new light ({", ".join(lacks)}): add the game again')
+                elif fit != steps: f = f.with_name('steps.fit.txt'); f.write_text(fit); env['DM_NVN_STEPS'] = f
         for k, v in self.cfg['shaders'].get('set_env', {}).get(shaders, {}).items():
             f = Path(str(v).replace('{recipe}', str(self.dir)))
             if '{recipe}' in str(v) and not f.is_file(): problems.append(f'shader set `{shaders}`: {k} names {f}, which is not there')
         if st.get('patches_file'): notes.append(f'shader set `{shaders}` was built from {st["patches_file"]} (apply --patches), not the recipe\'s patches')
+        if self.taller(b['res']): env['DM_SCREEN_ASPECT'] = '1.6'                   # the host shows a picture of this shape as it is; without it, squashed to 16:9
         if b['app_pool_mb']: env['DM_APP_POOL_MB'] = b['app_pool_mb']
         elif b['res']: notes.append('stock render size: DM_APP_POOL_MB not set')
         if cache['exists']: env['DM_TEX_OVERRIDE_DIR'] = cache['dir']
@@ -905,7 +967,7 @@ class Game:
             own = REAL_DATA / self.title / 'save'
             if own.is_dir() and any(own.iterdir()): seed = own
             else: new_save = True
-        if not new_save and not seed.is_dir(): raise RemixError(f'no seed save at {seed}: make one first (tools/nxr.py seed), or pass --new-save')
+        if not new_save and not seed.is_dir(): raise RemixError(f'no seed save at {seed}: make one first (nxremix.py seed --game {self.name}), or pass --new-save')
         shutil.rmtree(d, ignore_errors=True)
         for sub in ('temp', 'album', 'system', 'shots'): (d / sub).mkdir(parents=True)
         if new_save: (d / 'save').mkdir()
@@ -916,6 +978,7 @@ class Game:
         if plan['profile']: (d / 'game_profile.tsv').write_text(plan['profile'])
         (d / 'ctl').touch()
         self.guard(self.pipelines(plan['shaders'])).mkdir(parents=True, exist_ok=True)
+        self.learn_pipelines(plan['shaders'])
         cmd = self._runtime_bundle_cmd(d, list(plan['cmd'])) if kw.get('window', True) else list(plan['cmd'])
         (d / 'env.txt').write_text(''.join(f'{k}={v}\n' for k, v in plan['env'].items()))
         (d / 'host.txt').write_text(plan['cmd'][0] + '\n')
@@ -951,22 +1014,13 @@ class Game:
                 'passes_built': not self.set_passes(st['shaders']) or (self.set_dir(st['shaders']) / 'passes/steps.txt').is_file(),
                 'shaders_built': len(json.loads(built.read_text())) if built.is_file() else 0,
                 'needs_hooks_host': self.needs_hooks(st['shaders']), 'cache': cache, 'host': plan['cmd'][0], 'host_found': Path(plan['cmd'][0]).is_file(),
-                'run': plan, 'problems': b['problems'], 'outdated': self.outdated()}
+                'host_wrong': host_profile.words(self.cfg, Path(plan['cmd'][0]), self.name), 'run': plan, 'problems': b['problems'], 'outdated': self.outdated()}
 
 
 # ---- command line ------------------------------------------------------------------------------
-def merge_profile(text: str, values: dict) -> str:
-    """A game profile with these keys set: its line changed where it has one, a line added where not."""
-    left, out = dict(values), []
-    for l in text.splitlines():
-        k = l.split('\t')[0]
-        out.append(f'{k}\t{left.pop(k)}' if k in left else l)
-    return '\n'.join(out + [f'{k}\t{v}' for k, v in left.items()]) + '\n'
-
-
 def tier_name(res) -> str:
     if not res: return 'unknown'
-    name = next((n for n, v in NAMED.items() if v == tuple(res) and n != '2160p'), None)
+    name = next((n + (' wide, 16:10' if is_tall(*res) else '') for n, v in NAMED.items() if v[0] == res[0] and tuple(res) in (v, tall_size(*v)) and n != '2160p'), None)
     return f'{res[0]}x{res[1]}' + (f' ({name})' if name else '')
 
 
@@ -982,13 +1036,13 @@ def print_plan(plan, dry=True):
 def cmd_apply(g, a) -> int:
     clouds = getattr(a, 'clouds', None)
     grass_dist = getattr(a, 'grass_dist', None)
-    draw_dist = getattr(a, 'draw_dist', None); fps = getattr(a, 'fps', None)
-    if a.res is None and a.shadows is None and a.shaders is None and clouds is None and grass_dist is None and draw_dist is None and fps is None:
-        raise RemixError('nothing to apply: give --res, --shadows, --draw-dist, --fps, --clouds, --grass-dist and / or --shaders')
+    draw_dist = getattr(a, 'draw_dist', None); fps = getattr(a, 'fps', None); shape = {'16:10': True, '16:9': False}.get(getattr(a, 'shape', None))
+    if a.res is None and a.shadows is None and a.shaders is None and clouds is None and grass_dist is None and draw_dist is None and fps is None and shape is None:
+        raise RemixError('nothing to apply: give --res, --shape, --shadows, --draw-dist, --fps, --clouds, --grass-dist and / or --shaders')
     verb = 'would write' if a.dry_run else 'wrote'
-    if a.res is not None or a.shadows is not None or clouds is not None or grass_dist is not None or draw_dist is not None or fps is not None:
+    if a.res is not None or a.shadows is not None or clouds is not None or grass_dist is not None or draw_dist is not None or fps is not None or shape is not None:
         made = g.binary.is_file()
-        n = g.apply_binary(a.res, a.shadows, a.dry_run, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps)
+        n = g.apply_binary(a.res, a.shadows, a.dry_run, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps, tall=shape)
         if not made: print(f'{"would copy" if a.dry_run else "copied"} {g.res / "dm"} → {g.clone}; stock binary kept at {g.backup}')
         print(f'binary: {verb} {n} word(s)' if n else 'binary: already in that state, nothing written')
     if a.patches and a.shaders is None: raise RemixError('--patches goes with --shaders (the set to build from that file)')
@@ -1032,7 +1086,9 @@ def cmd_status(g, a) -> int:
     print(f'host     {s["host"]}' + ('' if s['host_found'] else '  (not found)'))
     e = s['run']['env']
     print('run      ' + ' '.join(f'{k}={e[k]}' for k in ('DM_APP_POOL_MB', 'DM_NVN_ANISO', 'DM_EXPOSE_SCENE_DEPTH', 'DM_TEX_OVERRIDE_DIR', 'DM_MSL_DIR') if k in e))
-    for n in s['run']['notes']: print(f'note     {n}')
+    for w in s['host_wrong']: print(f'WRONG    {w}')
+    for n in s['run']['notes']:
+        if n not in s['host_wrong']: print(f'note     {n}')
     for p in dict.fromkeys(s['problems'] + s['run']['problems']): print(f'PROBLEM  {p}')
     return 0
 
@@ -1069,6 +1125,26 @@ def cmd_check(g, a) -> int:
         for n, l in r['red'][:8]: print(f'       {n:>5} x {l[:200]}')
         print(f'log  {r["log"]}')
     return 1 if any(k == 'bad' for k, _ in r['verdict']) else 0
+
+
+def cmd_seed(g, a) -> int:
+    import bring_up
+    return bring_up.cmd_seed(g, a, REAL_DATA / g.title / 'save', run_pid)
+
+
+def cmd_add_sky(g, a) -> int:
+    import add_sky
+    return add_sky.cmd(g, a)
+
+
+def cmd_draft_light(g, a) -> int:
+    import draft_light
+    return draft_light.cmd(g, a)
+
+
+def cmd_dump(g, a) -> int:
+    import bring_up, check
+    return bring_up.cmd_dump(g, a, alive, check.games_running)
 
 
 def cmd_compare(g, a) -> int:
@@ -1123,20 +1199,16 @@ def plan_build_host(g: Game, app_pool_mb: int = 6144, mem_reserve_mb: int | None
     if reserve_mb <= app_pool_mb:
         raise RemixError(f'mem-reserve-mb ({reserve_mb}) must exceed app-pool-mb ({app_pool_mb})')
     nxn = Path(g.cfg['nxnative']).expanduser()
-    src_prof = nxn / 'dm/games' / g.title
-    if not (src_prof / 'game.tsv').is_file():
-        alt = g.build / 'profile' / g.title
-        if (alt / 'game.tsv').is_file():
-            src_prof = alt
-        else:
-            raise RemixError(f'no nxnative game.tsv found for {g.title} under {nxn / "dm/games"} or {g.build / "profile"}')
+    src_prof = host_profile.source_of(g.cfg, g.build, nxn)
+    if not src_prof:
+        raise RemixError(f'no nxnative game.tsv found for {g.title} under {nxn / "dm/games"} or {g.build / "profile"}')
     prof_root = g.work / 'host' / f'profile-{app_pool_mb}mb'
     out_prof = prof_root / g.title
     host_out = nxn / 'dm/host/gen' / g.title / 'dmhost'
-    cmd = ['make', '-C', str(nxn / 'dm/host'), f'GAME={g.title}', f'DM_GAMES_DIR={prof_root}', 'DM_GAMES_FIRST=1', 'dmhost']
+    cmd, env = host_profile.make_host(nxn, g.title, prof_root)
     return {'src_profile': src_prof, 'override_dir': out_prof, 'prof_root': prof_root,
             'app_pool_mb': app_pool_mb, 'mem_reserve_mb': reserve_mb,
-            'backup': g.work / 'host/dmhost-stock', 'host': host_out, 'cmd': cmd}
+            'backup': g.work / 'host/dmhost-stock', 'host': host_out, 'cmd': cmd, 'env': env}
 
 
 def _rewrite_tsv_pool(text: str, app_pool_mb: int, mem_reserve_mb: int) -> str:
@@ -1159,25 +1231,44 @@ def _rewrite_tsv_pool(text: str, app_pool_mb: int, mem_reserve_mb: int) -> str:
     return '\n'.join(out) + '\n'
 
 
+def rebuild_host(g: Game, shaders: str | None = None, dry_run: bool = False) -> int:
+    """Build the host this game starts on again, with the recipe's own numbers in its profile."""
+    host = g.set_host(shaders or g.state()['shaders']); want = host_profile.wanted(g.cfg)
+    if not want: print('this recipe sets no numbers of its own: nothing to build'); return 0
+    if host.is_file() and host_profile.reads_profile(host): print('this host reads the recipe\'s numbers at every start: nothing to build'); return 0
+    tree = host_profile.tree_of(host, g.title)
+    source = tree and host_profile.source_of(g.cfg, g.build, tree)
+    if not source: raise RemixError(f'{host} cannot be built again from here. Add the game again (import-nsp)')
+    root = g.guard(g.work / 'host/profile-recipe'); cmd, env = host_profile.make_host(tree, g.title, root)
+    shown = f'DM_GAMES_DIR={shlex.quote(str(root))} DM_GAMES_FIRST=1 {shlex.join(cmd)}'
+    if dry_run: print(f'dry run: would copy {source} to {root / g.title}, set {", ".join(f"{k}={v}" for k, v in want.items())}, and run\n  {shown}'); return 0
+    host_profile.write_copy(source, root, g.title, want)
+    print('building the program that runs this game, with this recipe\'s settings…', flush=True)
+    if rc := stoppable.run(cmd, env=env, stdout=subprocess.DEVNULL).returncode: return rc
+    if wrong := host_profile.differences(g.cfg, host): raise RemixError(f'built, but {host} still differs: {wrong}')
+    return 0
+
+
 def cmd_build_host(g: Game, a) -> int:
+    if a.recipe_profile: return rebuild_host(g, dry_run=a.dry_run)
     plan = plan_build_host(g, app_pool_mb=a.app_pool_mb, mem_reserve_mb=a.mem_reserve_mb)
     if a.dry_run:
         print(f'dry run: would copy {plan["src_profile"]} -> {plan["override_dir"]}')
         print(f'         set app_pool={plan["app_pool_mb"]} MiB, mem_reserve={plan["mem_reserve_mb"]} MiB')
-        print(f'         run: {" ".join(shlex.quote(c) for c in plan["cmd"])}')
+        print(f'         run: DM_GAMES_DIR={shlex.quote(str(plan["prof_root"]))} DM_GAMES_FIRST=1 {shlex.join(plan["cmd"])}')
         return 0
     if plan['override_dir'].exists():
         shutil.rmtree(plan['override_dir'])
     plan['override_dir'].parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(plan['src_profile'], plan['override_dir'])
     tsv = plan['override_dir'] / 'game.tsv'
-    tsv.write_text(_rewrite_tsv_pool(tsv.read_text(), plan['app_pool_mb'], plan['mem_reserve_mb']))
+    tsv.write_text(_rewrite_tsv_pool(host_profile.merge(tsv.read_text(), host_profile.wanted(g.cfg)), plan['app_pool_mb'], plan['mem_reserve_mb']))
     if plan['host'].is_file() and not plan['backup'].is_file():
         plan['backup'].parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(plan['host'], plan['backup'])
         print(f'backed up stock dmhost -> {plan["backup"]}')
     print(f'building {plan["app_pool_mb"]} MiB dmhost (mem_reserve {plan["mem_reserve_mb"]} MiB)...')
-    return subprocess.run(plan['cmd']).returncode
+    return subprocess.run(plan['cmd'], env=plan['env']).returncode
 
 
 def _find_built_shaders(build_dir: Path) -> Path | None:
@@ -1228,14 +1319,18 @@ def cmd_auto(g: Game, a) -> int:
     return 0
 
 
-def _checklist(slug: str) -> str:
-    return (f'\nNext, for recipes/{slug}/:\n'
-            f'  1. python3 tools/nxremix.py status --game {slug}      no PROBLEM line\n'
-            f'  2. put a copied save in <work>/seed/save, then run --headless --mute to a 3D scene\n'
-            f'  3. write `passdump 1` to that run\'s ctl file, then:\n'
-            f'     python3 tools/nxremix.py auto --game {slug} --passdump <work>/runs/nxremix/log.txt\n'
-            f'  4. work down playbooks/remaster_ladder.md, one row at a time\n'
-            f'  5. write findings.json as you go, dead ends too, then: python3 tools/report.py --game {slug}')
+def _checklist(slug: str, backend: str = 'nvn', branch: str = '') -> str:
+    n = 'python3 tools/nxremix.py'
+    steps = [f'{n} status --game {slug}      no PROBLEM line', f'{n} seed --game {slug}      a test save, or how to make one',
+             f'{n} check --game {slug} --env "DM_KEYS=..."      a route to a wide outdoor view']
+    if backend == 'nvn':
+        steps.append(f'{n} dump --game {slug} --keys "..." --at <seconds> --name noon      where the game keeps its light')
+        steps.append(f'{n} draft-light --game {slug} --name noon      a first passes.json for added light, and how to prove it')
+        steps.append(f'{n} auto --game {slug} --passdump <work>/dumps/noon/log.txt      a first colour grade')
+        if branch != 'nxremaster-next': steps.append(f'{n} import-nsp <the same file> --branch nxremaster-next      only for added passes: a second build beside this one')
+    else: steps.append(f'this game draws with {backend}: no dump, no shader patches, no added passes. Size, distances, shadows and textures are open')
+    steps += ['work down playbooks/remaster_ladder.md, one row at a time', f'write findings.json as you go, dead ends too, then: python3 tools/report.py --game {slug}']
+    return f'\nNext, for recipes/{slug}/ (the whole way: skills/nxremaster/SKILL.md):\n' + '\n'.join(f'  {i}. {t}' for i, t in enumerate(steps, 1))
 
 
 def set_profile(game_tsv: Path, values: dict) -> bool:
@@ -1253,14 +1348,19 @@ def finish_host(cfg: dict, build: Path, nxn: Path) -> None:
     if player := cfg.get('own_host'):
         print('building this game\'s own player…', flush=True)
         tree = setup_mac.host_tree(cfg, nxn, branch=player['branch'])
-        own = [f'DM_GAMES_DIR={root}', 'DM_GAMES_FIRST=1'] if tsv.is_file() else []
-        subprocess.run(['make', '-C', str(tree / 'dm/host'), f'GAME={cfg["title_id"]}', *own, *player.get('make', []), 'dmhost'], check=True, stdout=subprocess.DEVNULL)
+        cmd, env = host_profile.make_host(tree, cfg['title_id'], root if tsv.is_file() else None, player.get('make', []))
+        stoppable.run(cmd, env=env, check=True, stdout=subprocess.DEVNULL)
         (build / 'tools').mkdir(parents=True, exist_ok=True)
-        shutil.copy2(tree / 'dm/host/gen' / cfg['title_id'] / player['file'], build / 'tools/dmhost-player')
+        part = build / 'tools/dmhost-player.partial'
+        shutil.copy2(tree / 'dm/host/gen' / cfg['title_id'] / player['file'], part); part.replace(build / 'tools/dmhost-player')
         return
-    if not cfg.get('profile') or not tsv.is_file() or not set_profile(tsv, cfg['profile']): return
+    host = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
+    if not cfg.get('profile') or not tsv.is_file(): return
+    # the profile can hold the values already while the host does not: something else built it in between
+    if not set_profile(tsv, cfg['profile']) and host.is_file() and not host_profile.differences(cfg, host): return
     print('building the player with this recipe\'s settings…')
-    subprocess.run(['make', '-C', str(nxn / 'dm/host'), f'GAME={cfg["title_id"]}', f'DM_GAMES_DIR={root}', 'DM_GAMES_FIRST=1', 'dmhost'], check=True, stdout=subprocess.DEVNULL)
+    cmd, env = host_profile.make_host(nxn, cfg['title_id'], root)
+    stoppable.run(cmd, env=env, check=True, stdout=subprocess.DEVNULL)
 
 
 def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build_id: str | None, recipes: Path | None = None) -> int:
@@ -1268,11 +1368,15 @@ def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build
     folder = Path(recipes or REPO / 'recipes') / slug
     cfg, _ = report.load(folder)
     print(f'\nA recipe for this game exists: no new one is made.\n' + '\n'.join(report.brief(folder)))
+    std = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
+    host = build / 'tools/dmhost-player' if cfg.get('own_host') else std if std.is_file() else build / 'tools/dmhost'
     if not (Path(cfg['app']).expanduser() / 'Contents/Resources/dm').is_dir() or not (Path(cfg['build']).expanduser() / 'shader').is_dir():
-        std = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
-        host = build / 'tools/dmhost-player' if cfg.get('own_host') else std if std.is_file() else build / 'tools/dmhost'
-        (folder / 'local.json').write_text(json.dumps({'app': str(app), 'build': str(build), 'work': str(work), 'host': str(host), 'nxnative': str(nxn)}, indent=1) + '\n')
+        write_atomic(folder / 'local.json', (json.dumps({'app': str(app), 'build': str(build), 'work': str(work), 'host': str(host), 'nxnative': str(nxn)}, indent=1) + '\n').encode())
         print(f'  paths     this machine\'s, in {folder / "local.json"} (git ignores it)')
+    elif cfg.get('host') and not Path(cfg['host']).expanduser().is_file() and host.is_file():      # its host is gone: the one just built takes its place
+        f = folder / 'local.json'; mine = json.loads(f.read_text()) if f.is_file() else {}
+        write_atomic(f, (json.dumps({**mine, 'host': str(host)}, indent=1) + '\n').encode())
+        print(f'  paths     the host just built, in {f} (git ignores it)')
     elif Path(cfg['app']).expanduser() != app:
         print(f'  paths     the recipe still uses {cfg["app"]}, not the app just built ({app})')
     if cfg.get('build_id') and build_id and cfg['build_id'] != build_id:
@@ -1294,6 +1398,7 @@ def finish_app(slug: str, app: Path, nxn: Path) -> int:
     try: print(player_app.make(folder, cfg, app, nxn))
     except player_app.NotMade as e:
         sys.stdout.flush(); print(f'{player_app.FAILED}{e}', file=sys.stderr); return 1
+    except (stoppable.Stopped, KeyboardInterrupt): tidy(out, True); raise
     print(f'Made {out}. Open NXRemaster and press Play. macOS checks an app this large before its first start: that takes some minutes, once.')
     return 0
 
@@ -1306,30 +1411,79 @@ def _built_title(app: Path, build: Path) -> str | None:
     return next((n for n in names if re.fullmatch(r'0[0-9A-F]{15}', n)), None)
 
 
+def tidy(app: Path, was_there: bool) -> None:
+    """After a stop: no half-made app beside this path, and none at it that was not there before. The build folder stays, so adding the game again goes on from there."""
+    beside = lambda end: app.with_name(app.name + end)
+    for name in (app.name, f'.nxnative-{app.name}'):                       # nxnative's name for it, by version (dm/mac/pack_app.py staging_path)
+        old, part = app.with_name(name + '.old'), app.with_name(name + '.partial')
+        if not os.path.lexists(app) and old.is_dir(): old.rename(app)      # nxnative was putting the new app in the old one's place
+        shutil.rmtree(part, ignore_errors=True)
+    if was_there or not os.path.lexists(app): return
+    shutil.rmtree(app, ignore_errors=True)
+    for end in ('.key', '.key.replaced'): beside(end).unlink(missing_ok=True)
+
+
+def link_packages(folder: Path, links: dict[str, Path]) -> None:
+    """The game's files under these names in a folder for nxnative, in place of those of an earlier try: a file may have moved since."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.iterdir():
+        if old.is_symlink(): old.unlink()
+    for name, f in links.items():
+        if not (folder / name).exists(): (folder / name).symlink_to(f)
+
+
 def cmd_import_nsp(a) -> int:
+    """Add a game. Asked to stop (NXRemaster's Cancel, Ctrl-C), it ends everything it started and leaves no app behind."""
+    made: dict[Path, bool] = {}                                            # the app this makes, and whether there was one before
+    with stoppable.catching():
+        try: return import_nsp(a, made)
+        except (stoppable.Stopped, KeyboardInterrupt):
+            for app, was_there in made.items(): tidy(app, was_there)
+            print('stopped', file=sys.stderr); return 143
+
+
+def import_nsp(a, made: dict) -> int:
     src = Path(a.source).expanduser().resolve()
     if not src.exists():
         print(f'nxremix import-nsp: not found: {src}', file=sys.stderr); return 1
+    if src.is_dir() and setup_mac.no_game_in(src):
+        print(f'nxremix import-nsp: no game file in {src}', file=sys.stderr); return 1
+    keys = Path(a.keys).expanduser() if a.keys else setup_mac.keys_file()
     main_nxn = nxn = Path(a.nxnative).expanduser()
     known_file = setup_mac.recipe_for(src, a.title_id)                    # which game it is, before building: its recipe may need another nxnative
     finished = player_app.target(known_file[1]) if known_file else None    # a game that ends as one finished app: one that is there is never replaced
     if finished and os.path.lexists(finished):
         print(player_app.KEPT + player_app.kept(finished)); return 0
+    if not keys.is_file() and not a.dry_run and setup_mac.needs_keys(src):     # before anything is downloaded for it
+        print(f'nxremix import-nsp: this game needs prod.keys from your own Switch, at {setup_mac.keys_file()} (or --keys)', file=sys.stderr); return 1
+    branch, move = getattr(a, 'branch', None), False
+    if branch and known_file:                                             # a recipe that is there, on another nxnative: a second build beside the first
+        c = known_file[1]; move = branch != ((c.get('host_ref') or {}).get('branch') or setup_mac.NXN_BRANCH)
+        if move and (finished or c.get('own_host')): print(f'nxremix import-nsp: {c["name"]} names its own player, so its branch is changed by hand', file=sys.stderr); return 1
+        if move and c.get('backend', 'nvn') != 'nvn' and branch == 'nxremaster-next': print(f'nxremix import-nsp: this game draws with {c["backend"]}. nxremaster-next has no DM_VK_RES and its added passes are for NVN games: stay on {setup_mac.NXN_BRANCH}', file=sys.stderr); return 1
+        if move: known_file = (known_file[0], {**c, 'host_ref': {'branch': branch}})
     if known_file:
         a.slug = a.slug or known_file[0]
         a.name = a.name or known_file[1]['name']
         if nxn.is_dir():
             try: nxn = setup_mac.host_tree(known_file[1], nxn, make=not a.dry_run)
             except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative this game needs ({known_file[1]["host_ref"]["branch"]})', file=sys.stderr); return 1
+    elif branch and nxn.is_dir():
+        try: nxn = setup_mac.host_tree({'host_ref': {'branch': branch}}, nxn, make=not a.dry_run)
+        except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative branch {branch}', file=sys.stderr); return 1
     script = nxn / 'scripts/build_ipa_from_nsp.py'
     venv_py = setup_mac.venv_python(main_nxn)
     py = str(venv_py) if venv_py.is_file() else sys.executable
     if not script.is_file() and not a.dry_run:
         print(f'nxremix import-nsp: nxnative is not at {nxn}. Run: python3 tools/nxremix.py setup', file=sys.stderr); return 1
     slug = a.slug or nxremix_init.slugify(a.name or src.stem)
-    work_dir = Path(a.work_dir).expanduser() if a.work_dir else Path.home() / 'games' / f'{slug}-nxnative'
-    app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
+    work_dir = Path(a.work_dir).expanduser() if a.work_dir else Path.home() / 'games' / (f'{slug}-{branch}' if move else f'{slug}-nxnative')
+    app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).stem + f' ({branch}).app' if move else Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
     build_dir = work_dir / 'build'                                       # beside the recipe's work folder, not around it: that one is written to
+    if move:
+        local = REPO / 'recipes' / known_file[0] / 'local.json'; now = {**known_file[1], **(json.loads(local.read_text()) if local.is_file() else {})}
+        if any(Path(now[k]).expanduser().resolve() == p.resolve() for k, p in (('build', build_dir), ('app', app_out))):
+            print(f'nxremix import-nsp: {build_dir} or {app_out} is the build the recipe uses now. Give another --work-dir and --app-out', file=sys.stderr); return 1
     if finished and os.path.lexists(app_out):                            # packed before, by hand or by an import whose last step failed
         if why := player_app.unfit(REPO / 'recipes' / known_file[0], known_file[1], app_out):
             print(f'{player_app.FAILED}{app_out} is already there and is not replaced. {why} Move it to another folder, then add the game again.', file=sys.stderr); return 1
@@ -1341,43 +1495,34 @@ def cmd_import_nsp(a) -> int:
     if src.is_file() and src.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz'):
         nsp_dir = work_dir / 'nsp'
         nsp_arg = nsp_dir
-        if not a.dry_run:
-            nsp_dir.mkdir(parents=True, exist_ok=True)
-            link = nsp_dir / f'base{src.suffix.lower()}'
-            if not link.exists():
-                link.symlink_to(src)
+        if not a.dry_run: link_packages(nsp_dir, {f'base{src.suffix.lower()}': src})
     elif src.is_dir():
         files = setup_mac.packages_in(src, known_file[1]['title_id'] if known_file else None)
         if any(f.parent != src for f in files):                            # sorted into base / update / dlc folders: nxnative reads one flat folder
             nsp_arg = work_dir / 'nsp'
-            if not a.dry_run:
-                nsp_arg.mkdir(parents=True, exist_ok=True)
-                for old in nsp_arg.iterdir():
-                    if old.is_symlink(): old.unlink()
-                for f in files: (nsp_arg / f.name).symlink_to(f)
+            if not a.dry_run: link_packages(nsp_arg, {f.name: f for f in files})
     cmd = [py, str(script), str(nsp_arg), '--platform', 'mac-app', '--keep-extracted',
            '--allow-other-metal',                                         # Apple's current Xcode is often newer than the one nxnative was tested with
            '--progress', 'lines', '--work-dir', str(build_dir), '-o', str(app_out)]
     if known_file and known_file[1].get('provisional'): cmd.append('--provisional')     # the recipe was made on guessed settings; otherwise nxnative's own, tested ones where it has them
     if a.title_id: cmd += ['--title-id', a.title_id]
     if a.name: cmd += ['--app-name', a.name]
-    keys = Path(a.keys).expanduser() if a.keys else setup_mac.keys_file()
     if keys.is_file(): cmd += ['-k', str(keys)]
-    elif src.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz') and not a.dry_run:
-        print(f'nxremix import-nsp: this file needs prod.keys from your own Switch, at {setup_mac.keys_file()} (or --keys)', file=sys.stderr); return 1
     if a.dry_run:
         print(f'dry run: would build {src} -> {app_out}')
         print(f'         work-dir: {work_dir}')
         print(f'         run: {" ".join(shlex.quote(c) for c in cmd)}')
         named = a.title_id or next(iter(re.findall(r'\b(0[0-9A-Fa-f]{15})\b', src.name)), None)     # dumps are often named by title ID
         known = report.lookup(named, nxnative=nxn)['exact'] if named else []
-        if known: print(f'         then use the recipe that exists for {named}: recipes/{known[0]}/')
+        if move: print(f'         then point recipes/{known_file[0]}/game.json at it (chain, app, build, work, host, host_ref). The build it uses now stays')
+        elif known: print(f'         then use the recipe that exists for {named}: recipes/{known[0]}/')
         else: print(f'         then look the title ID up, and scaffold recipes/{slug}/ via nxremix_init.py new-game if no recipe has it')
         if finished: print(f'         then make {finished} from it')
         return 0
     if shutil.which('caffeinate'): cmd = ['caffeinate', '-i', *cmd]        # a Mac that falls asleep stops the build
     # nxnative's own app offers its pipeline lists to nxnative's author when opened directly. Off here: nothing leaves this Mac unasked
-    rc = subprocess.run(cmd, env={'DM_PREWARM_UPLOAD_URL': '', **os.environ}).returncode
+    made[app_out] = os.path.lexists(app_out)
+    rc = stoppable.run(cmd, env={'DM_PREWARM_UPLOAD_URL': '', **os.environ}).returncode
     if rc != 0:
         return rc
     title = a.title_id or (known_file[1]['title_id'] if known_file else None) or _built_title(app_out, build_dir)
@@ -1389,6 +1534,11 @@ def cmd_import_nsp(a) -> int:
     if known['exact']:
         try: finish_host(report.load(REPO / 'recipes' / known['exact'][0])[0], build_dir, nxn)
         except subprocess.CalledProcessError: print('nxremix import-nsp: the game was built, but not its player with the recipe\'s settings', file=sys.stderr); return 1
+        if move:
+            import bring_up
+            std = nxn / 'dm/host/gen' / title / 'dmhost'
+            return bring_up.repoint(REPO / 'recipes' / known['exact'][0], app_out, build_dir, work, nxn, std if std.is_file() else build_dir / 'tools/dmhost', branch,
+                                    nxremix_init.chain_of(_find_built_shaders(build_dir) or Path('none')), build_id, LOCAL_KEYS)
         rc = use_existing(known['exact'][0], app_out, build_dir, work, nxn, build_id)
         return rc or finish_app(known['exact'][0], app_out, nxn)
     shaders = _find_built_shaders(build_dir)
@@ -1397,13 +1547,14 @@ def cmd_import_nsp(a) -> int:
     init_cmd = [sys.executable, str(REPO / 'tools/nxremix_init.py'), 'new-game',
                 '--title', title, '--app', str(app_out), '--shaders', str(shaders),
                 '--build', str(build_dir), '--work', str(work),
-                '--nxnative', str(nxn), '--slug', slug]
+                '--nxnative', str(nxn), '--slug', slug, '--branch', branch or setup_mac.NXN_BRANCH]
     if a.name: init_cmd += ['--name', a.name]
     if known['known_as']: init_cmd += ['--engine', known['known_as']['engine']]
-    rc = subprocess.run(init_cmd).returncode
+    try: rc = stoppable.run(init_cmd).returncode
+    except (stoppable.Stopped, KeyboardInterrupt): shutil.rmtree(REPO / 'recipes' / f'.{slug}.new', ignore_errors=True); raise       # nxremix_init.new_game's half-written recipe
     if rc: return rc
     print(); report.print_lookup(title, nxnative=nxn)
-    print(_checklist(slug))
+    print(_checklist(slug, {'vk': 'Vulkan', 'gl': 'OpenGL'}.get(shaders.name, 'nvn'), branch or ''))
     return 0
 
 
@@ -1424,6 +1575,7 @@ def main(argv=None) -> int:
     s = sub('apply', cmd_apply, 'set resolution, shadows and look on the working copy')
     s.add_argument('--res', choices=RES_CHOICES); s.add_argument('--shadows', type=int, choices=(1024, 2048, 4096))
     s.add_argument('--clouds', type=int, choices=(768, 2048)); s.add_argument('--grass-dist', choices=('stock', 'far'))
+    s.add_argument('--shape', choices=('16:9', '16:10'), help='16:10 fills a MacBook screen; for a recipe with that patch')
     s.add_argument('--fps', choices=('stock', '120'), help='the patch that keeps the game at its speed at 120 fps')
     s.add_argument('--draw-dist', choices=('stock', 'far'), help='how far away things are drawn and keep their detail')
     s.add_argument('--shaders'); s.add_argument('--dry-run', action='store_true')
@@ -1443,6 +1595,13 @@ def main(argv=None) -> int:
     s.add_argument('--target', type=float, default=60, help='the frame rate it should hold'); s.add_argument('--window', action='store_true', help='in a window, as when playing (default: without one)')
     s.add_argument('--env', action='append', default=[], help='KEY=VALUE for the host, e.g. DM_KEYS="20:A*6/4" to press buttons'); s.add_argument('--name', default='check')
     s.add_argument('--new-save', action='store_true'); s.add_argument('--json', action='store_true')
+    import bring_up
+    bring_up.add_seed_args(sub('seed', cmd_seed, 'make the test save every run starts from a copy of'))
+    bring_up.add_dump_args(sub('dump', cmd_dump, 'one frame of a scene, and where the game keeps its camera, sun and light'))
+    import add_sky
+    add_sky.add_args(sub('add-sky', cmd_add_sky, 'clouds, sky and glow of the showcase look for a recipe that names its camera, sun, distance and scene'))
+    import draft_light
+    draft_light.add_args(sub('draft-light', cmd_draft_light, 'a first passes.json for added light, worked out from a dump'))
     import compare
     compare.add_args(sub('compare', cmd_compare, 'play the same route with two looks: pictures and cost'))
     u = sp.add_parser('ui', help='the older launcher window; the app is built with app/mac/build.sh')
@@ -1466,6 +1625,7 @@ def main(argv=None) -> int:
     bh = sub('build-host', cmd_build_host, 'build a player with more memory')
     bh.add_argument('--app-pool-mb', type=int, default=6144, help='guest application pool size in MiB (default 6144)')
     bh.add_argument('--mem-reserve-mb', type=int, help='guest memory reserve in MiB (default max(app_pool + 2048, 8192))')
+    bh.add_argument('--recipe-profile', action='store_true', help='only put the recipe\'s own numbers in (game.json `profile`), such as the highest frame rate')
     bh.add_argument('--dry-run', action='store_true')
     au = sub('auto', cmd_auto, 'a first colour grade, from a pass dump')
     au.add_argument('--passdump', action='append', required=True, help='log.txt of a run that took a pass dump in a 3D scene (repeat for more scenes)')
@@ -1483,6 +1643,7 @@ def main(argv=None) -> int:
     imp.add_argument('--keys', help='path to prod.keys (not needed for .nup or dump folder)')
     imp.add_argument('--work-dir', help='nxnative build directory (default ~/games/<slug>-nxnative)')
     imp.add_argument('--app-out', help='installed .app output path (default /Applications/<name>.app)')
+    imp.add_argument('--branch', help='build with this branch of nxnative: nxremaster-next for added passes (NVN games). With a recipe that uses another one, a second build beside the first')
     imp.add_argument('--nxnative', default=str(setup_mac.nxnative_dir()))
     imp.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(argv)

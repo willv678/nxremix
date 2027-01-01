@@ -78,11 +78,11 @@ shader patch that replaces the `scSM` reads with values from `get_width()` of th
 
 ## 4. Live checks for a new size
 Start with 2048: it costs 4x the memory of stock, not 16x.
-1. Boot to a 3D scene with `nxr.py start <run> --dm <work>/dm-shadow`. Crash-free is the first gate.
+1. Boot to a 3D scene (`tools/nxremix.py apply --shadows 2048`, then `check`; `nxr.py` is for Fire Emblem only). Crash-free is the first gate.
    The 4K render patch crashes at title → menu from an exhausted allocator (docs/res4k.md); a
    4096 shadow map adds two 4096x4096 targets (colour + depth) to the same pools, so test the
    shadow patch alone before combining them.
-2. `passdump 1`: serials 126 / 127 must now read `2048x2048`, and the shadow pass's viewport and
+2. `tools/nxremix.py dump`: in Fire Emblem serials 126 / 127 must now read `2048x2048`, and the shadow pass's viewport and
    scissor must cover the whole target. If the viewport stays 1024, the casters' viewport is set
    from a constant elsewhere and needs its own site.
 3. `DM_NVN_CBDUMP_KEY=7b35ad356a867f43` before and after: uniforms `scSM` (block offset `0xb0`)

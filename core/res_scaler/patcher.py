@@ -20,6 +20,10 @@ Site kinds
   mov64_f32   mov xD, #float bits (movz ..., lsl #16)              arg: (rd, 'w' | 'h')
   movk64_f32  the float in the high half of xD (movk ..., lsl #48) arg: (rd, 'w' | 'h')
   fixed       one replacement word, the same at every resolution     arg: the word
+  mov64_hi    mov xD, #value << 32 (movz ..., lsl #32)               arg: (rd, 'bar')
+  code        our own code over the game's (asm.py)                  arg: the words; `stock` is a checksum of what was there
+
+`bar` and `bar_end`: where a 16:9 picture starts and ends in a taller target (a movie's black bars).
 """
 from __future__ import annotations
 import struct
@@ -27,7 +31,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import arm64
-from .tiers import MemoryModel, MemoryPlan, memory_plan, validate
+from .asm import digest
+from .tiers import MemoryModel, MemoryPlan, is_tall, memory_plan, validate
 
 # Nintendo's GameCube emulator draws the world at a whole multiple of the console's 640x528, whatever the output size.
 # `mov32` and `mov_f32` take 'gc_w' and 'gc_h': that buffer at the smallest multiple that fills the target's width.
@@ -53,12 +58,12 @@ class Site:
     group: str
     offset: int
     kind: str
-    stock: int
+    stock: int | str
     arg: object
     note: str
 
     @property
-    def width(self) -> int: return 8 if self.kind in ('u64', 'f64_aspect') else 4
+    def width(self) -> int: return 4 * len(self.arg) if self.kind == 'code' else 8 if self.kind in ('u64', 'f64_aspect') else 4
 
 
 @dataclass(frozen=True)
@@ -70,6 +75,7 @@ class Profile:
     groups: dict                     # group → one line on what it does
     default_groups: tuple
     fixed_groups: frozenset = field(default_factory=frozenset)   # groups whose words do not depend on the target
+    shape_group: str | None = None   # what a 16:10 target needs besides its size: patched for one, stock for any other
 
 
 @dataclass(frozen=True)
@@ -80,15 +86,19 @@ class Target:
 
     def dim(self, key: str) -> int:
         if key in GC: return GC[key] * gc_scale(self.w)
+        if key == 'bar': return (self.h - self.w * 9 // 16) // 2
+        if key == 'bar_end': return self.h - self.dim('bar')
         return self.w if key == 'w' else self.h
 
 
 def target_for(profile: Profile, w: int, h: int, allow_aspect: bool = False) -> Target:
+    allow_aspect = allow_aspect or bool(profile.shape_group) and is_tall(w, h)
     validate(w, h, profile.memory.base, allow_aspect=allow_aspect)
     return Target(w, h, memory_plan(profile.memory, w, h, allow_aspect=allow_aspect))
 
 
 def read(data, site: Site) -> int:
+    if site.kind == 'code': return int.from_bytes(data[site.offset:site.offset + site.width], 'little')
     return struct.unpack_from('<Q' if site.width == 8 else '<I', data, site.offset)[0]
 
 
@@ -96,6 +106,8 @@ def encode(site: Site, target: Target, stock_res: bool) -> int:
     """The word a site holds for a target. At the stock resolution every site holds its stock word."""
     if stock_res: return site.stock
     k, a = site.kind, site.arg
+    if k == 'code': return _code_word(a)
+    if k == 'mov64_hi': return arm64.movz(a[0], target.dim(a[1]), 2, 1)
     if k == 'u32': return target.dim(a)
     if k == 'mov32': return arm64.movz(a[0], target.dim(a[1]))
     if k == 'pair_lo': return arm64.pair_lo(a[0], target.dim(a[1]))
@@ -117,6 +129,9 @@ def encode(site: Site, target: Target, stock_res: bool) -> int:
     raise ValueError(f'unknown site kind `{k}`')
 
 
+def _code_word(words) -> int: return int.from_bytes(struct.pack(f'<{len(words)}I', *words), 'little')
+
+
 def _f32_top(v: int) -> int:
     bits = struct.unpack('<I', struct.pack('<f', v))[0]
     if bits & 0xffff: raise ValueError(f'{v} as a float needs two instructions')
@@ -125,18 +140,23 @@ def _f32_top(v: int) -> int:
 
 def _plausible_dim(v: int, key: str, base) -> bool:
     if key in GC: return v % GC[key] == 0 and v // GC[key] >= gc_scale(base[0])
-    return (v % 64 == 0 and v >= base[0]) if key == 'w' else (v % 36 == 0 and v >= base[1])
+    if key in ('bar', 'bar_end'): return 0 < v < 0x2000
+    return (v % 64 == 0 and v >= base[0]) if key == 'w' else ((v % 36 == 0 or v % 40 == 0) and v >= base[1])
 
 
 def decode(site: Site, word: int, base) -> str | None:
     """'stock', a short description of a value this module writes, or None for anything else."""
-    if word == site.stock: return 'stock'
     k, a = site.kind, site.arg
+    if k == 'code': return 'patched' if word == _code_word(a) else 'stock' if digest(word.to_bytes(site.width, 'little')) == site.stock else None
+    if word == site.stock: return 'stock'
     if k == 'u32':
         return str(word) if word <= 0xffff and _plausible_dim(word, a, base) else None
     if k == 'mov32':
         m = arm64.decode_mov_wide(word)
         return str(m[3]) if m and m[:3] == ('movz', 0, a[0]) and m[4] == 0 and _plausible_dim(m[3], a[1], base) else None
+    if k == 'mov64_hi':
+        m = arm64.decode_mov_wide(word)
+        return str(m[3]) if m and m[:3] == ('movz', 1, a[0]) and m[4] == 2 and _plausible_dim(m[3], a[1], base) else None
     if k == 'mov64':
         m = arm64.decode_mov_wide(word)
         return str(m[3]) if m and m[:3] == ('movz', 1, a[0]) and m[4] == 0 and _plausible_dim(m[3], a[1], base) else None
@@ -179,8 +199,9 @@ def states(profile: Profile, data) -> list:
     return [(s, read(data, s), decode(s, read(data, s), profile.memory.base)) for s in profile.sites]
 
 
-def plan(profile: Profile, data, target: Target | None, groups) -> tuple[list, list]:
-    """→ ([(site, new word)], [problems]). target None = stock. Nothing is written here."""
+def plan(profile: Profile, data, target: Target | None, groups, original=None) -> tuple[list, list]:
+    """→ ([(site, new word)], [problems]). target None = stock. Nothing is written here.
+    `original`: the untouched file, which a `code` site is put back from."""
     writes, problems = [], []
     if len(data) not in sizes(profile.file_size):
         problems.append(f'file is {len(data)} bytes, expected {" or ".join(map(str, sizes(profile.file_size)))}: not the binary `{profile.name}` was written for')
@@ -188,28 +209,37 @@ def plan(profile: Profile, data, target: Target | None, groups) -> tuple[list, l
     unknown = [g for g in groups if g not in profile.groups]
     if unknown: return writes, [f'no group `{g}` in {profile.name} (have: {", ".join(profile.groups)})' for g in unknown]
     stock_res = target is None or (target.w, target.h) == profile.memory.base
+    shaped = target is not None and is_tall(target.w, target.h)
+    if profile.shape_group: groups = [g for g in groups if g != profile.shape_group] + [profile.shape_group]
     for site, cur, st in states(profile, data):
         if site.group not in groups: continue
         if st is None:
-            problems.append(f'{site.offset:#x} ({site.note}): unknown bytes {cur:#0{2 + 2 * site.width}x}, stock is {site.stock:#x}')
+            problems.append(f'{site.offset:#x} ({site.note}): unknown bytes' + ('' if site.kind == 'code' else f' {cur:#0{2 + 2 * site.width}x}, stock is {site.stock:#x}'))
             continue
-        new = encode(site, target, stock_res)
+        back = not shaped if site.group == profile.shape_group else stock_res
+        if back and site.kind == 'code':
+            if st == 'stock': continue
+            if original is None or decode(site, read(original, site), profile.memory.base) != 'stock':
+                problems.append(f'{site.offset:#x} ({site.note}): the original file is needed to undo this'); continue
+            writes.append((site, read(original, site))); continue
+        new = encode(site, target, back)
         if new != cur: writes.append((site, new))
     return writes, problems
 
 
 def apply_to(data: bytearray, writes) -> None:
-    for site, new in writes: struct.pack_into('<Q' if site.width == 8 else '<I', data, site.offset, new)
+    for site, new in writes: data[site.offset:site.offset + site.width] = new.to_bytes(site.width, 'little')
 
 
 def describe(profile: Profile, data) -> list[str]:
     lines = []
     for site, cur, st in states(profile, data):
-        lines.append(f'{site.group:7s} {site.offset:#09x}  {cur:#0{2 + 2 * site.width}x}  {st or "UNKNOWN":8s} {site.note}')
+        word = f'{site.width // 4} words' if site.kind == 'code' else f'{cur:#0{2 + 2 * site.width}x}'
+        lines.append(f'{site.group:7s} {site.offset:#09x}  {word}  {st or "UNKNOWN":8s} {site.note}')
     return lines
 
 
-SIZED = ('mov32', 'pair_lo', 'pair_hi', 'cmp32', 'mov64', 'mov64_f32', 'movk64_f32')
+SIZED = ('mov32', 'mov64_hi', 'pair_lo', 'pair_hi', 'cmp32', 'mov64', 'mov64_f32', 'movk64_f32')
 
 
 def _own_size(site: Site, base) -> str | None:
@@ -219,7 +249,7 @@ def _own_size(site: Site, base) -> str | None:
 
 def _keeps_stock(site: Site, w: int, h: int) -> bool:
     """A patch to w x h leaves this site's stock word as it is."""
-    if site.kind in ('size32', 'u64'): return False
+    if site.kind in ('size32', 'u64', 'code'): return False
     try: return encode(site, Target(w, h, None), False) == site.stock
     except ValueError: return False
 
@@ -231,6 +261,7 @@ def summary(profile: Profile, data) -> dict:
         sts = [(s, st) for s, _, st in states(profile, data) if s.group == g]
         if any(st is None for _, st in sts): out[g] = 'unknown'; continue
         if all(st == 'stock' for _, st in sts): out[g] = 'stock'; continue
+        if g == profile.shape_group: out[g] = 'mixed' if any(st == 'stock' for _, st in sts) else 'patched'; continue
         # A game can hold sizes above its base already (Breath of the Wild: a 1920x1080 picture of a 1600x900 world), so a
         # stock word can be the target's own. It counts only when the patch to that size would leave it as it is.
         kept = [s for s, st in sts if st == 'stock']
@@ -255,7 +286,7 @@ def table(profile: Profile, target: Target, groups, title: str = '') -> str:
              f'# Groups: {", ".join(groups)}. Generated by core/res_scaler (python3 -m core.res_scaler --table); do not edit by hand.',
              'offset\tkind\twas\tnow\tnote']
     for site in profile.sites:
-        if site.group not in groups: continue
+        if site.group not in groups or site.kind == 'code': continue
         new = encode(site, target, stock_res)
         if new == site.stock: continue
         lines.append(f'{site.offset:#x}\t{"u64" if site.width == 8 else "u32"}\t{site.stock:#x}\t{new:#x}\t{site.group}: {site.note}')

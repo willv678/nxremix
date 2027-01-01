@@ -7,7 +7,7 @@ What is in this repository, the commands, and how to add a game. The player's pa
 | Layer | Path | What it does |
 |---|---|---|
 | **Native Launcher App** | `app/mac/` | SwiftUI macOS app (`/Applications/NXRemaster.app`) with game library, drag-and-drop `.nsp`/`.xci`/`.nup`/dump import, profiles, strictly per-game enhancement toggles, resolution/shadow pickers, live shader compile progress, Studio launcher, and `Advanced` (single settings, frame rate display, sound). |
-| **CLI & Studio** | `tools/` | `nxremix.py` (`setup`, `check`, `compare`, `lookup`, `import-nsp`, `auto`, `build-host`, `apply`, `run`, `status`, `revert`, `stop`, `new-game`, `upscale-char`, `export-prompts`, `import-pack`, `ui`), `validate_recipes.py`, and NXRemaster Studio (`tools/studio/`). |
+| **CLI & Studio** | `tools/` | `nxremix.py` (`setup`, `seed`, `check`, `dump`, `draft-light`, `compare`, `lookup`, `import-nsp`, `auto`, `build-host`, `apply`, `run`, `status`, `revert`, `stop`, `new-game`, `upscale-char`, `export-prompts`, `import-pack`, `ui`), `validate_recipes.py`, and NXRemaster Studio (`tools/studio/`). |
 | **Core Modules** | `core/` | Engine-agnostic MSL modules (`agx_hdr`, `gtao`, `ssgi_bounce`, `god_rays`, `ssr`, `env_pcss`, `env_pbr_sample`, `env_hextile`, `shell_grass`, `sun_post`, `post_light`, `char_npr_upgrade`, `char_backlit_rim`, `adaptive_grade`, `env_water_p6`, `env_sky_clouds`), structural patchers, `core/scanner/` (NVN shader classifier + res/shadow/pool/ultrawide-aspect binary probe), `core/res_scaler/` (16:9 + ultrawide `f32_aspect`/`f64_aspect` site support), `core/assets/`, and `core/critic/`. |
 | **Community Recipes** | `recipes/` | Zero-game-asset recipes keyed by Title ID (offsets, shader roles/patches, texture rules). |
 | **Agent Skill** | `skills/nxremaster/` | End-to-end `SKILL.md` workflow: point an agent at any `.nsp`/`.xci`/`.nup` or existing `nxnative` `.app`. |
@@ -29,8 +29,13 @@ python3 tools/nxremix.py run --game fire-emblem-three-houses
 # Import an NSP/XCI/NUP directly (builds via nxnative, then uses the game's recipe or scaffolds a draft)
 python3 tools/nxremix.py import-nsp ~/Downloads/Game.nsp --name "My Game"
 
+# A test save, then one frame of a scene and where the game keeps its camera, sun and light (NVN games)
+python3 tools/nxremix.py seed --game super-mario-odyssey
+python3 tools/nxremix.py dump --game super-mario-odyssey --keys '20:A*6/4' --at 60 --name noon
+
 # Rebuild a higher-memory dmhost (e.g. 6 GiB app_pool for 4K / 4096 shadows)
 python3 tools/nxremix.py build-host --game super-mario-odyssey --app-pool-mb 6144
+python3 tools/nxremix.py build-host --game bayonetta --recipe-profile      # only the recipe's own numbers (game.json `profile`)
 
 # Scaffold a new game recipe from an existing nxnative build (NVN b-<chain> or Vulkan shader/vk/)
 python3 tools/nxremix.py new-game --title <TITLE_ID> --app "/Applications/<Game>.app" --shaders <BUILD>/shader/cache/b-<chain>
@@ -54,6 +59,9 @@ These need support in the nxnative a recipe is built with (`host_ref` in its `ga
 - `"live_res": true`: the game starts with room for 4K and draws its 3D views at a share of it, so the resolution changes while it runs.
   Needs the render-scale stub (nxnative's log says `render scale`). Check 1080p and 4K in one run with `DM_CTL` `scale 0.5` and `scale 1`.
 - `"fps120": "free"`: up to 120 fps where nxnative steps the game by real time.
+- `profile`, at the top level: numbers this recipe needs in the game's nxnative profile, such as `"fps_max": "120"`. `import-nsp` builds the
+  host with them. A plain `make` in nxnative takes nxnative's own profile and loses them: `status` then says so, and choosing 120 fps builds
+  the host again (`tools/host_profile.py`).
 - `needs_cut` and `profile_set`, at the top level of `game.json`: a rewriter rule the recipe relies on, and profile keys it sets. A game built
   before that rule is rewritten once, at the next Play.
 

@@ -20,10 +20,25 @@ class Looks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'neither a look'): ids('remastered+nothing')
 
     def test_defines(self):
-        new = compare.with_defines(PATCHES, ['corners', 'tone'], {'X': '2', 'corners:R': '3'})
+        new, _ = compare.with_defines(PATCHES, ['corners', 'tone'], {'X': '2', 'corners:R': '3'})
         self.assertEqual([p.get('defines') for p in new['patches']], [None, {'R': '3', 'X': '2'}, {'X': '2'}])
         self.assertEqual(PATCHES['patches'][1]['defines'], {'R': '1'})
         with self.assertRaises(ValueError): compare.with_defines(PATCHES, ['tone'], {'corners:R': '3'})
+
+    def test_added_passes_by_name(self):
+        passes = {'watch': {}, 'passes': [{'id': 'soft_light', 'module': 'soft_light.metal'}, {'id': 'air_light', 'module': 'air_light.metal', 'defines': {'NXR_CAM_GL': 1}}]}
+        g = SimpleNamespace(sets=SETS, patches=PATCHES, passes=passes, cfg={'shaders': {'set_passes': {'remastered': ['air_light']}}}, state=lambda: {'shaders': 'stock'}, save_state=None)
+        def look(l, d=None): s = compare.side(g, 'b', l, d or {}); return s.sets['compare-b'], s.cfg['shaders']['set_passes'].get('compare-b', []), {p['id']: p.get('defines', {}) for p in s.passes['passes']}
+        self.assertEqual(look('remastered+soft_light')[:2], (['ground', 'corners'], ['air_light', 'soft_light']))
+        self.assertEqual(look('remastered+-air_light')[:2], (['ground', 'corners'], []))
+        self.assertEqual(look('stock+soft_light')[:2], ([], ['soft_light']))
+        self.assertEqual(look('stock')[:2], ([], []))
+        self.assertEqual(look('remastered+soft_light', {'soft_light:NXR_SL_SHOW': '5'})[2], {'soft_light': {'NXR_SL_SHOW': '5'}, 'air_light': {'NXR_CAM_GL': 1}})
+        self.assertEqual(look('remastered+soft_light', {'NXR_CAM_GL': '0'})[2], {'soft_light': {'NXR_CAM_GL': '0'}, 'air_light': {'NXR_CAM_GL': '0'}})
+        for bad in ({'soft_light:NXR_NONE': '1'}, {'air_light:NXR_SL_SHOW': '1'}):
+            with self.assertRaises(ValueError): look('stock+soft_light', bad)
+        with self.assertRaisesRegex(ValueError, 'added pass'): look('remastered+nothing')
+        self.assertEqual(passes['passes'][1]['defines'], {'NXR_CAM_GL': 1})
 
     def test_the_players_look_stays(self):
         saved = []

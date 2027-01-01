@@ -25,6 +25,72 @@
     "3231347c1ef88f06"
    ]
   },
+  "sun_left": {
+   "texture": 16,
+   "keys": [
+    "00bd5cf5e3cdac66",
+    "2337417158a6a0bb",
+    "33403743e6305824",
+    "5fb977f06d1b5cbf",
+    "6c9786f990974bf4",
+    "70a91d3c40230e1e",
+    "7ca80adcd458d725",
+    "7dfc959e53af7366",
+    "8d9e2bd73afb08bf",
+    "97e25ee5b171c506",
+    "a47a6d12557450ff",
+    "aa108798319b00e2",
+    "c23ef1f842fcfba5",
+    "c744ccf554f2b0b0",
+    "c7cbb2675dd78dea",
+    "d786063eb568fd82",
+    "f7641da0e57b0700"
+   ]
+  },
+  "air_left": {
+   "texture": 18,
+   "keys": [
+    "00bd5cf5e3cdac66",
+    "2337417158a6a0bb",
+    "33403743e6305824",
+    "5fb977f06d1b5cbf",
+    "6c9786f990974bf4",
+    "70a91d3c40230e1e",
+    "7ca80adcd458d725",
+    "7dfc959e53af7366",
+    "8d9e2bd73afb08bf",
+    "97e25ee5b171c506",
+    "a47a6d12557450ff",
+    "aa108798319b00e2",
+    "c23ef1f842fcfba5",
+    "c744ccf554f2b0b0",
+    "c7cbb2675dd78dea",
+    "d786063eb568fd82",
+    "f7641da0e57b0700"
+   ]
+  },
+  "haze_left": {
+   "texture": 17,
+   "keys": [
+    "00bd5cf5e3cdac66",
+    "2337417158a6a0bb",
+    "33403743e6305824",
+    "5fb977f06d1b5cbf",
+    "6c9786f990974bf4",
+    "70a91d3c40230e1e",
+    "7ca80adcd458d725",
+    "7dfc959e53af7366",
+    "8d9e2bd73afb08bf",
+    "97e25ee5b171c506",
+    "a47a6d12557450ff",
+    "aa108798319b00e2",
+    "c23ef1f842fcfba5",
+    "c744ccf554f2b0b0",
+    "c7cbb2675dd78dea",
+    "d786063eb568fd82",
+    "f7641da0e57b0700"
+   ]
+  },
   "scene": {
    "texture": 0,
    "keys": [
@@ -46,13 +112,195 @@
    "keys": [
     "a7b2bd11515cec8b"
    ]
+  },
+  "kind": {
+   "texture": 0,
+   "keys": [
+    "233dfb9398efe63b"
+   ]
+  },
+  "water": {
+   "block": 1,
+   "offset": 0,
+   "bytes": 16,
+   "keys": [
+    "244b8b4d226922da",
+    "2824d892209e2ad4",
+    "d829a4fe2639e278",
+    "4f46187d37ff997e",
+    "3b329680d8cad346",
+    "c345c12c5f1a4f06",
+    "fb71e03664f0c798",
+    "0ae7ff9aa8b7a0c3",
+    "e20e8370190b3c00",
+    "e3a11670702f91c2",
+    "b39e79056e6fe0ce",
+    "0518008353a32b11",
+    "9330661ea5930bcc",
+    "40f5a78f011067e7",
+    "8a7aa6de60ef0210",
+    "ca25bfd0475c55ab",
+    "079bce1747f14f2a",
+    "60d74a5f70b418fb",
+    "ae094b076a3c849a",
+    "53a036473705978b",
+    "50e928707816d5d2",
+    "6fd6e5592bae7a47",
+    "df633487ab3d03bc",
+    "59a102270e87c097",
+    "246e4c72a84bf5e8",
+    "7b20af3c08abda37",
+    "d387336d0a406478",
+    "7d955cfe5a890973",
+    "c2093bd96a8bb59c",
+    "ec381b27ff0f0bd1",
+    "07e896d982403cea",
+    "f85bb97de28ccabe",
+    "4f5bbbe71df87862",
+    "224578ae42393363",
+    "5f9b0657c39ac2cb",
+    "f97e440b70863187",
+    "3fe4427e5be07080",
+    "174a5d3bac46526c",
+    "f385b4e274ccd50d",
+    "eb2e75f8292d9856",
+    "46b6f71ea24e395a",
+    "79c679d06eb33b4d",
+    "0347ca557b56acfd",
+    "c39520d58b49cd51",
+    "704df22a37cc2f51",
+    "590ad04a4b46d8a4",
+    "968754a9773bbbe0",
+    "ef4cf269db6e5016",
+    "7e528fa9a7112129",
+    "b73ad57de4decb2e"
+   ]
+  },
+  "bed": {
+   "any": [
+    {
+     "texture": 5,
+     "keys": [
+      "244b8b4d226922da",
+      "2824d892209e2ad4",
+      "d829a4fe2639e278",
+      "4f46187d37ff997e",
+      "3b329680d8cad346",
+      "c345c12c5f1a4f06",
+      "fb71e03664f0c798",
+      "0ae7ff9aa8b7a0c3",
+      "e20e8370190b3c00",
+      "e3a11670702f91c2",
+      "b39e79056e6fe0ce",
+      "0518008353a32b11",
+      "9330661ea5930bcc",
+      "40f5a78f011067e7",
+      "8a7aa6de60ef0210",
+      "ca25bfd0475c55ab",
+      "079bce1747f14f2a",
+      "60d74a5f70b418fb",
+      "ae094b076a3c849a",
+      "968754a9773bbbe0",
+      "ef4cf269db6e5016",
+      "7e528fa9a7112129"
+     ]
+    },
+    {
+     "texture": 4,
+     "keys": [
+      "b73ad57de4decb2e"
+     ]
+    }
+   ]
+  },
+  "near_by": {
+   "texture": 0,
+   "keys": [
+    "23d54406e7d3b34c"
+   ]
+  },
+  "wind": {
+   "stage": "vertex",
+   "block": 12,
+   "offset": 0,
+   "bytes": 992,
+   "keys": [
+    "23d54406e7d3b34c"
+   ]
+  },
+  "picture": {
+   "texture": 0,
+   "keys": [
+    "22a61cb1ec732aef"
+   ]
+  },
+  "menu_picture": {
+   "texture": 0,
+   "keys": [
+    "5d7c110bdc736332"
+   ]
   }
  },
  "passes": [
   {
+   "id": "sun_contact",
+   "idle": true,
+   "module": "sun_contact.metal",
+   "before": "23d54406e7d3b34c",
+   "defines": {
+    "NXR_SC_KIND": 0.2
+   },
+   "steps": [
+    {
+     "name": "contact_march",
+     "kernel": "sc_march_left",
+     "size": 2,
+     "most": 900,
+     "format": "rg16f",
+     "in": [
+      "distance",
+      "normals",
+      "sun_left",
+      "air_left",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "contact_smooth",
+     "kernel": "sc_smooth",
+     "format": "rg16f",
+     "in": [
+      "contact_march"
+     ]
+    },
+    {
+     "name": "contact_add",
+     "fragment": "sc_add",
+     "onto": "target",
+     "in": [
+      "contact_smooth",
+      "distance",
+      "colour",
+      "normals",
+      "kind",
+      "camera",
+      "sun"
+     ]
+    }
+   ]
+  },
+  {
    "id": "soft_light",
    "module": "soft_light.metal",
    "before": "23d54406e7d3b34c",
+   "defines": {
+    "NXR_SL_KEEP": 1,
+    "NXR_SL_LAMPS": 8,
+    "NXR_SL_SHADE": 0.9,
+    "NXR_SL_DEEP": 0.6,
+    "NXR_SHELTER": 1
+   },
    "steps": [
     {
      "name": "soft_small",
@@ -66,6 +314,27 @@
      ]
     },
     {
+     "name": "soft_tiles",
+     "kernel": "sl_tiles",
+     "size": 16,
+     "in": [
+      "soft_small",
+      "target",
+      "colour",
+      "camera",
+      "wind"
+     ]
+    },
+    {
+     "name": "soft_lamps",
+     "kernel": "sl_lamps",
+     "size": 2,
+     "in": [
+      "soft_tiles",
+      "camera"
+     ]
+    },
+    {
      "name": "soft_gather",
      "kernel": "sl_gather",
      "size": 2,
@@ -73,7 +342,10 @@
      "in": [
       "target",
       "soft_small",
-      "camera"
+      "colour",
+      "soft_lamps",
+      "camera",
+      "wind"
      ]
     },
     {
@@ -97,6 +369,34 @@
      ]
     }
    ]
+  },
+  {
+   "id": "show_key",
+   "module": "showcase.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "show_light",
+     "fragment": "sh_key",
+     "onto": "target",
+     "in": [
+      "distance",
+      "normals",
+      "colour",
+      "sun_left",
+      "air_left",
+      "haze_left",
+      "camera",
+      "sun",
+      "weather",
+      "wind"
+     ]
+    }
+   ],
+   "defines": {
+    "NXR_SUN_OPEN": 3,
+    "NXR_SHELTER": 1
+   }
   },
   {
    "id": "far_light",
@@ -175,7 +475,152 @@
    ]
   },
   {
+   "id": "water_bed",
+   "module": "water_light.metal",
+   "before": [
+    "244b8b4d226922da",
+    "2824d892209e2ad4",
+    "d829a4fe2639e278",
+    "4f46187d37ff997e",
+    "3b329680d8cad346",
+    "c345c12c5f1a4f06",
+    "fb71e03664f0c798",
+    "0ae7ff9aa8b7a0c3",
+    "e20e8370190b3c00",
+    "e3a11670702f91c2",
+    "b39e79056e6fe0ce",
+    "0518008353a32b11",
+    "9330661ea5930bcc",
+    "40f5a78f011067e7",
+    "8a7aa6de60ef0210",
+    "ca25bfd0475c55ab",
+    "079bce1747f14f2a",
+    "60d74a5f70b418fb",
+    "ae094b076a3c849a",
+    "968754a9773bbbe0",
+    "ef4cf269db6e5016",
+    "7e528fa9a7112129",
+    "b73ad57de4decb2e"
+   ],
+   "steps": [
+    {
+     "name": "water_bed",
+     "kernel": "wl_bed",
+     "most": 1100,
+     "format": "r32f",
+     "in": [
+      "bed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "water_depth",
+   "module": "water_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "water_depths",
+     "fragment": "wl_depth",
+     "in": [
+      "water_bed",
+      "distance",
+      "kind",
+      "camera"
+     ],
+     "onto": "target"
+    }
+   ]
+  },
+  {
+   "id": "water_light",
+   "early": true,
+   "module": "water_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "water_trace",
+     "kernel": "wl_trace",
+     "size": 2,
+     "most": 540,
+     "in": [
+      "target",
+      "distance",
+      "kind",
+      "camera",
+      "water"
+     ]
+    },
+    {
+     "name": "water_smooth",
+     "kernel": "wl_smooth",
+     "in": [
+      "water_trace"
+     ]
+    },
+    {
+     "name": "water_add",
+     "fragment": "wl_add",
+     "in": [
+      "water_smooth",
+      "normals",
+      "kind",
+      "camera",
+      "sun"
+     ],
+     "onto": "target"
+    }
+   ]
+  },
+  {
+   "id": "water_clouds",
+   "early": true,
+   "module": "water_light.metal",
+   "before": "23d54406e7d3b34c",
+   "steps": [
+    {
+     "name": "water_trace",
+     "kernel": "wl_trace",
+     "size": 2,
+     "most": 540,
+     "in": [
+      "target",
+      "distance",
+      "kind",
+      "prev:heap_keep",
+      "camera",
+      "water",
+      "wind"
+     ]
+    },
+    {
+     "name": "water_smooth",
+     "kernel": "wl_smooth",
+     "in": [
+      "water_trace"
+     ]
+    },
+    {
+     "name": "water_add",
+     "fragment": "wl_add",
+     "in": [
+      "water_smooth",
+      "normals",
+      "kind",
+      "camera",
+      "sun"
+     ],
+     "onto": "target"
+    }
+   ],
+   "defines": {
+    "NXR_WL_CLOUDS": 1,
+    "NXR_SHELTER": 1
+   }
+  },
+  {
    "id": "air_light",
+   "idle": true,
    "module": "air_light.metal",
    "before": "34070de6ced34219",
    "defines": {
@@ -185,7 +630,8 @@
     "NXR_AL_STRENGTH": 1.4,
     "NXR_AL_COVER": 0.25,
     "NXR_AL_SHADE": 3.0,
-    "NXR_AL_IDLE": 1
+    "NXR_AL_IDLE": 1,
+    "NXR_SUN_OPEN": 3
    },
    "steps": [
     {
@@ -237,10 +683,329 @@
       "air_smooth",
       "distance",
       "camera",
-      "sun"
+      "sun",
+      "weather"
      ]
     }
    ]
+  },
+  {
+   "id": "show_beams",
+   "idle": true,
+   "module": "air_light.metal",
+   "before": "34070de6ced34219",
+   "defines": {
+    "NXR_SUN_AIR": 12,
+    "NXR_AL_GLOW": 0.25,
+    "NXR_AL_SUN": 1.0,
+    "NXR_AL_STRENGTH": 1.8,
+    "NXR_AL_COVER": 0.3,
+    "NXR_AL_SHADE": 4.5,
+    "NXR_AL_IDLE": 1,
+    "NXR_SUN_OPEN": 3
+   },
+   "steps": [
+    {
+     "name": "beam_usual",
+     "kernel": "al_usual",
+     "size": 8,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "beam_around",
+     "kernel": "al_around",
+     "size": 4,
+     "in": [
+      "beam_usual",
+      "sun"
+     ]
+    },
+    {
+     "name": "beam_march",
+     "kernel": "al_march",
+     "size": 3,
+     "most": 600,
+     "in": [
+      "distance",
+      "sun_shadow",
+      "beam_around",
+      "camera",
+      "sun"
+     ]
+    },
+    {
+     "name": "beam_smooth",
+     "kernel": "al_smooth",
+     "in": [
+      "beam_march",
+      "sun"
+     ]
+    },
+    {
+     "name": "beam_beams",
+     "fragment": "al_add",
+     "onto": "scene",
+     "in": [
+      "beam_smooth",
+      "distance",
+      "camera",
+      "sun",
+      "weather"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "show_portrait",
+   "module": "showcase.metal",
+   "before": "34070de6ced34219",
+   "defines": {
+    "NXR_SH_LENS": 0.006
+   },
+   "steps": [
+    {
+     "name": "show_lens",
+     "kernel": "sh_lens",
+     "size": 2,
+     "most": 1080,
+     "in": [
+      "scene",
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "show_focus",
+     "fragment": "sh_focus_put",
+     "onto": "scene",
+     "in": [
+      "show_lens"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "show_clouds",
+   "module": "clouds.metal",
+   "before": "34070de6ced34219",
+   "steps": [
+    {
+     "name": "heap_camera",
+     "kernel": "cl_camera",
+     "size": 16,
+     "format": "r32f",
+     "in": [
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "heap_board",
+     "kernel": "cl_board",
+     "size": 1,
+     "in": [
+      "distance",
+      "prev:heap_board"
+     ],
+     "most": 1100
+    },
+    {
+     "name": "heap_march",
+     "kernel": "cl_march",
+     "size": 3,
+     "most": 400,
+     "in": [
+      "distance",
+      "heap_board",
+      "camera",
+      "sun",
+      "weather",
+      "wind"
+     ]
+    },
+    {
+     "name": "heap_keep",
+     "kernel": "cl_keep",
+     "in": [
+      "heap_march",
+      "prev:heap_keep",
+      "prev:heap_camera",
+      "camera"
+     ]
+    }
+   ],
+   "defines": {
+    "NXR_SUN_OPEN": 3,
+    "NXR_SHELTER": 1
+   }
+  },
+  {
+   "id": "show_air",
+   "module": "showcase.metal",
+   "before": "34070de6ced34219",
+   "steps": [
+    {
+     "name": "show_small",
+     "kernel": "sh_small",
+     "size": 4,
+     "most": 540,
+     "format": "rg11b10f",
+     "in": [
+      "scene",
+      "camera",
+      "sun",
+      "wind"
+     ]
+    },
+    {
+     "name": "show_near",
+     "kernel": "sh_wide",
+     "format": "rg11b10f",
+     "in": [
+      "show_small"
+     ]
+    },
+    {
+     "name": "show_far",
+     "kernel": "sh_wide",
+     "size": 4,
+     "format": "rg11b10f",
+     "in": [
+      "show_near"
+     ]
+    },
+    {
+     "name": "show_finish",
+     "fragment": "sh_finish",
+     "onto": "scene",
+     "in": [
+      "show_near",
+      "show_far",
+      "distance",
+      "air_left",
+      "heap_keep",
+      "near_by",
+      "camera",
+      "sun",
+      "weather",
+      "wind"
+     ]
+    }
+   ],
+   "defines": {
+    "NXR_SH_CLOUD_PIC": 1,
+    "NXR_SH_NEAR_PIC": 1,
+    "NXR_SUN_OPEN": 3,
+    "NXR_SHELTER": 1
+   }
+  },
+  {
+   "id": "join_frames",
+   "module": "join_frames.metal",
+   "after": "22a61cb1ec732aef",
+   "from_height": 2160,
+   "replaces": [
+    "edges"
+   ],
+   "steps": [
+    {
+     "name": "join_keep",
+     "kernel": "jf_keep",
+     "jitter": true,
+     "in": [
+      "picture",
+      "prev:join_keep",
+      "distance",
+      "prev:join_camera",
+      "camera"
+     ]
+    },
+    {
+     "name": "join_camera",
+     "kernel": "jf_camera",
+     "size": 16,
+     "format": "r32f",
+     "in": [
+      "picture",
+      "camera"
+     ]
+    },
+    {
+     "name": "join_put",
+     "fragment": "jf_put",
+     "onto": "target",
+     "in": [
+      "join_keep"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "edges",
+   "module": "finish.metal",
+   "after": "22a61cb1ec732aef",
+   "defines": {
+    "NXR_FN_CONTRAST": 0,
+    "NXR_FN_COLOUR": 0,
+    "NXR_FN_SHARP": 0,
+    "NXR_FN_GRAIN": 0,
+    "NXR_FN_LONG": 1,
+    "NXR_FN_DARK": 0.012,
+    "NXR_FN_EDGE": 0.06
+   },
+   "steps": [
+    {
+     "name": "edges_make",
+     "kernel": "fn_make",
+     "in": [
+      "target"
+     ]
+    },
+    {
+     "name": "edges_put",
+     "fragment": "fn_put",
+     "onto": "target",
+     "in": [
+      "edges_make"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "menu_edges",
+   "module": "finish.metal",
+   "defines": {
+    "NXR_FN_CONTRAST": 0,
+    "NXR_FN_COLOUR": 0,
+    "NXR_FN_SHARP": 0,
+    "NXR_FN_GRAIN": 0,
+    "NXR_FN_LONG": 1,
+    "NXR_FN_DARK": 0.012,
+    "NXR_FN_EDGE": 0.06
+   },
+   "steps": [
+    {
+     "name": "menu_make",
+     "kernel": "fn_make",
+     "in": [
+      "menu_picture"
+     ]
+    },
+    {
+     "name": "menu_put",
+     "fragment": "fn_put",
+     "onto": "menu_picture",
+     "in": [
+      "menu_make"
+     ]
+    }
+   ],
+   "before": "5d7c110bdc736332"
   }
  ]
 }

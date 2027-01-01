@@ -99,8 +99,7 @@ def picture(level0: bytes, w: int, h: int, fmt: int) -> np.ndarray:
     raw = T.deswizzle(level0, -(-w // side), rows, bpb, tile(rows))
     if not name:
         return np.frombuffer(raw, np.uint8).reshape(h, w, 4).copy()
-    import texture2ddecoder as t2d
-    return np.frombuffer(getattr(t2d, 'decode_' + name)(raw, w, h), np.uint8).reshape(h, w, 4)[..., [2, 1, 0, 3]].copy()
+    return T.decode_bc(name, raw, w, h)
 
 
 def factor(w: int, h: int) -> int:
@@ -156,47 +155,14 @@ def cmd_scan(a):
 
 
 def cmd_up(a):
-    import esrgan
     tex, fs = json.loads((a.work / 'textures.json').read_text()), Romfs(a.romfs)
-    out = a.work / 'astc'
-    out.mkdir(exist_ok=True)
-    todo = [(k, e) for d in a.kinds.split(',') for k, e in tex.items() if d in e['kinds'] and factor(e['w'], e['h']) > 1 and min(e['w'], e['h']) >= 32]
-    todo = [x for x in dict(todo).items() if not (out / f'{x[0]}.bin').exists()]
-    print(len(todo), 'to do', flush=True)
-    import torch
-    net = esrgan.load_model('x4plus_anime_6B', 'mps')[0].half()
+    todo = dict((k, e) for d in a.kinds.split(',') for k, e in tex.items() if d in e['kinds'] and factor(e['w'], e['h']) > 1 and min(e['w'], e['h']) >= 32)
 
-    def run(x):   # half precision, in tiles: a 1024 picture at once takes 12 GB, and a Mac that swaps is ten times slower
-        n, o, (h, w) = 256, 24, x.shape[:2]
-        big = np.empty((h * 4, w * 4, 3), np.float32)
-        with torch.inference_mode():
-            for y in range(0, h, n):
-                for c in range(0, w, n):
-                    t, l, y1, c1 = max(y - o, 0), max(c - o, 0), min(y + n, h), min(c + n, w)
-                    r = net(torch.from_numpy(x[t:y1 + o, l:c1 + o].copy()).permute(2, 0, 1)[None].half().to('mps'))
-                    r = r[0].clamp(0, 1).float().cpu().numpy().transpose(1, 2, 0)
-                    big[y * 4:y1 * 4, c * 4:c1 * 4] = r[(y - t) * 4:(y1 - t) * 4, (c - l) * 4:(c1 - l) * 4]
-        return big
-
-    def save(k, src, big, f):
-        u = (T.upscale2(lambda _: big, src, False, f) * 255 + .5).astype(np.uint8)
-        tmp = out / f'{k}.part'
-        tmp.write_bytes(b''.join(T.encode(u, 0, 'medium', 6)))
-        tmp.replace(out / f'{k}.bin')
-    with ThreadPoolExecutor(4) as ex:
-        waiting = []
-        for i, (k, e) in enumerate(todo):
-            t = next(t for t in textures(fs.read(e['file'])) if t['index'] == e['index'])
-            src = picture(t['large'] or t['small'], e['w'], e['h'], e['fmt']).astype(np.float32) / 255
-            waiting.append(ex.submit(save, k, src, run(np.pad(src[..., :3], ((T.PAD, T.PAD), (T.PAD, T.PAD), (0, 0)), 'wrap')), factor(e['w'], e['h'])))
-            while len(waiting) > 4:
-                waiting.pop(0).result()
-            if i % 50 == 0:
-                torch.mps.empty_cache()
-                print(i, e['name'], flush=True)
-        for w in waiting:
-            w.result()
-    print('done', flush=True)
+    def load(k):
+        e = tex[k]
+        t = next(t for t in textures(fs.read(e['file'])) if t['index'] == e['index'])
+        return picture(t['large'] or t['small'], e['w'], e['h'], e['fmt'])
+    T.enlarge([(k, e['name'], factor(e['w'], e['h']), 0) for k, e in todo.items()], load, a.work / 'astc')
 
 
 def cmd_pack(a):

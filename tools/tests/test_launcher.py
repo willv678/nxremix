@@ -112,7 +112,7 @@ class LauncherTests(Case):
 
         curated = launcher.visible_shader_choices(g)
         curated_ids = [sid for sid, _ in curated]
-        self.assertEqual(curated_ids, ['phase6_fast_1440p', 'phase6g_fast', 'stock'])
+        self.assertEqual(curated_ids, ['phase6_fast_1440p', 'phase6g_fast', 'stock', 'phase7_showcase'])
         self.assertNotIn('phase6_live', curated_ids)
         labels = dict(curated)
         self.assertEqual(labels['phase6_fast_1440p'], 'Remastered (Recommended)')
@@ -127,10 +127,10 @@ class LauncherTests(Case):
             'phase6_live (Active custom preset) [unbuilt — needs Metal Toolchain]',
         )
 
-        # include_dev=True exposes all 32 FE3H sets with curated entries first
+        # include_dev=True exposes all 34 FE3H sets with curated entries first
         all_choices = launcher.visible_shader_choices(g, include_dev=True)
-        self.assertEqual(len(g.sets), 32)
-        self.assertEqual(len(all_choices), 32)
+        self.assertEqual(len(g.sets), 34)
+        self.assertEqual(len(all_choices), 34)
         self.assertEqual([sid for sid, _ in all_choices[:len(curated_ids)]], curated_ids)
         self.assertEqual({sid for sid, _ in all_choices}, set(g.sets))
 
@@ -163,6 +163,7 @@ class LauncherTests(Case):
             'fps': True,
             'audio': False,
             'grass': False,
+            'tall': True,
             'hdr': True,
         }
         doc = launcher.save_profile(g, '  Handheld Test  ', custom, active=True)
@@ -240,9 +241,9 @@ class LauncherTests(Case):
         self.assertEqual(len(state['games']), 1)
         entry = state['games'][0]
         self.assertEqual(entry['slug'], 'fire-emblem-three-houses')
-        self.assertEqual([c['id'] for c in entry['curated_choices']], ['phase6_fast_1440p', 'phase6g_fast', 'stock'])
+        self.assertEqual([c['id'] for c in entry['curated_choices']], ['phase6_fast_1440p', 'phase6g_fast', 'stock', 'phase7_showcase'])
         self.assertTrue(all('unbuilt' not in c['label'] for c in entry['curated_choices']))
-        self.assertEqual(len(entry['dev_choices']), 32)
+        self.assertEqual(len(entry['dev_choices']), 34)
         self.assertIn('has_grass', entry['curated_choices'][0])
         self.assertIn('built', entry['curated_choices'][0])
         self.assertIn('res_choices', entry)
@@ -422,6 +423,33 @@ class LauncherTests(Case):
             launcher.run_cli_action({'op': 'start', 'game': g.name})
         binary.assert_not_called()
 
+    def test_a_copy_that_cannot_be_read_is_made_again_from_the_original(self):
+        g = self.game(); g.apply_binary('1440p', 4096)
+        good, words = g.backup.read_bytes(), ('make_app', '.py', '/', 'group', 'binary')
+        def state():
+            with mock.patch('launcher.discover_games', return_value=[g.name]), mock.patch('nxremix.Game', return_value=g): return launcher.dump_state_json(g.name)['games'][0]['status']
+        g.binary.write_bytes(b'x' * 100)
+        self.assertEqual(state()['problems'], [])                             # Play puts it right
+        self.assertTrue(g.repair()); self.assertEqual(g.binary.read_bytes(), good); self.assertFalse(g.repair())
+        g.binary.write_bytes(b'x' * 100); g.backup.write_bytes(b'y')         # the kept original is no use either: the app's own is
+        self.assertTrue(g.repair()); self.assertEqual((g.binary.read_bytes(), g.backup.read_bytes()), (good, good))
+        g.binary.write_bytes(b'x'); p = mock.patch.object(g, 'good_source', return_value=None); p.start(); self.addCleanup(p.stop)
+        st = state(); self.assertFalse(g.repair())
+        self.assertTrue(st['problems']); self.assertIn('Add the game again', st['why']); self.assertEqual(st['fix'], 'add')
+        self.assertFalse([w for w in words if w in st['why']]); self.assertIn(st['problems'][0], st['details'])
+        with mock.patch.object(nxremix.nxremix_init, 'main_build_id', return_value='ab' * 16): self.assertIn('Add version ' + g.cfg['game_version'], state()['why'])
+
+    def test_a_missing_host_says_what_to_do(self):
+        g = self.game(); st = launcher.why_not(g, [], '/x/dmhost')
+        self.assertEqual(st['why'], 'The part that runs this game is missing. ' + launcher.ADD_AGAIN); self.assertIn('/x/dmhost', st['details'])
+        self.assertEqual(launcher.why_not(g, []), {'why': '', 'fix': '', 'details': ''})
+
+    def test_a_game_that_is_open_is_not_added_again(self):
+        g = self.game()
+        with tempfile.TemporaryDirectory() as td, mock.patch('nxremix.Game', return_value=g), mock.patch('launcher.running_pid', return_value=7), \
+             mock.patch('subprocess.Popen', side_effect=AssertionError('started')), self.assertRaisesRegex(nxremix.RemixError, 'Close it first'):
+            f = Path(td) / f'Game [{g.title}].nsp'; f.write_bytes(b'x'); launcher.run_cli_action({'op': 'import_game', 'source': str(f)})
+
     def test_a_failed_start_says_so_first(self):
         self.assertTrue(launcher.start_problem('Demo', nxremix.RemixError('not started:\n  x')).startswith('Demo could not start.\n\n'))
         self.assertIn('Set Up This Mac', launcher.start_problem('Demo', nxremix.RemixError("cannot execute tool 'metal' due to missing Metal Toolchain")))
@@ -433,6 +461,20 @@ class LauncherTests(Case):
         self.assertIsNone(launcher.import_progress('some other line'))
         self.assertIn('prod.keys', launcher.import_problem(['BuildError: no prod.keys found']))
         self.assertIn('last words', launcher.import_problem(['x', 'last words']))
+        for line, said in (('[RED] less than 25 GB free on the volume of /x', 'needs 25 GB'), ('[RED] no game package with a readable content meta in /x', 'not a game file'),
+                           ('[RED] not a folder or a NUP file: /x', 'not a game file'), ('nxremix import-nsp: no game file in /x', 'no game in that folder'),
+                           ('[RED] no base game NSP found in /x (title ID 0)', 'only an update or DLC'), ('[RED] more than one game in the folder: 1, 2', 'more than one game'),
+                           ('[RED] prod.keys has no titlekek_12', 'does not open')):
+            self.assertIn(said, launcher.import_problem(['x', line]))
+        self.assertIn('does not open', launcher.import_problem(['skipping: Unable to decrypt NCA header. The file is not an NCA file or the header key is incorrect.', '[RED] no game package with a readable content meta in /x']))
+
+    def test_an_update_the_remaster_cannot_use_is_said_before_the_build(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch('launcher.running_pid', return_value=None), mock.patch('launcher._import_with_progress', return_value=None) as build:
+            (Path(td) / 'Mario [0100000000010000].nsp').write_bytes(b'x'); add = lambda: launcher.run_cli_action({'op': 'import_game', 'source': td})
+            self.assertTrue(add()['ok']); build.reset_mock()
+            (Path(td) / 'Mario [0100000000010800].nsp').write_bytes(b'x')
+            with self.assertRaisesRegex(nxremix.RemixError, 'without its update'): add()
+            build.assert_not_called()
 
 
 if __name__ == '__main__':

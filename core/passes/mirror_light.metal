@@ -50,7 +50,7 @@ using namespace metal;
 #endif
 // Where the game keeps the weather and the camera's turn (rows of four numbers); these are Tears of the Kingdom's
 #ifndef NXR_WEATHER_WET
-#define NXR_WEATHER_WET 1      // in the block `weather`: w how wet the world is, x 1 inside buildings
+#define NXR_WEATHER_WET 1      // in the block `weather`: w how wet the world is, x 1 where no rain falls: on dry days and under a roof
 #endif
 #ifndef NXR_CAM_TO_WORLD
 #define NXR_CAM_TO_WORLD 11    // three rows from the view to the world, the camera's place in w
@@ -125,6 +125,9 @@ static inline float ml_wetness(constant ml_cam& weather) {
     if (NXR_ML_SHOW >= 5 && float(NXR_ML_RAIN) >= 0.0) return float(NXR_ML_RAIN);
     float4 w = weather.r[NXR_WEATHER_WET]; return saturate(w.w * 1.3) * saturate(1.0 - w.x) * float(NXR_ML_WET); }
 // Nothing to do at all: dry, in a game that does not say what is smooth
+// The same for the host, which then leaves out every step (core/added_passes.py `idle`): not wet, or inside. Change it with ml_wetness
+// idle with NXR_ML_GLOSS 0, NXR_ML_METAL 0: weather[NXR_WEATHER_WET].w <= 0
+// idle with NXR_ML_GLOSS 0, NXR_ML_METAL 0: 1 <= weather[NXR_WEATHER_WET].x
 static inline bool ml_idle(constant ml_cam& weather) { return float(NXR_ML_GLOSS) == 0.0 && float(NXR_ML_METAL) == 0.0 && ml_wetness(weather) <= 0.0; }
 static inline ml_face ml_surface(texture2d<float> depth, float2 uv, float2 px, float dist, float4 g, float wet, float time, constant ml_cam& c)
 {
@@ -140,9 +143,13 @@ static inline ml_face ml_surface(texture2d<float> depth, float2 uv, float2 px, f
     // A blade of grass is lit as if it faced up, and stands upright: water lies only where the shape itself is level
     float level = abs(dot(up, normalize(cross(D[0], D[1]) + float3(0.0, 0.0, 1e-9))));
     if (bend < 0.03 && level > 0.70) {   // one blade is flat, a field of them is not: look wide too, unless it is settled that no water lies here
-        for (int k = 2; k < 6; k++) {
-            float far = k < 4 ? 9.0 : 24.0; float2 o = (k & 1) ? float2(0.0, far * px.y) : float2(far * px.x, 0.0);
-            float a = ml_dist(depth.sample(ml_near, uv - o).x, c), b = ml_dist(depth.sample(ml_near, uv + o).x, c); bend = max(bend, (k < 4 ? 0.6 : 0.35) * abs(dist / a + dist / b - 2.0));
+        // Grass is uneven whichever way one looks, the floor beside a person only across their outline: the calmer of the two ways counts.
+        // With the worse one, floors were dry in the shape of whoever stood on them, a pale ghost to each side
+        for (int k = 0; k < 2; k++) {
+            float far = k ? 24.0 : 9.0; float2 way;
+            for (int w = 0; w < 2; w++) { float2 o = w ? float2(0.0, far * px.y) : float2(far * px.x, 0.0); way[w] = abs(dist / ml_dist(depth.sample(ml_near, uv - o).x, c) + dist / ml_dist(depth.sample(ml_near, uv + o).x, c) - 2.0); }
+            float less = min(way.x, way.y), more = max(way.x, way.y);   // a small unevenness across still counts: blades laid flat by the wind. A person is a large one
+            bend = max(bend, (k ? 0.35 : 0.6) * (more < 0.30 ? max(less, 0.5 * more) : less));
         }
         calm = smoothstep(0.03, 0.008, bend) * smoothstep(0.70, 0.90, level);
     }

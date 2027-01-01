@@ -70,14 +70,25 @@ def read_index(dump: Path) -> dict[str, dict]:
     return r
 
 
-def decode(dump: Path, k: str, e: dict) -> np.ndarray:
+def decode_bc(name: str, raw: bytes, w: int, h: int) -> np.ndarray:
+    """Rows of blocks -> H x W x 4. The decoder gives every BC1 texel alpha 255; its see-through texels (third colour code of a block
+    whose first colour is not the larger one) are put back here: drawn solid, cut-out plaster and flowers stood in black boxes."""
     import texture2ddecoder as t2d
+    a = np.frombuffer(getattr(t2d, 'decode_' + name)(raw, w, h), np.uint8).reshape(h, w, 4)[..., [2, 1, 0, 3]].copy()
+    if name == 'bc1':
+        b = np.frombuffer(raw, np.dtype([('c0', '<u2'), ('c1', '<u2'), ('i', '<u4')]))[:-(-w // 4) * -(-h // 4)].reshape(-(-h // 4), -(-w // 4))
+        code = (b['i'][..., None, None] >> (2 * np.arange(16, dtype=np.uint32).reshape(4, 4))) & 3
+        clear = (code == 3) & (b['c0'] <= b['c1'])[..., None, None]
+        a[clear.transpose(0, 2, 1, 3).reshape(b.shape[0] * 4, b.shape[1] * 4)[:h, :w]] = 0
+    return a
+
+
+def decode(dump: Path, k: str, e: dict) -> np.ndarray:
     if e['gob_order']:
         raise ValueError('Switch 2 block order is not handled')
     bpb, name, _ = BC[e['mtl']]
     raw = deswizzle((dump / f'{k}.bin').read_bytes(), (e['w'] + 3) // 4, (e['h'] + 3) // 4, bpb, e['tile'])
-    a = np.frombuffer(getattr(t2d, 'decode_' + name)(raw, e['w'], e['h']), np.uint8).reshape(e['h'], e['w'], 4)
-    return a[..., [2, 1, 0, 3]].copy()
+    return decode_bc(name, raw, e['w'], e['h'])
 
 
 def cmd_decode(a):
@@ -198,7 +209,17 @@ def keep_grain(u: np.ndarray, src: np.ndarray) -> np.ndarray:
     return u + fs * (1 - dev(fu) / np.maximum(dev(fs), 1e-5)).clip(0, 1)
 
 
-def upscale2(run, a: np.ndarray, halve: bool = True, times: int = 2) -> np.ndarray:
+def same_when_small(u: np.ndarray, src: np.ndarray, rounds: int = 3) -> np.ndarray:
+    """u, changed until it shrinks back to src: the drawing network wipes off a faint blush and draws a soft groove as a dark hairline.
+    Only what lies between the source's pixels stays the network's."""
+    H, W = u.shape[:2]
+    h, w = src.shape[:2]
+    for _ in range(rounds):
+        u = (u + _rs(src - _rs(u, w, h, Image.BOX), W, H, Image.BICUBIC)).clip(0, 1)
+    return u
+
+
+def upscale2(run, a: np.ndarray, halve: bool = True, times: int = 2, same: bool = False) -> np.ndarray:
     """a: float RGBA. A soft picture is halved first, so the network rebuilds its finest detail instead of keeping the blur.
     run: a 4x upscaler of float RGB. Edges wrap; colours in the large are the source's."""
     h, w = a.shape[:2]
@@ -215,8 +236,54 @@ def upscale2(run, a: np.ndarray, halve: bool = True, times: int = 2) -> np.ndarr
     u = u[times * p:-times * p, times * p:-times * p]
     b = _rs(a[..., :3], W, H, Image.BICUBIC)
     u = keep_grain(u + _low(b, 8 * times) - _low(u, 8 * times), b)
+    if same:
+        u = same_when_small(u.astype(np.float32), a[..., :3])
     al = np.asarray(Image.fromarray(a[..., 3]).resize((W, H), Image.BICUBIC))
     return np.dstack([u, al]).clip(0, 1)
+
+
+def enlarge(todo: list[tuple], load, out: Path, anime: bool = True, same: bool = False):
+    """A whole game's pictures. todo: (key, name, times larger, sRGB); load(key) -> the picture as H x W x 4 bytes. Writes out/<key>.bin,
+    ASTC 6x6 with all its levels, for write_pack; pictures already there are skipped, so it can be stopped at any time."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import esrgan, torch
+    out.mkdir(parents=True, exist_ok=True)
+    todo = [x for x in todo if not (out / f'{x[0]}.bin').exists()]
+    print(len(todo), 'to do', flush=True)
+    if not todo:
+        return
+    net = esrgan.load_model('x4plus_anime_6B' if anime else 'x4plus', 'mps')[0].half()
+
+    def run(x):   # half precision, in tiles: a 1024 picture at once takes 12 GB, and a Mac that swaps is ten times slower
+        n, o, (h, w) = 256, 24, x.shape[:2]
+        big = np.empty((h * 4, w * 4, 3), np.float32)
+        with torch.inference_mode():
+            for y in range(0, h, n):
+                for c in range(0, w, n):
+                    t, l, y1, c1 = max(y - o, 0), max(c - o, 0), min(y + n, h), min(c + n, w)
+                    r = net(torch.from_numpy(x[t:y1 + o, l:c1 + o].copy()).permute(2, 0, 1)[None].half().to('mps'))
+                    r = r[0].clamp(0, 1).float().cpu().numpy().transpose(1, 2, 0)
+                    big[y * 4:y1 * 4, c * 4:c1 * 4] = r[(y - t) * 4:(y1 - t) * 4, (c - l) * 4:(c1 - l) * 4]
+        return big
+
+    def save(k, src, big, f, srgb):
+        u = (upscale2(lambda _: big, src, False, f, same) * 255 + .5).astype(np.uint8)
+        tmp = out / f'{k}.part'
+        tmp.write_bytes(b''.join(encode(u, srgb, 'medium', 6)))
+        tmp.replace(out / f'{k}.bin')
+    with ThreadPoolExecutor(4) as ex:
+        waiting = []
+        for i, (k, name, f, srgb) in enumerate(todo):
+            src = load(k).astype(np.float32) / 255
+            waiting.append(ex.submit(save, k, src, run(np.pad(src[..., :3], ((PAD, PAD), (PAD, PAD), (0, 0)), 'wrap')), f, int(srgb)))
+            while len(waiting) > 4:
+                waiting.pop(0).result()
+            if i % 50 == 0:
+                torch.mps.empty_cache()
+                print(i, name, flush=True)
+        for w in waiting:
+            w.result()
+    print('done', flush=True)
 
 
 def cmd_up(a):

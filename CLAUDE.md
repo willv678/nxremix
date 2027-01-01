@@ -39,7 +39,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | `core/shader_patcher/`, `core/shaders/` | The patchers and the Metal code they insert |
 | `core/assets/`, `core/critic/` | Texture pipeline; before/after frame checks |
 | `playbooks/` | How to do one kind of job on any game |
-| `tools/nxremix.py` | The CLI: `setup`, `lookup`, `import-nsp`, `new-game`, `auto`, `apply`, `run`, `check`, `compare`, `status`, `revert`, `stop` |
+| `tools/nxremix.py` | The CLI: `setup`, `lookup`, `import-nsp`, `new-game`, `seed`, `dump`, `draft-light`, `auto`, `apply`, `run`, `check`, `compare`, `status`, `revert`, `stop` |
 | `tools/nxr.py` | Drives a run: buttons, screenshots, waits |
 | `app/mac/` | The SwiftUI app. Build and install: `bash app/mac/build.sh` |
 
@@ -49,7 +49,7 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 |---|---|---|
 | `fire-emblem-three-houses` | The full stack. Applied: 1152p + MetalFX, 2048 shadows, `phase6_fast_1440p` | 33 to 45 fps at 1800p; battle-map grass; five generated materials nobody has judged |
 | `super-mario-odyssey` | 1440p and 4K at 60, 4096 shadows, soft shade and a finish pass in every kingdom. New nxnative (`nxremaster-next`) | Rare crash in Cap Kingdom; sun beams gain nothing so far; textures, pop-in |
-| `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | No shader work is possible until the patchers read Vulkan shaders |
+| `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | Look `light_trial` (added passes, host `nxremaster-next`) waits for a live judgement; that host lacks the sun shadows (`DM_VK_LIGHT`). The shader patchers do not read Vulkan shaders |
 | `breath-of-the-wild` | 4K at 60, 1440p at about 100 fps, both changed while playing, 16:10, longer view. New nxnative (`nxremaster-next`) | Shrines, cutscenes and physics above 60; a look at it in a real window |
 | `tears-of-the-kingdom` | 1800p at 60, up to 120 fps lower, both changed while playing; day tone, light shafts, ground, grass, longer view. The one Will plays | A stutter after a tower launch, a look in a real window above 60 |
 | `bayonetta` | 1440p and 4K at 60, 1440p at 120 as a testing option | Nobody has played it through at 120 |
@@ -72,7 +72,8 @@ in `nxnative-<branch>` next to it, and `recipes/<game>/local.json` (not in git) 
 |---|---|---|
 | `~/dev/nxnative` | `nxremaster-host` | Pikmin, Bayonetta (`DM_APP_POOL_MB`, `DM_VK_RES`) |
 | `~/dev/nxnative/.claude/worktrees/nxremix-gbuf` | `nxremix-gbuf` | FE3H up to phase 5 |
-| `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | FE3H phase 6 `fast` sets |
+| `~/dev/nxnative/.claude/worktrees/nxremix-p6-shape` | `nxremix-p6-shape` | FE3H phase 6 `fast` sets and `phase7_showcase` (in use), 16:10 |
+| `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | The same before 16:10; what the line above grew from |
 | `~/dev/nxnative/.claude/worktrees/nxr-next` | `nxremaster-next` | Both Zeldas, Mario (added passes, the panel, up to 120 fps) |
 | `~/dev/nxnative/.claude/worktrees/xc1-steps` | `xc1-steps` | Xenoblade (`make_app.py --host`): `xc1-next` with added passes |
 
@@ -102,7 +103,7 @@ switches. Shader libraries belong to one chain version (`chain` in `game.json`);
   (`launcher.fps120`: `"free"` or `"testing"`, or the feature `fps_unlock`);
   prove it with an in-game timer against a real one.
 - **The composite cannot be found from shader text alone.** Mario has 5,027 shaders that look like one. Take a pass dump
-  in a 3D scene and use `nxremix.py auto --passdump`.
+  in a 3D scene (`nxremix.py dump`) and use `nxremix.py auto --passdump`.
 - **A resolution patch is rarely only the size.** Expect clamps, compares, viewports, crops and memory pools too.
 - **Check which texture a patch really hooks.** A pass dump shows the size bound to each register. Mario's edge smoothing sat
   on the quarter-size bloom and looked "done".
@@ -128,4 +129,4 @@ Search `docs/env_switches.tsv` in nxnative before assuming one is missing.
 - `DM_DETCLOCK=<ns>`: a fixed clock, for repeatable frames.
 - `DM_NVN_GPUPROF=every:300`: GPU time per pass. `DM_NVN_CBDUMP`, `DM_NVN_TEXDUMP`, `DM_NVN_HILITE`: uniforms, textures,
   and which draws use a shader.
-- `DM_TEX_OVERRIDE_DIR`, `DM_MSL_DIR`, `DM_ROMFS_OVERLAY`: replacement textures, shader libraries, game files.
+- `DM_NVN_TEXPACK`, `DM_MSL_DIR`, `DM_ROMFS_OVERLAY`: replacement textures, shader libraries, game files. (`DM_TEX_OVERRIDE_DIR`: Fire Emblem's hosts only.)

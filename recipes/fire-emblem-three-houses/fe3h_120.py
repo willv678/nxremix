@@ -7,8 +7,14 @@ found offline, not yet run).
 
 The resolution patcher's profile for this game: core/res_scaler/games/__init__.py loads this file by path.
 """
+import importlib.util
+from pathlib import Path
+
 from core.res_scaler.patcher import Profile, Site
 from core.res_scaler.tiers import MB, MemoryModel
+
+_spec = importlib.util.spec_from_file_location('fe3h_screen_16x10', Path(__file__).with_name('screen_16x10.py'))
+_code = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_code)
 
 BASE = (1920, 1080)
 
@@ -24,10 +30,12 @@ MEMORY = MemoryModel(
     app_pool_step_mb=256,
     app_pool_verified_mb={(3840, 2160): 6144, (2560, 1440): 4096,
                           (3200, 1800): 6144,                  # 1800p: the computed 4352 crashed at init (main+0xa9ccf0), 6144 runs (docs/phase3.md)
+                          **{(w, w * 10 // 16): 6144 for w in (1920, 2048, 2560, 3200)}, (3840, 2400): 7168,   # 16:10, each in a battle; 4K with 6144 crashed on loading a save (main+0x5b0320)
                           (2048, 1152): 3840},                 # 1152p: run live in Courtyard walk benchmark with DM_APP_POOL_MB=3840
 )
 
 GROUPS = {
+    'shape': '16:10: menus laid out on 1920x1200, the camera as wide as before with more above and below, movies between black bars',
     'res': 'the game\'s own render size: resolution ladder entry 0, docked display size, render target row 4, swap chain',
     'pools': 'GPU pools A and B, the main heap that holds them and its memory region, grown with the pixel count',
     'output': 'per-render-mode output size (modes 0 and 4) and its start value: the movie rectangle and the window crop',
@@ -71,6 +79,18 @@ SITES = (
     Site('text', 0x389a54, 'fixed', 0xd0004968, 0x14000007, 'text scale: adrp x8 -> b 0x389a70 (skip the 1.0 / 0.667 choice)'),
 )
 
+SITES += (
+    # shape: only for a 16:10 target
+    Site('shape', 0xcb801c, 'f32_aspect', 0x3fe38e39, 'wh', 'the shape the 3D cameras are made for'),
+    Site('shape', 0x1a2f78c, 'fixed', 0x21c, 0x258, 'design height of the menus over 2 (ladder entry 7): 540 -> 600'),
+    Site('shape', 0x4b48c4, 'mov64_hi', 0xf9000bff, (8, 'bar'), 'movie rectangle, top'),
+    Site('shape', 0x4b48c8, 'mov64', 0xb9624288, (9, 'w'), 'movie rectangle, width'),
+    Site('shape', 0x4b48cc, 'pair_hi', 0xb9001be8, (9, 'bar_end'), 'movie rectangle, bottom'),
+    Site('shape', 0x4b48d0, 'fixed', 0xb9624688, 0xa90127e8, 'movie rectangle: store it'),
+    Site('shape', 0x4b48e8, 'fixed', 0xb9001fe8, 0xd503201f, 'movie rectangle: keep it'),
+    *(Site('shape', a, 'code', was, words, 'screen_16x10.s') for a, was, words in _code.CODE),
+)
+
 PROFILE = Profile(
     name='FE3H 1.2.0 main.patched.bin',
     file_size=35778496,
@@ -79,4 +99,5 @@ PROFILE = Profile(
     groups=GROUPS,
     default_groups=('res', 'pools', 'output', 'ui2d'),
     fixed_groups=frozenset({'ui2d', 'text'}),
+    shape_group='shape',
 )

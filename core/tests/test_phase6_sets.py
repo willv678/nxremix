@@ -19,7 +19,7 @@ RECIPE = REPO / 'recipes/fire-emblem-three-houses'
 POM = dict(normal='fp_t_tcb_C', spec='fp_t_tcb_A', albedo='fp_t_tcb_8', gloss_channel='x', pom_scale=0.015, pom_steps=14, pom_lod=[2.5, 6.0, 10.0])
 HOST_AO = Path.home() / 'dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/gfx/nvn/nvn_remix_ao.metal'
 HOST_GI = HOST_AO.with_name('nvn_remix_gi.metal')
-PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss']
+PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss', 'phase7_1440p']
 COMPOSITES = ['1abcf3e67b889673', 'b62363f4324d97db', 'd173c968bf96d599']
 
 
@@ -28,7 +28,8 @@ class Wiring(unittest.TestCase):
         want = {'filmic_to_agx', 'scene_ao', 'char_npr', 'env_pbr', 'bloom_warm', 'env_light', 'sun_post', 'sun_relay', 'bloom_bright',
                 'ssgi_bounce', 'sky_clouds', 'char_npr_p6', 'backlit_wrap', 'adaptive_grade', 'grade_key', 'env_pbr_hex', 'env_pbr_foliage',
                 'char_tag', 'char_nextgen', 'water_surface', 'water_light', 'pcss', 'universal_post', 'cas_sharpen', 'epd_agx', 'epd_bloom', 'detail_layers',
-                'clear_tone', 'corner_light', 'ssr_fx', 'god_rays_fx', 'sun_rays', 'aa_cas', 'edge_aa'}
+                'clear_tone', 'corner_light', 'ssr_fx', 'god_rays_fx', 'sun_rays', 'aa_cas', 'edge_aa',
+                'showcase_light', 'showcase_leaf', 'showcase_cloth'}
         self.assertEqual(set(patchers.PATCHERS), want)
 
     def test_the_recipe_names_only_registered_patchers_and_known_patches(self):
@@ -60,6 +61,26 @@ class Wiring(unittest.TestCase):
         self.assertEqual((f6['grass'], f6['hex'], f6['foliage']),
                          (True, True, {'NXR_FOL_LOD_NEAR': 19.0, 'NXR_FOL_LOD_FAR': 24.0, 'NXR_FOL_DENSITY': 1.25, 'NXR_GRASS_SUBSTEPS': 2}))
 
+    def test_phase7_is_the_look_in_use_with_five_changes(self):
+        """docs/phase7.md: a look beside the one in use, which stays the default."""
+        sh = json.loads((RECIPE / 'game.json').read_text())['shaders']
+        old, new = sh['sets']['phase6_fast_1440p'], sh['sets']['phase7_1440p']
+        swap = {'agx_hdr': 'rich_tone', 'env_light_p5': 'env_light_p7', 'adaptive_grade': 'adaptive_grade_p7', 'char_npr_p6_crisp': 'char_npr_p7'}
+        self.assertEqual(new, [swap.get(i, i) for i in old] + ['scene_aa'])
+        self.assertEqual(sh['set_host']['phase7_1440p'], sh['set_host']['phase6_fast_1440p'])
+        self.assertEqual(sh['set_env']['phase7_1440p'], sh['set_env']['phase6_fast_1440p'])
+        self.assertEqual([p['id'] for p in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']][-1], 'scene_aa')      # behind the rest: its sample runs first
+
+    def test_the_bold_look_is_phase7_with_its_own_light_and_leaves(self):
+        """docs/phase7_showcase.md: same host and settings as phase7_1440p, never the default; what it replaces is gone from the set."""
+        sh = json.loads((RECIPE / 'game.json').read_text())['shaders']
+        base, bold = sh['sets']['phase7_1440p'], sh['sets']['phase7_showcase']
+        swap = {'rich_tone': 'rich_tone_show', 'char_npr_p7': 'char_npr_show', 'char_mip_crisp': 'char_mip_show', 'env_light_p7': 'env_light_show'}
+        added = ['char_cloth_show', 'env_leaf_show', 'water_light_show', 'env_sky_show']
+        self.assertEqual([i for i in bold if i not in added], [swap.get(i, i) for i in base])
+        self.assertEqual(len(bold), len(base) + len(added)); self.assertNotEqual(sh.get('default'), 'phase7_showcase')
+        for k in ('set_host', 'set_env'): self.assertEqual(sh[k]['phase7_showcase'], sh[k]['phase7_1440p'], k)
+
     def test_pcss_is_the_handoffs_entry_narrowed_to_what_it_patches(self):
         """docs/pcss_handoff.md, section 5: the entry, full_size off (the five full-size shaders stay stock). By key, because
         apply stops on a shader a patcher refuses, and the handoff's selection reaches those five."""
@@ -69,11 +90,15 @@ class Wiring(unittest.TestCase):
         self.assertEqual(p['members'], {'shadow_map': 'sShadow', 'shadow': 'sShadowBuffer', 'depth': 'sDepth'})
         self.assertEqual({k: v for k, v in p['select'].items() if k != 'keys'},
                          {'role': ['SHADOW_DEPTH', 'ENV_WORLD', 'CHAR_CEL'], 'sub': ['shadow_resolve', 'deferred_light'], 'stage': 'ps', 'has_samplers_any': ['sShadow', 'sShadowBuffer']})
-        self.assertEqual(len(p['select']['keys']), 6); self.assertIn('7b35ad356a867f43', p['select']['keys'])        # the resolve
+        self.assertEqual(len(p['select']['keys']), 7); self.assertIn('7b35ad356a867f43', p['select']['keys'])        # the resolve
+        order = list(by)                                                        # patches run in the order of this file, not of the set: the light's shadow power must
+        for light in ('env_light_p5', 'env_light_p7', 'env_light_show'): self.assertLess(order.index(light), order.index('pcss'), light)      # get the filtered value
         sets = json.loads((RECIPE / 'game.json').read_text())['shaders']['sets']
         for name, ids in sets.items():
             if name.startswith('phase6') and name != 'phase6_nopcss':
                 self.assertEqual(ids.index('pcss'), ids.index('env_light_p5') + 1, name)                          # right after env_light_p5
+            elif name == 'phase7_1440p': self.assertEqual(ids.index('pcss'), ids.index('env_light_p7') + 1)
+            elif name == 'phase7_showcase': self.assertEqual(ids.index('pcss'), ids.index('env_light_show') + 1)
             else: self.assertNotIn('pcss', ids, name)                                                                # Phase 3, 4, 5 and the A/B set
         self.assertEqual(sets['phase6_nopcss'], [i for i in sets['phase6'] if i != 'pcss'])
         order = [x['id'] for x in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']]
@@ -268,8 +293,8 @@ class FastSets(unittest.TestCase):
             expected_table = '{recipe}/camera_uniforms_grass.tsv' if name == 'phase6g_fast' else '{recipe}/camera_uniforms.tsv'
             self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], expected_table)
             self.assertEqual(env['DM_HALF_RES_AO_TUNE'], 'radius=0.12,power=1.6,fov=0.36397')                # the host handoff's section 4: the exploration camera
-            self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE']), ('1', 'zoff=0.0001667'))
-            self.assertTrue(sh['set_host'][name].endswith('nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1'))
+            self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE']), ('1', 'zoff=0.0001667,normal=0'))
+            self.assertTrue(sh['set_host'][name].endswith('nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1'))
         self.assertEqual(sh['set_env']['phase6_fast_1440p']['DM_PRESENT_UPSCALE'], 'metalfx')
         self.assertNotIn('DM_PRESENT_UPSCALE', sh['set_env']['phase6_fast'])
         self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_LAYERS'], '6')
@@ -340,11 +365,11 @@ class Fe3h(unittest.TestCase):
         for name in PHASE6: self.assertEqual(self.res[name]['problems'], [], name)
 
     def test_coverage(self):
-        want = {'agx_hdr': [3, 3], 'gtao_p5': [3, 3], 'char_npr_p6': [127, 127], 'env_pbr_hex': [119, 119], 'bloom_warm': [2, 2], 'env_light_p5': [8, 8], 'pcss': [6, 6],
+        want = {'agx_hdr': [3, 3], 'gtao_p5': [3, 3], 'char_npr_p6': [127, 127], 'env_pbr_hex': [119, 119], 'bloom_warm': [2, 2], 'env_light_p5': [8, 8], 'pcss': [7, 7],
                 'sun_post_ag': [3, 3], 'sun_relay': [1, 1], 'bloom_bright': [1, 1], 'adaptive_grade': [3, 3], 'grade_key': [1, 1], 'env_sky_clouds_quad': [4, 4]}
         self.assertEqual(self.res['phase6']['patches'], want)
         self.assertEqual(self.res['phase6_1800p'], self.res['phase6'])
-        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 331, 'phase6_water': 266, 'phase6_nopcss': 264, 'phase6_fast_1440p': 407, 'phase6g_fast': 407}.get(name, 265), name)
+        for name in PHASE6: self.assertEqual(self.res[name]['shaders'], {'phase6_ng': 331, 'phase6_water': 266, 'phase6_nopcss': 264, 'phase6_fast_1440p': 407, 'phase6g_fast': 407, 'phase7_1440p': 407}.get(name, 265), name)
         ng, wa = self.res['phase6_ng'], self.res['phase6_water']
         self.assertEqual([ng['patches'][i] for i in ('char_ng_tag_hair', 'char_ng_tag_skin', 'char_ng_tag_metal', 'char_nextgen')], [[44, 44], [10, 10], [12, 12], [71, 71]])
         self.assertEqual((ng['modules']['char_nextgen'], ng['modules']['char_backlit_rim']), (71, 127))      # behind char_npr_p6, in the same shaders
@@ -368,7 +393,7 @@ class Fe3h(unittest.TestCase):
         for name in ('phase6h', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'):
             env = json.loads((RECIPE / 'game.json').read_text())['shaders']['set_env'][name]
             self.assertEqual(env['DM_HALF_RES_AO_FS'].split(','), COMPOSITES, name)
-        self.assertEqual(self.res['phase6']['modules']['env_pcss'], 6); self.assertNotIn('env_pcss', self.res['phase6_nopcss']['modules'])
+        self.assertEqual(self.res['phase6']['modules']['env_pcss'], 7); self.assertNotIn('env_pcss', self.res['phase6_nopcss']['modules'])
         self.assertEqual({k: v for k, v in self.res['phase6_fast']['patches'].items() if k != 'ssgi_bounce_half'}, self.res['phase6h']['patches'])
         self.assertEqual(self.res['phase6_fast']['patches']['ssgi_bounce_half'], [3, 3])                        # verify() compared it with the patched texts
 

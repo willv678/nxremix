@@ -48,6 +48,26 @@ class Files(unittest.TestCase):
         f = self.d / 'folder'; f.mkdir(); (f / 'Update [01007EF00011E800].nsp').write_bytes(b'')
         self.assertEqual(setup_mac.recipe_for(f)[0], 'breath-of-the-wild')
 
+    def test_what_is_locked_and_what_is_no_game(self):
+        f = self.d / 'in'; f.mkdir(); (f / 'readme.txt').write_text('x')
+        self.assertTrue(setup_mac.no_game_in(f)); self.assertFalse(setup_mac.needs_keys(f))
+        (f / 'base/exefs').mkdir(parents=True); self.assertFalse(setup_mac.no_game_in(f)); self.assertFalse(setup_mac.needs_keys(f))      # a dump
+        (f / 'g.nsp').write_bytes(b''); self.assertTrue(setup_mac.needs_keys(f)); self.assertTrue(setup_mac.needs_keys(f / 'g.nsp'))
+        (f / 'g.nup').write_bytes(b''); self.assertFalse(setup_mac.needs_keys(f)); self.assertFalse(setup_mac.needs_keys(f / 'g.nup'))
+
+    def test_an_update_beside_the_game(self):
+        mario = '0100000000010000'
+        self.assertFalse(setup_mac.has_update(self.nsp(f'Mario [{mario}].nsp'), mario))
+        self.nsp('Mario [0100000000010800].nsp'); self.assertTrue(setup_mac.has_update(self.d, mario)); self.assertFalse(setup_mac.has_update(self.d, '01007EF00011E000'))
+
+    def test_xcode_that_is_there_but_not_chosen(self):
+        x = self.d / 'Xcode.app/Contents/Developer/usr/bin'; x.mkdir(parents=True); (x / 'xcodebuild').write_text('')
+        found = setup_mac.unused_xcode(self.d); self.assertEqual(found, self.d / 'Xcode.app'); self.assertIsNone(setup_mac.unused_xcode(self.d / 'none'))
+        for there, fix in ((found, [['sudo', 'xcode-select', '-s', f'{found}/Contents/Developer']]), (None, [])):
+            with mock.patch.object(setup_mac, 'ok', return_value=False), mock.patch.object(setup_mac, 'out', return_value='/Library/Developer/CommandLineTools'), mock.patch.object(setup_mac, 'unused_xcode', return_value=there):
+                row = next(r for r in setup_mac.checks(self.d / 'nxnative') if r['id'] == 'xcode')
+            self.assertEqual((row['ok'], row['fix'], bool(row['by_hand'])), (False, fix, not there))
+
 
 class Trees(unittest.TestCase):
     def setUp(self):
@@ -60,9 +80,53 @@ class Trees(unittest.TestCase):
 
     def test_another_branch_gets_its_own_folder(self):
         ran = []
-        with mock.patch.object(setup_mac.subprocess, 'run', side_effect=lambda c, **k: ran.append(c)):
+        with mock.patch.object(setup_mac.stoppable, 'run', side_effect=lambda c, **k: ran.append(c)):
             tree = setup_mac.host_tree({'host_ref': {'branch': 'special'}, 'nxnative': '/nowhere'}, self.nxn)
         self.assertEqual(tree, self.nxn.with_name('nxnative-special')); self.assertIn('worktree', ran[1])
+
+
+class RealTrees(unittest.TestCase):
+    """The same with real git: a stopped or an old checkout."""
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); t = Path(t.name).resolve(); self.far, self.nxn = t / 'far', t / 'nxnative'
+        for d in (self.far, self.nxn):
+            self.git(t, 'init', '-q', '-b', 'nxremaster-host', d)
+            (d / 'scripts').mkdir(); (d / 'scripts/a').write_text('1'); self.git(d, 'add', '.'); self.git(d, 'commit', '-qm', '1')
+        self.git(self.far, 'switch', '-qc', 'special'); m = mock.patch.object(setup_mac, 'NXN_REPO', str(self.far)); m.start(); self.addCleanup(m.stop)
+        self.tree = self.nxn.with_name('nxnative-special')
+
+    def git(self, d, *a):
+        return subprocess.run(['git', '-C', str(d), '-c', 'user.name=t', '-c', 'user.email=t@t', *map(str, a)], check=True, capture_output=True, text=True).stdout.strip()
+
+    def get(self): return setup_mac.host_tree({'host_ref': {'branch': 'special'}}, self.nxn)
+
+    def newer(self, text='2'): (self.far / 'scripts/a').write_text(text); self.git(self.far, 'commit', '-qam', text)
+
+    def test_a_stop_leaves_no_half_checkout(self):
+        real = setup_mac.stoppable.run
+        def stopped(c, **k):
+            if 'add' in c: (self.tree.with_name('nxnative-special.partial') / 'scripts').mkdir(parents=True); raise setup_mac.stoppable.Stopped
+            return real(c, **k)
+        with mock.patch.object(setup_mac.stoppable, 'run', side_effect=stopped), self.assertRaises(setup_mac.stoppable.Stopped): self.get()
+        self.assertEqual(sorted(p.name for p in self.nxn.parent.iterdir()), ['far', 'nxnative'])
+        self.assertEqual((self.get() / 'scripts/a').read_text(), '1'); self.assertEqual(self.git(self.tree, 'status', '--porcelain'), '')
+
+    def test_an_old_one_is_updated_and_what_was_built_stays(self):
+        self.get(); (self.tree / 'built').write_text('x'); self.newer()
+        self.assertEqual((self.get() / 'scripts/a').read_text(), '2'); self.assertTrue((self.tree / 'built').is_file())
+
+    def test_a_stopped_update_is_done_again(self):
+        self.get(); self.newer(); d = Path(self.git(self.tree, 'rev-parse', '--absolute-git-dir'))
+        (d / 'nxremaster-updating').touch(); (d / 'index.lock').touch(); (self.tree / 'scripts/a').unlink()
+        self.assertEqual((self.get() / 'scripts/a').read_text(), '2'); self.assertFalse((d / 'nxremaster-updating').exists())
+
+    def test_changes_of_ones_own_stay(self):
+        self.get(); self.newer(); (self.tree / 'scripts/a').write_text('mine')
+        self.assertEqual((self.get() / 'scripts/a').read_text(), 'mine')
+
+    def test_without_a_network_the_old_one_serves(self):
+        self.get(); self.newer(); self.far.rename(self.far.with_name('gone'))
+        self.assertEqual((self.get() / 'scripts/a').read_text(), '1')
 
 
 class OldPython(unittest.TestCase):

@@ -35,10 +35,44 @@
   "passes": "passes.json",
   "set_passes": {
    "remastered": [
+    "sun_contact",
     "soft_light",
     "far_light",
     "mirror_light",
-    "air_light"
+    "water_bed",
+    "water_depth",
+    "water_light",
+    "air_light",
+    "edges", "menu_edges"
+   ],
+   "showcase": [
+    "sun_contact",
+    "soft_light",
+    "show_key",
+    "mirror_light",
+    "water_bed",
+    "water_depth",
+    "water_clouds",
+    "show_beams",
+    "show_clouds",
+    "show_air",
+    "join_frames",
+    "edges", "menu_edges"
+   ],
+   "showcase_portrait": [
+    "sun_contact",
+    "soft_light",
+    "show_key",
+    "mirror_light",
+    "water_bed",
+    "water_depth",
+    "water_clouds",
+    "show_beams",
+    "show_clouds",
+    "show_portrait",
+    "show_air",
+    "join_frames",
+    "edges", "menu_edges"
    ]
   },
   "sets": {
@@ -49,12 +83,20 @@
    "remastered": [
     "totk_ground",
     "totk_tone"
+   ],
+   "showcase": [
+    "totk_ground"
+   ],
+   "showcase_portrait": [
+    "totk_ground"
    ]
   },
   "labels": {
    "stock": "Original",
    "clear_air": "Clear air",
-   "remastered": "Remastered"
+   "remastered": "Remastered",
+   "showcase": "Showcase",
+   "showcase_portrait": "Showcase portrait"
   }
  },
  "env": {
@@ -63,7 +105,12 @@
   "DM_RENDER_SCALE_MIN": "0.8"
  },
  "pbr_cache": "pbr-cache",
+ "texture_pack": "textures/world.nxtp",
  "launcher": {
+  "look_notes": {
+   "Clear air": "The original with less haze and richer colour.",
+   "Showcase portrait": "Showcase with a soft, blurred background, for pictures of people."
+  },
   "fps30": true,
   "panel": true,
   "modes": {
@@ -80,7 +127,7 @@
   "tagline": "1440p at 60, 4K at 30, or up to 120 fps. The Switch draws it at up to 900p and 30.",
   "recommended": {
    "res": "1440p",
-   "shaders": "remastered",
+   "shaders": "showcase",
    "upscale": true,
    "shadows": "2048"
   },
@@ -154,7 +201,9 @@
   },
   {
    "sets": [
-    "remastered"
+    "remastered",
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/EnvPalette.pack.zs",
    "dic": "Pack/ZsDic.pack.zs",
@@ -181,8 +230,42 @@
   },
   {
    "sets": [
+    "remastered",
+    "showcase",
+    "showcase_portrait"
+   ],
+   "file": "Pack/EnvPalette.pack.zs",
+   "dic": "Pack/ZsDic.pack.zs",
+   "count": 1,
+   "where": "/Cave_Normal[.]",
+   "rules": {
+    "FogStart": "5",
+    "FogEnd": "x * 2.5",
+    "VolumeMaskIntensity": "x * 0.5"
+   }
+  },
+  {
+   "sets": [
+    "remastered",
+    "showcase",
+    "showcase_portrait"
+   ],
+   "file": "Pack/EnvPalette.pack.zs",
+   "dic": "Pack/ZsDic.pack.zs",
+   "count": 3,
+   "where": "/(CDungeon(_Blessing|_Darkness)?|Gerudo_Cave)[.]",
+   "rules": {
+    "FogStart": "x + 10",
+    "FogEnd": "x * 3",
+    "VolumeMaskIntensity": "x * 0.5"
+   }
+  },
+  {
+   "sets": [
     "clear_air",
-    "remastered"
+    "remastered",
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "Pack/Bootup.Nin_NX_NVN.pack.zs",
    "member": "System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml",
@@ -195,7 +278,9 @@
   {
    "sets": [
     "clear_air",
-    "remastered"
+    "remastered",
+    "showcase",
+    "showcase_portrait"
    ],
    "file": "RSDB/ActorInfo.Product.143.rstbl.byml.zs",
    "dic": "Pack/ZsDic.pack.zs",

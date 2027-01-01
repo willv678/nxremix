@@ -365,10 +365,10 @@ def known_from_table(path):
 
 
 def known_from_profile(path):
-    """A recipe's res_scaler profile (PROFILE.sites) → {offset: 'group: note'}."""
+    """A recipe's res_scaler profile (PROFILE.sites) → {offset: 'group: note'}. Its 16:10 group is left out: that is our own code, not a number to find."""
     spec = importlib.util.spec_from_file_location('nxr_probe_profile', path)
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    return {s.offset: f'{s.group}: {s.note}' for s in m.PROFILE.sites}
+    return {s.offset: f'{s.group}: {s.note}' for s in m.PROFILE.sites if s.group != getattr(m.PROFILE, 'shape_group', None)}
 
 
 def compare(groups, known, min_score=0.0):

@@ -1,5 +1,5 @@
 """tools/game_settings.py: one plain list of settings for a sandbox game, and back to launcher preferences."""
-import contextlib
+import dataclasses, contextlib
 import io
 import sys
 import unittest
@@ -37,13 +37,23 @@ class GameSettings(Case):
         self.assertEqual(game_settings.prefs(g, {'res': '9000p', 'frame_rate': '120', 'nonsense': 'on'}, rec, launcher), rec)
 
     def test_screen_shape_only_where_the_game_can(self):
-        g = self.game(); rec = launcher.recommended_profile(g)
+        g = self.game(); g.profile = dataclasses.replace(g.profile, shape_group=None); g.cfg['launcher'] = {}
         self.assertNotIn('tall', [o['id'] for o in game_settings.options(g, launcher)])
         g.cfg['launcher'] = {'tall': True}; rec = launcher.recommended_profile(g)
         want = game_settings.prefs(g, {'tall': 'on', 'res': '1440p'}, rec, launcher)
         env = launcher.build_run_kwargs(g, want)['extra_env']
         self.assertIn('DM_SCREEN_ASPECT=1.6', env); self.assertIn('DM_SCREEN_WIDTH=2560', env)
         self.assertFalse([e for e in launcher.build_run_kwargs(g, rec)['extra_env'] if 'SCREEN' in e])
+
+    def test_a_screen_shape_the_recipe_patches_is_applied_not_only_asked_for(self):
+        g = self.game(); rec = launcher.recommended_profile(g); want = game_settings.prefs(g, {'tall': 'on'}, rec, launcher)
+        self.assertFalse([e for e in launcher.build_run_kwargs(g, want)['extra_env'] if 'SCREEN' in e])           # run_plan reads it from the game's code
+        g.apply_binary(rec['res'], int(rec['shadows']))
+        self.assertFalse(launcher.needs_apply({**g.status(), 'grass_dist': None, 'shaders': rec['shaders']}, rec, g)['binary'])
+        self.assertTrue(launcher.needs_apply({**g.status(), 'grass_dist': None}, want, g)['binary'])
+        g.apply_binary(rec['res'], int(rec['shadows']), tall=True)
+        self.assertFalse(launcher.needs_apply({**g.status(), 'grass_dist': None}, want, g)['binary'])
+        self.assertEqual(launcher.default_prefs(g)['res'], rec['res'])                                           # 2048x1280 is still called 1152p
 
     def test_hdr_only_where_the_host_can(self):
         g = self.game(); g.cfg['launcher'] = {**(g.cfg.get('launcher') or {}), 'hdr': False}; rec = launcher.recommended_profile(g)
@@ -145,6 +155,13 @@ class GameSettings(Case):
         self.assertEqual((active, have[active]['res']), ('Current', '1440p'))
         launcher.set_options(g, game_settings.values(g, launcher.recommended_profile(g), launcher))
         self.assertEqual(launcher.load_profiles(g)[0], 'Recommended')
+
+    def test_every_look_says_what_it_is(self):
+        """One line for each look of each recipe in this repository, and none on other settings' choices."""
+        for p in sorted((Path(__file__).resolve().parents[2] / 'recipes').glob('*/game.json')):
+            g = launcher.nxremix.Game(p.parent.name)
+            for o in game_settings.options(g, launcher):
+                for c in o['choices']: self.assertEqual(bool(c.get('note')), o['id'] == 'look', f"{p.parent.name}: {o['label']}, {c['label']}")
 
 
 if __name__ == '__main__':

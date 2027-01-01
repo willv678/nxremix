@@ -22,9 +22,12 @@ jobs:
           python -m unittest discover -s core/res_scaler/tests -t .
           python -m unittest discover -s core/scanner/tests -t .
           python -m unittest core.tests.test_detail_layers
-          python -m unittest core.tests.test_corner_light core.tests.test_sun_rays core.tests.test_clear_tone core.tests.test_added_passes
+          python -m unittest core.tests.test_shape
+          python -m unittest core.tests.test_corner_light core.tests.test_sun_rays core.tests.test_clear_tone core.tests.test_added_passes core.tests.test_soft_light core.tests.test_finish core.tests.test_showcase core.tests.test_sun_contact
           python -m unittest discover -s tools/tests -p "test_nxremix.py"
+          python -m unittest discover -s tools/tests -p "test_host_profile.py"
           python -m unittest discover -s tools/tests -p "test_bayonetta_fps.py"
+          python -m unittest discover -s tools/tests -p "test_bayonetta_speed_test.py"
           python -m unittest discover -s tools/tests -p "test_launcher.py"
           python -m unittest discover -s tools/tests -p "test_game_settings.py"
           python -m unittest discover -s tools/tests -p "test_panel.py"
@@ -37,6 +40,7 @@ jobs:
           python -m unittest discover -s tools/tests -p "test_pikmin_textures.py"
           python -m unittest discover -s tools/tests -p "test_xenoblade_app.py"
           python -m unittest discover -s tools/tests -p "test_player_app.py"
+          python -m unittest discover -s tools/tests -p "test_stoppable.py"
           python -m unittest discover -s tools/tests -p "test_texpack.py"
           python -m unittest discover -s tools/tests -p "test_byml.py"
           python -m unittest discover -s tools/tests -p "test_layout.py"
@@ -44,6 +48,8 @@ jobs:
           python -m unittest discover -s tools/tests -p "test_rstb.py"
           python -m unittest discover -s tools/tests -p "test_check.py"
           python -m unittest discover -s tools/tests -p "test_compare.py"
+          python -m unittest discover -s tools/tests -p "test_bring_up.py"
+          python -m unittest discover -s tools/tests -p "test_draft_light.py"
           python -m unittest discover -s tools/tests -p "test_monolith.py"
           python -m unittest discover -s tools/tests -p "test_remake_textures.py"
           python -m unittest discover -s tools/tests -p "test_upscale_anime_char.py"

@@ -5,10 +5,39 @@
 The first version meant for someone else's Mac.
 
 - **Setup in one command.** `nxremix.py setup` says what is missing, asks, and gets it. The app shows the same list.
+- **Setup downloads a tenth of what it did.** nxnative comes without its history: about 200 MB, not 2.3 GB. Setup also finds an Xcode that is installed but not in use.
+- **Clear answers when a game cannot be added:** no key file, a key file that does not fit, a folder without a game, only an update, two games at once, too
+  little space, or an update the remaster is not for. Most are said before anything is downloaded or built.
+- **Showcase, a bolder look for Tears of the Kingdom.** Tall clouds lit by the game's own sun, mirrored in open water, a deeper sky, stronger sunlight and
+  shade. It follows the hour and the weather: gold evenings, dark thunderstorms, sun showers, snow. 1440p at 60 fps on an M2 Pro.
+- **16:10 for Fire Emblem: Three Houses.** It fills a MacBook's screen: more of the world above and below, menus in their places, nothing stretched. Settings, Screen shape.
+- **No long stop at the first spell** in Three Houses. A recipe can now bring the list of what the Mac should prepare before you play.
+- **A cleaner picture** in Tears of the Kingdom. Showcase no longer covers cloth, wood and stone with dark specks, and draws no pale line around things in front of the sky. Long edges are a little smoother, in Remastered too.
+- **Textures repainted on your own Mac.** `paint_local.py` turns blurred wood, stone and bark into sharp ones and keeps their shapes and colours, without an account. First used in Tears of the Kingdom.
+- **No pale ghost around Link on wet floors** in Tears of the Kingdom, and in every game with our rain.
+- **Link's edges are smooth in the inventory** in Tears of the Kingdom, where the original draws him with hard steps.
+- **Edges that hold still** in Tears of the Kingdom. At 4K, Showcase joins eight frames into one: branches, ropes and far roofs no longer crawl as you move.
+- **Soft shadows indoors** in Three Houses. In dim halls a character's shadow was a black cut-out with ragged edges, in the original too. It now has a soft edge, and the floor shows through.
+- **Clean dark clothes** in Three Houses. Both looks scattered pale squares over them; the light from sunlit ground is now a smooth glow.
+- **Notice boards and the market tent** in Three Houses redrawn. For a sheet of many things, `remake_textures.py join --keep` leaves the parts a model got wrong as they were.
+- **Four glowing materials** in Three Houses that were never drawn now are.
+- **No more black patches on floors** in Three Houses' two looks, and two floors redrawn that had come out looking painted.
+- **Every remade texture in Three Houses looked at beside its original.** `remake_textures.py sheets` lays them out for any game.
+- **Each look says what it is**, in one line under its name in Settings.
+- **The same sky in Breath of the Wild and Super Mario Odyssey,** as a look you can pick. Mario's Moon and night kingdom keep their own.
+- **The look holds steady while you walk** in Tears of the Kingdom and Breath of the Wild. It used to take a camera close to the ground for a room. For new games, `dump` names the number that tells indoors from outdoors,
+  and `add-sky` uses it.
+- **For coding agents: `add-sky`** gives a recipe that sky in one command, from the inputs it already names, and says which one is missing.
+- **Bayonetta's 120 fps is tested.** A script plays the openings of all 18 places at 60 and at 120 and compares clocks, moves and enemies: the same speed
+  everywhere. Still marked as testing until a whole chapter was played by hand.
 - **Adding a game works from nothing.** Drop a file or folder on the app. It recognises the game, uses the nxnative its
   remaster needs, keeps the Mac awake while it builds, and starts from a copy of your save, or a new game.
 - **Xenoblade Chronicles is ready after adding it.** Its finished app is made as the last step; before, you had to run a script. An app you already have is never replaced.
 - **Xenoblade Chronicles has soft shade and bounced light,** as a Lighting setting, in every app made from now on. An app made before plays on as it is.
+- **A shorter way to a new game's remaster, for coding agents.** `seed` makes the test save, `dump` writes down one frame and names where the game keeps its
+  camera, sun and light, `import-nsp --branch` moves a game to the nxnative with added light, and `compare` takes added light by name.
+- **Added light for a new game starts from a draft.** `draft-light` reads a dumped frame and proposes where soft light goes and what it reads, says how sure it is, and names the pictures that prove it.
+  Its latest game, Three Houses, was new to it: with two rules added for that engine, the draft ran in the game as written.
 - **The app is a launcher.** A picture of the chosen game with Play and its mode on top, your games below, settings in the same window.
   Keyboard and controller work.
   Add Game is in the top bar; Change Picture in the menu beside it puts your own picture behind a game.
@@ -55,8 +84,8 @@ The first version meant for someone else's Mac.
 - **Your own mix.** Change a setting that a mode controls and it becomes Custom, beside the modes. It stays beside the modes until Reset to Default removes it.
 - **A picture for every game.** Checking a new game saves a screenshot from it for the top of the launcher. It stays on your Mac.
 - Fixed: Tears of the Kingdom at its original resolution stopped the launcher from listing any game.
-- **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold;
-  Bayonetta is the first (4K, 1440p, and 120 fps for testing). The single settings are still there, under Advanced.
+- **Modes instead of a wall of settings:** Quality, Normal and Performance. A game shows only the ones it was measured to hold.
+  The single settings are still there, under Advanced.
 - **Your own AI can remaster a game.** Remaster with AI copies instructions that point it at the skill, the playbooks and the recipes.
 - **Tears of the Kingdom:** trees, buildings and enemies that appear 60 percent farther out, sharper sun shadows, grass and rocks with real depth, finer ground, and clear air
   where the Switch has a grey-green haze.
