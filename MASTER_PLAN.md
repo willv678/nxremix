@@ -315,3 +315,12 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] All 191 remade materials looked at beside their originals: 187 good, two made again, two taken out
 - [x] Those two made again and seen in the game: notice boards and the market tent
 - [x] Three Houses: pale squares on dark clothes, in both looks. Our own bounce light, too few rays and no smoothing; fixed in the host
+
+## 1 January 2027: Tears of the Kingdom, textures
+- [x] Every flat colour texture of the game read by name from its files (`core/assets/textogo.py`), without playing through it
+- [x] People and gear redrawn larger: not visible, dropped. Walls and planks enlarged by a network: almost nothing to see, dropped
+- [x] Link's edges are smooth on the inventory screen (`menu_edges`)
+- [x] Cut-out textures (torn plaster, flowers) kept no holes in our packs and stood in black boxes. Found on the first look in the game, fixed. Xenoblade's pack has none of that kind
+- [x] One wall in Hateno repainted by an image model and seen in the game: real stone. This is the way
+- [ ] Repaint what fills the most of the screen, as the image quota allows: `codes` and `seen` say which textures those are
+- [ ] The ground cannot be in a pack yet (121 layers in one texture)

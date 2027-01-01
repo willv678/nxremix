@@ -57,6 +57,7 @@ model files and check its keys against a `DM_NVN_TEXPACK_DUMP` before remaking a
 3. Red does not mean that enlarging helps. 285 walls and planks were made larger there (`up`): almost nothing to see, soft paint stays soft.
    The same wall **repainted** by an image model (steps above, 4 pictures for a 512 texture) is plainly better.
 4. `codes` and `seen`: image models have a quota, so paint what fills the screen. Nine runs at one place give every texture its share of the picture.
+   Then `export` those by name, `split`, `auto`, `join`, and `pack --painted <out>`.
 5. `up` for other games: painted people must shrink back to the original (`same_when_small`): without that the drawing network wiped the blush off
    Link's skin. Walls and wood must not: it brings the compression blotches back. Look at skin and soft shade, not at outlines: those always look good.
 6. Look at cut-out things (torn plaster, flowers, leaves) in the game: a black box around them means the see-through part was lost.

@@ -34,6 +34,17 @@ class TexToGo(unittest.TestCase):
     def test_sizes(self):
         self.assertEqual([X.factor(*x) for x in (('Armor_001_Belt', 256, 128), ('Npc_Zelda_Face', 512, 512), ('Armor_001_Upper', 512, 512), ('Wall', 1024, 512), ('Big', 2048, 2048))], [4, 4, 2, 2, 1])
 
+    def test_a_repainted_picture_must_fit(self):
+        import tempfile
+        from types import SimpleNamespace
+        from PIL import Image
+        tex = {'00000000000000aa': dict(name='Wall_Alb', w=8, h=8, levels=4, fmt=2, srgb=True)}
+        for name, size in (('00000000000000aa', (16, 8)), ('00000000000000bb', (16, 16))):      # another shape; no such texture
+            with tempfile.TemporaryDirectory() as d:
+                Image.new('RGB', size).save(Path(d) / f'{name}.png')
+                with self.assertRaises(SystemExit):
+                    X.painted(SimpleNamespace(painted=Path(d)), tex)
+
     def test_colour_codes_are_read_back(self):
         num = X.code_of([f'{i:016x}' for i in range(8000)])
         self.assertEqual(len(set(num.values())), 8000)

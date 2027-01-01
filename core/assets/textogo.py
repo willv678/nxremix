@@ -6,9 +6,10 @@ image, redrawn larger for DM_NVN_TEXPACK. No playing through the game: the pack'
   textogo.py gain --work <folder> <out.nxtp>    a test pack: red wherever a picture of twice the size would show, grey where the game's is enough. Run with it first
   textogo.py codes --work <folder> <out folder>   nine test packs, code0.nxtp to code8.nxtp: each texture has its own row of nine colours
   textogo.py seen  --work <folder> <nine pictures, one a pack, same view>   which textures fill the screen there, largest first
+  textogo.py export --romfs <img> --work <folder> <out> NAME..   the game's own pictures, for tools/remake_textures.py split
   textogo.py up   --romfs <.img> --work <folder> [--set people] [--names REGEX] [--dump ..: only its textures]   the network, then ASTC 6x6; stops and resumes anywhere
   textogo.py look --romfs <.img> --work <folder> --names REGEX <sheet.png>      before and after, side by side
-  textogo.py pack --work <folder> <out.nxtp>
+  textogo.py pack --work <folder> [--painted <folder of repainted <key>.png>] <out.nxtp>
 
 Only painted colour (_Alb) is redrawn, and only flat pictures: a pack cannot hold layered ones (the ground). Bumps, masks and glow stay
 the game's. Run it with a Python that has torch, astc_encoder, texture2ddecoder and zstandard (setup_venv.sh)."""
@@ -191,13 +192,50 @@ def cmd_gain(a):
             p = made[w, h] = a.work / 'gain' / f'{w}x{h}.bin'
             n = [-(-max(w >> i, 1) // 6) * -(-max(h >> i, 1) // 6) for i in range(max(w, h).bit_length())]
             p.write_bytes(b''.join(block((230, 20, 20) if i == 0 else (120, 120, 120)) * c for i, c in enumerate(n)))
-        ent.append((int(k, 16), dict(w=e['w'], h=e['h'], fmt=FMT[e['fmt']][2 + e['srgb']], levels=e['levels']), T.ASTC6[int(e['srgb'])], w, h, made[w, h]))
+        ent.append((int(k, 16), entry(e), T.ASTC6[int(e['srgb'])], w, h, made[w, h]))
     T.write_pack(a.pack, ent)
     print(len(ent), 'pictures,', round(a.pack.stat().st_size / 1e6), 'MB')
 
 
+def cmd_export(a):
+    """The game's own pictures by exact name or key, as <key>.png: what tools/remake_textures.py split starts from"""
+    from PIL import Image
+    tex, fs, want, got = json.loads((a.work / 'textures.json').read_text()), Romfs(a.romfs), set(a.pictures), set()
+    a.out.mkdir(parents=True, exist_ok=True)
+    for k, e in tex.items():
+        if want & {k, e['name']}:
+            got |= want & {k, e['name']}
+            Image.fromarray(load(fs, e)).save(a.out / f'{k}.png')
+            print(k, f"{e['w']}x{e['h']}", e['name'])
+    if want - got:
+        raise SystemExit('not among the textures: ' + ', '.join(sorted(want - got)))
+
+
+def painted(a, tex):
+    """Pack entries of a folder of repainted <key>.png"""
+    from PIL import Image
+
+    def one(p):
+        e, im = tex[p.stem], np.asarray(Image.open(p).convert('RGBA'))
+        h, w = im.shape[:2]
+        if w * e['h'] != h * e['w'] or w < e['w']:
+            raise SystemExit(f"{p}: {w}x{h} does not fit the game's {e['w']}x{e['h']}")
+        return int(p.stem, 16), entry(e), T.ASTC4[e['srgb']], w, h, T.encode(im, e['srgb'], 'medium')
+    ps = sorted(a.painted.glob('*.png'))
+    strange = [p.name for p in ps if p.stem not in tex]
+    if strange:
+        raise SystemExit('not among the textures: ' + ', '.join(strange))
+    return list(ThreadPoolExecutor(4).map(one, ps))
+
+
+def entry(e) -> dict:
+    return dict(w=e['w'], h=e['h'], fmt=FMT[e['fmt']][2 + e['srgb']], levels=e['levels'])
+
+
 def cmd_pack(a):
     tex, ent = json.loads((a.work / 'textures.json').read_text()), []
+    if a.painted:
+        ent, tex = painted(a, tex), {}
     for k, e in tex.items():
         p, f = a.work / 'astc' / f'{k}.bin', factor(e['name'], e['w'], e['h'])
         if p.exists():
@@ -209,7 +247,7 @@ def cmd_pack(a):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = ap.add_subparsers(dest='cmd', required=True)
-    for n in ('scan', 'gain', 'codes', 'seen', 'up', 'look', 'pack'):
+    for n in ('scan', 'gain', 'codes', 'seen', 'export', 'up', 'look', 'pack'):
         p = s.add_parser(n)
         p.add_argument('--work', type=Path, required=True)
         if n == 'codes':
@@ -220,8 +258,14 @@ def main() -> int:
             continue
         if n in ('gain', 'pack'):
             p.add_argument('pack', type=Path)
+            if n == 'pack':
+                p.add_argument('--painted', type=Path, help='a folder of repainted <key>.png: pack these, not the enlarged ones')
             continue
         p.add_argument('--romfs', type=Path, required=True)
+        if n == 'export':
+            p.add_argument('out', type=Path)
+            p.add_argument('pictures', nargs='+', help='names or keys')
+            continue
         p.add_argument('--dump', type=Path)
         if n == 'scan':
             continue
@@ -230,7 +274,7 @@ def main() -> int:
         if n == 'look':
             p.add_argument('sheet', type=Path)
     a = ap.parse_args()
-    {'scan': cmd_scan, 'gain': cmd_gain, 'codes': cmd_codes, 'seen': cmd_seen, 'up': cmd_up, 'look': cmd_look, 'pack': cmd_pack}[a.cmd](a)
+    {'scan': cmd_scan, 'gain': cmd_gain, 'codes': cmd_codes, 'seen': cmd_seen, 'export': cmd_export, 'up': cmd_up, 'look': cmd_look, 'pack': cmd_pack}[a.cmd](a)
     return 0
 
 
