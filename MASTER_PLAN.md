@@ -302,5 +302,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 ## 31 December, evening: Three Houses in 16:10
 - [x] Menus, world, movies, battle cards and the battle wheel fill a 16:10 screen, nothing stretched but full-screen backdrops. In Settings, Screen shape. Will's choice stays 16:9 until he changes it
 - [x] The first spell no longer stops the game for 2.3 seconds: recipes can bring the list of pipelines to prepare
-- [ ] Not seen at 16:10: story cutscenes drawn by the game itself, scenes with two views, the window on the MacBook's own screen (the log has the right shape), play at 2560x1600 and above
+- [ ] Not seen at 16:10: story cutscenes drawn by the game itself, scenes with two views, the window on the MacBook's own screen (the log has the right shape), combat scenes above 2048x1280
 - [x] Settings say in one line what Original, Remastered and Showcase are
+- [x] Every 16:10 size the app offers loads a save and reaches a battle. 4K crashed with the memory first set for it; fixed the same evening
+- [x] Breath of the Wild: rain, night and the first cave seen with the showcase, light steady while walking

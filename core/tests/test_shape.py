@@ -20,6 +20,10 @@ class Shape(unittest.TestCase):
     def test_sizes(self):
         self.assertEqual(tall(1920, 1080), (1920, 1200)); self.assertTrue(is_tall(2560, 1600)); self.assertFalse(is_tall(2560, 1440))
 
+    def test_4k_in_16_10_has_more_memory(self):
+        m = P.target_for(profile()[0], 3840, 2400).memory
+        self.assertEqual((m.app_pool_mb, m.app_pool_verified), (7168, True))                    # 6144 crashed on loading a save
+
     def test_code_goes_in_and_out(self):
         p, d = profile(); stock = bytes(d); t = P.target_for(p, 1920, 1200)
         w, bad = P.plan(p, d, t, ()); self.assertEqual(bad, []); P.apply_to(d, w)

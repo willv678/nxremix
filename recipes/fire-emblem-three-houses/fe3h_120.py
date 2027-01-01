@@ -30,7 +30,7 @@ MEMORY = MemoryModel(
     app_pool_step_mb=256,
     app_pool_verified_mb={(3840, 2160): 6144, (2560, 1440): 4096,
                           (3200, 1800): 6144,                  # 1800p: the computed 4352 crashed at init (main+0xa9ccf0), 6144 runs (docs/phase3.md)
-                          **{(w, w * 10 // 16): 6144 for w in (1920, 2048, 2560, 3200, 3840)},   # 16:10
+                          **{(w, w * 10 // 16): 6144 for w in (1920, 2048, 2560, 3200)}, (3840, 2400): 7168,   # 16:10, each in a battle; 4K with 6144 crashed on loading a save (main+0x5b0320)
                           (2048, 1152): 3840},                 # 1152p: run live in Courtyard walk benchmark with DM_APP_POOL_MB=3840
 )
 

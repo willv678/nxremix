@@ -320,7 +320,7 @@
     "0xafe320"
    ],
    "how": "Each kind of 2D piece is scaled in a function of its own. All of them now go through one rule in the empty space after the code (screen_16x10.s): a piece moves down by 60, one from top to bottom is stretched to 1200, one as wide as the screen reaches the real edge, and a picture in a corner or a thin strip stays at its edge. To find which pieces touch an edge, every one that does was logged through a week and a battle (DM_PROBE on a spare instruction).",
-   "evidence": "31 Dec 2026, phase7_showcase at 1920x1200: monastery, map, lessons, tea party, results, calendar, shops, certifications, menu book, roster, world map, save list, title, movies, battle prep, units, conditions, battle, combat, level up. 60 fps throughout, about 10% more GPU time than 1920x1080. 2560x1600: title, movie and the title demo only."
+   "evidence": "31 Dec 2026, phase7_showcase at 1920x1200: monastery, map, lessons, tea party, results, calendar, shops, certifications, menu book, roster, world map, save list, title, movies, battle prep, units, conditions, battle, combat, level up. 60 fps throughout, about 10% more GPU time than 1920x1080. The larger sizes as far as the lake battle's map, M2 Pro, same look: 2048x1280 60 fps and a whole fight, 2560x1600 about 47, 3200x2000 about 31, 3840x2400 about 22. 3840x2400 needs DM_APP_POOL_MB=7168: with 6144 loading a save crashed at main+0x5b0320, a null from an allocation."
   },
   {
    "id": "ui2d-fullscreen-panes",
