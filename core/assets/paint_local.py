@@ -98,6 +98,18 @@ def same_colours(new: np.ndarray, old: np.ndarray) -> np.ndarray:
     return (old + ((new - old) @ w)[..., None]).clip(0, 255)
 
 
+def places(n: int, win: int) -> list[int]:
+    """Where windows start so that they cover n: side by side where that fits, else evenly overlapping. No thin strip is left over."""
+    m = -(-n // win)
+    return [0] if m == 1 else [round(i * (n - win) / (m - 1)) for i in range(m)]
+
+
+def round_up(im: np.ndarray, wrap: bool, step: int = 64) -> np.ndarray:
+    """Filled up to sizes the model can halve three times"""
+    h, w = im.shape[:2]
+    return np.pad(im, ((0, -h % step), (0, -w % step), (0, 0)), mode='wrap' if wrap else 'edge')
+
+
 class Painter:
     """Works in windows of 512 x 512, the size the model learned. They lie side by side and move together at every step, over the
     edges too: no window's border stays in one place, and a picture that repeats goes on repeating. All at once, 1024 x 1024 needs
@@ -139,14 +151,15 @@ class Painter:
         dy, dx = shift
         z = torch.roll(z, (dy, dx), (2, 3))
         im = torch.roll(im, (dy * 8, dx * 8), (2, 3))
-        out = torch.zeros_like(z)
-        for y in range(0, z.shape[2], W):
-            for x in range(0, z.shape[3], W):
+        out, count = torch.zeros_like(z), torch.zeros_like(z[:, :1])
+        for y in places(z.shape[2], W):
+            for x in places(z.shape[3], W):
                 a, c = z[:, :, y:y + W, x:x + W].repeat(2, 1, 1, 1), im[:, :, y * 8:(y + W) * 8, x * 8:(x + W) * 8].repeat(2, 1, 1, 1)
                 down, mid = self.control(a, t, encoder_hidden_states=emb, controlnet_cond=c, conditioning_scale=control, return_dict=False)
                 e0, e1 = self.unet(a, t, encoder_hidden_states=emb, down_block_additional_residuals=down, mid_block_additional_residual=mid).sample.chunk(2)
-                out[:, :, y:y + W, x:x + W] = e0 + guide * (e1 - e0)
-        return torch.roll(out, (-dy, -dx), (2, 3))
+                out[:, :, y:y + W, x:x + W] += e0 + guide * (e1 - e0)
+                count[:, :, y:y + W, x:x + W] += 1
+        return torch.roll(out / count, (-dy, -dx), (2, 3))
 
     def paint(self, rgb: np.ndarray, material: str, wrap: bool, k: int, strength: float, control: float, seed: int, steps: int = 30, guide: float = 6) -> np.ndarray:
         from diffusers import UniPCMultistepScheduler
@@ -156,6 +169,8 @@ class Painter:
             m._reversed_padding_repeated_twice = [p for p in reversed(m.padding) for _ in (0, 1)]
         h, w = rgb.shape[:2]
         im = self.start(rgb, k)
+        H, W = im.shape[:2]
+        im = round_up(im, wrap)
         rng, g = np.random.default_rng(seed), torch.Generator('cpu').manual_seed(seed)
         big = w * h * k * k > 1024 * 1024 * 1.1                                 # its memory grows with the square of the area: in overlapping parts
         self.vae.enable_tiling() if big else self.vae.disable_tiling()
@@ -175,7 +190,7 @@ class Painter:
                 z = sch.step(self.noise(z.half(), t, x.half(), emb, control, guide, shift).float(), t, z).prev_sample
             x = inside(self.vae.decode(around(z, 8) / self.vae.config.scaling_factor).sample, 64)[0].permute(1, 2, 0).cpu().numpy()
         torch.mps.empty_cache()
-        return same_colours(((x + 1) * 127.5).astype(np.float32), im * 255)
+        return same_colours(((x + 1) * 127.5).astype(np.float32), im * 255)[:H, :W]
 
 
 def main() -> int:

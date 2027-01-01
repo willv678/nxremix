@@ -28,6 +28,15 @@ class PaintLocal(unittest.TestCase):
         rgb[:, :8], alpha[:, :8] = (200, 100, 50), 255
         self.assertTrue(np.allclose(P.fill(rgb, alpha), (200, 100, 50), atol=1))
 
+    def test_odd_sizes(self):
+        self.assertEqual(P.places(128, 64), [0, 64])
+        self.assertEqual(P.places(40, 64), [0])
+        for n in range(8, 300, 8):
+            p = P.places(n, 64)
+            self.assertEqual({i for s in p for i in range(s, min(s + 64, n))}, set(range(n)))
+            self.assertTrue(n < 64 or all(s + 64 <= n for s in p))
+        self.assertEqual(P.round_up(np.zeros((400, 406, 3)), True).shape, (448, 448, 3))
+
     def test_a_speck_keeps_its_light_and_loses_its_colour(self):
         old, new = np.full((4, 4, 3), 150, np.float32), np.full((4, 4, 3), 150, np.float32)
         new[1, 1] = (60, 60, 200)
