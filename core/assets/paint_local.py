@@ -9,6 +9,7 @@ The result goes to <out>/<key>.png, ready for a pack: colours in the large and t
 Edges that repeat are found and go on repeating, so there is no seam. Strength: wood and plaster .35 to .4,
 stone, rock and bark .45 to .5; from .55 cracks are added, at .75 planks turn to bark. Say what it is, not what it looks like ("rope border" became
 a rope). Leave writing and fine patterns out.
+Pictures already there are skipped, so a long run can be stopped and started again; --only paints them again.
 Needs a Python with torch and diffusers (setup_venv.sh)."""
 from __future__ import annotations
 import argparse, hashlib, json, os, sys, time, urllib.request
@@ -190,7 +191,7 @@ def main() -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     p = Painter()
     for key, m in mats.items():
-        if a.only and key not in a.only:
+        if a.only and key not in a.only or not a.only and (a.out / f'{key}.png').exists():
             continue
         t, im = time.time(), Image.open(a.originals / f'{key}.png').convert('RGBA')
         px = np.asarray(im)
@@ -198,7 +199,8 @@ def main() -> int:
         wrap = repeats(src)
         new = finish(p.paint(src, m['material'], any(wrap), k, m.get('strength', a.strength), m.get('control', a.control), m.get('seed', a.seed)), src, k, wrap)
         alpha = np.asarray(im.getchannel('A').resize((im.width * k, im.height * k), Image.BICUBIC))
-        Image.fromarray(np.dstack([new.astype(np.uint8), alpha])).save(a.out / f'{key}.png')
+        Image.fromarray(np.dstack([new.astype(np.uint8), alpha])).save(a.out / f'{key}.part', 'PNG')
+        (a.out / f'{key}.part').replace(a.out / f'{key}.png')
         print(f'{key}: {im.width * k}x{im.height * k}, repeats {wrap}, {time.time() - t:.0f} s', flush=True)
     return 0
 

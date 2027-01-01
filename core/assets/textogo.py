@@ -7,6 +7,7 @@ image, redrawn larger for DM_NVN_TEXPACK. No playing through the game: the pack'
   textogo.py codes --work <folder> <out folder>   nine test packs, code0.nxtp to code8.nxtp: each texture has its own row of nine colours
   textogo.py seen  --work <folder> <nine pictures, one a pack, same view>   which textures fill the screen there, largest first
   textogo.py export --romfs <img> --work <folder> <out> NAME..   the game's own pictures, for tools/remake_textures.py split
+  textogo.py kind --romfs <img> --work <folder> wood <out>   all small pictures of one kind, with materials.json, for paint_local.py
   textogo.py up   --romfs <.img> --work <folder> [--set people] [--names REGEX] [--dump ..: only its textures]   the network, then ASTC 6x6; stops and resumes anywhere
   textogo.py look --romfs <.img> --work <folder> --names REGEX <sheet.png>      before and after, side by side
   textogo.py pack --work <folder> [--painted <folder of repainted <key>.png>] <out.nxtp>
@@ -211,6 +212,27 @@ def cmd_export(a):
         raise SystemExit('not among the textures: ' + ', '.join(sorted(want - got)))
 
 
+# what a name says the picture is -> (words for the painter, strength). Kinds that came out well when looked at; the rest need words of their own
+KINDS = {'wood': (r'(^|_)Wood', 'old natural wood, fine grain and fibres, worn surface', .35)}
+
+
+def cmd_kind(a):
+    """Every small picture of one kind, with its words: originals and materials.json for paint_local.py"""
+    from PIL import Image
+    tex, fs, (names, words, strength) = json.loads((a.work / 'textures.json').read_text()), Romfs(a.romfs), KINDS[a.kind]
+    a.out.mkdir(parents=True, exist_ok=True)
+    m = {}
+    for k, e in tex.items():
+        if re.match(SETS['world'], e['name']) and re.search(names, e['name']) and min(e['w'], e['h']) >= 64 and max(e['w'], e['h']) <= 512:
+            px = load(fs, e)
+            if px[..., :3].std() < 2:                                           # one flat colour: nothing to paint
+                continue
+            Image.fromarray(px).save(a.out / f'{k}.png')
+            m[k] = dict(name=e['name'], material=words, strength=strength, size=4 if max(e['w'], e['h']) <= 128 else 2)
+    (a.out / 'materials.json').write_text(json.dumps(m, indent=1))
+    print(len(m), 'pictures')
+
+
 def painted(a, tex):
     """Pack entries of a folder of repainted <key>.png"""
     from PIL import Image
@@ -247,7 +269,7 @@ def cmd_pack(a):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = ap.add_subparsers(dest='cmd', required=True)
-    for n in ('scan', 'gain', 'codes', 'seen', 'export', 'up', 'look', 'pack'):
+    for n in ('scan', 'gain', 'codes', 'seen', 'export', 'kind', 'up', 'look', 'pack'):
         p = s.add_parser(n)
         p.add_argument('--work', type=Path, required=True)
         if n == 'codes':
@@ -262,6 +284,10 @@ def main() -> int:
                 p.add_argument('--painted', type=Path, help='a folder of repainted <key>.png: pack these, not the enlarged ones')
             continue
         p.add_argument('--romfs', type=Path, required=True)
+        if n == 'kind':
+            p.add_argument('kind', choices=KINDS)
+            p.add_argument('out', type=Path)
+            continue
         if n == 'export':
             p.add_argument('out', type=Path)
             p.add_argument('pictures', nargs='+', help='names or keys')
@@ -274,7 +300,7 @@ def main() -> int:
         if n == 'look':
             p.add_argument('sheet', type=Path)
     a = ap.parse_args()
-    {'scan': cmd_scan, 'gain': cmd_gain, 'codes': cmd_codes, 'seen': cmd_seen, 'export': cmd_export, 'up': cmd_up, 'look': cmd_look, 'pack': cmd_pack}[a.cmd](a)
+    {'scan': cmd_scan, 'gain': cmd_gain, 'codes': cmd_codes, 'seen': cmd_seen, 'export': cmd_export, 'kind': cmd_kind, 'up': cmd_up, 'look': cmd_look, 'pack': cmd_pack}[a.cmd](a)
     return 0
 
 
