@@ -28,6 +28,13 @@ class PaintLocal(unittest.TestCase):
         rgb[:, :8], alpha[:, :8] = (200, 100, 50), 255
         self.assertTrue(np.allclose(P.fill(rgb, alpha), (200, 100, 50), atol=1))
 
+    def test_a_speck_keeps_its_light_and_loses_its_colour(self):
+        old, new = np.full((4, 4, 3), 150, np.float32), np.full((4, 4, 3), 150, np.float32)
+        new[1, 1] = (60, 60, 200)
+        r = P.same_colours(new, old)[1, 1]
+        self.assertLess(float(np.ptp(r)), .01)
+        self.assertLess(float(r[0]), 100)
+
     def test_colours_in_the_large_stay_the_originals(self):
         src = np.full((32, 32, 3), 90.)
         new = np.random.default_rng(2).normal(150, 10, (64, 64, 3)).astype(np.float32)

@@ -4,7 +4,7 @@
   paint_local.py --get-model                 once: 2.7 GB (open licences, CreativeML OpenRAIL-M and OpenRAIL)
   paint_local.py <originals> <materials.json> <out> [--only KEY ..] [--strength .4] [--control 1] [--size 2] [--seed 1]
 
-<originals> holds <key>.png (textogo.py export), materials.json {key: {"material": "what it really is", and if needed "strength", "control", "size"}}.
+<originals> holds <key>.png (textogo.py export), materials.json {key: {"material": "what it really is", and if needed "strength", "control", "size", "seed"}}.
 The result goes to <out>/<key>.png, ready for a pack: colours in the large and the see-through part are the original's.
 Edges that repeat are found and go on repeating, so there is no seam. Strength: wood and plaster .35 to .4,
 stone, rock and bark .45 to .5; from .55 cracks are added, at .75 planks turn to bark. Say what it is, not what it looks like ("rope border" became
@@ -27,7 +27,7 @@ FILES = {**{f: (SD + f, None) for f in ('unet/config.json', 'vae/config.json', '
          'controlnet/config.json': ('https://huggingface.co/lllyasviel/control_v11f1e_sd15_tile/resolve/3f877705c37010b7221c3d10743307d6b5b6efac/config.json', None),
          'controlnet/tile.safetensors': ('https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/ab830a51c5c573a5b85bfdbaa3ae0ab7e1baf5f7/control_v11f1e_sd15_tile_fp16.safetensors',
                                          '2f31868eedb243a77932e3c63907a6ba0a2058b6d65b5c27b89ee1b7f618ea33')}
-AVOID = 'blurry, smooth, plastic, cartoon, drawing, outlines, bevel, text, watermark, people, objects, frame, shadow, vignette'
+AVOID = 'cracked mud, blurry, smooth, plastic, cartoon, drawing, outlines, bevel, text, watermark, people, objects, frame, shadow, vignette'
 
 
 def repeats(a: np.ndarray) -> tuple[bool, bool]:
@@ -89,6 +89,12 @@ def get_model():
             part.unlink()
             raise SystemExit(f'{name}: not the file expected')
         part.replace(p)
+
+
+def same_colours(new: np.ndarray, old: np.ndarray) -> np.ndarray:
+    """Light and dark from the painting, colour from the old picture (both 0 to 255): the model leaves small blue and purple specks."""
+    w = np.array((.299, .587, .114), np.float32)
+    return (old + ((new - old) @ w)[..., None]).clip(0, 255)
 
 
 class Painter:
@@ -168,7 +174,7 @@ class Painter:
                 z = sch.step(self.noise(z.half(), t, x.half(), emb, control, guide, shift).float(), t, z).prev_sample
             x = inside(self.vae.decode(around(z, 8) / self.vae.config.scaling_factor).sample, 64)[0].permute(1, 2, 0).cpu().numpy()
         torch.mps.empty_cache()
-        return ((x + 1) * 127.5).clip(0, 255).astype(np.float32)
+        return same_colours(((x + 1) * 127.5).astype(np.float32), im * 255)
 
 
 def main() -> int:
@@ -190,7 +196,7 @@ def main() -> int:
         px = np.asarray(im)
         src, k = fill(px[..., :3], px[..., 3]), m.get('size', a.size)
         wrap = repeats(src)
-        new = finish(p.paint(src, m['material'], any(wrap), k, m.get('strength', a.strength), m.get('control', a.control), a.seed), src, k, wrap)
+        new = finish(p.paint(src, m['material'], any(wrap), k, m.get('strength', a.strength), m.get('control', a.control), m.get('seed', a.seed)), src, k, wrap)
         alpha = np.asarray(im.getchannel('A').resize((im.width * k, im.height * k), Image.BICUBIC))
         Image.fromarray(np.dstack([new.astype(np.uint8), alpha])).save(a.out / f'{key}.png')
         print(f'{key}: {im.width * k}x{im.height * k}, repeats {wrap}, {time.time() - t:.0f} s', flush=True)

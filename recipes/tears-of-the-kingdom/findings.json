@@ -466,6 +466,14 @@
    "title": "Walls and planks enlarged by a network: almost nothing to see",
    "how": "`textogo.py gain` turns walls, planks, stone and rooms red: their textures are too small at 4K. 285 of them twice as large with Real-ESRGAN: soft paint stays soft. Repainted by an image model the same wall shows grain and mortar.",
    "evidence": "Hateno and the gate at Lookout Landing at 4K, the screen's own pixels side by side, 1 Jan 2027."
+  },
+  {
+   "id": "world-textures-painted",
+   "area": "textures",
+   "status": "confirmed",
+   "title": "Walls, bark, planks and shutters repainted on the Mac",
+   "how": "`textogo.py seen` ranks what fills the screen, `paint_local.py` repaints it with the game's own colours. 15 of 23 kept: what was 128 to 512 pixels gains, 1024 hardly. Refused: gravel for dark rock, coarse thatch, cloudy temple stone, swirls in torn walls up close. The pack is made from your own game and is not in the recipe.",
+   "evidence": "Hateno outside and inside at 4K beside the original, 1 Jan 2027. Two runs each way: 30.6 and 30.7 ms with the pack, 31.5 and 30.7 without; no red line."
   }
  ]
 }

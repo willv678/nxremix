@@ -322,5 +322,6 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Link's edges are smooth on the inventory screen (`menu_edges`)
 - [x] Cut-out textures (torn plaster, flowers) kept no holes in our packs and stood in black boxes. Found on the first look in the game, fixed. Xenoblade's pack has none of that kind
 - [x] One wall in Hateno repainted by an image model and seen in the game: real stone. This is the way
-- [ ] Repaint what fills the most of the screen, as the image quota allows: `codes` and `seen` say which textures those are
+- [x] A painter that runs on the Mac (`core/assets/paint_local.py`): no account, no quota. 23 textures that fill the screen repainted, 15 kept, no cost in speed
+- [ ] The small textures of the whole game the same way
 - [ ] The ground cannot be in a pack yet (121 layers in one texture)
