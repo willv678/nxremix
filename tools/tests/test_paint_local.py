@@ -1,0 +1,38 @@
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'core/assets'))
+try:
+    import numpy as np
+    import paint_local as P
+except ImportError:
+    np = None
+
+
+@unittest.skipIf(np is None, 'needs numpy and Pillow')
+class PaintLocal(unittest.TestCase):
+    def test_repeating_edges_are_found(self):
+        y, x = np.mgrid[:64, :64]
+        a = np.stack([128 + 60 * np.sin(x / 64 * 2 * np.pi * 3) + y * 1.5] * 3, -1)      # goes on across, not down
+        self.assertEqual(P.repeats(a), (False, True))
+
+    def test_wide_blur_keeps_a_flat_picture_and_the_mean(self):
+        self.assertTrue(np.allclose(P.low(np.full((20, 30, 3), 7.), 4), 7))
+        a = np.random.default_rng(1).random((32, 32, 1))
+        self.assertAlmostEqual(float(P.low(a, 5, (True, True)).mean()), float(a.mean()), places=5)
+
+    def test_holes_take_the_colour_beside_them(self):
+        rgb, alpha = np.zeros((32, 32, 3), np.uint8), np.zeros((32, 32), np.uint8)
+        rgb[:, :8], alpha[:, :8] = (200, 100, 50), 255
+        self.assertTrue(np.allclose(P.fill(rgb, alpha), (200, 100, 50), atol=1))
+
+    def test_colours_in_the_large_stay_the_originals(self):
+        src = np.full((32, 32, 3), 90.)
+        new = np.random.default_rng(2).normal(150, 10, (64, 64, 3)).astype(np.float32)
+        self.assertLess(abs(float(P.finish(new, src, 2, (True, True)).mean()) - 90), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

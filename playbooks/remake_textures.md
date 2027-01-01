@@ -13,6 +13,9 @@ It and `core/assets/texpack.py` need numpy and Pillow: run `sh core/assets/setup
 4. Make the pieces, either way or both:
    - **`auto <job>`**, if the `agy` command (Antigravity) is installed and signed in. It stops when the image quota is used
      up and says when it resets. That quota is separate from the one `agy usage` shows; we got 12 images from one window.
+   - **`core/assets/paint_local.py`: on this Mac, no account, no quota**, 45 seconds for a 512 texture on an M2 Pro. It takes the place of `split` to `join`:
+     originals and `materials.json` in, finished pictures out. `--get-model` fetches 2.7 GB once. On stone it was as good as Nano Banana.
+     It paints over Real-ESRGAN's enlargement: over the plain picture compression blocks become tiny bricks, over a blurred one all stays blurred.
    - **By hand, any image model.** For each folder in `<job>/todo`, attach one picture and paste `prompt.txt`. Save the
      results into `<job>/drop` under any name, then `collect <job>`. An agent should tell the user those two paths and wait.
 5. `join <job> <out>`, then pack `<out>` the way the game needs (Pikmin: `tools/pikmin_textures.py pack`).
