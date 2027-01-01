@@ -325,5 +325,5 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] A painter that runs on the Mac (`core/assets/paint_local.py`): no account, no quota. 23 textures that fill the screen repainted, 15 kept, no cost in speed
 - [x] Woods and barks of the whole game the same way: 195 kept. Clear up close, small from a distance
 - [x] The pale ghost around Link on wet floors (our rain's own fault)
-- [ ] Stone, walls and metal the same way
+- Stone, walls and metal: stopped at Will's word, 1 Jan 2027: the gain is too small. So is rounded light on people: the two tones are the art style
 - [x] The ground (121 layers in one texture) looked at: photographs already, not worth repainting

@@ -490,6 +490,14 @@
    "title": "The ground's 121 layers are not worth repainting",
    "how": "MaterialAlb.txtg: 1024x1024, 121 layers, ASTC 8x8 (bytes 0x10 on hold the block size, 262144 bytes a layer). Decoded they are photographs with fine detail; what one sees up close is stretching, which `detail_layers` answers. Packs hold no layered pictures, so it would take host work too, and about seven hours of painting.",
    "evidence": "All layers decoded and 24 looked at up close, 1 Jan 2027. Not tried in the game: judged by the small gain on other 1024 pictures."
+  },
+  {
+   "id": "people-rounded-light",
+   "area": "shaders",
+   "status": "dead_end",
+   "title": "Rounded light on people works and looks worse: the two tones are the art style",
+   "how": "`kind` marks cloth 8, metal 9, hair 11, skin 12 (of 255). The sun is all on where slope times shadow passes about 0.45, the shade is one flat number. Taking the step out and the slope in gives round arms and a soft face.",
+   "evidence": "House and evening sun, 1 Jan 2027. Will preferred the game's own: the hard line down the face belongs to the drawing. Do not smooth a drawn game's light on people."
   }
  ]
 }
