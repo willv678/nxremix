@@ -14,6 +14,8 @@ The first version meant for someone else's Mac.
 - **No long stop at the first spell** in Three Houses. A recipe can now bring the list of what the Mac should prepare before you play.
 - **A cleaner picture** in Tears of the Kingdom. Showcase no longer covers cloth, wood and stone with dark specks, and draws no pale line around things in front of the sky. Long edges are a little smoother, in Remastered too.
 - **Soft shadows indoors** in Three Houses. In dim halls a character's shadow was a black cut-out with ragged edges, in the original too. It now has a soft edge, and the floor shows through.
+- **Clean dark clothes** in Three Houses. Both looks scattered pale squares over them; the light from sunlit ground is now a smooth glow.
+- **Notice boards and the market tent** in Three Houses redrawn. For a sheet of many things, `remake_textures.py join --keep` leaves the parts a model got wrong as they were.
 - **Four glowing materials** in Three Houses that were never drawn now are.
 - **No more black patches on floors** in Three Houses' two looks, and two floors redrawn that had come out looking painted.
 - **Every remade texture in Three Houses looked at beside its original.** `remake_textures.py sheets` lays them out for any game.

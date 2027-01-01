@@ -370,7 +370,7 @@
    "title": "All 191 remade materials looked at beside their originals: four were bad",
    "offsets": [],
    "how": "`tools/remake_textures.py sheets` over the texture dumps and the cache, a third of each picture.",
-   "evidence": "187 faithful and sharper. Two made again (see `nano-judged`). Two taken out, so the game draws its own: the sheet with the cork board `f495aa118ecdc607` (flakes, torn edges, seen on the notice board in the start room) and the canvas `2b12483c5fd258f1` (a square seam, black dots). Jobs for both are ready in the work folder's `two_props`; the image quota ran out. The 64 character textures too: faces and hair keep their shapes with cleaner lines; the weave of a few cloths (`27f5f5074b5aea63`) is smoothed away."
+   "evidence": "187 faithful and sharper. Two made again (see `nano-judged`). Two were taken out and made again on 1 Jan 2027: the sheet with the cork board `f495aa118ecdc607` (notice boards, barrels, books) and the market tent's canvas `2b12483c5fd258f1`. On the sheet the model turned leather into bark and lost a book's title, with the shapes still matching: five parts of it stay the game's own (`join --keep`). Both seen in the game. The 64 character textures too: faces and hair keep their shapes with cleaner lines; the weave of a few cloths (`27f5f5074b5aea63`) is smoothed away."
   },
   {
    "id": "indoor-shadow-cut-out",
@@ -389,6 +389,15 @@
    "offsets": [],
    "how": "Red lines at every start: 'reflection conversion failed: more than 4 fetch outputs'. The library allows 8 colour outputs, the host read 4 and refused the shader. Fixed in the host (nvn_refl.h fo_color[8]). A red line about a shader is a missing object: look it up in shader_roles.json.",
    "evidence": "3556d004e1e149b0, 609171068bfcfe23, 6873b1c7352b6fd6 and 8ddebcbbd1b5211a (world, emissive) load without error and the lake battle plays through at 60 fps, 1 Jan 2027. No place that shows one of them has been found yet."
+  },
+  {
+   "id": "bounce-squares",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Pale squares on dark clothes in both looks",
+   "offsets": [],
+   "how": "The half-size bounce light (DM_HALF_RES_SSGI) had two rays a pixel and a 3x3 blur: where few rays find a light, each hit stayed a square. The host now smooths the result along each surface (nxr_gi_smooth, two 5x5 passes), outside the history.",
+   "evidence": "Byleth's coat in the market, switch on and off: squares gone in Remastered and Showcase, 60 fps. Test at a wall's foot: 15 times less rough, 2 percent off in brightness; 0.4 ms at 1080p. 1 Jan 2027."
   }
  ]
 }

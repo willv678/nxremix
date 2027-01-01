@@ -5,7 +5,7 @@
   remake_textures.py auto <job> [--at-once 2] [--limit N]     agy makes the missing pieces; stops when the quota is used up
   remake_textures.py collect <job>                            takes in what is in <job>/drop
   remake_textures.py status <job>
-  remake_textures.py join <job> <out>                         finished textures, under their original names
+  remake_textures.py join <job> <out> [--keep keep.json]      finished textures, under their original names
   remake_textures.py sheets <originals> <remade> <out>        every remade picture under its original, same spot, to judge by eye
 
 By hand: each folder in <job>/todo holds the pictures still to make and the prompt.txt for them. Save the results
@@ -13,6 +13,8 @@ into <job>/drop under any name: `collect` finds the piece each one belongs to by
 
 materials.json: {"<name of the original, without .png>": {"material": "tree bark: flaking plates, ...", "wrap": true}}
 Only the textures named there are remade. "wrap" is for a texture that repeats: its edges are made to meet.
+keep.json: {"<name>": [[x, y, width, height], ...]}, in pixels of the original: these parts stay as they were. A sheet with
+many materials needs it: a model can turn leather into bark, or lose a word, where the shapes still match. Look at `sheets`.
 Large textures go out in overlapping pieces, because the models return about 1024 pixels whatever they are given.
 A result whose shapes moved is refused. Colours in the large are taken from the original, so nothing gets washed out.
 A job holds game images: it must lie outside this repository. `auto` and the web apps send them to that service.
@@ -174,7 +176,9 @@ def auto(j: Job, at_once: int, most: int | None, limit: int = 150) -> int:
     return 0 if not set(todo) & set(j.missing()) else 1
 
 
-def join(j: Job, out: Path) -> int:
+def join(j: Job, out: Path, keep: dict | None = None) -> int:
+    keep = keep or {}
+    if set(keep) - set(j.meta): sys.exit(f'--keep names textures that are not in this job: {sorted(set(keep) - set(j.meta))}')
     out.mkdir(parents=True, exist_ok=True); miss = {j.pieces[p][0] for p in j.missing()}; n = 0
     for t, v in j.meta.items():
         if t in miss: print(f'{t}: pieces missing, skipped'); continue
@@ -193,6 +197,11 @@ def join(j: Job, out: Path) -> int:
                 s = np.asarray(Image.fromarray(a[y:y + c, x:x + c]).resize((q, q), Image.BICUBIC), np.float32)
                 g = g + low(s - g, 8 * k); at = np.s_[y * k:y * k + q, x * k:x * k + q]; o[at] += g * win; ww[at] += win
         o = o / ww; o = o[pad * k:(H - pad) * k, pad * k:(W - pad) * k]; o = np.clip(o + .5, 0, 255).astype(np.uint8)
+        if keep.get(t):
+            old = np.asarray(im.convert('RGB').resize((o.shape[1], o.shape[0]), Image.LANCZOS))
+            for x, y, w, h in keep[t]:
+                if min(x, y) < 0 or min(w, h) < 1 or x + w > im.width or y + h > im.height: sys.exit(f'{t}: {[x, y, w, h]} is not inside {im.width}x{im.height}')
+                at = np.s_[y * k:(y + h) * k, x * k:(x + w) * k]; o[at] = old[at]
         if 'A' in im.getbands() and im.getchannel('A').getextrema()[0] < 255:
             al = np.asarray(im.getchannel('A').resize((o.shape[1], o.shape[0]), Image.BICUBIC), np.float32)
             o = np.dstack([o, al.astype(np.uint8)])
@@ -234,7 +243,7 @@ def main(argv=None) -> int:
     s = sp.add_parser('split'); s.add_argument('originals'); s.add_argument('job'); s.add_argument('--style', required=True); s.add_argument('--materials', required=True)
     for n in ('auto', 'collect', 'status', 'join'): sp.add_parser(n).add_argument('job')
     sp.choices['auto'].add_argument('--at-once', type=int, default=2); sp.choices['auto'].add_argument('--limit', type=int)
-    sp.choices['join'].add_argument('out')
+    sp.choices['join'].add_argument('out'); sp.choices['join'].add_argument('--keep')
     s = sp.add_parser('sheets'); s.add_argument('originals'); s.add_argument('remade'); s.add_argument('out')
     a = ap.parse_args(argv); sys.path.insert(0, str(REPO))
     if a.cmd == 'sheets': return sheets(Path(a.originals).expanduser(), Path(a.remade).expanduser(), outside(a.out))
@@ -242,7 +251,7 @@ def main(argv=None) -> int:
     if a.cmd == 'split': return split(Path(a.originals).expanduser(), d, a.style, json.loads(Path(a.materials).expanduser().read_text()))
     j = Job(d)
     return {'auto': lambda: auto(j, a.at_once, a.limit), 'collect': lambda: collect(j), 'status': lambda: status(j),
-            'join': lambda: join(j, outside(a.out))}[a.cmd]()
+            'join': lambda: join(j, outside(a.out), json.loads(Path(a.keep).expanduser().read_text()) if a.keep else None)}[a.cmd]()
 
 
 if __name__ == '__main__':

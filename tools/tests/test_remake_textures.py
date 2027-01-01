@@ -38,6 +38,16 @@ class Remake(unittest.TestCase):
         b = np.asarray(o.filter(ImageFilter.GaussianBlur(6)).resize((512, 512)), float); self.assertLess(np.abs(b - np.asarray(self.im, float)).mean(), 5)
         leaf = Image.open(self.d / 'out/leaf.png'); self.assertEqual((leaf.mode, leaf.size), ('RGBA', (1024, 1024)))
 
+    def test_parts_can_stay_as_they_were(self):
+        for p in self.j.pieces: self.remade(p).save(self.d / f'job/drop/{p}.png')
+        R.main(['collect', str(self.d / 'job')]); k = self.d / 'keep.json'; go = lambda: R.main(['join', str(self.d / 'job'), str(self.d / 'out'), '--keep', str(k)])
+        k.write_text(json.dumps({'rock': [[100, 40, 60, 80]]})); self.assertEqual(go(), 0)
+        d = np.abs(np.asarray(Image.open(self.d / 'out/rock.png'), float) - np.asarray(self.im.resize((2048, 2048), Image.LANCZOS), float)).mean(2)
+        self.assertEqual(d[160:480, 400:640].max(), 0); self.assertGreater(d[500:800, 400:640].mean(), 1)
+        for bad in ({'rock': [[500, 0, 60, 80]]}, {'moss': [[0, 0, 1, 1]]}):
+            k.write_text(json.dumps(bad))
+            with self.assertRaises(SystemExit): go()
+
     def test_wrong_results_are_refused(self):
         p = next(iter(self.j.pieces)); drop = self.d / 'job/drop'
         self.remade(p).transpose(Image.FLIP_LEFT_RIGHT).save(drop / 'moved.png'); self.remade(p).resize((1024, 700)).save(drop / 'wide.png')

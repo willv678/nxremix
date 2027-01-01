@@ -20,6 +20,8 @@ It and `core/assets/texpack.py` need numpy and Pillow: run `sh core/assets/setup
    4 of 191 had been in the game for weeks: slate as brush strokes, outlines drawn around inlays, cork as big flakes with a torn edge, a square seam
    in canvas. What the description must say for them: "photographed", what must not appear (outline, bevel, torn edge), and for a sheet of several
    things that each stays inside its own rectangle. Gloss and bumps are made from the new picture again: the old ones keep the fault.
+   One part of a sheet wrong (leather that became bark, a lost word)? `join --keep keep.json` leaves those rectangles the game's own.
+   Not sure where a texture is used? Pack it in one loud colour in a test copy and walk around.
    No good remake yet? Leave the texture out; the game's own is better than a broken one.
 7. Compare in the game, same place and same moment, with `core/critic/compare.py`. Look at it moving as well: fine grass can
    shimmer. Show the user before making more.
