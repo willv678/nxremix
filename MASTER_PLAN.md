@@ -306,8 +306,8 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Settings say in one line what Original, Remastered and Showcase are
 - [x] Every 16:10 size the app offers loads a save and reaches a battle. 4K crashed with the memory first set for it; fixed the same evening
 - [x] Breath of the Wild: rain, night and the first cave seen with the showcase, light steady while walking
-- [x] Tears of the Kingdom: smooth edges, and no pale lines around things (Showcase). Grain on walls tried: not worth it
-- [ ] Look at the smooth edges in motion; try the same in Breath of the Wild, whose own filter is the same kind
+- [x] Tears of the Kingdom: no dark specks on fine textures and no pale lines around things (Showcase); edges a little smoother, measured while the camera turns too. Grain on walls tried: not worth it
+- [ ] Edges that are really smooth need several frames put together (temporal): motion and a shifted camera. The finest wires and seams still step
 - [x] Three Houses: soft shadows indoors instead of black cut-outs, both looks; the black pit in the lake fights is the original's own
 - [x] Three Houses: black patches on floors (Entrance Hall), in both looks since the soft shadows came in. Cause and fix in the recipe's findings
 - [x] The five materials nobody had judged: three good, two made again

@@ -344,7 +344,12 @@ fragment float4 sh_key(float4 pos [[position]], float4 now [[color(0)]], texture
     float3 dome = mix(float3(1.0), mix(float3(0.62, 0.52, 0.42), float3(1.35, 1.50, 1.62), above * above), form); dome *= 1.0 + 0.55 * deep * day * float(NXR_SH_FORM);
     // Relief: a dark line in the colour of rock is a crack. Seen from the sun's side, one flank of it is lit and the other not
     float bump = 1.0; if (float(NXR_SH_RELIEF) > 0.0 && dist < 60.0 && nl > 0.02) {
-        float ink = log(max(sh_y(a.xyz), 0.01)); float3 dx = dfdx(at), dy = dfdy(at); float2 dh = clamp(float2(dfdx(ink), dfdy(ink)), -0.6, 0.6); float3 e = cross(dy, n), f = cross(n, dx); float det = dot(dx, e);
+        float3 dx = dfdx(at), dy = dfdy(at);
+        // The slope from both sides, each read between pixels. From one pixel to the next (dfdx) fine cloth became a maze of 2 x 2 blocks that flickers as one walks
+        #define SH_INK(x, y) log(max(sh_y(paint.sample(sh_lin, uv + float2(x, y) * p.out_size.zw, level(0)).xyz), 0.01))
+        float2 dh = clamp(float2(SH_INK(1.5, 0.5) + SH_INK(1.5, -0.5) - SH_INK(-1.5, 0.5) - SH_INK(-1.5, -0.5), SH_INK(0.5, 1.5) + SH_INK(-0.5, 1.5) - SH_INK(0.5, -1.5) - SH_INK(-0.5, -1.5)) / 6.0, -0.6, 0.6);
+        #undef SH_INK
+        float3 e = cross(dy, n), f = cross(n, dx); float det = dot(dx, e);
         float3 slope = abs(det) > 1e-9 ? (e * dh.x + f * dh.y) / det : float3(0.0); slope *= 0.012 * float(NXR_SH_RELIEF) * (0.4 + dist * 0.12); slope /= max(1.0, length(slope) / 0.6);
         bump = mix(1.0, clamp(saturate(dot(normalize(n - slope), l)) / nl, 0.45, 1.7), (1.0 - smoothstep(25.0, 60.0, dist)) * (1.0 - skin) * (1.0 - glows));
     }

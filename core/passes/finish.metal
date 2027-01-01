@@ -6,6 +6,12 @@ using namespace metal;
 #ifndef NXR_FN_EDGE
 #define NXR_FN_EDGE 0.09       // how much of the brighter side two pixels must differ to be an edge
 #endif
+#ifndef NXR_FN_DARK
+#define NXR_FN_DARK 0.03       // and by how much at least: lower finds the seams of dark boards
+#endif
+#ifndef NXR_FN_LONG
+#define NXR_FN_LONG 0          // 1: follow an edge for 60 pixels instead of 20, for lines that are almost upright or level at 4K
+#endif
 #ifndef NXR_FN_THIN
 #define NXR_FN_THIN 0.4        // smoothing of single pixels: ropes, far railings
 #endif
@@ -42,15 +48,19 @@ kernel void fn_make(texture2d<float, access::write> out [[texture(0)]], texture2
            w = pic.sample(fn_lin, uv, level(0), int2(-1, 0)).rgb, e = pic.sample(fn_lin, uv, level(0), int2(1, 0)).rgb;
     float lm = fn_y(m), ln = fn_y(n), ls = fn_y(s), lw = fn_y(w), le = fn_y(e), hi = max(lm, max(max(ln, ls), max(lw, le))), lo = min(lm, min(min(ln, ls), min(lw, le))), range = hi - lo;
     float3 c = m; float moved = 0.0;
-    if (range > max(0.03, hi * float(NXR_FN_EDGE))) {
+    if (range > max(float(NXR_FN_DARK), hi * float(NXR_FN_EDGE))) {
         // Along the edge to both of its ends; how near the closer end is says how far this pixel leans to the other side (FXAA 3.11's idea)
         float nw = fn_y(pic.sample(fn_lin, uv, level(0), int2(-1, -1)).rgb), ne = fn_y(pic.sample(fn_lin, uv, level(0), int2(1, -1)).rgb), sw = fn_y(pic.sample(fn_lin, uv, level(0), int2(-1, 1)).rgb), se = fn_y(pic.sample(fn_lin, uv, level(0), int2(1, 1)).rgb);
         float across = abs(nw + sw - 2.0 * lw) + 2.0 * abs(ln + ls - 2.0 * lm) + abs(ne + se - 2.0 * le), down = abs(nw + ne - 2.0 * ln) + 2.0 * abs(lw + le - 2.0 * lm) + abs(sw + se - 2.0 * ls);
         bool flat = across >= down; float a = flat ? ln : lw, b = flat ? ls : le, ga = abs(a - lm), gb = abs(b - lm); bool up = ga >= gb;
         float2 to = (flat ? float2(0.0, px.y) : float2(px.x, 0.0)) * (up ? -1.0 : 1.0), along = flat ? float2(px.x, 0.0) : float2(0.0, px.y), at = uv + 0.5 * to;
         float mid = 0.5 * (lm + (up ? a : b)), stop = 0.25 * max(ga, gb), d0 = 0.0, d1 = 0.0, e0 = 0.0, e1 = 0.0; bool f0 = false, f1 = false;
-        const float hop[8] = {1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 4.0, 8.0};
-        for (int i = 0; i < 8 && !(f0 && f1); i++) {
+#if NXR_FN_LONG
+        const int hops = 13; const float hop[13] = {1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 2.0, 4.0, 4.0, 8.0, 8.0, 12.0, 14.0};
+#else
+        const int hops = 8; const float hop[8] = {1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 4.0, 8.0};
+#endif
+        for (int i = 0; i < hops && !(f0 && f1); i++) {
             if (!f0) { d0 += hop[i]; e0 = fn_y(pic.sample(fn_lin, at - along * d0, level(0)).rgb) - mid; f0 = abs(e0) >= stop; }
             if (!f1) { d1 += hop[i]; e1 = fn_y(pic.sample(fn_lin, at + along * d1, level(0)).rgb) - mid; f1 = abs(e1) >= stop; }
         }

@@ -169,8 +169,8 @@
    "status": "confirmed",
    "title": "The game's edge smoothing looks at four pixels: long edges stay stairs at any resolution",
    "offsets": [],
-   "how": "22a61cb1ec732aef is its own filter (the small FXAA made for consoles), the last pass before the HUD. Nearly upright and nearly level edges need a filter that follows them to both ends: `finish` does, as an added pass `after` that shader, with its colour off and a little sharpness. Replacing the game's filter with `aa_cas` did not help (December 2026): that one looks no further.",
-   "evidence": "Crops at three times at 4K and the recipe's own settings, 31 Dec 2026: gate beams, cloth and shadow lines smooth in Showcase and Remastered, textures as sharp. GPU 27.3 and 27.8 ms without, 28.7 and 27.8 with. Still pictures only; flicker in motion not judged."
+   "how": "22a61cb1ec732aef is its own filter (the small FXAA made for consoles), the last pass before the HUD. `finish` as an added pass `after` that shader follows an edge to both ends; NXR_FN_LONG looks 60 pixels far, NXR_FN_DARK 0.012 finds the seams of dark boards. No sharpening, grain or colour: sharpening alone made edges rougher than without the pass. Replacing the game's filter with `aa_cas` did not help (December 2026).",
+   "evidence": "Measured with the pass switched on and off every 8 frames in one run, camera still, at 4K: jumps along upright edges 4 to 5 percent smaller, along level ones 9 to 10. A modest gain; the first comparison, of two runs, looked far better than it was. GPU 1.0 ms more in a field of grass (25.8 to 26.8), 1 Jan 2027."
   },
   {
    "id": "gpu-clock",
@@ -424,6 +424,15 @@
    "offsets": [],
    "how": "Near solid things are drawn by 70 shaders that write exactly colour targets 1 and 3 with 0 in the first one's fourth channel (found by painting each family one colour); Link, people, plants and the statue are not among them. `detail_layers` with plain=true fits 69. It must leave reads of one channel alone: that is baked shade, drawn very large. Not kept: at the usual distance the textures are not stretched, and 69 changed shaders are new pipelines, built while playing.",
    "evidence": "Four places at 4K side by side: only a dark post beside the camera gained anything."
+  },
+  {
+   "id": "relief-maze",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Fine cloth and wood turned into a maze of dark specks in the Showcase look",
+   "offsets": [],
+   "how": "show_key takes relief from how bright the colour is beside a pixel. It did so with dfdx, which gives one value for 2 x 2 pixels: on a texture as fine as the pixels that is noise. It now reads the colour picture 1.5 pixels to each side, between pixels.",
+   "evidence": "Awning and gate at Lookout Landing, island stone and grass, before and after at 4K, 1 Jan 2027; the whole picture 15 percent calmer along edges while the camera turns."
   }
  ]
 }

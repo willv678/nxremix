@@ -12,7 +12,7 @@ The first version meant for someone else's Mac.
   shade. It follows the hour and the weather: gold evenings, dark thunderstorms, sun showers, snow. 1440p at 60 fps on an M2 Pro.
 - **16:10 for Fire Emblem: Three Houses.** It fills a MacBook's screen: more of the world above and below, menus in their places, nothing stretched. Settings, Screen shape.
 - **No long stop at the first spell** in Three Houses. A recipe can now bring the list of what the Mac should prepare before you play.
-- **Smooth edges** in Tears of the Kingdom, in Showcase and Remastered: long edges of beams, cloth and shadows were stairs, even at 4K. And Showcase no longer draws a pale line around things in front of the sky.
+- **A cleaner picture** in Tears of the Kingdom. Showcase no longer covers cloth, wood and stone with dark specks, and draws no pale line around things in front of the sky. Long edges are a little smoother, in Remastered too.
 - **Soft shadows indoors** in Three Houses. In dim halls a character's shadow was a black cut-out with ragged edges, in the original too. It now has a soft edge, and the floor shows through.
 - **No more black patches on floors** in Three Houses' two looks, and two floors redrawn that had come out looking painted.
 - **Every remade texture in Three Houses looked at beside its original.** `remake_textures.py sheets` lays them out for any game.

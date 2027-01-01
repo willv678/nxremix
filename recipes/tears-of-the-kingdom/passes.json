@@ -899,7 +899,11 @@
    "defines": {
     "NXR_FN_CONTRAST": 0,
     "NXR_FN_COLOUR": 0,
-    "NXR_FN_SHARP": 0.2
+    "NXR_FN_SHARP": 0,
+    "NXR_FN_GRAIN": 0,
+    "NXR_FN_LONG": 1,
+    "NXR_FN_DARK": 0.012,
+    "NXR_FN_EDGE": 0.06
    },
    "steps": [
     {
