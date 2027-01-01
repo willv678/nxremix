@@ -482,6 +482,14 @@
    "title": "Wet floors were dry in the outline of whoever stood on them",
    "how": "`mirror_light` keeps water out of grass by looking 9 and 24 pixels to each side; beside a person one look lands on them. Now a large jump counts only if it is there both across and along; small ones, like blades laid flat by the wind, still count. Any game with this pass.",
    "evidence": "Lookout Landing in rain, on the planks: the pale copies beside Link are gone, a trace at boots and arrow tips stays. Puddles in tall grass by the lake 1.0 percent, before 0.9, 1 Jan 2027."
+  },
+  {
+   "id": "ground-repainted",
+   "area": "textures",
+   "status": "dead_end",
+   "title": "The ground's 121 layers are not worth repainting",
+   "how": "MaterialAlb.txtg: 1024x1024, 121 layers, ASTC 8x8 (bytes 0x10 on hold the block size, 262144 bytes a layer). Decoded they are photographs with fine detail; what one sees up close is stretching, which `detail_layers` answers. Packs hold no layered pictures, so it would take host work too, and about seven hours of painting.",
+   "evidence": "All layers decoded and 24 looked at up close, 1 Jan 2027. Not tried in the game: judged by the small gain on other 1024 pictures."
   }
  ]
 }

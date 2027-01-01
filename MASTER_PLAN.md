@@ -326,4 +326,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Woods and barks of the whole game the same way: 195 kept. Clear up close, small from a distance
 - [x] The pale ghost around Link on wet floors (our rain's own fault)
 - [ ] Stone, walls and metal the same way
-- [ ] The ground cannot be in a pack yet (121 layers in one texture)
+- [x] The ground (121 layers in one texture) looked at: photographs already, not worth repainting

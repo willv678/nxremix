@@ -213,7 +213,9 @@ def cmd_export(a):
 
 
 # what a name says the picture is -> (words for the painter, strength). Kinds that came out well when looked at; the rest need words of their own
-KINDS = {'wood': (r'(^|_)Wood', 'old natural wood, fine grain and fibres, worn surface', .35)}
+KINDS = {'wood': (r'(^|_)Wood', 'old natural wood, fine grain and fibres, worn surface', .35),
+         'stone': (r'(^|_)(Rock|Stone|Wall|Floor|Brick|Pillar)', 'weathered natural stone, fine mineral grain, small pits', .3),
+         'metal': (r'(^|_)(Metal|Iron)', 'old worn metal, fine scratches, slight tarnish', .3)}
 
 
 def cmd_kind(a):
@@ -228,7 +230,7 @@ def cmd_kind(a):
             if px[..., :3].std() < 2:                                           # one flat colour: nothing to paint
                 continue
             Image.fromarray(px).save(a.out / f'{k}.png')
-            m[k] = dict(name=e['name'], material=words, strength=strength, size=4 if max(e['w'], e['h']) <= 128 else 2)
+            m[k] = dict(name=e['name'], material=words, **(dict(strength=.2, size=4) if max(e['w'], e['h']) <= 128 else dict(strength=strength, size=2)))   # tiny and four times as large: a bold hand invents shapes
     (a.out / 'materials.json').write_text(json.dumps(m, indent=1))
     print(len(m), 'pictures')
 
