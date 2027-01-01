@@ -210,11 +210,11 @@
    "evidence": "Four battlefield ground textures were tagged as grass and the shells drew, but from the steep battle camera the ground only turns softer. It needs blades that lean along the ground or real geometry."
   },
   {
-   "id": "nano-unjudged",
+   "id": "nano-judged",
    "area": "textures",
-   "status": "candidate",
-   "title": "Five generated materials the checks flagged and nobody has judged by eye",
-   "evidence": "Mossy brick `d71b22b0d0a56a32` and marbles `424d55dea3be0022`, `63df566c654c3c5e`, `c596ac0d667eead2`, `3d98a6aa85297422`."
+   "status": "confirmed",
+   "title": "Five generated materials the checks flagged, judged by eye",
+   "evidence": "Side by side at full size, 31 Dec 2026: mossy brick `d71b22b0d0a56a32` and marbles `c596ac0d667eead2`, `3d98a6aa85297422` are good. Slate `63df566c654c3c5e` had turned into brush strokes and the gold mosaic `424d55dea3be0022` into drawn outlines, in the gloss as well: both made again with tools/remake_textures.py (a description that asks for photographed stone and rules out outlines and bevels), gloss and bumps from the new picture at the old averages. The mosaic seen in the Cathedral; the slate not yet seen in the game."
   },
   {
    "id": "never-live",
@@ -353,6 +353,15 @@
    "offsets": [],
    "how": "The host builds the pipelines it has met before at the start. A new install has met none. pipelines.tsv is the list from the test runs, and it joins the player's own before each start.",
    "evidence": "Battle at Lake Teutates: one frame of 2.3 s with 12 new pipelines, 15 s in an older run with nothing built. With the list and an empty cache the same fight, spell and level-ups had a longest stop of 0.18 s (9 pipelines the list does not foresee); 278 were built in the background during the first seconds."
+  },
+  {
+   "id": "far-end-of-the-shadow-map",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Black patches with straight edges on floors: an empty shadow map counted as a shadow",
+   "offsets": [],
+   "how": "The soft shadows take the casters' constant bias back out by adding 0.0022 to the receiver's depth. Where the floor lies at the far end of the map's range (468 cm here) that passes 1, the value the map is cleared to, and every empty texel was 'nearer the light'. The comparison stops at 1 now (core/shaders/env_pcss.metal). Found by taking one patch at a time out of the look at the same spot.",
+   "evidence": "Entrance Hall, camera down, three views: patches in phase6_fast_1440p and phase7_showcase, none in the original, none without `pcss`, none after the fix, 31 Dec 2026. The black floor seen once in combat by a lake with an older look fits; not tried again."
   }
  ]
 }

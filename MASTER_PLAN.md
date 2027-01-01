@@ -306,3 +306,6 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Settings say in one line what Original, Remastered and Showcase are
 - [x] Every 16:10 size the app offers loads a save and reaches a battle. 4K crashed with the memory first set for it; fixed the same evening
 - [x] Breath of the Wild: rain, night and the first cave seen with the showcase, light steady while walking
+- [x] Three Houses: black patches on floors (Entrance Hall), in both looks since the soft shadows came in. Cause and fix in the recipe's findings
+- [x] The five materials nobody had judged: three good, two made again
+- [ ] The other ~190 remade materials were only ever checked by numbers, apart from those on the scenes looked at: a contact sheet and a look by eye

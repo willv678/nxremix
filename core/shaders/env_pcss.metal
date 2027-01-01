@@ -143,6 +143,10 @@ struct nxr_pcss_map
     float bias;       // depth units
 };
 
+// Which texels are nearer the light than depth r. The map is cleared to 1: an empty texel never blocks, also not where r is past 1. A floor at the far end of the
+// map gets there by the caster bias taken back out, and was then in full shadow up to a straight line (Three Houses' Entrance Hall).
+static inline float4 nxr_pcss_nearer(float4 d, float r) { return float4(d < float4(min(r, 1.0))); }
+
 // Shadowed fraction (bilinear over 2x2 texels) at cascade uv `uv`.
 static inline float nxr_pcss_tap(texture2d<float> map, nxr_pcss_map m, float2 uv0, float2 uv)
 {
@@ -150,7 +154,7 @@ static inline float nxr_pcss_tap(texture2d<float> map, nxr_pcss_map m, float2 uv
     float2 f = fract(t);
     float4 d = map.gather(nxr_pcss_smp, (floor(t) + 1.0) / m.size);     // x: (0,1)  y: (1,1)  z: (1,0)  w: (0,0)
     float r = m.ref + dot(m.grad, uv - uv0) - m.bias;
-    float4 s = float4(d < float4(r));
+    float4 s = nxr_pcss_nearer(d, r);
     return mix(mix(s.w, s.z, f.x), mix(s.x, s.y, f.x), f.y);
 }
 
@@ -226,7 +230,7 @@ static inline float3 nxr_pcss_search(texture2d<float> map, nxr_pcss_ctx c)
         float2 t = fma(saturate(c.p.xy + o), c.m.rect.xy, c.m.rect.zw) * c.m.size - 0.5;
         float4 d = map.gather(nxr_pcss_smp, (floor(t) + 1.0) / c.m.size);
         float r = c.m.ref + dot(c.m.grad, o) - c.m.bias;
-        float4 b = float4(d < float4(r));
+        float4 b = nxr_pcss_nearer(d, r);
         acc += float3(b.x + b.y + b.z + b.w, dot(b, float4(r) - d), 4.0);
     }
     return acc;

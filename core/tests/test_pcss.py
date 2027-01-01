@@ -172,6 +172,12 @@ class Module(unittest.TestCase):
         self.assertIn(int(self.default('NXR_PCSS_PCF_TAPS')), range(8, 13))
         self.assertLess(float(self.default('NXR_PCSS_LOD_NEAR')), float(self.default('NXR_PCSS_LOD_FAR')))
 
+    def test_an_empty_texel_never_blocks(self):
+        """The map is cleared to 1, and the receiver's depth can pass 1 by the caster bias: every comparison goes through the one that stops at 1."""
+        code = re.sub(r'//.*', '', self.TEXT)
+        self.assertEqual(re.findall(r'd < [^;]+;', code), ['d < float4(min(r, 1.0)));'])
+        self.assertEqual(len(re.findall(r'= nxr_pcss_nearer\(d, r\);', code)), 2)
+
     def test_no_literal_map_size(self):
         """The kernel is sized in world units through the matrix and in texels through get_width: a 1024, 2048 or 4096 map needs no change."""
         code = re.sub(r'//.*', '', self.TEXT)
