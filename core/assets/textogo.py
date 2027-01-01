@@ -4,6 +4,8 @@ image, redrawn larger for DM_NVN_TEXPACK. No playing through the game: the pack'
 
   textogo.py scan --romfs <romfs .img> --work <folder> [--dump <a DM_NVN_TEXPACK_DUMP folder>]   textures.json; how many of the dump it names
   textogo.py gain --work <folder> <out.nxtp>    a test pack: red wherever a picture of twice the size would show, grey where the game's is enough. Run with it first
+  textogo.py codes --work <folder> <out folder>   nine test packs, code0.nxtp to code8.nxtp: each texture has its own row of nine colours
+  textogo.py seen  --work <folder> <nine pictures, one a pack, same view>   which textures fill the screen there, largest first
   textogo.py up   --romfs <.img> --work <folder> [--set people] [--names REGEX] [--dump ..: only its textures]   the network, then ASTC 6x6; stops and resumes anywhere
   textogo.py look --romfs <.img> --work <folder> --names REGEX <sheet.png>      before and after, side by side
   textogo.py pack --work <folder> <out.nxtp>
@@ -51,12 +53,13 @@ def level0(b: bytes) -> bytes:
 
 
 def picture(raw: bytes, w: int, h: int, fmt: int) -> np.ndarray:
-    import texture2ddecoder as t2d
     bpb, name, _, _ = FMT[fmt]
     rows = -(-h // 4)
     d = T.deswizzle(raw, -(-w // 4), rows, bpb, tile(rows))
-    a = t2d.decode_astc(d, w, h, 4, 4) if name == 'astc' else getattr(t2d, 'decode_' + name)(d, w, h)
-    return np.frombuffer(a, np.uint8).reshape(h, w, 4)[..., [2, 1, 0, 3]].copy()
+    if name != 'astc':
+        return T.decode_bc(name, d, w, h)
+    import texture2ddecoder as t2d
+    return np.frombuffer(t2d.decode_astc(d, w, h, 4, 4), np.uint8).reshape(h, w, 4)[..., [2, 1, 0, 3]].copy()
 
 
 def factor(name: str, w: int, h: int) -> int:
@@ -122,12 +125,66 @@ def cmd_look(a):
     Image.fromarray(np.vstack(rows)).save(a.sheet)
 
 
+RGB, RUNS = ((235, 15, 15), (15, 235, 15), (15, 15, 235)), 9
+
+
+def block(rgb):
+    """One ASTC block of a single colour (void extent)"""
+    return bytes([0xfc, 0xfd]) + b'\xff' * 6 + struct.pack('<4H', *(c * 257 for c in rgb), 65535)
+
+
+def code_of(keys) -> dict:
+    """A number for each texture, spread over all that nine colours can say: a wrong reading mostly hits an unused one."""
+    n = 3 ** RUNS
+    return {k: i * 7919 % n for i, k in enumerate(sorted(keys))}
+
+
+def flat(a, sizes, rgb, name):
+    (a.work / 'gain').mkdir(exist_ok=True)
+    r = {}
+    for w, h in sizes:
+        r[w, h] = p = a.work / 'gain' / f'{name}_{w}x{h}.bin'
+        p.write_bytes(block(rgb) * sum(-(-max(w >> i, 1) // 6) * -(-max(h >> i, 1) // 6) for i in range(max(w, h).bit_length())))
+    return r
+
+
+def cmd_codes(a):
+    tex = json.loads((a.work / 'textures.json').read_text())
+    a.out.mkdir(parents=True, exist_ok=True)
+    num, sizes = code_of(tex), {(e['w'], e['h']) for e in tex.values()}
+    made = [flat(a, sizes, c, 'rgb'[i]) for i, c in enumerate(RGB)]
+    for r in range(RUNS):
+        T.write_pack(a.out / f'code{r}.nxtp', [(int(k, 16), dict(w=e['w'], h=e['h'], fmt=FMT[e['fmt']][2 + e['srgb']], levels=e['levels']), T.ASTC6[int(e['srgb'])], e['w'], e['h'],
+                                               made[num[k] // 3 ** r % 3][e['w'], e['h']]) for k, e in tex.items()])
+    print(RUNS, 'packs in', a.out)
+
+
+def read_codes(pics) -> np.ndarray:
+    """Nine pictures H x W x 3 -> the number at each pixel, -1 where a colour is not clear in one of them"""
+    n, ok = 0, True
+    for r, p in enumerate(pics):
+        p = p.astype(np.float32)
+        s = np.sort(p, -1)
+        ok = ok & (s[..., 2] > 24) & (s[..., 2] > 1.5 * s[..., 1])
+        n = n + p.argmax(-1) * 3 ** r
+    return np.where(ok, n, -1)
+
+
+def cmd_seen(a):
+    from PIL import Image
+    tex = json.loads((a.work / 'textures.json').read_text())
+    back = {n: k for k, n in code_of(tex).items()}
+    n = read_codes([np.asarray(Image.open(p).convert('RGB').resize((1280, 720), Image.NEAREST)) for p in a.pictures])
+    v, c = np.unique(n[n >= 0], return_counts=True)
+    for share, k in sorted(((x / n.size, back[i]) for i, x in zip(v.tolist(), c.tolist()) if i in back), reverse=True)[:40]:
+        if share > .001:
+            print(f"{share * 100:5.1f} %  {k}  {tex[k]['w']}x{tex[k]['h']}  {tex[k]['name']}")
+
+
 def cmd_gain(a):
     """Twice the game's size, with a plain colour a level: the chip picks the level, so the screen shows which textures are too small for it."""
     tex, ent, made = json.loads((a.work / 'textures.json').read_text()), [], {}
     (a.work / 'gain').mkdir(exist_ok=True)
-    def block(rgb):   # an ASTC block of one colour (void extent)
-        return bytes([0xfc, 0xfd]) + b'\xff' * 6 + struct.pack('<4H', *(c * 257 for c in rgb), 65535)
     for k, e in tex.items():
         w, h = e['w'] * 2, e['h'] * 2
         if (w, h) not in made:
@@ -152,9 +209,15 @@ def cmd_pack(a):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = ap.add_subparsers(dest='cmd', required=True)
-    for n in ('scan', 'gain', 'up', 'look', 'pack'):
+    for n in ('scan', 'gain', 'codes', 'seen', 'up', 'look', 'pack'):
         p = s.add_parser(n)
         p.add_argument('--work', type=Path, required=True)
+        if n == 'codes':
+            p.add_argument('out', type=Path)
+        if n == 'seen':
+            p.add_argument('pictures', type=Path, nargs=RUNS)
+        if n in ('codes', 'seen'):
+            continue
         if n in ('gain', 'pack'):
             p.add_argument('pack', type=Path)
             continue
@@ -167,7 +230,7 @@ def main() -> int:
         if n == 'look':
             p.add_argument('sheet', type=Path)
     a = ap.parse_args()
-    {'scan': cmd_scan, 'gain': cmd_gain, 'up': cmd_up, 'look': cmd_look, 'pack': cmd_pack}[a.cmd](a)
+    {'scan': cmd_scan, 'gain': cmd_gain, 'codes': cmd_codes, 'seen': cmd_seen, 'up': cmd_up, 'look': cmd_look, 'pack': cmd_pack}[a.cmd](a)
     return 0
 
 

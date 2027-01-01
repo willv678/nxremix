@@ -10,6 +10,12 @@ try:
 except ImportError:
     HAVE_ASTC = False
 
+try:
+    import texture2ddecoder as _
+    HAVE_T2D = True
+except ImportError:
+    HAVE_T2D = False
+
 
 class TexPack(unittest.TestCase):
     def test_key_is_the_hosts(self):   # the same two values are in nxnative's dm/gfx/tests/t_texpack.c
@@ -25,6 +31,13 @@ class TexPack(unittest.TestCase):
             self.assertEqual(out[:4].tolist(), [0, 1, 4, 5])          # 16 bytes, then the next column of the GOB
             self.assertEqual(out[w], 2)                               # second row
             self.assertEqual(out[8], (512 << tile) // 8)              # next GOB column
+
+    @unittest.skipUnless(HAVE_T2D, 'needs texture2ddecoder')
+    def test_see_through_bc1_stays_see_through(self):
+        clear = struct.pack('<HHI', 1, 2, 0b11)                       # first texel: code 3 in a block with a smaller first colour
+        solid = struct.pack('<HHI', 2, 1, 0b11)
+        a = t.decode_bc('bc1', clear + solid, 8, 4)
+        self.assertEqual((a[0, 0, 3], a[0, 1, 3], a[0, 4, 3]), (0, 255, 255))
 
     def test_shared_picture_is_stored_once(self):
         with tempfile.TemporaryDirectory() as d:

@@ -99,8 +99,7 @@ def picture(level0: bytes, w: int, h: int, fmt: int) -> np.ndarray:
     raw = T.deswizzle(level0, -(-w // side), rows, bpb, tile(rows))
     if not name:
         return np.frombuffer(raw, np.uint8).reshape(h, w, 4).copy()
-    import texture2ddecoder as t2d
-    return np.frombuffer(getattr(t2d, 'decode_' + name)(raw, w, h), np.uint8).reshape(h, w, 4)[..., [2, 1, 0, 3]].copy()
+    return T.decode_bc(name, raw, w, h)
 
 
 def factor(w: int, h: int) -> int:

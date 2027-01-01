@@ -34,6 +34,14 @@ class TexToGo(unittest.TestCase):
     def test_sizes(self):
         self.assertEqual([X.factor(*x) for x in (('Armor_001_Belt', 256, 128), ('Npc_Zelda_Face', 512, 512), ('Armor_001_Upper', 512, 512), ('Wall', 1024, 512), ('Big', 2048, 2048))], [4, 4, 2, 2, 1])
 
+    def test_colour_codes_are_read_back(self):
+        num = X.code_of([f'{i:016x}' for i in range(8000)])
+        self.assertEqual(len(set(num.values())), 8000)
+        want = np.array([[num[f'{i:016x}'] for i in (3, 77, 7999)]])
+        pics = [np.array(X.RGB, np.float32)[want // 3 ** r % 3] * (.9, .7, .5) for r in range(X.RUNS)]      # under a warm light
+        self.assertEqual(X.read_codes(pics).tolist(), want.tolist())
+        self.assertEqual(X.read_codes([np.full((1, 1, 3), 90.)] * X.RUNS).tolist(), [[-1]])
+
     def test_shrinks_back_to_the_source(self):   # a soft blush the network wiped off comes back
         src = np.full((64, 64, 3), .5, np.float32); src[20:40, 20:40, 0] += .05
         u = T.same_when_small(np.full((256, 256, 3), .5, np.float32), src)

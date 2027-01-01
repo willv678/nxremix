@@ -70,14 +70,25 @@ def read_index(dump: Path) -> dict[str, dict]:
     return r
 
 
-def decode(dump: Path, k: str, e: dict) -> np.ndarray:
+def decode_bc(name: str, raw: bytes, w: int, h: int) -> np.ndarray:
+    """Rows of blocks -> H x W x 4. The decoder gives every BC1 texel alpha 255; its see-through texels (third colour code of a block
+    whose first colour is not the larger one) are put back here: drawn solid, cut-out plaster and flowers stood in black boxes."""
     import texture2ddecoder as t2d
+    a = np.frombuffer(getattr(t2d, 'decode_' + name)(raw, w, h), np.uint8).reshape(h, w, 4)[..., [2, 1, 0, 3]].copy()
+    if name == 'bc1':
+        b = np.frombuffer(raw, np.dtype([('c0', '<u2'), ('c1', '<u2'), ('i', '<u4')]))[:-(-w // 4) * -(-h // 4)].reshape(-(-h // 4), -(-w // 4))
+        code = (b['i'][..., None, None] >> (2 * np.arange(16, dtype=np.uint32).reshape(4, 4))) & 3
+        clear = (code == 3) & (b['c0'] <= b['c1'])[..., None, None]
+        a[clear.transpose(0, 2, 1, 3).reshape(b.shape[0] * 4, b.shape[1] * 4)[:h, :w]] = 0
+    return a
+
+
+def decode(dump: Path, k: str, e: dict) -> np.ndarray:
     if e['gob_order']:
         raise ValueError('Switch 2 block order is not handled')
     bpb, name, _ = BC[e['mtl']]
     raw = deswizzle((dump / f'{k}.bin').read_bytes(), (e['w'] + 3) // 4, (e['h'] + 3) // 4, bpb, e['tile'])
-    a = np.frombuffer(getattr(t2d, 'decode_' + name)(raw, e['w'], e['h']), np.uint8).reshape(e['h'], e['w'], 4)
-    return a[..., [2, 1, 0, 3]].copy()
+    return decode_bc(name, raw, e['w'], e['h'])
 
 
 def cmd_decode(a):
