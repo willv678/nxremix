@@ -562,7 +562,7 @@
    {
     "repo": "https://github.com/willv678/nxnative",
     "branch": "nxremix-p6-shape",
-    "commit": "9097b4ff",
+    "commit": "7c9b80a0",
     "sets": [
      "phase6h",
      "phase6_fast",

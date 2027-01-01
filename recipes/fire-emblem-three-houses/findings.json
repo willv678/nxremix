@@ -380,6 +380,15 @@
    "offsets": [],
    "how": "The world light takes min(shadow, max(baked sun, 0.01)), and adds -0.05 to each channel where the shadow is exactly 0. In the open neither shows. In a hall the 0.01 is most of the floor's light: every soft edge becomes on / off and the inside loses its blue, then goes black. `pcss` now scales the light by the shadow where no sun reaches and fades the -0.05 in with it (nxr_pcss_sun, nxr_pcss_dark). Found with one pass dump of the frame (DM_NVN_TEXDUMP, DM_NVN_PASSDUMP): the shadow buffer was smooth, the light buffer jumped from 77 to 24 thousandths at shadow 0.",
    "evidence": "Seen in the Entrance Hall and the Knights' Hall in phase7_showcase and phase6_fast_1440p, and in sun at the stable, academy, pond and a battle (battle: phase7_showcase only). The original has the cut-out. Also: patches run in the order of shader_patches.json, not of the set, so Showcase put its shadow power before the filter; moved."
+  },
+  {
+   "id": "five-output-materials",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Four glowing world materials were never drawn",
+   "offsets": [],
+   "how": "Red lines at every start: 'reflection conversion failed: more than 4 fetch outputs'. The library allows 8 colour outputs, the host read 4 and refused the shader. Fixed in the host (nvn_refl.h fo_color[8]). A red line about a shader is a missing object: look it up in shader_roles.json.",
+   "evidence": "3556d004e1e149b0, 609171068bfcfe23, 6873b1c7352b6fd6 and 8ddebcbbd1b5211a (world, emissive) load without error and the lake battle plays through at 60 fps, 1 Jan 2027. No place that shows one of them has been found yet."
   }
  ]
 }
