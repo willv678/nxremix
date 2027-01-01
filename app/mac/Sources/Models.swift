@@ -101,6 +101,7 @@ struct GameOption: Codable, Identifiable, Equatable, Sendable {
   struct Choice: Codable, Identifiable, Equatable, Sendable {
     let id: String
     let label: String
+    var note: String? = nil   // one line on what it is, shown while it is chosen
   }
 
   let id: String

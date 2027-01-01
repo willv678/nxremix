@@ -156,6 +156,13 @@ class GameSettings(Case):
         launcher.set_options(g, game_settings.values(g, launcher.recommended_profile(g), launcher))
         self.assertEqual(launcher.load_profiles(g)[0], 'Recommended')
 
+    def test_every_look_says_what_it_is(self):
+        """One line for each look of each recipe in this repository, and none on other settings' choices."""
+        for p in sorted((Path(__file__).resolve().parents[2] / 'recipes').glob('*/game.json')):
+            g = launcher.nxremix.Game(p.parent.name)
+            for o in game_settings.options(g, launcher):
+                for c in o['choices']: self.assertEqual(bool(c.get('note')), o['id'] == 'look', f"{p.parent.name}: {o['label']}, {c['label']}")
+
 
 if __name__ == '__main__':
     unittest.main()

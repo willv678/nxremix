@@ -615,6 +615,9 @@
  "launcher": {
   "hdr": true,
   "tall": true,
+  "look_notes": {
+   "Remastered + 3D grass (early)": "Remastered with real blades of grass. Not finished."
+  },
   "tagline": "New lighting, redrawn walls, floors and characters, and a longer view.",
   "tagline_no_textures": "New lighting, light shafts, softer shadows and a longer view.",
   "recommended": {

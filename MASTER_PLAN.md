@@ -303,3 +303,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Menus, world, movies, battle cards and the battle wheel fill a 16:10 screen, nothing stretched but full-screen backdrops. In Settings, Screen shape. Will's choice stays 16:9 until he changes it
 - [x] The first spell no longer stops the game for 2.3 seconds: recipes can bring the list of pipelines to prepare
 - [ ] Not seen at 16:10: story cutscenes drawn by the game itself, scenes with two views, the window on the MacBook's own screen (the log has the right shape), play at 2560x1600 and above
+- [x] Settings say in one line what Original, Remastered and Showcase are

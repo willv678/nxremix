@@ -101,6 +101,10 @@
  },
  "pbr_cache": "pbr-cache",
  "launcher": {
+  "look_notes": {
+   "Clear air": "The original with less haze and richer colour.",
+   "Showcase portrait": "Showcase with a soft, blurred background, for pictures of people."
+  },
   "fps30": true,
   "panel": true,
   "modes": {
