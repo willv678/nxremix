@@ -238,9 +238,13 @@ class Game:
 
     def passes_files(self, name) -> dict:
         """{file name: text}: what the host needs for a look's added passes. Our own code and shader keys, nothing of the game's."""
-        try: steps, files = added_passes.steps_file(self.passes, self.set_passes(name), self.patches['patches'], self.shader_map)
+        ids = self.set_passes(name); out = {}
+        try:
+            for h in [0, *added_passes.heights(self.passes, ids)]:           # one list for each height of the picture from which the passes are others; run_env takes the one that fits
+                steps, files = added_passes.steps_file(self.passes, added_passes.at_height(self.passes, ids, h), self.patches['patches'], self.shader_map)
+                out.update({f'steps.{h}.txt' if h else 'steps.txt': steps, **files})
         except added_passes.PassError as e: raise RemixError(f'{self.name}/passes.json: {e}')
-        return {'steps.txt': steps, **files}
+        return out
 
     def write_passes(self, name):
         d = self.set_dir(name) / 'passes'; files = self.passes_files(name) if self.set_passes(name) else {}
@@ -758,7 +762,10 @@ class Game:
                 env['DM_HALF_RES_AO_TUNE'] = re.sub(r'(?<=\bfov=)[\d.]+', lambda m: f'{float(m[0]) * k:.5f}', env['DM_HALF_RES_AO_TUNE'])
             notes.append(f'shader set `{shaders}` adds ' + ' '.join(f'{k}={v}' for k, v in self.set_env(shaders).items()) + ' (game.json shaders.set_env)')
         if self.set_passes(shaders):
-            f = self.set_dir(shaders) / 'passes/steps.txt'; env['DM_NVN_STEPS'] = f
+            f = self.set_dir(shaders) / 'passes/steps.txt'
+            for h in sorted(int(x.name.split('.')[1]) for x in f.parent.glob('steps.[0-9]*.txt')):
+                if b['res'] and b['res'][1] >= h: f = f.with_name(f'steps.{h}.txt')
+            env['DM_NVN_STEPS'] = f
             if not f.is_file(): problems.append(f'shader set `{shaders}` has added passes that are not built: apply it again')
             elif host.is_file():                                           # an older nxnative drops the whole file over one word it does not know
                 steps = f.read_text(); fit, lacks = added_passes.for_host(host.read_bytes(), steps)

@@ -126,6 +126,17 @@ def idle_rules(p, text, watch) -> list:
     return rules
 
 
+def heights(doc, ids) -> list:
+    """The picture heights from which the passes `ids` are others: a pass may say `from_height`, for what only a large picture at a lower frame rate has room for."""
+    return sorted({p['from_height'] for p in doc['passes'] if p['id'] in ids and p.get('from_height')})
+
+
+def at_height(doc, ids, height) -> list:
+    """The passes of `ids` a picture this high gets: without those it is too low for, and without those that one of the rest stands in for (`replaces`)."""
+    by_id = {p['id']: p for p in doc['passes']}; ids = [i for i in ids if i not in by_id or by_id[i].get('from_height', 0) <= height]
+    return [i for i in ids if not any(i in by_id[j].get('replaces', ()) for j in ids if j in by_id)]
+
+
 def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
     """The host's file for the passes `ids`, in the order of passes.json, and {file name: Metal source}. Raises PassError."""
     by_id = {p['id']: p for p in doc['passes']}
@@ -142,7 +153,7 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
         return name
 
     chosen = [p for p in doc['passes'] if p['id'] in ids]
-    all_steps = {s['name'] for p in chosen for s in p['steps']}
+    all_steps = {s['name'] for p in chosen for s in p['steps']}; shaken = []
     for p in chosen:
         place = 'after' if 'after' in p else 'before'; at = p.get(place) or ''
         _need(not ('after' in p and 'before' in p), f'pass `{p["id"]}`: `before` or `after`, not both')
@@ -175,6 +186,7 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
             where = f' {place} {",".join(at)} '   # an `early` pass looks at the picture before the draws of this place: they then follow each other and cost one pass over the picture, not one each
             first = next((i for i, l in enumerate(lines) if l.startswith('draw ') and where in l), len(lines)) if p.get('early') and not draw else len(lines)
             lines.insert(first, line + ' in ' + ' '.join(source(p['id'], s, i) for i in s['in'])); steps.add(s['name'])
+            if s.get('jitter'): _need(not draw and not shaken, f'step `{s["name"]}`: `jitter` is for one kernel'); shaken.append(s['name'])
     _need(len(steps) <= LIMITS['steps'], 'too many steps')
     head = ['# written by tools/nxremix.py apply from the recipe\'s passes.json']
     if 'view' in doc:
@@ -200,12 +212,13 @@ def steps_file(doc, ids, patches=(), shader_map=None) -> tuple[str, dict]:
             _need(0 < size <= 1024 and not (size | off) & 15, f'watch `{n}`: a block piece is 16 to 1024 bytes, in steps of 16')
             _need(w.get('stage', 'pixel') in ('pixel', 'vertex'), f'watch `{n}`: stage is pixel or vertex')
             head.append(f'watch {n} {"cbv" if w.get("stage") == "vertex" else "cb"} {keys} {slot(n, w, "block")} {off} {size}')
+    lines += [f'jitter {n}' for n in shaken]
     return '\n'.join(head + lines) + '\n', files
 
 
 # Words of a steps file that some hosts do not know yet, by what a host that does says about them (nvn_steps.inc). A host that meets an unknown one drops the whole file
-HOST_SAYS = {'after': b'before|after', 'cbv': b'cb|cbv', 'depth': b'watch <name> depth', 'view': b'expected view', 'most': b'most is a height in pixels', 'idle': b'idle is <a><=<b>'}
-ONLY_SPEED = ('most', 'idle')       # the picture is the same without them, or finer
+HOST_SAYS = {'after': b'before|after', 'cbv': b'cb|cbv', 'depth': b'watch <name> depth', 'view': b'expected view', 'most': b'most is a height in pixels', 'idle': b'idle is <a><=<b>', 'jitter': b'expected jitter'}
+ONLY_SPEED = ('most', 'idle', 'jitter')       # the picture is the same without them, or finer; without jitter the frames still join, with less to gain
 
 
 def host_lacks(host: bytes, steps: str) -> list:
@@ -214,7 +227,7 @@ def host_lacks(host: bytes, steps: str) -> list:
     used = set()
     for a in (l.split('#')[0].split() for l in steps.splitlines()):
         if not a: continue
-        used |= {a[0]} if a[0] == 'view' else {a[2]} if a[0] == 'watch' else {a[2], *a[6:a.index('in', 6):2]}
+        used |= {a[0]} if a[0] in ('view', 'jitter') else {a[2]} if a[0] == 'watch' else {a[2], *a[6:a.index('in', 6):2]}
     return [w for w, says in HOST_SAYS.items() if w in used and says not in host]
 
 
@@ -222,7 +235,7 @@ def for_host(host: bytes, steps: str) -> tuple[str, list]:
     """The steps file as this host can read it, without words that only save time, and what it still lacks."""
     lacks = host_lacks(host, steps)
     for w in lacks:
-        if w in ONLY_SPEED: steps = re.sub(rf' {w} \S+', '', steps)
+        if w in ONLY_SPEED: steps = re.sub(rf'^{w} \S+\n| {w} \S+', '', steps, flags=re.M)
     return steps, [w for w in lacks if w not in ONLY_SPEED]
 
 

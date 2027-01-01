@@ -227,6 +227,12 @@
    "keys": [
     "23d54406e7d3b34c"
    ]
+  },
+  "picture": {
+   "texture": 0,
+   "keys": [
+    "22a61cb1ec732aef"
+   ]
   }
  },
  "passes": [
@@ -891,6 +897,47 @@
     "NXR_SUN_OPEN": 3,
     "NXR_SHELTER": 1
    }
+  },
+  {
+   "id": "join_frames",
+   "module": "join_frames.metal",
+   "after": "22a61cb1ec732aef",
+   "from_height": 2160,
+   "replaces": [
+    "edges"
+   ],
+   "steps": [
+    {
+     "name": "join_keep",
+     "kernel": "jf_keep",
+     "jitter": true,
+     "in": [
+      "picture",
+      "prev:join_keep",
+      "distance",
+      "prev:join_camera",
+      "camera"
+     ]
+    },
+    {
+     "name": "join_camera",
+     "kernel": "jf_camera",
+     "size": 16,
+     "format": "r32f",
+     "in": [
+      "picture",
+      "camera"
+     ]
+    },
+    {
+     "name": "join_put",
+     "fragment": "jf_put",
+     "onto": "target",
+     "in": [
+      "join_keep"
+     ]
+    }
+   ]
   },
   {
    "id": "edges",

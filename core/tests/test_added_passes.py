@@ -41,6 +41,17 @@ class AddedPasses(unittest.TestCase):
         self.assertEqual([l.split()[1] for l in text.splitlines() if l.startswith(('step ', 'draw '))], ['march', 'smooth', 'march2', 'smooth2', 'beams', 'beams2'])
         self.assertIn(' size 2 most 900 fmt ', text)
 
+    def test_passes_of_a_large_picture(self):
+        doc = copy.deepcopy(DOC); b = copy.deepcopy(doc['passes'][0]); b.update(id='second', from_height=2160, replaces=['air_light'])
+        for s in b['steps']: s['in'] = [i.replace('march', 'march2').replace('smooth', 'smooth2') for i in s['in']]; s['name'] += '2'
+        b['steps'][1]['jitter'] = True; doc['passes'].append(b); ids = ['air_light', 'second']
+        self.assertEqual(ap.heights(doc, ids), [2160]); self.assertEqual(ap.heights(doc, ['air_light']), [])
+        self.assertEqual([ap.at_height(doc, ids, h) for h in (0, 1440, 2160, 2400)], [['air_light'], ['air_light'], ['second'], ['second']])
+        text = ap.steps_file(doc, ap.at_height(doc, ids, 2160), PATCHES)[0]; self.assertEqual(text.splitlines()[-1], 'jitter smooth2')
+        self.assertNotIn('jitter', ap.steps_file(doc, ap.at_height(doc, ids, 0), PATCHES)[0])
+        b['steps'][2]['jitter'] = True
+        with self.assertRaisesRegex(ap.PassError, 'jitter'): ap.steps_file(doc, ['second'], PATCHES)
+
     def test_idle(self):
         def words(change=lambda d: None):
             doc = copy.deepcopy(DOC); p = doc['passes'][0]; p['idle'] = True; p['defines'].update(NXR_SUN_WAY=1, NXR_SUN_LIGHT=0); change(doc)
@@ -151,6 +162,10 @@ class OlderHosts(unittest.TestCase):
     def test_words_that_only_save_time_go(self):
         s, lacks = ap.for_host(b'DM_NVN_STEPS', self.STEPS)
         self.assertEqual(lacks, []); self.assertIn('step a before 12 m.metal k size 2 fmt rgba16f in target sun\n', s)
+
+    def test_jitter_goes_as_a_line(self):
+        steps = self.STEPS + 'jitter a\n'; self.assertNotIn('jitter', ap.for_host(b'DM_NVN_STEPS', steps)[0])
+        self.assertEqual(ap.for_host(b'DM_NVN_STEPS most is a height in pixels idle is <a><=<b> expected jitter <step>', steps), (steps, []))
 
     def test_a_new_host_gets_it_as_it_is(self):
         self.assertEqual(ap.for_host(b'DM_NVN_STEPS most is a height in pixels idle is <a><=<b>', self.STEPS), (self.STEPS, []))

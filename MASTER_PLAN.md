@@ -307,6 +307,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Every 16:10 size the app offers loads a save and reaches a battle. 4K crashed with the memory first set for it; fixed the same evening
 - [x] Breath of the Wild: rain, night and the first cave seen with the showcase, light steady while walking
 - [x] Tears of the Kingdom: no dark specks on fine textures and no pale lines around things (Showcase); edges a little smoother, measured while the camera turns too. Grain on walls tried: not worth it
+- [x] Tears of the Kingdom: frames joined over time in Showcase at 4K (`join_frames`), for calm edges in motion. Not at 1440p: 2 to 3 fps too dear there
 - [ ] Edges that are really smooth need several frames put together (temporal): motion and a shifted camera. The finest wires and seams still step
 - [x] Three Houses: soft shadows indoors instead of black cut-outs, both looks; the black pit in the lake fights is the original's own
 - [x] Three Houses: black patches on floors (Entrance Hall), in both looks since the soft shadows came in. Cause and fix in the recipe's findings

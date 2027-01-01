@@ -42,6 +42,9 @@ Shortened: a real one names every input it uses under `watch`. Full ones: `recip
 - `view` (beside `watch`, optional): only draws to a target at least this wide count. Super Mario Odyssey lights a 512 pixel side view first in Cap Kingdom.
 - `size`: 2 is half the width and height of the first texture input. With `most`, a height in pixels, it gets smaller where the result would be higher: soft light at 4K needs no more dots than at 1800p.
 - `early` in a pass: its kernels run before the draws of the passes at the same place. Draws in a row onto one picture share one pass over it, which at 4K saves about 0.7 ms. `format`: `rgba16f`, `r16f`, `rg16f`, `r8`, `rg11b10f`, `r32f`.
+- `"jitter": true` at one kernel step: the host moves the game's view by a part of a pixel each frame, eight places in turn, for a step that joins frames. Only draws with a depth test onto a target of that step's size move.
+  `nst_params.shake` is 1 to 8, 0 for not moved; a host without the word leaves it at 0. NVN only.
+- `"from_height": 2160` in a pass: only where the picture is at least this high, for what a 4K picture at 30 fps has room for and a 1440p one at 60 has not. `"replaces": ["<pass>"]` names what it stands in for there.
 - `"idle": true` in a pass: in a frame where it has nothing to add, the host leaves out all its steps, the last draw over the whole picture too. See below.
 - `in`: watches, earlier steps, `prev:<step>` (that step's result of the frame before), or `target` (what the game is drawing to at that point).
 - `onto`: a texture watch or `target`. The result is `colour.rgb + target.rgb * colour.a`; with `"mix": "mul"` it is `target.rgb * colour.rgb`. To read the target's own pixel, take `float4 now [[color(0)]]` in the fragment function; a copy made by a step before it is only needed to look at its neighbours.
@@ -337,6 +340,17 @@ Look at the game's own sky first. Three Houses has painted clouds that move and 
 - A kept picture must mend itself. Games with a changing resolution cut it off, and the loss shows as smooth clouds or none. Every dot of the board has a mark, and one without it is made again.
 - `time` starts again every 3600 s. What moves with it must come back to the same place by then: `NXR_CL_WIND` counts whole maps an hour.
 - Try it at several clock times and with the camera turning. A comment at the end of a line that swallows the next statement gives an empty sky and no error.
+
+## Joining frames
+
+`join_frames.metal` puts eight frames together: edges without stairs, and fine things that hold still. It needs the picture before the HUD (best: what the game's own edge filter reads), the distances, and a camera block with
+the turn to the world and the place of the eye, as `clouds.metal` takes it. Put it `after` the game's own edge filter, with `"jitter": true` at `jf_keep`, and leave `finish` out beside it.
+
+- What moves by itself has no way back to the frame before. The pass learns where that is and leaves the game's own smoothed picture there. To see the map, return `alone` from `jf_put`: grass and people white, the rest black. A white sky
+  or road means the picture is noisy there.
+- Check grass in wind, someone running with the camera turning, and flight. Stills hide both faults it can have, smears and flicker.
+- To judge it, switch it on and off every few frames within one run. Two runs never show the same picture.
+- It costs about 2.4 ms at 4K on an M2 Pro with the edge smoothing inside, 1.4 more than `finish` alone.
 
 ## finish: the one that needs nothing but the picture
 

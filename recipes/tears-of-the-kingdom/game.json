@@ -56,6 +56,7 @@
     "show_beams",
     "show_clouds",
     "show_air",
+    "join_frames",
     "edges"
    ],
    "showcase_portrait": [
@@ -70,6 +71,7 @@
     "show_clouds",
     "show_portrait",
     "show_air",
+    "join_frames",
     "edges"
    ]
   },

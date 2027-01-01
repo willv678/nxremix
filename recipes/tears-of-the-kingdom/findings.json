@@ -35,8 +35,8 @@
    "note": "`soft_light`, an added pass at half size. The game's own stays on; it is barely visible."
   },
   "edge_aa": {
-   "state": "untried",
-   "note": "Our filter in the game's place gained nothing at 1440p (see the dead ends). Smoothing over time was not tried."
+   "state": "done",
+   "note": "`join_frames` in Showcase at 4K (see `join-frames`); `finish` below that and in Remastered."
   },
   "detail": {
    "state": "done",
@@ -171,6 +171,15 @@
    "offsets": [],
    "how": "22a61cb1ec732aef is its own filter (the small FXAA made for consoles), the last pass before the HUD. `finish` as an added pass `after` that shader follows an edge to both ends; NXR_FN_LONG looks 60 pixels far, NXR_FN_DARK 0.012 finds the seams of dark boards. No sharpening, grain or colour: sharpening alone made edges rougher than without the pass. Replacing the game's filter with `aa_cas` did not help (December 2026).",
    "evidence": "Measured with the pass switched on and off every 8 frames in one run, camera still, at 4K: jumps along upright edges 4 to 5 percent smaller, along level ones 9 to 10. A modest gain; the first comparison, of two runs, looked far better than it was. GPU 1.0 ms more in a field of grass (25.8 to 26.8), 1 Jan 2027."
+  },
+  {
+   "id": "join-frames",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Eight frames joined into one: smooth edges that stay still, in Showcase at 4K",
+   "offsets": [],
+   "how": "`join_frames` as an added pass `after` 22a61cb1ec732aef reads that filter's own input (slot 0), the distances and the camera. The host moves the view by part of a pixel each frame (`jitter`, nxremaster-next). Two things had to be solved. Grass in the wind smeared: the pass now remembers where the kept colour keeps not fitting and leaves the game's own picture there. Link's outline went rough in flight: he stays on the same spot of the screen, so that spot is tried too.",
+   "evidence": "On and off every 16 frames in one run at 4K, with the old edge pass on in both halves: the picture changes 40 percent less from frame to frame (5.2 to 3.0) and branches, ropes and posts lose their stairs. On a single still picture joined frames alone are no better than the old edge pass alone: the gain is calm in motion. Looked at running, gliding, at night, by the lake, in rain, indoors: no trails; 0 red lines. GPU 2.4 ms more in a field of grass at 4K (26.7 to 29.1 of 33.3). At 1440p and 60 it cost 2 to 3 fps, so below 2160 lines the old edge pass stays. 1 Jan 2027."
   },
   {
    "id": "gpu-clock",
