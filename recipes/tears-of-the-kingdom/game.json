@@ -43,7 +43,7 @@
     "water_depth",
     "water_light",
     "air_light",
-    "edges"
+    "edges", "menu_edges"
    ],
    "showcase": [
     "sun_contact",
@@ -57,7 +57,7 @@
     "show_clouds",
     "show_air",
     "join_frames",
-    "edges"
+    "edges", "menu_edges"
    ],
    "showcase_portrait": [
     "sun_contact",
@@ -72,7 +72,7 @@
     "show_portrait",
     "show_air",
     "join_frames",
-    "edges"
+    "edges", "menu_edges"
    ]
   },
   "sets": {
@@ -105,6 +105,7 @@
   "DM_RENDER_SCALE_MIN": "0.8"
  },
  "pbr_cache": "pbr-cache",
+ "texture_pack": "textures/world.nxtp",
  "launcher": {
   "look_notes": {
    "Clear air": "The original with less haze and richer colour.",

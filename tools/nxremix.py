@@ -756,6 +756,8 @@ class Game:
             notes.append('game files served changed: ' + ', '.join('{} ({})'.format(e['file'], e['to'] if 'to' in e else 'menus for this screen' if 'layouts' in e else f'{len(e.get("set") or e["rules"])} settings') for e in edits))
         tex = self.work / self.cfg['texture_overlay'] if self.cfg.get('texture_overlay') else None
         if tex and tex.is_dir(): overlays.append(tex); notes.append(f'remade textures: {tex} (move the folder away to see the original ones)')
+        pack = self.work / self.cfg['texture_pack'] if self.cfg.get('texture_pack') else None      # made on this Mac from the player's own game (playbooks/remake_textures.md)
+        if pack and pack.is_file() and self.sets.get(shaders): env['DM_NVN_TEXPACK'] = pack; notes.append(f'redrawn textures: {pack} (move the file away to see the original ones)')
         if self.set_env(shaders):
             env.update(self.set_env(shaders))
             if (k := self.taller(b['res'])) and 'fov=' in env.get('DM_HALF_RES_AO_TUNE', ''):

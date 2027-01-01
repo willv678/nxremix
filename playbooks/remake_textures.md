@@ -49,4 +49,15 @@ from the romfs image and work out the same keys the running game has. Pictures u
 and creatures gain far more than the party, whose textures were 1024 to begin with. For another engine, write the reader of its
 model files and check its keys against a `DM_NVN_TEXPACK_DUMP` before remaking anything.
 
+**All pictures with their names** (Nintendo's own games with a `TexToGo` folder in the romfs: Tears of the Kingdom): `core/assets/textogo.py`.
+1. `scan --dump`: how many textures of a running game it names; they must agree in size, format and key.
+2. **`gain` before anything is redrawn**: a test pack that turns a surface red where the game's texture is too small for the screen. In Tears of
+   the Kingdom at 4K people and gear stay grey and walls, planks, stone and rooms are red. All 2,977 textures of people were redrawn
+   first, and nobody could see it.
+3. `up`, `pack`. Painted people must shrink back to the original (`same_when_small`): without that the drawing network wiped the blush off
+   Link's skin. Walls and wood must not: it brings the compression blotches back. Look at skin and soft shade, not at outlines: those always look good.
+
+A recipe names its pack in `game.json`: `"texture_pack": "textures/people.nxtp"` (in the game's work folder). The next start uses it if the
+file is there, for every look but the original.
+
 Switch 1 block order, colour formats (BC1, BC3, BC7), 2D textures. Normal maps stay as they are.

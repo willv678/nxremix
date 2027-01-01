@@ -579,6 +579,13 @@ class Phase6(Case):
         out = self.cli('run', '--dry-run', '--fps')
         self.assertIn('DM_AUDIO=1', out); self.assertIn('DM_METAL_HUD=1', out); self.assertIn('MTL_HUD_ENABLED=1', out)
 
+    def test_a_texture_pack_is_used_once_it_is_made_and_not_for_the_original_look(self):
+        g = self.game(); g.cfg['texture_pack'] = 'textures/people.nxtp'; g.apply_binary('4k'); g.apply_shaders('phase6_fast')
+        self.assertNotIn('DM_NVN_TEXPACK', g.run_plan()['env'])
+        f = self.work / 'textures/people.nxtp'; f.parent.mkdir(parents=True); f.write_bytes(b'x')
+        self.assertEqual(g.run_plan()['env']['DM_NVN_TEXPACK'], str(f))
+        g.apply_shaders('stock'); self.assertNotIn('DM_NVN_TEXPACK', g.run_plan()['env'])
+
     def test_the_fast_sets_start_the_pinned_host_with_the_camera_block_and_the_history(self):
         g = nxremix.Game(GAME, work=self.work, app=self.app)
         for name in ('phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'): self.assertEqual(g.set_host(name).name, 'dmhost-ac039319bdb1', name)

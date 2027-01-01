@@ -8,3 +8,4 @@ astc-encoder-py==0.1.12
 etcpak==0.9.15
 texture2ddecoder==1.0.6
 pytest==9.2.0
+zstandard==0.26.0

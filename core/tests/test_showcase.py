@@ -20,11 +20,11 @@ class Showcase(unittest.TestCase):
 
     def test_the_light_comes_before_the_haze_then_the_curve_then_the_edges(self):
         joined = ap.steps_file(self.doc, ap.at_height(self.doc, self.looks['showcase'], 2160), self.patches)[0]                          # 4K joins frames in place of it
-        self.assertEqual([l.split()[1] for l in joined.splitlines() if l.startswith(('step ', 'draw '))][-4:], ['show_finish', 'join_keep', 'join_camera', 'join_put'])
+        self.assertEqual([l.split()[1] for l in joined.splitlines() if l.startswith(('step ', 'draw '))][-6:], ['show_finish', 'join_keep', 'join_camera', 'join_put', 'menu_make', 'menu_put'])
         text, files = ap.steps_file(self.doc, ap.at_height(self.doc, self.looks['showcase'], 1440), self.patches)
         names = [l.split()[1] for l in text.splitlines() if l.startswith(('step ', 'draw '))]
         self.assertLess(names.index('contact_add'), names.index('soft_add')); self.assertLess(names.index('soft_add'), names.index('show_light'))
-        self.assertLess(names.index('beam_beams'), names.index('show_small')); self.assertEqual(names[-3:], ['show_finish', 'edges_make', 'edges_put'])      # edges are smoothed on the finished picture
+        self.assertLess(names.index('beam_beams'), names.index('show_small')); self.assertEqual(names[-5:], ['show_finish', 'edges_make', 'edges_put', 'menu_make', 'menu_put'])      # edges are smoothed on the finished picture
         self.assertLessEqual(len(names), ap.LIMITS['steps']); self.assertIn('show_key.metal', files)
 
     def test_the_portrait_blurs_before_the_curve(self):

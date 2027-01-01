@@ -442,6 +442,22 @@
    "offsets": [],
    "how": "show_key takes relief from how bright the colour is beside a pixel. It did so with dfdx, which gives one value for 2 x 2 pixels: on a texture as fine as the pixels that is noise. It now reads the colour picture 1.5 pixels to each side, between pixels.",
    "evidence": "Awning and gate at Lookout Landing, island stone and grass, before and after at 4K, 1 Jan 2027; the whole picture 15 percent calmer along edges while the camera turns."
+  },
+  {
+   "id": "menu-edges",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "On the inventory screen Link gets no edge smoothing at all",
+   "how": "With the menu open the game's filter 22a61cb1ec732aef does not run: 0ac9a54938974396 finishes the picture, 5d7c110bdc736332 enlarges it to the screen, then come the panels. 5d7c110bdc736332 never runs during play. The pass `menu_edges` smooths its slot 0, which holds Link and the blurred world together, before it is enlarged; after it, the stairs are already blurred into steps and little is gained.",
+   "evidence": "Same pose with and without at 4K, 1 Jan 2027: stairs on face, hood, buckle and boots clearly softer. Play pays nothing, the step is only there with the menu open."
+  },
+  {
+   "id": "people-textures",
+   "area": "textures",
+   "status": "dead_end",
+   "title": "Larger textures for people and gear cannot be seen",
+   "how": "All 8,631 flat colour textures are in romfs/TexToGo with their names; core/assets/textogo.py reads them and works out the host's keys. 2,977 of people, outfits, weapons and enemies were drawn twice or four times as large. `textogo.py gain` shows why it was no use: at 4K nearly all of them are already finer than the screen.",
+   "evidence": "1,162 textures of a running game at five places named, size, format and key all equal. Link in the inventory, the largest he gets: no difference to be found at the screen's own pixels. GPU time the same."
   }
  ]
 }

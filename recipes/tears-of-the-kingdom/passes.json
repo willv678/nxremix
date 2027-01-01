@@ -233,6 +233,12 @@
    "keys": [
     "22a61cb1ec732aef"
    ]
+  },
+  "menu_picture": {
+   "texture": 0,
+   "keys": [
+    "5d7c110bdc736332"
+   ]
   }
  },
  "passes": [
@@ -969,6 +975,37 @@
      ]
     }
    ]
+  },
+  {
+   "id": "menu_edges",
+   "module": "finish.metal",
+   "defines": {
+    "NXR_FN_CONTRAST": 0,
+    "NXR_FN_COLOUR": 0,
+    "NXR_FN_SHARP": 0,
+    "NXR_FN_GRAIN": 0,
+    "NXR_FN_LONG": 1,
+    "NXR_FN_DARK": 0.012,
+    "NXR_FN_EDGE": 0.06
+   },
+   "steps": [
+    {
+     "name": "menu_make",
+     "kernel": "fn_make",
+     "in": [
+      "menu_picture"
+     ]
+    },
+    {
+     "name": "menu_put",
+     "fragment": "fn_put",
+     "onto": "menu_picture",
+     "in": [
+      "menu_make"
+     ]
+    }
+   ],
+   "before": "5d7c110bdc736332"
   }
  ]
 }
