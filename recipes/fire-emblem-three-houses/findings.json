@@ -296,6 +296,63 @@
    "offsets": [],
    "how": "clouds.metal with NXR_CAM_WORLD 1, NXR_SUN_WORLD 1, NXR_SUN_HAZE -1, NXR_CL_SKY 900 (metres). The sun is in block 0 of the sky shader aaf44c8c56ed0efb from byte 64, way and colour, in the world; taking it from there keeps the clouds out of frames without a sky. The sky is a flat plane with depth, 1200 m away in the monastery and 950 m on the battle map.",
    "evidence": "Monastery yard, 30 Dec 2026: right place and right cover behind walls (drawn black to be sure), 0 red lines, GPU about 7 ms without and 8.5 to 10 ms with. The game already has soft painted clouds that move and fit its style, and most views show little sky. Not in passes.json."
+  },
+  {
+   "id": "screen-16x10",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "16:10 without stretching: menus on 1920x1200, more world above and below",
+   "offsets": [
+    "0x385244",
+    "0x397870",
+    "0x399480",
+    "0x399a70",
+    "0x39a540",
+    "0x39b940",
+    "0x39c530",
+    "0x39d010",
+    "0x39da80",
+    "0x39eb60",
+    "0x53b7b0",
+    "0xa32c20",
+    "0xcb801c",
+    "0x1a2f78c",
+    "0xafe320"
+   ],
+   "how": "Each kind of 2D piece is scaled in a function of its own. All of them now go through one rule in the empty space after the code (screen_16x10.s): a piece moves down by 60, one from top to bottom is stretched to 1200, one as wide as the screen reaches the real edge, and a picture in a corner or a thin strip stays at its edge. To find which pieces touch an edge, every one that does was logged through a week and a battle (DM_PROBE on a spare instruction).",
+   "evidence": "31 Dec 2026, phase7_showcase at 1920x1200: monastery, map, lessons, tea party, results, calendar, shops, certifications, menu book, roster, world map, save list, title, movies, battle prep, units, conditions, battle, combat, level up. 60 fps throughout, about 10% more GPU time than 1920x1080. 2560x1600: title, movie and the title demo only."
+  },
+  {
+   "id": "ui2d-fullscreen-panes",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "Menus with depth are Nintendo's layout library: a full-screen pane is 1920x1080 in its own units",
+   "offsets": [
+    "0x7f42dc",
+    "0x7fcaa0",
+    "0x7ee680",
+    "0x3876b4"
+   ],
+   "how": "nn::ui2d keeps a pane's width and height at +0x50 and its matrix at +0x70. Picture::DrawSelf and Window::DrawSelf both call Pane::DrawSelf first; the two calls go through a check that makes a pane 1920 or wider and 1080 high 1200 high. The library's camera sees 1/0.9 more up and down. Any game with this library can use the same two places.",
+   "evidence": "The battle's title card left strips of the map at the top and bottom, and the tint behind the battle wheel ended early; both fill the screen now, as do the cards between classes in the title demo."
+  },
+  {
+   "id": "edge-rule-turn-counter",
+   "area": "resolution",
+   "status": "dead_end",
+   "title": "Moving every small picture that touches the top edge",
+   "offsets": [],
+   "how": "The first rule took any picture under 400 high.",
+   "evidence": "The turn counter in battle is 208 high and starts at 0: it left its number behind. Only corners and strips under 100 high move now."
+  },
+  {
+   "id": "first-spell-freeze",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "The first spell stopped the game for 2.3 seconds",
+   "offsets": [],
+   "how": "The host builds the pipelines it has met before at the start. A new install has met none. pipelines.tsv is the list from the test runs, and it joins the player's own before each start.",
+   "evidence": "Battle at Lake Teutates: one frame of 2.3 s with 12 new pipelines, 15 s in an older run with nothing built. With the list and an empty cache the same fight, spell and level-ups had a longest stop of 0.18 s (9 pipelines the list does not foresee); 278 were built in the background during the first seconds."
   }
  ]
 }

@@ -220,7 +220,7 @@ def verify(game='fire-emblem-three-houses', sets=None, res='4k', compile_=True, 
             if not table or not Path(table).is_file(): bad.append(f'DM_CAMERA_BLOCK=1 needs its table: DM_CAMERA_BLOCK_TABLE is {table or "not set"}')
             elif not any(len(r.split('\t')) >= 5 and r.split('\t')[4].strip() == 'mW2P' for r in Path(table).read_text().splitlines() if not r.startswith('#')):
                 bad.append(f'{table} has no mW2P row (<shader key> <vs|ps> <uniform block> <byte offset> <mW2P|mP2W|vEye>)')
-        if any(k in env for k in ('DM_HALF_RES_AO', 'DM_CAMERA_BLOCK', 'DM_HALF_RES_TEMPORAL', 'DM_HALF_RES_SSGI')) and 'nxremix-p6-host' not in str(cfg['shaders'].get('set_host', {}).get(name, '')):
+        if any(k in env for k in ('DM_HALF_RES_AO', 'DM_CAMERA_BLOCK', 'DM_HALF_RES_TEMPORAL', 'DM_HALF_RES_SSGI')) and 'nxremix-p6-' not in str(cfg['shaders'].get('set_host', {}).get(name, '')):
             bad.append('the set uses nxremix-p6-host switches but game.json shaders.set_host does not start it on that host')
         if compile_:
             todo = {}

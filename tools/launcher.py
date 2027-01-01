@@ -120,6 +120,11 @@ def room_res(g: nxremix.Game, res: str) -> str:
     return '4k' if live_res(g) and res in LIVE_SCALE else res
 
 
+def own_tall(g: nxremix.Game) -> bool:
+    """16:10 is a patch of the game's code in the recipe, not the host's."""
+    return bool(getattr(g.profile, 'shape_group', None))
+
+
 def fps120_live(g: nxremix.Game) -> bool:
     """Up to 120 fps at the game's own speed, whatever rate the Mac reaches (game.json `launcher.fps120`: "free"): the host steps the game by real time."""
     return (g.cfg.get('launcher') or {}).get('fps120') == 'free'
@@ -237,7 +242,7 @@ def _res_label(res) -> str:
         return '1080p'
     tup = tuple(res)
     for choice in nxremix.RES_CHOICES:
-        if nxremix.NAMED.get(choice) == tup:
+        if nxremix.NAMED[choice] == tup or nxremix.tall_size(*nxremix.NAMED[choice]) == tup:
             return choice
     return '1080p'
 
@@ -460,6 +465,8 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
             binary_dirty = True
     if game is not None and 'fps' in game.shadow_mod.GROUPS and status.get('fps') != ('120' if want.get('frame_gen') == 'native120' else 'stock'):
         binary_dirty = True
+    if game is not None and own_tall(game) and bool(status.get('res') and nxremix.is_tall(*status['res'])) != bool(want.get('tall')):
+        binary_dirty = True
     if game is not None and game_settings.has_far(game) and status.get('draw_dist') != ('far' if want.get('far') else 'stock'):
         binary_dirty = True
     binary_dirty = binary_dirty or any((status.get('outdated') or {}).get(k) for k in ('binary', 'code'))                  # the recipe was updated since
@@ -469,7 +476,9 @@ def needs_apply(status: dict, want: dict, game: nxremix.Game | None = None) -> d
     # A look with surface relief is built for one render size: another size needs it built again.
     if game is not None and has_res and game.sets.get(want['shaders']):
         built_for = game.set_viewport(want['shaders'])
-        if built_for and room in nxremix.RES_CHOICES and tuple(built_for) != tuple(nxremix.parse_resolution(room)):
+        size = tuple(nxremix.parse_resolution(room)) if room in nxremix.RES_CHOICES else None
+        if size and own_tall(game) and want.get('tall'): size = nxremix.tall_size(*size)
+        if built_for and room in nxremix.RES_CHOICES and tuple(built_for) != size:
             shaders_dirty = True
     return {'binary': binary_dirty, 'shaders': shaders_dirty}
 
@@ -494,7 +503,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
         # the picture as it is, with only its bright parts brighter; nxnative's own curve lifts everything, menus included.
         # Also with HDR off: control-command-H turns it on while the game runs
         extra_env.extend([f"DM_HDR={1 if want.get('hdr') else 0}", 'DM_HDR_GLOW=3'])
-    if want.get('tall') and game_settings.has_tall(g):
+    if want.get('tall') and game_settings.has_tall(g) and not own_tall(g):
         extra_env.extend(['DM_SCREEN_ASPECT=1.6', f'DM_SCREEN_WIDTH={max(1920, nxremix.parse_resolution(room_res(g, want["res"]))[0])}'])
     if panel.offered(g): extra_env.extend(panel.env(g, want, sys.modules[__name__]))
     return {
@@ -562,6 +571,7 @@ def _apply_and_maybe_launch(
         clouds_arg = (2048 if clean_want['clouds'] else 768) if 'clouds' in g.shadow_mod.GROUPS else None
         gd_arg = ('far' if clean_want['grass_dist'] else 'stock') if 'grass' in g.shadow_mod.GROUPS else None
         far_arg = {'draw_dist': 'far' if clean_want.get('far') else 'stock'} if game_settings.has_far(g) else {}
+        if own_tall(g): far_arg['tall'] = bool(clean_want.get('tall'))
         if 'fps' in g.shadow_mod.GROUPS: far_arg['fps'] = '120' if clean_want.get('frame_gen') == 'native120' else 'stock'
         g.apply_binary(res_arg, sh_arg, clouds=clouds_arg, grass_dist=gd_arg, **far_arg)
     if need['shaders']:

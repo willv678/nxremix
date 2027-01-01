@@ -10,6 +10,8 @@ The first version meant for someone else's Mac.
   little space, or an update the remaster is not for. Most are said before anything is downloaded or built.
 - **Showcase, a bolder look for Tears of the Kingdom.** Tall clouds lit by the game's own sun, mirrored in open water, a deeper sky, stronger sunlight and
   shade. It follows the hour and the weather: gold evenings, dark thunderstorms, sun showers, snow. 1440p at 60 fps on an M2 Pro.
+- **16:10 for Fire Emblem: Three Houses.** It fills a MacBook's screen: more of the world above and below, menus in their places, nothing stretched. Settings, Screen shape.
+- **No long stop at the first spell** in Three Houses. A recipe can now bring the list of what the Mac should prepare before you play.
 - **The same sky in Breath of the Wild and Super Mario Odyssey,** as a look you can pick. Mario's Moon and night kingdom keep their own.
 - **The look holds steady while you walk** in Tears of the Kingdom and Breath of the Wild. It used to take a camera close to the ground for a room. For new games, `dump` names the number that tells indoors from outdoors,
   and `add-sky` uses it.

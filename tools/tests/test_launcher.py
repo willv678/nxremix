@@ -163,6 +163,7 @@ class LauncherTests(Case):
             'fps': True,
             'audio': False,
             'grass': False,
+            'tall': True,
             'hdr': True,
         }
         doc = launcher.save_profile(g, '  Handheld Test  ', custom, active=True)

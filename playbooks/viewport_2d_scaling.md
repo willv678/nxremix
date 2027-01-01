@@ -159,6 +159,22 @@ this table.
 - The 2D scale path (`0x3851a0` with a scale other than 1.0) has only ever run on a Switch in
   handheld, with a scale below 1. Scaling up is new.
 
+## Menus at another shape (16:10)
+Done for Three Houses; `recipes/fire-emblem-three-houses/screen_16x10.s` is the example.
+1. **The 3D camera first.** Keep the width, see more above and below: multiply the tangent of half the vertical angle by (16/9) / (16/10). Shaders and host
+   effects that were given that angle need the new one (`patches_for_viewport` does it for `*_TAN_HALF_FOV_Y`).
+2. **Give the menus a taller page, not a stretched one.** 1920x1080 becomes 1920x1200: every piece moves down by 60. Then the exceptions, in this order: from top to
+   bottom (stretch), as wide as the screen (reach the real edge), a picture in a corner or a thin strip (stay at the edge).
+3. **Log what touches an edge before choosing a rule.** Put `nop` on the path of pieces at 0 or 1080, set `DM_PROBE` on it, play through menus and a fight, and read the list.
+   Three Houses has nine such pieces; a guess from one screen broke the turn counter.
+4. **Labels on people and things** go through a projection of their own: give it the new box.
+5. **Nintendo's layout library (`ui2d` in the binary's strings)** draws menus with depth. Its panes carry their size; see the finding `ui2d-fullscreen-panes`.
+6. **Movies** stay 16:9. Draw black over the whole screen first: the scene behind can already be there.
+7. **New code** goes in the empty space after the game's own (a run of zeros before the read-only data). Write it as a `.s` file with `s_<address>` and `e_<address>` labels;
+   `python3 -m core.res_scaler.asm <file.s> <stock binary>` prints the recipe's table. It holds our words and a checksum of what was there, never the game's code.
+8. The recipe's sites go in one group, `Profile.shape_group`; `apply --shape 16:10` turns it on, `--shape 16:9` puts the game's own bytes back.
+9. Look at every kind of screen: title, save list, movie, loading, map, shop, dialogue, battle, combat, results.
+
 ## Live checks for Track 1 (in order, stop at the first failure)
 1. Clone `Resources/dm`, apply `--res 2160p`, start with `DM_APP_POOL_MB=6144`. Boot to the logo
    movie: the movie should fill the frame.

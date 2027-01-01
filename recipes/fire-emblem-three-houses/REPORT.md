@@ -17,7 +17,7 @@ The most complete recipe, and the one to copy methods from. The applied setup is
 Recommended: `python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --shadows 2048 --shaders phase6_fast_1440p`
 
 - Host: `nxremix-gbuf` at `a675ffeb` in https://github.com/willv678/nxnative
-- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`, `phase7_showcase`: `worktree-nxremix-p6-host` at `8647a56c` in https://github.com/willv678/nxnative
+- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`, `phase7_showcase`: `nxremix-p6-shape` at `9097b4ff` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -62,6 +62,7 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `tall`, `volumetric`, `far_view`
 - **Bloom made with full-size taps in the composite** (shaders). 18 taps cost about 8 ms at 4K. Changing the bright pass of the game's own quarter-size bloom chain gives the look for almost nothing.
 - **Shell grass on battle maps** (textures). Four battlefield ground textures were tagged as grass and the shells drew, but from the steep battle camera the ground only turns softer. It needs blades that lean along the ground or real geometry.
 - **Clouds of volume run in this game but add nothing to its sky** (shaders). Monastery yard, 30 Dec 2026: right place and right cover behind walls (drawn black to be sure), 0 red lines, GPU about 7 ms without and 8.5 to 10 ms with. The game already has soft painted clouds that move and fit its style, and most views show little sky. Not in passes.json. Found by: clouds.metal with NXR_CAM_WORLD 1, NXR_SUN_WORLD 1, NXR_SUN_HAZE -1, NXR_CL_SKY 900 (metres). The sun is in block 0 of the sky shader aaf44c8c56ed0efb from byte 64, way and colour, in the world; taking it from there keeps the clouds out of frames without a sky. The sky is a flat plane with depth, 1200 m away in the monastery and 950 m on the battle map.
+- **Moving every small picture that touches the top edge** (resolution). The turn counter in battle is 208 high and starts at 0: it left its number behind. Only corners and strips under 100 high move now. Found by: The first rule took any picture under 400 high.
 
 ## Confirmed
 
@@ -79,6 +80,9 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `tall`, `volumetric`, `far_view`
 - **No scenery texture of the captured battle map was redrawn** (textures). 275 captured, 9 redrawn, all shared with other places; none of the 248 seen only there. Other battle maps were never captured. List and prompts: docs/phase7.md. Found by: The hashes of texdump_battlefield (Lake Teutates) against the albedo files of every texture cache.
 - **The shared passes run in this game: passes.json holds its inputs** (shaders). soft_light with the draft as written, 30 Dec 2026: distances, directions and shade right at three camera angles in the yard, 0 red lines, 0.9 to 2 ms. On the battle map distances were right and it ran with 0 red lines, seen behind the preparation menu only. The installed host takes no added passes, so no look uses them. Found by: dump of one stock frame in the monastery yard and one on the Lake Teutates map (host branch fe3h-host), then draft-light. The game gives its shaders one matrix from the world straight to the screen and no projection: NXR_CAM_WORLD, near 25 cm, depth reversed.
 - **The G-buffer keeps directions in the view, not in the world** (shaders). The bounced light took them for world directions and turned them a second time. All looks with it now rebuild directions from the depth (DM_HALF_RES_SSGI_TUNE normal=0), 30 Dec 2026: same GPU time, no difference to the eye in the yard, monastery and battle run without new red lines. A host that reads them as they are would keep the fine relief. Found by: Target 1, octahedral in xy. Level ground is stored as (0, 0.8) with the camera 12 degrees down and as (0, 0.5) with it 41 degrees down; in the world it would be (0, 1) in both.
+- **16:10 without stretching: menus on 1920x1200, more world above and below** (resolution). `0x385244`, `0x397870`, `0x399480`, `0x399a70`, `0x39a540`, `0x39b940`, `0x39c530`, `0x39d010`, `0x39da80`, `0x39eb60`, `0x53b7b0`, `0xa32c20`, `0xcb801c`, `0x1a2f78c`, `0xafe320`. 31 Dec 2026, phase7_showcase at 1920x1200: monastery, map, lessons, tea party, results, calendar, shops, certifications, menu book, roster, world map, save list, title, movies, battle prep, units, conditions, battle, combat, level up. 60 fps throughout, about 10% more GPU time than 1920x1080. 2560x1600: title, movie and the title demo only. Found by: Each kind of 2D piece is scaled in a function of its own. All of them now go through one rule in the empty space after the code (screen_16x10.s): a piece moves down by 60, one from top to bottom is stretched to 1200, one as wide as the screen reaches the real edge, and a picture in a corner or a thin strip stays at its edge. To find which pieces touch an edge, every one that does was logged through a week and a battle (DM_PROBE on a spare instruction).
+- **Menus with depth are Nintendo's layout library: a full-screen pane is 1920x1080 in its own units** (resolution). `0x7f42dc`, `0x7fcaa0`, `0x7ee680`, `0x3876b4`. The battle's title card left strips of the map at the top and bottom, and the tint behind the battle wheel ended early; both fill the screen now, as do the cards between classes in the title demo. Found by: nn::ui2d keeps a pane's width and height at +0x50 and its matrix at +0x70. Picture::DrawSelf and Window::DrawSelf both call Pane::DrawSelf first; the two calls go through a check that makes a pane 1920 or wider and 1080 high 1200 high. The library's camera sees 1/0.9 more up and down. Any game with this library can use the same two places.
+- **The first spell stopped the game for 2.3 seconds** (shaders). Battle at Lake Teutates: one frame of 2.3 s with 12 new pipelines, 15 s in an older run with nothing built. With the list and an empty cache the same fight, spell and level-ups had a longest stop of 0.18 s (9 pipelines the list does not foresee); 278 were built in the background during the first seconds. Found by: The host builds the pipelines it has met before at the start. A new install has met none. pipelines.tsv is the list from the test runs, and it joins the player's own before each start.
 
 ## Candidates (not proven)
 
@@ -87,6 +91,35 @@ Not tried: `edge_aa`, `input_lag`, `ultrawide`, `tall`, `volumetric`, `far_view`
 - **A fourth distance table: 1000, 2500, 3500, 5000, 6000** (culling). `0xce2cb8`, `0x1f2620`. Compared with a real position distance, but what it switches on is not known. Not patched. Found by: cull_probe.py ranks it below the three NPC tables.
 
 ## Binary sites this recipe patches
+
+**shape**: 16:10: menus laid out on 1920x1200, the camera as wide as before with more above and below, movies between black bars
+
+| offset | what |
+|---|---|
+| `0xcb801c` | the shape the 3D cameras are made for |
+| `0x1a2f78c` | design height of the menus over 2 (ladder entry 7): 540 -> 600 |
+| `0x4b48c4` | movie rectangle, top |
+| `0x4b48c8` | movie rectangle, width |
+| `0x4b48cc` | movie rectangle, bottom |
+| `0x4b48d0` | movie rectangle: store it |
+| `0x4b48e8` | movie rectangle: keep it |
+| `0x385244` | screen_16x10.s |
+| `0x3876b4` | screen_16x10.s |
+| `0x397870` | screen_16x10.s |
+| `0x399480` | screen_16x10.s |
+| `0x399a70` | screen_16x10.s |
+| `0x39a540` | screen_16x10.s |
+| `0x39b940` | screen_16x10.s |
+| `0x39c530` | screen_16x10.s |
+| `0x39d010` | screen_16x10.s |
+| `0x39da80` | screen_16x10.s |
+| `0x39eb60` | screen_16x10.s |
+| `0x4b48ec` | screen_16x10.s |
+| `0x53b7b0` | screen_16x10.s |
+| `0x7f42dc` | screen_16x10.s |
+| `0x7fcaa0` | screen_16x10.s |
+| `0xa32c20` | screen_16x10.s |
+| `0xafe320` | screen_16x10.s |
 
 **res**: the game's own render size: resolution ladder entry 0, docked display size, render target row 4, swap chain
 

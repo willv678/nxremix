@@ -292,7 +292,7 @@ class FastSets(unittest.TestCase):
             self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], expected_table)
             self.assertEqual(env['DM_HALF_RES_AO_TUNE'], 'radius=0.12,power=1.6,fov=0.36397')                # the host handoff's section 4: the exploration camera
             self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE']), ('1', 'zoff=0.0001667,normal=0'))
-            self.assertTrue(sh['set_host'][name].endswith('nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1'))
+            self.assertTrue(sh['set_host'][name].endswith('nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1'))
         self.assertEqual(sh['set_env']['phase6_fast_1440p']['DM_PRESENT_UPSCALE'], 'metalfx')
         self.assertNotIn('DM_PRESENT_UPSCALE', sh['set_env']['phase6_fast'])
         self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_LAYERS'], '6')

@@ -61,7 +61,7 @@ if sys.version_info < (3, 12) and __name__ == '__main__':              # a new M
     sys.exit(setup_mac.on_old_python(str(Path(__file__).resolve()), sys.argv[1:]))
 sys.path.insert(0, str(REPO))
 from core.res_scaler import patcher as res_patcher                     # noqa: E402
-from core.res_scaler.tiers import NAMED, parse_resolution              # noqa: E402
+from core.res_scaler.tiers import NAMED, is_tall, parse_resolution, tall as tall_size              # noqa: E402
 sys.path.insert(0, str(REPO / 'tools')); import nxremix_init          # noqa: E402
 from core import added_passes                                          # noqa: E402
 from core.res_scaler import tiers as res_tiers                          # noqa: E402
@@ -72,6 +72,7 @@ import setup_mac                                                       # noqa: E
 import stoppable                                                       # noqa: E402
 
 LOCAL_KEYS = ('app', 'build', 'work', 'host', 'nxnative')
+OWN_ANGLES = {'ssgi_bounce': {'NXR_SSGI_TAN_HALF_FOV_Y': '0.36397'}, 'sun_post': {'NXR_PL_TAN_HALF_FOV_Y': '0.36397'}}      # a module's own default, by patcher
 RES_CHOICES = ('1080p', '1152p', '1440p', '1800p', '4k')
 REAL_DATA = Path.home() / 'Library/Application Support/nxnative'       # real saves: never a write target
 
@@ -318,6 +319,7 @@ class Game:
         for name in prof.default_groups:
             if name != 'res' and res and groups[name] in ('mixed', 'unknown'): problems.append(f'group `{name}` is {groups[name]}')
         stock_res = res == prof.memory.base
+        if prof.shape_group and res and (groups[prof.shape_group] != 'stock') != is_tall(*res): problems.append(f'the 16:10 parts are {groups[prof.shape_group]} while the render size is {res[0]}x{res[1]}: apply --res again')
         for name in prof.default_groups:
             if res and name != 'res' and (groups[name] == 'stock') != stock_res:
                 problems.append(f'group `{name}` is {groups[name]} while the render size is {res[0]}x{res[1]}: apply --res again')
@@ -374,9 +376,16 @@ class Game:
             shutil.copyfile(src / self.cfg['binary'], self.backup)
             self.save_state(stock_sha256=sha256(self.backup))
 
-    def plan_binary(self, data, res=None, shadows=None, clouds=None, grass_dist=None, draw_dist=None, fps=None):
-        """→ (res writes, shadow/binary writes, problems) for a bytearray; nothing is written."""
+    def plan_binary(self, data, res=None, shadows=None, clouds=None, grass_dist=None, draw_dist=None, fps=None, tall=None):
+        """→ (res writes, shadow/binary writes, problems) for a bytearray; nothing is written.
+        `tall`: draw 16:10, as wide as `res` (or as now). None keeps the shape the copy has."""
         rw, sw, problems = [], [], []
+        if tall and not self.profile.shape_group: problems.append('this recipe has no 16:10 patch')
+        elif self.profile.shape_group and (res is not None or tall is not None):
+            now = self.binary_state(data)['res'] or self.profile.memory.base
+            w, h = (parse_resolution(res) if isinstance(res, str) else res) if res is not None else now
+            if is_tall(w, h): tall = tall is not False
+            res = tall_size(w, h) if (is_tall(*now) if tall is None else tall) else (w, w * 9 // 16)
         # Resolve effective shadow size so shadow_mod.POOL_HEADROOM can bump resolution pools when needed.
         eff_sh = None
         if shadows is not None:
@@ -417,7 +426,8 @@ class Game:
                 mp = MemoryPlan(sizes=sizes, growth_mb=target.memory.growth_mb + growth_add // MB,
                                 app_pool_mb=app_mb, app_pool_floor_mb=floor_mb, app_pool_verified=target.memory.app_pool_verified)
                 target = res_patcher.Target(w, h, mp)
-            rw, p = res_patcher.plan(self.profile, data, target, self.profile.default_groups); problems += p
+            original = self.backup.read_bytes() if self.profile.shape_group and self.backup.is_file() else None
+            rw, p = res_patcher.plan(self.profile, data, target, self.profile.default_groups, original); problems += p
         wanted = {}
         if shadows is not None:
             c = self.cfg['shadows']
@@ -446,14 +456,14 @@ class Game:
             w2, p = self.shadow_mod.plan(data, wanted); sw += w2; problems += p
         return rw, sw, problems
 
-    def apply_binary(self, res=None, shadows=None, dry_run=False, clouds=None, grass_dist=None, draw_dist=None, fps=None) -> int:
+    def apply_binary(self, res=None, shadows=None, dry_run=False, clouds=None, grass_dist=None, draw_dist=None, fps=None, tall=None) -> int:
         if dry_run and not self.binary.is_file(): data = bytearray(self.binary_source().read_bytes())
         else:
             self.ensure_clone(); data = bytearray(self.binary.read_bytes())
         if self.outdated()['binary'] and self.binary_state(data)['problems'] and not self.binary_state(self.backup.read_bytes())['problems']:
             data = bytearray(self.backup.read_bytes())                          # words of an older recipe this one cannot read: start from the kept original
         stray = self.undo_strays(data)
-        rw, sw, problems = self.plan_binary(data, res, shadows, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps)
+        rw, sw, problems = self.plan_binary(data, res, shadows, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps, tall=tall)
         if problems: raise RemixError('binary not changed:\n  ' + '\n  '.join(problems))
         if (rw or sw or stray or self.outdated()['binary']) and not dry_run:
             res_patcher.apply_to(data, rw)
@@ -532,7 +542,14 @@ class Game:
         out = json.loads(json.dumps(self.patches))
         for p in out['patches']:
             if 'viewport' in p.get('params', {}): p['params']['viewport'] = [int(res[0]), int(res[1])]
+            if k := self.taller(res):                                        # the camera sees that much more above and below
+                d = p.setdefault('defines', {})
+                for name, was in {**OWN_ANGLES.get(p['patcher'], {}), **{n: v for n, v in d.items() if n.endswith('_TAN_HALF_FOV_Y')}}.items(): d[name] = f'{float(was) * k:.5f}'
         return out
+
+    def taller(self, res) -> float | None:
+        """How much more than at 16:9 the camera sees up and down in a 16:10 picture this recipe draws; None at 16:9."""
+        return (16 / 9) / (res[0] / res[1]) if self.profile.shape_group and res and is_tall(*res) else None
 
     def set_viewport(self, name):
         """The render size a built set's parallax was made for (its viewport.json), or None."""
@@ -664,6 +681,16 @@ class Game:
 
     def pipelines(self, shaders) -> Path: return self.work / 'pipelines' / shaders
 
+    def learn_pipelines(self, shaders) -> int:
+        """Give the player's list of pipelines to build at the start what the recipe's testers met (`pipelines.tsv`: shader keys and render states, as the host
+        writes them), so a first spell does not stop the game while the Mac compiles. → lines added"""
+        src, mine = self.dir / 'pipelines.tsv', self.pipelines(shaders) / 'pso_user.tsv'
+        if not src.is_file(): return 0
+        have = mine.read_text().splitlines() if mine.is_file() else []
+        new = sorted(set(src.read_text().splitlines()) - set(have) - {''})
+        if new: write_atomic(self.guard(mine), ('\n'.join(have + new) + '\n').encode())
+        return len(new)
+
     def patch_by_id(self, pid) -> dict:
         return next((p for p in self.patches['patches'] if p['id'] == pid), {})
 
@@ -727,6 +754,8 @@ class Game:
         if tex and tex.is_dir(): overlays.append(tex); notes.append(f'remade textures: {tex} (move the folder away to see the original ones)')
         if self.set_env(shaders):
             env.update(self.set_env(shaders))
+            if (k := self.taller(b['res'])) and 'fov=' in env.get('DM_HALF_RES_AO_TUNE', ''):
+                env['DM_HALF_RES_AO_TUNE'] = re.sub(r'(?<=\bfov=)[\d.]+', lambda m: f'{float(m[0]) * k:.5f}', env['DM_HALF_RES_AO_TUNE'])
             notes.append(f'shader set `{shaders}` adds ' + ' '.join(f'{k}={v}' for k, v in self.set_env(shaders).items()) + ' (game.json shaders.set_env)')
         if self.set_passes(shaders):
             f = self.set_dir(shaders) / 'passes/steps.txt'; env['DM_NVN_STEPS'] = f
@@ -739,6 +768,7 @@ class Game:
             f = Path(str(v).replace('{recipe}', str(self.dir)))
             if '{recipe}' in str(v) and not f.is_file(): problems.append(f'shader set `{shaders}`: {k} names {f}, which is not there')
         if st.get('patches_file'): notes.append(f'shader set `{shaders}` was built from {st["patches_file"]} (apply --patches), not the recipe\'s patches')
+        if self.taller(b['res']): env['DM_SCREEN_ASPECT'] = '1.6'                   # the host shows a picture of this shape as it is; without it, squashed to 16:9
         if b['app_pool_mb']: env['DM_APP_POOL_MB'] = b['app_pool_mb']
         elif b['res']: notes.append('stock render size: DM_APP_POOL_MB not set')
         if cache['exists']: env['DM_TEX_OVERRIDE_DIR'] = cache['dir']
@@ -939,6 +969,7 @@ class Game:
         if plan['profile']: (d / 'game_profile.tsv').write_text(plan['profile'])
         (d / 'ctl').touch()
         self.guard(self.pipelines(plan['shaders'])).mkdir(parents=True, exist_ok=True)
+        self.learn_pipelines(plan['shaders'])
         cmd = self._runtime_bundle_cmd(d, list(plan['cmd'])) if kw.get('window', True) else list(plan['cmd'])
         (d / 'env.txt').write_text(''.join(f'{k}={v}\n' for k, v in plan['env'].items()))
         (d / 'host.txt').write_text(plan['cmd'][0] + '\n')
@@ -980,7 +1011,7 @@ class Game:
 # ---- command line ------------------------------------------------------------------------------
 def tier_name(res) -> str:
     if not res: return 'unknown'
-    name = next((n for n, v in NAMED.items() if v == tuple(res) and n != '2160p'), None)
+    name = next((n + (' wide, 16:10' if is_tall(*res) else '') for n, v in NAMED.items() if v[0] == res[0] and tuple(res) in (v, tall_size(*v)) and n != '2160p'), None)
     return f'{res[0]}x{res[1]}' + (f' ({name})' if name else '')
 
 
@@ -996,13 +1027,13 @@ def print_plan(plan, dry=True):
 def cmd_apply(g, a) -> int:
     clouds = getattr(a, 'clouds', None)
     grass_dist = getattr(a, 'grass_dist', None)
-    draw_dist = getattr(a, 'draw_dist', None); fps = getattr(a, 'fps', None)
-    if a.res is None and a.shadows is None and a.shaders is None and clouds is None and grass_dist is None and draw_dist is None and fps is None:
-        raise RemixError('nothing to apply: give --res, --shadows, --draw-dist, --fps, --clouds, --grass-dist and / or --shaders')
+    draw_dist = getattr(a, 'draw_dist', None); fps = getattr(a, 'fps', None); shape = {'16:10': True, '16:9': False}.get(getattr(a, 'shape', None))
+    if a.res is None and a.shadows is None and a.shaders is None and clouds is None and grass_dist is None and draw_dist is None and fps is None and shape is None:
+        raise RemixError('nothing to apply: give --res, --shape, --shadows, --draw-dist, --fps, --clouds, --grass-dist and / or --shaders')
     verb = 'would write' if a.dry_run else 'wrote'
-    if a.res is not None or a.shadows is not None or clouds is not None or grass_dist is not None or draw_dist is not None or fps is not None:
+    if a.res is not None or a.shadows is not None or clouds is not None or grass_dist is not None or draw_dist is not None or fps is not None or shape is not None:
         made = g.binary.is_file()
-        n = g.apply_binary(a.res, a.shadows, a.dry_run, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps)
+        n = g.apply_binary(a.res, a.shadows, a.dry_run, clouds=clouds, grass_dist=grass_dist, draw_dist=draw_dist, fps=fps, tall=shape)
         if not made: print(f'{"would copy" if a.dry_run else "copied"} {g.res / "dm"} → {g.clone}; stock binary kept at {g.backup}')
         print(f'binary: {verb} {n} word(s)' if n else 'binary: already in that state, nothing written')
     if a.patches and a.shaders is None: raise RemixError('--patches goes with --shaders (the set to build from that file)')
@@ -1535,6 +1566,7 @@ def main(argv=None) -> int:
     s = sub('apply', cmd_apply, 'set resolution, shadows and look on the working copy')
     s.add_argument('--res', choices=RES_CHOICES); s.add_argument('--shadows', type=int, choices=(1024, 2048, 4096))
     s.add_argument('--clouds', type=int, choices=(768, 2048)); s.add_argument('--grass-dist', choices=('stock', 'far'))
+    s.add_argument('--shape', choices=('16:9', '16:10'), help='16:10 fills a MacBook screen; for a recipe with that patch')
     s.add_argument('--fps', choices=('stock', '120'), help='the patch that keeps the game at its speed at 120 fps')
     s.add_argument('--draw-dist', choices=('stock', 'far'), help='how far away things are drawn and keep their detail')
     s.add_argument('--shaders'); s.add_argument('--dry-run', action='store_true')

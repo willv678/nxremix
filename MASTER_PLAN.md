@@ -298,3 +298,8 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Tears of the Kingdom switched between two looks while walking (seen by Will). Cause: the camera's near end was taken for "indoors", and it moves outdoors too. The wind says it now (`NXR_SHELTER`), counted in about 1,400 frames in each of 14 places.
 - [x] Thunderstorms look like storms; grass in the shade is green, not teal.
 - [x] Breath of the Wild had the same fault (16 jumps in 910 frames). The same wind block is there, so the same answer went in with recipe settings alone.
+
+## 31 December, evening: Three Houses in 16:10
+- [x] Menus, world, movies, battle cards and the battle wheel fill a 16:10 screen, nothing stretched but full-screen backdrops. In Settings, Screen shape. Will's choice stays 16:9 until he changes it
+- [x] The first spell no longer stops the game for 2.3 seconds: recipes can bring the list of pipelines to prepare
+- [ ] Not seen at 16:10: story cutscenes drawn by the game itself, scenes with two views, the window on the MacBook's own screen (the log has the right shape), play at 2560x1600 and above

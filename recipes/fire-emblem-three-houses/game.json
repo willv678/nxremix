@@ -25,7 +25,7 @@
  "app": "/Applications/Fire Emblem Three Houses.app",
  "work": "~/games/FE3H-nxnative/010055D009F78000-work/nxremix",
  "own_host": {
-  "branch": "worktree-nxremix-p6-host",
+  "branch": "nxremix-p6-shape",
   "make": [
    "CHAIN_PIN=ac039319bdb1:2"
   ],
@@ -463,15 +463,15 @@
    ]
   },
   "set_host": {
-   "stock": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6h": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6_fast": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6_fast_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6g_fast": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6_live": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6_fast_water": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase7_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase7_showcase": "~/dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1"
+   "stock": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase6h": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase6_fast": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase6_fast_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase6g_fast": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase6_live": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase6_fast_water": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase7_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
+   "phase7_showcase": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1"
   },
   "set_env": {
    "phase6h": {
@@ -561,8 +561,8 @@
   "host_refs": [
    {
     "repo": "https://github.com/willv678/nxnative",
-    "branch": "worktree-nxremix-p6-host",
-    "commit": "8647a56c",
+    "branch": "nxremix-p6-shape",
+    "commit": "9097b4ff",
     "sets": [
      "phase6h",
      "phase6_fast",
@@ -614,6 +614,7 @@
  },
  "launcher": {
   "hdr": true,
+  "tall": true,
   "tagline": "New lighting, redrawn walls, floors and characters, and a longer view.",
   "tagline_no_textures": "New lighting, light shafts, softer shadows and a longer view.",
   "recommended": {

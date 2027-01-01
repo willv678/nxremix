@@ -9,7 +9,7 @@ profile and its shadow table are what is exercised. Shader patching and building
 recording stand-ins (they need the game's build and the Metal compiler; core/tests covers them).
 Process start is replaced too: a test that reaches subprocess.Popen without asking for it fails.
 """
-import argparse, contextlib, io, json, os, shutil, struct, sys, tempfile, unittest
+import argparse, contextlib, dataclasses, io, json, os, shutil, struct, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -17,12 +17,24 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'tools'), str(REPO)]
 import nxremix                                                   # noqa: E402
 import nxr                                                       # noqa: E402
+from core.res_scaler.asm import digest                           # noqa: E402
 from core.res_scaler import patcher as res_patcher               # noqa: E402
 from core.res_scaler.tiers import NAMED                          # noqa: E402
 
 GAME = 'fire-emblem-three-houses'
 RECIPE = REPO / 'recipes' / GAME
 CFG = json.loads((RECIPE / 'game.json').read_text())
+
+
+def _load_for_zeros(path, _load=nxremix.load_module):
+    """A recipe's module; its `code` sites expect the zeros of the made-up game file here, since the game's own bytes are not in this repository."""
+    m = _load(path)
+    if any(s.kind == 'code' for s in getattr(getattr(m, 'PROFILE', None), 'sites', ())):
+        m.PROFILE = dataclasses.replace(m.PROFILE, sites=tuple(dataclasses.replace(s, stock=digest(bytes(s.width))) if s.kind == 'code' else s for s in m.PROFILE.sites))
+    return m
+
+
+nxremix.load_module = _load_for_zeros
 PROFILE = nxremix.load_module(RECIPE / CFG['res_profile']).PROFILE
 SHADOW = nxremix.load_module(RECIPE / CFG['shadows']['module'])
 REAL_USE = nxremix.use_existing
@@ -31,7 +43,8 @@ POOL_MB = {'1080p': None, '1152p': 3840, '1440p': 4096, '1800p': 6144, '4k': 614
 
 def stock_image() -> bytearray:
     data = bytearray(PROFILE.file_size)
-    for s in PROFILE.sites: struct.pack_into('<Q' if s.width == 8 else '<I', data, s.offset, s.stock)
+    for s in PROFILE.sites:
+        if s.kind != 'code': struct.pack_into('<Q' if s.width == 8 else '<I', data, s.offset, s.stock)
     for off, (_, stock, _) in SHADOW.GROUPS[CFG['shadows']['group']].items(): data[off:off + len(stock) // 2] = bytes.fromhex(stock)
     return data
 
@@ -301,6 +314,31 @@ class Shaders(Case):
 class Run(Case):
     def plan(self, g=None, **kw): return (g or self.game()).run_plan(**kw)
 
+    def test_the_recipes_pipelines_join_the_players_own(self):
+        g = self.game(); mine = g.pipelines('phase5') / 'pso_user.tsv'; mine.parent.mkdir(parents=True); mine.write_text('S\tmine_b\t1\n')
+        want = len((RECIPE / 'pipelines.tsv').read_text().splitlines())
+        self.assertEqual(g.learn_pipelines('phase5'), want); self.assertEqual(mine.read_text().splitlines()[0], 'S\tmine_b\t1')
+        self.assertEqual(g.learn_pipelines('phase5'), 0); self.assertEqual(len(mine.read_text().splitlines()), want + 1)
+
+    def test_16_10_and_back(self):
+        g = self.game(); g.apply_binary('1080p', 2048, tall=True)
+        b = g.binary_state(); self.assertEqual((b['res'], b['problems'], b['groups']['shape']), ((1920, 1200), [], 'patched'))
+        self.assertEqual(b['app_pool_mb'], 6144)
+        env = g.run_plan('t')['env']; self.assertEqual(env['DM_SCREEN_ASPECT'], '1.6')
+        g.apply_binary(None, 2048); self.assertEqual(g.binary_state()['res'], (1920, 1200))                       # something else changed: the shape stays
+        g.apply_binary('1440p', 2048); self.assertEqual(g.binary_state()['res'], (2560, 1600))
+        g.apply_binary('1440p', 2048, tall=False)
+        b = g.binary_state(); self.assertEqual((b['res'], b['problems'], b['groups']['shape']), ((2560, 1440), [], 'stock'))
+        self.assertNotIn('DM_SCREEN_ASPECT', g.run_plan('t')['env'])
+        g.apply_binary('1080p', 1024); self.assertEqual(g.binary.read_bytes(), self.stock)
+
+    def test_the_camera_angle_follows_the_shape(self):
+        g = self.game(); wide, tall = g.patches_for_viewport((1920, 1080)), g.patches_for_viewport((1920, 1200))
+        at = lambda doc, pid: next(p for p in doc['patches'] if p['id'] == pid)['defines']
+        self.assertEqual(at(wide, 'env_pbr_hex')['NXR_POM_TAN_HALF_FOV_Y'], '0.36397')
+        self.assertAlmostEqual(float(at(tall, 'env_pbr_hex')['NXR_POM_TAN_HALF_FOV_Y']), 0.36397 / 0.9, 4)
+        self.assertAlmostEqual(float(at(tall, 'ssgi_bounce_half')['NXR_SSGI_TAN_HALF_FOV_Y']), 0.36397 / 0.9, 4)      # a module's own default
+
     def test_dry_run_across_resolution_tiers(self):
         """The pool the host is started with follows the bytes in the binary, tier by tier; the recipe's switches are always there."""
         for res in nxremix.RES_CHOICES:
@@ -515,7 +553,7 @@ class Phase6(Case):
         g = nxremix.Game(GAME, work=self.work, app=self.app)                                     # no --host: the recipe decides
         g.patch_shaders, g.build_shader = self.game().patch_shaders, self.game().build_shader
         self.assertEqual(g.set_host('phase6'), g.host)
-        self.assertEqual(g.set_host('phase6h').name, 'dmhost-ac039319bdb1'); self.assertIn('nxremix-p6-host', str(g.set_host('phase6h')))
+        self.assertEqual(g.set_host('phase6h').name, 'dmhost-ac039319bdb1'); self.assertIn('nxremix-p6-shape', str(g.set_host('phase6h')))
         self.assertEqual(self.game().set_host('phase6h'), self.host)                             # --host wins
         g = self.game(); g.apply_binary('4k'); g.apply_shaders('phase6h')
         plan = g.run_plan()
@@ -652,7 +690,7 @@ class CommandLine(Case):
         s = json.loads(self.cli('status', '--json'))
         self.assertEqual((s['res'], s['shadows'], s['app_pool_mb'], s['binary_is_stock'], s['shaders'], s['clone_made'], s['backup_kept']),
                          ([3840, 2160], 2048, 6144, False, 'stock', True, True))
-        self.assertEqual(s['groups'], {'res': '3840x2160', 'pools': 'patched', 'output': '3840x2160', 'ui2d': 'patched', 'text': 'stock'})
+        self.assertEqual(s['groups'], {'shape': 'stock', 'res': '3840x2160', 'pools': 'patched', 'output': '3840x2160', 'ui2d': 'patched', 'text': 'stock'})
         self.assertEqual(s['run']['env']['DM_APP_POOL_MB'], '6144'); self.assertEqual(s['cache']['exists'], False)
         out = self.cli('status')
         self.assertIn('binary   patched: 3840x2160 (4k), shadow map 2048', out); self.assertIn('run      DM_APP_POOL_MB=6144 DM_NVN_ANISO=16 DM_EXPOSE_SCENE_DEPTH=1', out)

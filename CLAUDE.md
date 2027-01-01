@@ -72,7 +72,8 @@ in `nxnative-<branch>` next to it, and `recipes/<game>/local.json` (not in git) 
 |---|---|---|
 | `~/dev/nxnative` | `nxremaster-host` | Pikmin, Bayonetta (`DM_APP_POOL_MB`, `DM_VK_RES`) |
 | `~/dev/nxnative/.claude/worktrees/nxremix-gbuf` | `nxremix-gbuf` | FE3H up to phase 5 |
-| `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | FE3H phase 6 `fast` sets |
+| `~/dev/nxnative/.claude/worktrees/nxremix-p6-shape` | `nxremix-p6-shape` | FE3H phase 6 `fast` sets and `phase7_showcase` (in use), 16:10 |
+| `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | The same before 16:10; what the line above grew from |
 | `~/dev/nxnative/.claude/worktrees/nxr-next` | `nxremaster-next` | Both Zeldas, Mario (added passes, the panel, up to 120 fps) |
 | `~/dev/nxnative/.claude/worktrees/xc1-next` | `xc1-next` | Xenoblade (`make_app.py --host`) |
 
