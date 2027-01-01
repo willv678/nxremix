@@ -7,12 +7,15 @@ NXR_MAIN_PATCHED=<a stock main.patched.bin> the profile is checked against the r
 the apply and revert happen in memory).
 """
 import os, struct, tempfile, unittest
+from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from core.res_scaler import arm64, patcher
 from core.res_scaler.__main__ import main as cli
 from core.res_scaler.games import PROFILES
-PROFILE = PROFILES['fe3h']
+FULL = PROFILES['fe3h']
+PROFILE = replace(FULL, sites=tuple(s for s in FULL.sites if s.group != FULL.shape_group), shape_group=None)      # 16:10 is our own code: core/tests/test_shape.py
 from core.res_scaler.tiers import MB, NAMED, memory_plan, parse_resolution, validate
 
 TIERS = ['1080p', '1152p', '1440p', '1800p', '2160p']
@@ -227,6 +230,8 @@ class Patching(unittest.TestCase):
         self.assertTrue(all(a[1] <= b[0] for a, b in zip(spans, spans[1:])), 'sites overlap')
         self.assertTrue(all(s.group in PROFILE.groups and s.offset % 4 == 0 and s.offset + s.width <= PROFILE.file_size for s in PROFILE.sites))
         self.assertEqual({s.group for s in PROFILE.sites if s.kind == 'fixed'}, set(PROFILE.fixed_groups))
+        spans = sorted((s.offset, s.offset + s.width) for s in FULL.sites)
+        self.assertTrue(all(a[1] <= b[0] for a, b in zip(spans, spans[1:])))                                  # the 16:10 code covers no other site
         self.assertEqual({s for _, _, s in patcher.states(PROFILE, self.stock)}, {'stock'})
 
     def test_4k_matches_track1(self):
@@ -321,7 +326,7 @@ class Patching(unittest.TestCase):
         self.assertIn('no group', problems[0])
 
     def test_file_round_trip_and_cli(self):
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(PROFILES, fe3h=PROFILE):
             p = Path(d) / 'main.patched.bin'
             p.write_bytes(self.stock)
             self.assertEqual(cli([str(p), '--res', '1440p', '--dry-run']), 0)
