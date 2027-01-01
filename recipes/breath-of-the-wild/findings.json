@@ -403,7 +403,7 @@
    "title": "The wind tells how sheltered the player is, as in Tears of the Kingdom",
    "offsets": [],
    "how": "The block at vertex slot 12 is 624 bytes here, not 992, with the same first rows: row 2 w is the wind in the open, row 1 z what of it is left at the player. It is still bound at 3e8567da37eb28a1 and f7ee6fe10b925543 (watch `wind`). NXR_SHELTER 1 reads it in soft_light, water_clouds, show_clouds and show_air. The camera's near end, asked before, moves outdoors too.",
-   "evidence": "31 Dec 2026, walking about 24 s, every frame counted. Near end: 16 changes between indoors and outdoors in 910 frames, without going through a door. What is left of the wind: 0.70 to 1.07 in Hyrule Field, 0.26 to 0.70 in a shop in Kakariko; no wind at all in a shrine. Seen live in the field, the shop and the shrine with the showcase, and in the field with the remastered look. Not seen: rain, night, a cave."
+   "evidence": "31 Dec 2026, walking about 24 s, every frame counted. Near end: 16 changes between indoors and outdoors in 910 frames, without going through a door. What is left of the wind: 0.70 to 1.07 in Hyrule Field, 0.26 to 0.70 in a shop in Kakariko; no wind at all in a shrine. Seen live in the field, the shop and the shrine with the showcase, and in the field with the remastered look. Later the same day, the showcase at 4K, 40 pictures on an 18 s walk in each place: a village beach in rain at night, a village and the castle grounds at night, the chamber of the Shrine of Resurrection. No jump in brightness that the view does not explain, 0 red lines. Not seen: walking out of a cave into daylight."
   }
  ]
 }
