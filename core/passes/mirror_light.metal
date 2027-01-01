@@ -143,9 +143,13 @@ static inline ml_face ml_surface(texture2d<float> depth, float2 uv, float2 px, f
     // A blade of grass is lit as if it faced up, and stands upright: water lies only where the shape itself is level
     float level = abs(dot(up, normalize(cross(D[0], D[1]) + float3(0.0, 0.0, 1e-9))));
     if (bend < 0.03 && level > 0.70) {   // one blade is flat, a field of them is not: look wide too, unless it is settled that no water lies here
-        for (int k = 2; k < 6; k++) {
-            float far = k < 4 ? 9.0 : 24.0; float2 o = (k & 1) ? float2(0.0, far * px.y) : float2(far * px.x, 0.0);
-            float a = ml_dist(depth.sample(ml_near, uv - o).x, c), b = ml_dist(depth.sample(ml_near, uv + o).x, c); bend = max(bend, (k < 4 ? 0.6 : 0.35) * abs(dist / a + dist / b - 2.0));
+        // Grass is uneven whichever way one looks, the floor beside a person only across their outline: the calmer of the two ways counts.
+        // With the worse one, floors were dry in the shape of whoever stood on them, a pale ghost to each side
+        for (int k = 0; k < 2; k++) {
+            float far = k ? 24.0 : 9.0; float2 way;
+            for (int w = 0; w < 2; w++) { float2 o = w ? float2(0.0, far * px.y) : float2(far * px.x, 0.0); way[w] = abs(dist / ml_dist(depth.sample(ml_near, uv - o).x, c) + dist / ml_dist(depth.sample(ml_near, uv + o).x, c) - 2.0); }
+            float less = min(way.x, way.y), more = max(way.x, way.y);   // a small unevenness across still counts: blades laid flat by the wind. A person is a large one
+            bend = max(bend, (k ? 0.35 : 0.6) * (more < 0.30 ? max(less, 0.5 * more) : less));
         }
         calm = smoothstep(0.03, 0.008, bend) * smoothstep(0.70, 0.90, level);
     }

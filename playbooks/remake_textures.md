@@ -16,7 +16,7 @@ It and `core/assets/texpack.py` need numpy and Pillow: run `sh core/assets/setup
    - **`core/assets/paint_local.py`: on this Mac, no account, no quota**, 45 seconds for a 512 texture on an M2 Pro. It takes the place of `split` to `join`:
      originals and `materials.json` in, finished pictures out. `--get-model` fetches 2.7 GB once. On stone it was as good as Nano Banana.
      It paints over Real-ESRGAN's enlargement: over the plain picture compression blocks become tiny bricks, over a blurred one all stays blurred.
-     Start with small textures: a 128 pixel shutter became painted wood with nails, 1024 stone hardly changed. Look at all of them: 8 of the first 23 were refused.
+     Start with small textures: a 128 pixel shutter became painted wood with nails, 1024 stone hardly changed. Four times as large needs strength .2, or shapes are invented. Look at all of them: about one in ten is refused.
    - **By hand, any image model.** For each folder in `<job>/todo`, attach one picture and paste `prompt.txt`. Save the
      results into `<job>/drop` under any name, then `collect <job>`. An agent should tell the user those two paths and wait.
 5. `join <job> <out>`, then pack `<out>` the way the game needs (Pikmin: `tools/pikmin_textures.py pack`).

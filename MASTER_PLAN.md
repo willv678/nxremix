@@ -323,5 +323,7 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Cut-out textures (torn plaster, flowers) kept no holes in our packs and stood in black boxes. Found on the first look in the game, fixed. Xenoblade's pack has none of that kind
 - [x] One wall in Hateno repainted by an image model and seen in the game: real stone. This is the way
 - [x] A painter that runs on the Mac (`core/assets/paint_local.py`): no account, no quota. 23 textures that fill the screen repainted, 15 kept, no cost in speed
-- [ ] The small textures of the whole game the same way
+- [x] Woods and barks of the whole game the same way: 195 kept. Clear up close, small from a distance
+- [x] The pale ghost around Link on wet floors (our rain's own fault)
+- [ ] Stone, walls and metal the same way
 - [ ] The ground cannot be in a pack yet (121 layers in one texture)

@@ -14,6 +14,7 @@ The first version meant for someone else's Mac.
 - **No long stop at the first spell** in Three Houses. A recipe can now bring the list of what the Mac should prepare before you play.
 - **A cleaner picture** in Tears of the Kingdom. Showcase no longer covers cloth, wood and stone with dark specks, and draws no pale line around things in front of the sky. Long edges are a little smoother, in Remastered too.
 - **Textures repainted on your own Mac.** `paint_local.py` turns blurred wood, stone and bark into sharp ones and keeps their shapes and colours, without an account. First used in Tears of the Kingdom.
+- **No pale ghost around Link on wet floors** in Tears of the Kingdom, and in every game with our rain.
 - **Link's edges are smooth in the inventory** in Tears of the Kingdom, where the original draws him with hard steps.
 - **Edges that hold still** in Tears of the Kingdom. At 4K, Showcase joins eight frames into one: branches, ropes and far roofs no longer crawl as you move.
 - **Soft shadows indoors** in Three Houses. In dim halls a character's shadow was a black cut-out with ragged edges, in the original too. It now has a soft edge, and the floor shows through.

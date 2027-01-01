@@ -472,8 +472,16 @@
    "area": "textures",
    "status": "confirmed",
    "title": "Walls, bark, planks and shutters repainted on the Mac",
-   "how": "`textogo.py seen` ranks what fills the screen, `paint_local.py` repaints it with the game's own colours. 15 of 23 kept: what was 128 to 512 pixels gains, 1024 hardly. Refused: gravel for dark rock, coarse thatch, cloudy temple stone, swirls in torn walls up close. The pack is made from your own game and is not in the recipe.",
-   "evidence": "Hateno outside and inside at 4K beside the original, 1 Jan 2027. Two runs each way: 30.6 and 30.7 ms with the pack, 31.5 and 30.7 without; no red line."
+   "how": "`textogo.py seen` ranks what fills the screen, `kind wood` gathers a whole kind, `paint_local.py` repaints with the game's own colours. 210 kept: 15 walls and planks, 195 woods and barks. Every pair was looked at. Lost: pictures of 128 pixels at four times the size and strength .35 (half were saved at .2), 1024 pictures (no gain). The pack is made from your own game and is not in the recipe.",
+   "evidence": "1 Jan 2027, 4K: Hateno, gate, tower, birches, beside the original. Clear up close, small from a distance. Walk through Lookout Landing: 8 long frames with and without, graphics chip 29.8 and 29.3 ms; no red line."
+  },
+  {
+   "id": "wet-ghost",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Wet floors were dry in the outline of whoever stood on them",
+   "how": "`mirror_light` keeps water out of grass by looking 9 and 24 pixels to each side; beside a person one look lands on them. Now a large jump counts only if it is there both across and along; small ones, like blades laid flat by the wind, still count. Any game with this pass.",
+   "evidence": "Lookout Landing in rain, on the planks: the pale copies beside Link are gone, a trace at boots and arrow tips stays. Puddles in tall grass by the lake 1.0 percent, before 0.9, 1 Jan 2027."
   }
  ]
 }
