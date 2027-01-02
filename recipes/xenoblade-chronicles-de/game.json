@@ -31,12 +31,7 @@
  "chain": "8d5d076c5c9c",
  "nxnative": "~/dev/nxnative",
  "host": "~/Games/XenobladeChronicles/0400FF500E34A001_build/tools/dmhost",
- "host_ref": {
-  "repo": "https://github.com/willv678/nxnative",
-  "branch": "xc1-steps",
-  "commit": "d23124f60",
-  "note": "For `make_app.py --host`. Eleven commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), texture packs, livelier colours, and added passes. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`."
- },
+ "host_ref": {"repo": "https://github.com/willv678/nxnative", "branch": "nxremaster-one", "note": "The finished app (`make_app.py`) is made with this host. Will's own installed app still has the one from `xc1-steps`."},
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {

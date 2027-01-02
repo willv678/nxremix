@@ -157,11 +157,13 @@ class Making(unittest.TestCase):
         before = self.files(self.app); app.build(self.app, self.app / 'Contents/MacOS/dmhost', self.out)
         dm = self.out / 'Contents/Resources/dm'
         for n, text in app.added_files().items(): self.assertEqual((dm / n).read_text(), text)
-        self.assertEqual({o['env'] for o in CFG['options']} | {'DM_KEEP'}, {s['env'] for s in json.loads((dm / 'launcher.json').read_text())['settings']})
+        offered = lambda: {s['env'] for s in json.loads((dm / 'launcher.json').read_text())['settings']}; every = {o['env'] for o in CFG['options']} | {'DM_KEEP'}
+        self.assertEqual(offered(), every - {'DM_NVN_TEXPACK'})      # no texture pack, so no choice that does nothing
         subprocess.run(['codesign', '--verify', '--deep', str(self.out)], check=True, capture_output=True)
         with self.assertRaisesRegex(SystemExit, 'exists'): app.build(self.app, self.host, self.out)
         (dm / 'characters.nxtp').write_bytes(b'NXTP mine'); (dm / 'old').write_text('')
         app.build(self.app, self.host, self.out, replace=True)
+        self.assertEqual(offered(), every)
         self.assertFalse((dm / 'old').exists()); self.assertEqual((dm / 'characters.nxtp').read_bytes(), b'NXTP mine')      # the player's texture pack comes along
         self.assertEqual([p.name for p in self.out.parent.iterdir()], [self.out.name]); self.assertEqual(self.files(self.app), before)
 

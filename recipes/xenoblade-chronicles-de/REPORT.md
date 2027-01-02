@@ -14,7 +14,7 @@
 
 Switch 2 Edition at 1440p, 60 fps in the field, in fights, in towns and in story scenes, with the spare GPU time spent on the picture: 3D drawn at up to 1920x1080 (stock 1280x720), sharper sun shadows, grass and plants that reach further, deeper corner shading, soft shade in grass and under roofs. In 16:9, and in 16:10 for a MacBook screen. `make_app.py` makes a separate app out of your own.
 
-- Host: `xc1-steps` at `d23124f60` in https://github.com/willv678/nxnative. For `make_app.py --host`. Eleven commits on upstream `0c679a982`: an equal-size upscaler pass drawn as a copy, the save picture written to memory, `DM_PRESENT_SHAPE`, words chosen at launch (`main.words.tsv`), texture packs, livelier colours, and added passes. `nxremix.py apply` and `run` still use the older installed app and its chain `8d5d076c5c9c`.
+- Host: the newest `nxremaster-one` in https://github.com/willv678/nxnative. The finished app (`make_app.py`) is made with this host. Will's own installed app still has the one from `xc1-steps`.
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

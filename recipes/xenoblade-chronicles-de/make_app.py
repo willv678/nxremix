@@ -162,7 +162,8 @@ def build(app: Path, host: Path, out: Path, replace=False, textures: Path | None
     check((app / 'Contents/Resources/dm/main.patched.bin').read_bytes(), rows())   # every check before the copy
     ini = change_ini(stock_ini(app), cfg['ini'])
     added = added_files(); check_host(app, host, added['steps.txt'])
-    launcher = add_options(json.loads((app / 'Contents/Resources/dm/launcher.json').read_text()), cfg['options'])
+    options = [o for o in cfg['options'] if textures or not o['default'].endswith('.nxtp')]   # no pack in the app, nothing to choose
+    launcher = add_options(json.loads((app / 'Contents/Resources/dm/launcher.json').read_text()), options)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + '.partial')
@@ -185,7 +186,7 @@ def build(app: Path, host: Path, out: Path, replace=False, textures: Path | None
     sign(mods, c / 'MacOS/dmhost', tmp)
     if in_use(out): raise SystemExit(f'{out.stem} was started meanwhile: quit it and run this again')
     swap(tmp, out)
-    return f'{out}: {len(rows())} optional words, {len(cfg["options"])} choices'
+    return f'{out}: {len(rows())} optional words, {len(options)} choices'
 
 
 def main() -> int:
