@@ -36,8 +36,7 @@ commit them.
 
 ## NVN games: swap textures as the game loads them
 
-No file format to work out: the host recognises a texture by its content (`DM_NVN_TEXPACK`, on nxnative's
-branches `nxremaster-host`, `nxremaster-next` and `xc1-next`).
+No file format to work out: the host recognises a texture by its content (nxnative's `DM_NVN_TEXPACK`).
 
 1. Run once with `DM_NVN_TEXPACK_DUMP=<folder>`, then `core/assets/texpack.py decode`.
 2. `texpack.py names`, `pack`, and run with that pack: each surface shows the key of what it is made of. Do this before remaking

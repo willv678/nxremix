@@ -99,6 +99,21 @@ class Building(Trees):
             self.assertEqual(len(ran), times)
 
 
+    def test_import_leaves_a_host_that_reads_its_numbers(self):
+        """The one engine: nothing is built and the profile stays as it was, whether the host is in nxnative or came with the game's build."""
+        h = self.tree(60); nxn = h.parents[4]; b = self.tmp / 'build'; tsv = b / 'profile' / TITLE / 'game.tsv'; tsv.parent.mkdir(parents=True); tsv.write_text('fps_max\t60\n')
+        lone = b / 'tools/dmhost'; lone.parent.mkdir()
+        def finish():
+            ran, fake = self.rebuild(None)
+            with fake, contextlib.redirect_stdout(io.StringIO()) as out: nxremix.finish_host(WANT, b, nxn)
+            return len(ran), out.getvalue()
+        h.write_bytes(hp.READS + hp.STOPS_AT_60); self.assertEqual(finish(), (0, ''))
+        h.unlink(); lone.write_bytes(hp.READS); self.assertEqual(finish(), (0, ''))
+        self.assertEqual(tsv.read_text(), 'fps_max\t60\n')
+        lone.write_bytes(hp.STOPS_AT_60); self.assertEqual(finish()[0], 1)                              # an older one is built again
+        self.assertIn('fps_max\t120', tsv.read_text())
+
+
 class Shown(Trees):
     def test_status(self):
         g = self.recipe(self.tree(60)); out = io.StringIO()

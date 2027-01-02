@@ -10,8 +10,8 @@
   bigger buffer, which this recipe wrongly called real 4K before 2026-12-24.
 - **Light:** `DM_VK_LIGHT` (in `env`) adds shadows from the game's own sun, which moves through the day, and darker corners where
   things meet. The host draws the scene again from the sun; no shader of the game changes. `DM_VK_LIGHT=0` turns it off.
-- **Light trial:** the look `light_trial` adds soft corner shade and a finish (contrast, greener grass) as passes of our own. It starts on
-  the `nxremaster-next` host, which has no `DM_VK_LIGHT`: the game's painted shadows are back there. Not judged in the game yet.
+- **Light trial:** the look `light_trial` adds soft corner shade and a finish (contrast, greener grass) as passes of our own. It was
+  tried on an older host without `DM_VK_LIGHT`, where the game's painted shadows were back. Not judged in the game yet.
 - **Seen live:** the Day 5 landing at the Impact Site, 30 fps (the game's own rate), no crash. Light and shadows: the same place, and
   walking from it. Not tried: other levels, a full day, a hundred Pikmin, caves, movies.
 - **World textures:** `tools/pikmin_textures.py export practice <folder>` writes a level's textures with their IDs in the names.

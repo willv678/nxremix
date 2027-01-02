@@ -43,14 +43,20 @@ SLOTS = {
     ('texture', 5): [('texture2d<float>', 'nxr_half_ao'), ('texture2d<float>', 'nxr_half')],   # DM_HALF_RES_AO / DM_NXR_HALF_KERNEL
     ('texture', 6): [('texture2d<float>', 'nxr_half_prev')],                                  # DM_HALF_RES_TEMPORAL
     ('texture', 7): [('texture2d<float>', 'nxr_half_gi')],                                    # DM_HALF_RES_SSGI
-    ('buffer', 26): [('constant nxr_camera&', 'nxr_cam')],                                    # DM_CAMERA_BLOCK (nxnative nxremix-p6-host)
+    ('buffer', 26): [('constant nxr_camera&', 'nxr_cam')],                                    # DM_CAMERA_BLOCK
     ('buffer', 27): [('constant nxr_grass_params&', 'nxr_grass_c')],                            # DM_SHELL_GRASS
 }
+HALF_PASSES = ('DM_HALF_RES_AO', 'DM_CAMERA_BLOCK', 'DM_HALF_RES_TEMPORAL', 'DM_HALF_RES_SSGI')        # the host's own half-size passes
 _ATTR = re.compile(r'\[\[(texture|buffer|sampler)\((\d+)\)\]\]')
 _FUNC = re.compile(r'^(?:static\s+)?(?:inline\s+)?(?:constexpr\s+)?[A-Za-z_][\w:<>,\s\*&]*?\b(nxr_\w+)\s*\(', re.M)
 _STRUCT = re.compile(r'^\s*struct\s+(\w+)', re.M)
 _GLOBAL = re.compile(r'^(?:static\s+)?(?:constexpr|const)\s+[\w:<>]+\s+(\w+)\s*(?:\(|=|\[)', re.M)
 _IFNDEF = re.compile(r'^\s*#\s*ifndef\s+(\w+)\s*\n\s*#\s*define\s+\1\b([^\n]*)', re.M)
+
+
+def has_half_passes(host):
+    """By its path: the one engine, whose host is the same program for every game (dm/host/gen/dmhost), or Three Houses' own before it."""
+    return str(host).endswith('/dm/host/gen/dmhost') or 'nxremix-p6-' in str(host)
 
 
 def split_params(sig):
@@ -197,7 +203,6 @@ def verify(game='fire-emblem-three-houses', sets=None, res='4k', compile_=True, 
             readers = sorted(k for k, t in texts.items() if any(n == 'nxr_half_ao' for _, _, _, n in entry_slots(t)))
             named = sorted(x for x in env.get('DM_HALF_RES_AO_FS', '').split(',') if x)
             if named != readers: bad.append(f'DM_HALF_RES_AO_FS names {named or "nothing"}, the shaders that read slot 5 are {readers}')
-            if not cfg['shaders'].get('set_host', {}).get(name): bad.append('texture(5) nxr_half_ao needs the nxremix-p6-host host: no game.json shaders.set_host for this set')
         elif env.get('DM_HALF_RES_AO'): bad.append('DM_HALF_RES_AO is set for this set but no shader reads slot 5')
         if ('texture', 5, 'nxr_half') in used and not half_kernel: bad.append('texture(5) nxr_half is declared but no patch has half_slot (no half_kernel.metal would be written)')
         if ('buffer', 27) in slots_used and not grass: bad.append('buffer(27) is declared but no patch of the set has params.grass (run --experimental-grass would refuse)')
@@ -220,8 +225,9 @@ def verify(game='fire-emblem-three-houses', sets=None, res='4k', compile_=True, 
             if not table or not Path(table).is_file(): bad.append(f'DM_CAMERA_BLOCK=1 needs its table: DM_CAMERA_BLOCK_TABLE is {table or "not set"}')
             elif not any(len(r.split('\t')) >= 5 and r.split('\t')[4].strip() == 'mW2P' for r in Path(table).read_text().splitlines() if not r.startswith('#')):
                 bad.append(f'{table} has no mW2P row (<shader key> <vs|ps> <uniform block> <byte offset> <mW2P|mP2W|vEye>)')
-        if any(k in env for k in ('DM_HALF_RES_AO', 'DM_CAMERA_BLOCK', 'DM_HALF_RES_TEMPORAL', 'DM_HALF_RES_SSGI')) and 'nxremix-p6-' not in str(cfg['shaders'].get('set_host', {}).get(name, '')):
-            bad.append('the set uses nxremix-p6-host switches but game.json shaders.set_host does not start it on that host')
+        host = str(cfg['shaders'].get('set_host', {}).get(name) or cfg.get('host', ''))
+        if (('texture', 5, 'nxr_half_ao') in used or any(k in env for k in HALF_PASSES)) and not has_half_passes(host):
+            bad.append(f'the set needs the host\'s half-size passes, which the host game.json starts it on does not have: {host or "none named"}')
         if compile_:
             todo = {}
             for key, text in texts.items():

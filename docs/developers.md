@@ -2,6 +2,30 @@
 
 What is in this repository, the commands, and how to add a game. The player's page is the [README](../README.md).
 
+## Working on the project
+
+Players do not need this: the app they download brings its own tools. To change the code or a recipe you need a Mac with Apple silicon and macOS 26 or later,
+[Xcode](https://apps.apple.com/app/xcode/id497799835) (open it once after installing it) and [Homebrew](https://brew.sh).
+
+```zsh
+git clone https://github.com/willv678/nxremix.git && cd nxremix
+python3 tools/nxremix.py setup      # says what is missing, and asks before it installs anything
+bash app/mac/build.sh               # builds NXRemaster, puts it in Applications
+```
+
+Setup puts nxnative, the engine that runs the games, in a folder beside `nxremix`. Every game uses the same one: the branch `nxremaster-one` of
+[willv678/nxnative](https://github.com/willv678/nxnative). An app built this way uses these two folders, so do not move or rename them.
+To get a newer version, run `git pull` and then `bash app/mac/build.sh`.
+
+To make the app that players download, with Python, the engine and the shader compiler in it (this also needs `cmake`):
+
+```zsh
+python3 tools/bundle_mac.py ~/nxremaster-bundle --nxnative ../nxnative
+bash app/mac/build.sh --no-install --payload ~/nxremaster-bundle      # app/mac/build/NXRemaster.app
+```
+
+Only committed files are packed. The app is not notarized, so macOS blocks it until the player allows it: the [README](../README.md#install) says how.
+
 ## What's Inside
 
 | Layer | Path | What it does |
@@ -53,15 +77,15 @@ python3 tools/validate_recipes.py --strict
 
 ## Settings while playing, and more than 60 fps
 
-These need support in the nxnative a recipe is built with (`host_ref` in its `game.json`). In `launcher`:
+These need support in nxnative. In `launcher`:
 
 - `"panel": true`: the settings panel in the game (Command-comma, or both sticks pressed). Needs nxnative's `DM_PANEL`.
 - `"live_res": true`: the game starts with room for 4K and draws its 3D views at a share of it, so the resolution changes while it runs.
   Needs the render-scale stub (nxnative's log says `render scale`). Check 1080p and 4K in one run with `DM_CTL` `scale 0.5` and `scale 1`.
 - `"fps120": "free"`: up to 120 fps where nxnative steps the game by real time.
-- `profile`, at the top level: numbers this recipe needs in the game's nxnative profile, such as `"fps_max": "120"`. `import-nsp` builds the
-  host with them. A plain `make` in nxnative takes nxnative's own profile and loses them: `status` then says so, and choosing 120 fps builds
-  the host again (`tools/host_profile.py`).
+- `profile`, at the top level: numbers this recipe needs in the game's nxnative profile, such as `"fps_max": "120"`. The engine reads them at
+  every start. Hosts from before `nxremaster-one` have them built in: when such a host lacks them, `status` says so, and choosing 120 fps
+  builds it again (`tools/host_profile.py`).
 - `needs_cut` and `profile_set`, at the top level of `game.json`: a rewriter rule the recipe relies on, and profile keys it sets. A game built
   before that rule is rewritten once, at the next Play.
 

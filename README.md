@@ -52,37 +52,43 @@ Other games that nxnative can run may work too: no remaster, but often a sharper
 ## What you need
 
 - A Mac with Apple silicon and macOS 26 or later. All testing was on an M2 Pro with 32 GB.
-- [Xcode](https://apps.apple.com/app/xcode/id497799835) and [Homebrew](https://brew.sh). Both are free. Open Xcode once after installing it.
 - Your own games, copied from your own Switch (`.nsp`, `.xci` or `.nup`), and its `prod.keys` file. A `.nup` needs no keys. This project has no games and no keys, and will not
   help you find any.
-- Free disk space: 2 to 5 GB for the tools, besides Xcode. For each game about twice its size plus 10 GB. The finished game goes to Applications, and
-  the unpacked files stay in the `games` folder in your home folder, because later updates use them.
+- Free disk space: for each game about twice its size plus 10 GB. The finished game goes to Applications, and the unpacked files stay in the `games` folder in your home folder,
+  because later updates use them.
+
+That is all. The app brings everything else it needs. You do not need Xcode, Homebrew or the Terminal.
 
 ## Install
 
-```zsh
-git clone https://github.com/willv678/nxremix.git && cd nxremix
-python3 tools/nxremix.py setup      # says what is missing, and asks before it installs anything
-bash app/mac/build.sh               # puts NXRemaster in Applications
-```
+1. Download NXRemaster from [Releases](https://github.com/willv678/nxremix/releases) and put it in Applications.
+2. Open it. The first time, macOS says it cannot check the app and does not open it. Close that message.
+3. Open **System Settings**, then **Privacy & Security**. Scroll down to the line about NXRemaster and click **Open Anyway**. macOS asks for your password. You do this once for each version you download.
 
-Setup downloads nxnative (about 200 MB) into a folder beside `nxremix`.
+macOS shows that message because the app is not notarized: Apple has not checked it. Only do this with a copy from the Releases page above. If you would rather not, you can
+[build the app yourself](docs/developers.md#working-on-the-project).
 
-Then open NXRemaster, press **Add Game** and choose your `prod.keys` once. Then drop a game file on the window, or a folder with the game, its
-update and its DLC. Each game is rebuilt for your Mac once. That took 4 to 20 minutes for the games above that we timed on an M2 Pro, and size says little: Pikmin 1
-took 17, Three Houses 4. The Mac stays awake for it.
+The first start takes a moment: the app unpacks its tools into `Library/Application Support/NXRemaster` in your home folder.
 
-Keep the `nxremix` folder and the `nxnative` folders beside it: the app uses them. Do not move or rename them.
+## Play
 
-To get a newer NXRemaster, run `git pull` in the `nxremix` folder and then `bash app/mac/build.sh`.
+1. Press **Add Game**. If your game is an `.nsp` or `.xci`, choose your `prod.keys` file. You do that once.
+2. Drop the game file on the window. If you have an update or DLC too, put everything in one folder and drop the folder.
+3. Wait while the game is rebuilt for your Mac. This happens once for each game and can take 20 minutes. The Mac stays awake for it.
+4. Press **Play**.
 
 Xenoblade Chronicles becomes a finished app of its own. Adding the game makes that app too, as the last step. An app that is already there is left as it is.
+
+To update NXRemaster, download the new version and replace the old app. The games you added stay.
 
 ## Add a game, or make one better
 
 Pick a game in the app and choose **Remaster with AI**. It copies instructions for Claude Code, Codex or another AI that can work on your Mac. The AI
 gets the method, everything the finished games taught us, and a tool that plays the same scene before and after a change, so you
-can both see whether it was worth it. You can also open this folder in Claude Code and ask.
+can both see whether it was worth it.
+
+An update of the app replaces the recipes that came with it, and your changes to them. To keep working on one, use
+[your own copy of this project](docs/developers.md#working-on-the-project). A recipe you started for a new game stays.
 
 What it makes is yours. If it is good, [share the recipe](CONTRIBUTING.md): it holds no game files.
 
@@ -94,12 +100,11 @@ NXRemaster stays in NXRemaster. The one exception is Xenoblade Chronicles, a fin
 ## When something is wrong
 
 Open an [issue](https://github.com/willv678/nxremix/issues/new/choose) with the game, your Mac and what happened. Never attach
-game files, keys or saves. `python3 tools/nxremix.py setup --check` and `python3 tools/nxremix.py check --game <game>` (it runs
-the game for a minute) say a lot; add what they print. `<game>` is the name of its folder in `recipes`, such as `super-mario-odyssey`.
+game files, keys or saves. If the app showed a message, copy it into the issue.
 
 ## More
 
-- [For developers](docs/developers.md): the tools, the commands, how to add a game
+- [For developers](docs/developers.md): building from source, the tools, the commands, how to add a game
 - [Contributing](CONTRIBUTING.md): a recipe holds numbers and rules, never anything from a game
 - [Where the look is going](docs/targets.md)
 

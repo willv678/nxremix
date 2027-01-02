@@ -1467,7 +1467,7 @@ def import_nsp(a, made: dict) -> int:
         a.name = a.name or known_file[1]['name']
         if nxn.is_dir():
             try: nxn = setup_mac.host_tree(known_file[1], nxn, make=not a.dry_run)
-            except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative this game needs ({known_file[1]["host_ref"]["branch"]})', file=sys.stderr); return 1
+            except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative this game needs ({(known_file[1].get("host_ref") or {}).get("branch") or setup_mac.NXN_BRANCH})', file=sys.stderr); return 1
     elif nxn.is_dir() and (branch or setup_mac.branch_of(nxn)):
         try: nxn = setup_mac.host_tree({'host_ref': {'branch': branch or setup_mac.NXN_BRANCH}}, nxn, make=not a.dry_run)
         except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative branch {branch or setup_mac.NXN_BRANCH}', file=sys.stderr); return 1

@@ -5,7 +5,14 @@ description: Remaster a Nintendo Switch or Switch 2 game on an Apple silicon Mac
 
 # Remaster a game
 
-Work in the `nxremix` folder. You change what a game draws, look at it running, and keep only what is better. Every game
+Work in a clone of the `nxremix` repository. `docs/developers.md` says how to get one; it needs Xcode and Homebrew. A player who only wants to play needs none of this: they download the app, open it, add a
+game file and press Play.
+
+You may have been sent to `~/Library/Application Support/NXRemaster/nx-remix` instead, the copy inside a downloaded app. There, start the tools with `../python/bin/python3` in place of
+`python3`. It has no git and no tests, and an update of the app replaces its recipes, with your changes to them; only recipes you started for new games stay. Tell the player that before you
+improve a recipe there.
+
+You change what a game draws, look at it running, and keep only what is better. Every game
 that is finished leaves a recipe, so the next one starts further along.
 
 ## Rules
@@ -16,7 +23,7 @@ that is finished leaves a recipe, so the next one starts further along.
 - One game at a time, and never while the player is playing: the numbers would be wrong, and so would their evening.
 - Say what you saw running and what you did not. "It compiles" is not a result.
 
-All commands start with `python3 tools/nxremix.py`.
+All commands start with `python3 tools/nxremix.py`. Every game runs on one engine, nxnative's branch `nxremaster-one`; `setup` and `import-nsp` get it.
 
 ## 1. Build the game
 
@@ -113,7 +120,7 @@ Players choose Quality, Normal or Performance in the app. Normal is `launcher.re
 - **Quality** is the best picture that holds steadily, **Normal** is 60 with the full look, **Performance** is smoother than Normal.
 - Measure each in a busy place first. Leave out a mode that does not hold or does not differ; the app hides it.
 - Above 60, check the game's speed too: walk the same way for the same time at 60 and at 120 and compare the place on the map and the clock.
-- `panel`, `live_res` and `fps120` let the player change things while playing. Each needs support in the recipe's nxnative: `docs/developers.md`.
+- `panel`, `live_res` and `fps120` let the player change things while playing. `docs/developers.md` says what each needs.
 
 ## 6. Finish
 

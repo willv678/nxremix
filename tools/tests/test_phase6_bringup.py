@@ -10,10 +10,13 @@ one. The two image functions are tested on made-up PNGs when numpy and Pillow ar
 """
 import contextlib, io, json, statistics, sys, tempfile, unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'tools'), str(REPO)]
 import phase6_bringup as P                                       # noqa: E402
+from core.shader_patcher import verify_sets                       # noqa: E402
 
 try:
     import numpy as np
@@ -140,7 +143,11 @@ class World:
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
-        self.w = World(Path(self.tmp.name).resolve())
+        self.w = World(Path(self.tmp.name).resolve()); self.disk(500)
+
+    def disk(self, gb):
+        """The free space the tool sees: this Mac's own may be low, and is not what is tested."""
+        m = mock.patch.object(P.shutil, 'disk_usage', return_value=SimpleNamespace(free=gb * 1e9)); m.start(); self.addCleanup(m.stop)
 
     def text(self): return '\n'.join(self.w.said)
 
@@ -190,6 +197,10 @@ class Preflight(Base):
         self.assertNotIn('FAIL  ', t)
         self.assertIn('4 set(s), 0 problem(s)', t)
         self.assertEqual(self.applied(), [], 'preflight changed the work copy')
+
+    def test_a_full_disk_stops_it(self):
+        self.disk(11); outcome, t = self.run0()
+        self.assertEqual(outcome, 'FAIL'); self.assertIn('FAIL  free disk space: 11 GB', t)
 
     def test_missing_pinned_host(self):
         self.w.pinned.unlink()
@@ -528,13 +539,13 @@ class Pure(unittest.TestCase):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()): P.parser().parse_args(['--step', '9'])
 
     def test_every_variant_names_a_set_and_a_host_the_recipe_has(self):
-        cfg = json.loads((P.RECIPE / 'game.json').read_text())
+        cfg = json.loads((P.RECIPE / 'game.json').read_text()); own = cfg['shaders'].get('set_host', {})      # none on the one engine
         for v in P.VARIANTS.values():
             for t in ('1800p', '4k'):
                 self.assertIn(v['sets'][t], cfg['shaders']['sets'])
                 # the stock look is the control on whichever host the look beside it runs, whatever the recipe plays it on
-                if v['sets'][t] != 'stock': self.assertEqual(bool(v.get('pinned')), v['sets'][t] in cfg['shaders'].get('set_host', {}), v['label'])
-        self.assertTrue(cfg['shaders']['set_host']['phase6_fast'].endswith('dmhost-ac039319bdb1'))
+                if v['sets'][t] != 'stock' and own: self.assertEqual(bool(v.get('pinned')), v['sets'][t] in own, v['label'])
+        self.assertTrue(verify_sets.has_half_passes(own.get('phase6_fast') or cfg['host']))
         self.assertTrue((P.RECIPE / 'camera_uniforms.tsv').is_file())
         for s in ('phase6_fast', 'phase6g_fast'): self.assertEqual(cfg['shaders']['set_env'][s]['DM_HALF_RES_SSGI'], '1')
         # p6ht switches on, from the command line, exactly what phase6h lacks of the fast set's history switches

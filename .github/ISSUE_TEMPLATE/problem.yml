@@ -19,6 +19,6 @@ body:
   - type: textarea
     id: status
     attributes:
-      label: What these print
-      description: "`python3 tools/nxremix.py setup --check` and `python3 tools/nxremix.py status --game <game>`, where `<game>` is its folder name in `recipes`. Look over them first: they can show folder names from your Mac."
+      label: What the app said
+      description: "Copy the message, if there was one. If you work from a clone of this project, add what these print: `python3 tools/nxremix.py setup --check` and `python3 tools/nxremix.py status --game <game>`, where `<game>` is its folder name in `recipes`. Look over them first: they can show folder names from your Mac."
       render: text

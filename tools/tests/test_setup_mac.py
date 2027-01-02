@@ -1,4 +1,5 @@
 """Unit tests for tools/setup_mac.py: which game a file is, and which nxnative its recipe is built with."""
+import shutil
 import struct
 import sys
 import tempfile
@@ -72,10 +73,10 @@ class Files(unittest.TestCase):
 class Trees(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); self.nxn = Path(t.name) / 'nxnative'
-        (self.nxn / 'scripts').mkdir(parents=True); (self.nxn / '.git').mkdir(); (self.nxn / '.git/HEAD').write_text('ref: refs/heads/nxremaster-host\n')
+        (self.nxn / 'scripts').mkdir(parents=True); (self.nxn / '.git').mkdir(); (self.nxn / '.git/HEAD').write_text(f'ref: refs/heads/{setup_mac.NXN_BRANCH}\n')
 
     def test_the_main_one_serves_most_recipes(self):
-        for cfg in ({}, {'host_ref': {'branch': 'nxremaster-host'}, 'nxnative': '/nowhere'}):
+        for cfg in ({}, {'host_ref': {'branch': setup_mac.NXN_BRANCH}, 'nxnative': '/nowhere'}):
             self.assertEqual(setup_mac.host_tree(cfg, self.nxn), self.nxn)
 
     def test_another_branch_gets_its_own_folder(self):
@@ -90,7 +91,7 @@ class RealTrees(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); t = Path(t.name).resolve(); self.far, self.nxn = t / 'far', t / 'nxnative'
         for d in (self.far, self.nxn):
-            self.git(t, 'init', '-q', '-b', 'nxremaster-host', d)
+            self.git(t, 'init', '-q', '-b', setup_mac.NXN_BRANCH, d)
             (d / 'scripts').mkdir(); (d / 'scripts/a').write_text('1'); self.git(d, 'add', '.'); self.git(d, 'commit', '-qm', '1')
         self.git(self.far, 'switch', '-qc', 'special'); m = mock.patch.object(setup_mac, 'NXN_REPO', str(self.far)); m.start(); self.addCleanup(m.stop)
         self.tree = self.nxn.with_name('nxnative-special')
@@ -119,6 +120,23 @@ class RealTrees(unittest.TestCase):
         self.get(); self.newer(); d = Path(self.git(self.tree, 'rev-parse', '--absolute-git-dir'))
         (d / 'nxremaster-updating').touch(); (d / 'index.lock').touch(); (self.tree / 'scripts/a').unlink()
         self.assertEqual((self.get() / 'scripts/a').read_text(), '2'); self.assertFalse((d / 'nxremaster-updating').exists())
+
+    def test_a_branch_that_is_out_in_another_folder_is_used_there(self):
+        """Wherever that folder is: nothing is fetched and no second checkout is made."""
+        out = self.nxn.parent / 'elsewhere/mine'; self.git(self.nxn, 'worktree', 'add', '-q', '-b', 'special', out)
+        self.assertEqual(setup_mac.worktrees(self.nxn), [out])
+        with mock.patch.object(setup_mac.stoppable, 'run', side_effect=AssertionError('nothing to run')): self.assertEqual(self.get(), out)
+        self.git(out, 'switch', '-q', '--detach'); tree = self.get()                                  # it moved off the branch: a folder of our own again
+        self.assertEqual(tree, self.tree)
+
+    def test_a_folder_that_was_deleted_by_hand_is_not_used(self):
+        out = self.nxn.parent / 'mine'; self.git(self.nxn, 'worktree', 'add', '-q', '-b', 'special', out); shutil.rmtree(out)
+        self.assertEqual(setup_mac.worktrees(self.nxn), [out]); self.assertEqual(self.get(), self.tree)
+
+    def test_no_other_folders(self):
+        self.assertEqual(setup_mac.worktrees(self.nxn), []); self.assertEqual(setup_mac.worktrees(self.nxn / 'gone'), [])
+        out = self.nxn.parent / 'mine'; self.git(self.nxn, 'worktree', 'add', '-q', '-b', 'special', out)
+        self.assertEqual(setup_mac.worktrees(out), [])                                                  # a worktree itself: its .git is a file
 
     def test_changes_of_ones_own_stay(self):
         self.get(); self.newer(); (self.tree / 'scripts/a').write_text('mine')

@@ -17,7 +17,7 @@ from core.tests.test_core import HAVE_GAME, HAVE_METAL, REPO
 
 RECIPE = REPO / 'recipes/fire-emblem-three-houses'
 POM = dict(normal='fp_t_tcb_C', spec='fp_t_tcb_A', albedo='fp_t_tcb_8', gloss_channel='x', pom_scale=0.015, pom_steps=14, pom_lod=[2.5, 6.0, 10.0])
-HOST_AO = Path.home() / 'dev/nxnative/.claude/worktrees/nxremix-p6-host/dm/gfx/nvn/nvn_remix_ao.metal'
+HOST_AO = Path.home() / 'dev/nxnative/.claude/worktrees/nxr-one/dm/gfx/nvn/nvn_remix_ao.metal'
 HOST_GI = HOST_AO.with_name('nvn_remix_gi.metal')
 PHASE6 = ['phase6', 'phase6_1800p', 'phase6_1440p', 'phase6g', 'phase6h', 'phase6_gi', 'phase6_ng', 'phase6_water', 'phase6_fast', 'phase6_fast_1440p', 'phase6g_fast', 'phase6_nopcss', 'phase7_1440p']
 COMPOSITES = ['1abcf3e67b889673', 'b62363f4324d97db', 'd173c968bf96d599']
@@ -50,7 +50,7 @@ class Wiring(unittest.TestCase):
         by = {p['id']: p for p in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']}
         for pid in ('env_pbr_hex', 'env_pbr_foliage', 'env_pbr_foliage_p6', 'gtao_p6h', 'sun_post_ag', 'ssgi_bounce', 'ssgi_bounce_half', 'backlit_wrap_p6'):
             self.assertTrue(by[pid].get('needs_host'), pid)
-        self.assertIn('nxremix-p6-host', by['gtao_p6h']['needs_host'])
+        self.assertIn('DM_HALF_RES_AO=1', by['gtao_p6h']['needs_host'])
         self.assertEqual(by['gtao_p6h']['params'], {'depth_slot': 1, 'half_ao_slot': 5})
         self.assertEqual({k: v for k, v in by['gtao_p6h'].items() if k in ('select', 'members', 'defines')},
                          {k: v for k, v in by['gtao_p5'].items() if k in ('select', 'members', 'defines')})          # the same look when the slot is empty
@@ -67,7 +67,7 @@ class Wiring(unittest.TestCase):
         old, new = sh['sets']['phase6_fast_1440p'], sh['sets']['phase7_1440p']
         swap = {'agx_hdr': 'rich_tone', 'env_light_p5': 'env_light_p7', 'adaptive_grade': 'adaptive_grade_p7', 'char_npr_p6_crisp': 'char_npr_p7'}
         self.assertEqual(new, [swap.get(i, i) for i in old] + ['scene_aa'])
-        self.assertEqual(sh['set_host']['phase7_1440p'], sh['set_host']['phase6_fast_1440p'])
+        hosts = sh.get('set_host', {}); self.assertEqual(hosts.get('phase7_1440p'), hosts.get('phase6_fast_1440p'))
         self.assertEqual(sh['set_env']['phase7_1440p'], sh['set_env']['phase6_fast_1440p'])
         self.assertEqual([p['id'] for p in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']][-1], 'scene_aa')      # behind the rest: its sample runs first
 
@@ -79,7 +79,7 @@ class Wiring(unittest.TestCase):
         added = ['char_cloth_show', 'env_leaf_show', 'water_light_show', 'env_sky_show']
         self.assertEqual([i for i in bold if i not in added], [swap.get(i, i) for i in base])
         self.assertEqual(len(bold), len(base) + len(added)); self.assertNotEqual(sh.get('default'), 'phase7_showcase')
-        for k in ('set_host', 'set_env'): self.assertEqual(sh[k]['phase7_showcase'], sh[k]['phase7_1440p'], k)
+        for k in ('set_host', 'set_env'): self.assertEqual(sh.get(k, {}).get('phase7_showcase'), sh.get(k, {}).get('phase7_1440p'), k)
 
     def test_pcss_is_the_handoffs_entry_narrowed_to_what_it_patches(self):
         """docs/pcss_handoff.md, section 5: the entry, full_size off (the five full-size shaders stay stock). By key, because
@@ -104,13 +104,13 @@ class Wiring(unittest.TestCase):
         order = [x['id'] for x in json.loads((RECIPE / 'shader_patches.json').read_text())['patches']]
         self.assertLess(order.index('env_light_p5'), order.index('pcss'))                                          # and behind it in the file, which is what chains
 
-    @unittest.skipUnless(HOST_GI.is_file(), 'nxnative nxremix-p6-host (48b3fabc or later) is not on this machine')
+    @unittest.skipUnless(HOST_GI.is_file(), 'nxnative nxremaster-one is not on this machine')
     def test_half_gi_read_is_the_hosts_file(self):
         ours = (REPO / 'core/shaders/half_gi_read.metal').read_text()
         self.assertTrue(ours.endswith(HOST_GI.read_text()))
         self.assertTrue(all(l.startswith('//') for l in ours[:-len(HOST_GI.read_text())].splitlines()))
 
-    @unittest.skipUnless(HOST_AO.is_file(), 'nxnative nxremix-p6-host is not on this machine')
+    @unittest.skipUnless(HOST_AO.is_file(), 'nxnative nxremaster-one is not on this machine')
     def test_half_ao_read_is_the_hosts_file(self):
         ours = (REPO / 'core/shaders/half_ao_read.metal').read_text()
         self.assertTrue(ours.endswith(HOST_AO.read_text()))
@@ -272,7 +272,7 @@ class Checker(unittest.TestCase):
 
 
 class FastSets(unittest.TestCase):
-    """phase6_fast / phase6g_fast: the switches of nxnative's nxremix-p6-host at e88ab50c (docs/phase6_host_handoff.md there)."""
+    """phase6_fast / phase6g_fast: the switches of nxnative's half-size passes (docs/phase6_host_handoff.md there)."""
     CFG = json.loads((RECIPE / 'game.json').read_text())
 
     def test_the_sets(self):
@@ -294,7 +294,7 @@ class FastSets(unittest.TestCase):
             self.assertEqual(env['DM_CAMERA_BLOCK_TABLE'], expected_table)
             self.assertEqual(env['DM_HALF_RES_AO_TUNE'], 'radius=0.12,power=1.6,fov=0.36397')                # the host handoff's section 4: the exploration camera
             self.assertEqual((env['DM_HALF_RES_SSGI'], env['DM_HALF_RES_SSGI_TUNE']), ('1', 'zoff=0.0001667,normal=0'))
-            self.assertTrue(sh['set_host'][name].endswith('nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1'))
+            self.assertTrue(V.has_half_passes(sh.get('set_host', {}).get(name) or self.CFG['host']), name)
         self.assertEqual(sh['set_env']['phase6_fast_1440p']['DM_PRESENT_UPSCALE'], 'metalfx')
         self.assertNotIn('DM_PRESENT_UPSCALE', sh['set_env']['phase6_fast'])
         self.assertEqual(sh['set_env']['phase6g_fast']['DM_SHELL_GRASS_LAYERS'], '6')
@@ -350,7 +350,11 @@ class HostRules(unittest.TestCase):
 
     def test_slot_5_without_the_switch_or_the_host(self):
         self.assertTrue(any('DM_HALF_RES_AO=1 is not in' in p for p in self.broken(lambda c, d: c['shaders']['set_env']['phase6_fast'].update(DM_HALF_RES_AO='0'))))
-        self.assertTrue(any('does not start it on that host' in p for p in self.broken(lambda c, d: c['shaders']['set_host'].pop('phase6_fast'))))
+        def on(host, **sets): return lambda c, d: (c.update(host=host), c['shaders'].update(set_host=sets))
+        old, one = '~/nxnative/.claude/worktrees/nxremix-gbuf/dm/host/gen/010055D009F78000/dmhost', '~/nxnative/dm/host/gen/dmhost'
+        self.assertTrue(any('half-size passes' in p for p in self.broken(on(old))))
+        self.assertEqual(self.broken(on(one)), [])                                                    # the one engine: no set names a host of its own
+        self.assertTrue(any('half-size passes' in p for p in self.broken(on(one, phase6_fast=old))))
         self.assertTrue(any('DM_HALF_RES_AO_FS names' in p for p in self.broken(lambda c, d: c['shaders']['set_env']['phase6_fast'].update(DM_HALF_RES_AO_FS='1abcf3e67b889673'))))
 
 

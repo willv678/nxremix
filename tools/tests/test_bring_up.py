@@ -15,6 +15,7 @@ import bring_up  # noqa: E402
 import nxremix  # noqa: E402
 import nxremix_init  # noqa: E402
 
+ONE = nxremix.setup_mac.NXN_BRANCH
 PASS = '[pass] F7 P 1 c0 ser=5 fmt=70 1280x720 clear\n'
 
 
@@ -112,25 +113,25 @@ class Repoint(Base):
         (dm / 'main.fixups.tsv').write_text(f'# BUILD_ID\t{build}\n'); return self.tmp / name
 
     def recipe(self, old):
-        """A draft as import-nsp writes it, on nxremaster-host"""
+        """A draft as import-nsp writes it, on an older branch"""
         dump = self.tmp / 'b-aaaaaaaaaaaa'; dump.mkdir(); (dump / '1111111111111111_b.metal').write_text('fragment float4 f() {}')
         ap = nxremix_init.argparse.ArgumentParser(); nxremix_init.add_subcommand(ap.add_subparsers())
         (self.tmp / 'recipes').mkdir()
         a = ap.parse_args(['new-game', '--title', '0100ABCD12345000', '--name', 'A Game', '--app', str(old), '--shaders', str(dump), '--recipes', str(self.tmp / 'recipes'), '--build', str(self.tmp / 'one/build'),
-                           '--work', str(self.tmp / 'one/work'), '--nxnative', str(self.tmp / 'nxn'), '--jobs', '1', '--branch', 'nxremaster-host'])
+                           '--work', str(self.tmp / 'one/work'), '--nxnative', str(self.tmp / 'nxn'), '--jobs', '1', '--branch', 'older'])
         return nxremix_init.new_game(a)[0]
 
     def test_a_draft_moves_and_the_old_build_stays(self):
         old, new = self.make_app('Old.app', 0x4000), self.make_app('New.app', 0x4044)
-        folder = self.recipe(old); before = (folder / 'game.json').read_text(); self.assertEqual(json.loads(before)['host_ref']['branch'], 'nxremaster-host')
+        folder = self.recipe(old); before = (folder / 'game.json').read_text(); self.assertEqual(json.loads(before)['host_ref']['branch'], 'older')
         (self.tmp / 'one/work/seed/save').mkdir(parents=True); (self.tmp / 'one/work/seed/save/slot').write_text('x')
         host = self.tmp / 'two/build/tools/dmhost'; host.parent.mkdir(parents=True); host.write_text('')
-        go = lambda build: bring_up.repoint(folder, new, self.tmp / 'two/build', self.tmp / 'two/work', self.tmp / 'nxn2', host, 'nxremaster-next', 'bbbbbbbbbbbb', build, nxremix.LOCAL_KEYS)
+        go = lambda build: bring_up.repoint(folder, new, self.tmp / 'two/build', self.tmp / 'two/work', self.tmp / 'nxn2', host, ONE, 'bbbbbbbbbbbb', build, nxremix.LOCAL_KEYS)
         with contextlib.redirect_stderr(io.StringIO()): self.assertEqual(go('cd' * 16), 1)
         self.assertEqual((folder / 'game.json').read_text(), before)                    # another version of the game: nothing changed
         with contextlib.redirect_stdout(io.StringIO()) as out: self.assertEqual(go('ab' * 16), 0)
         c = json.loads((folder / 'game.json').read_text())
-        self.assertEqual((c['chain'], c['host_ref']['branch'], c['app'], c['host']), ('bbbbbbbbbbbb', 'nxremaster-next', str(new), str(host)))
+        self.assertEqual((c['chain'], c['host_ref']['branch'], c['app'], c['host']), ('bbbbbbbbbbbb', ONE, str(new), str(host)))
         self.assertNotIn('TO DO', out.getvalue()); self.assertEqual((self.tmp / 'two/work/game.before.json').read_text(), before)
         self.assertTrue((self.tmp / 'two/work/seed/save/slot').is_file()); self.assertTrue(old.is_dir())
         g = nxremix.Game(folder.name, recipes=folder.parent)
@@ -149,19 +150,34 @@ class Import(Base):
         return rc, out.getvalue(), err.getvalue()
 
     def test_a_second_build_beside_the_first(self):
-        rc, out, _ = self.dry({'host_ref': {'branch': 'nxremaster-host'}}, '--branch', 'nxremaster-next')
-        self.assertEqual(rc, 0); self.assertIn('A Game (nxremaster-next).app', out); self.assertIn('games/a-game-nxremaster-next', out); self.assertIn('then point recipes/a-game/game.json at it', out)
-        rc, out, _ = self.dry({'host_ref': {'branch': 'nxremaster-next'}}, '--branch', 'nxremaster-next')           # it is there already: an import like any other
+        rc, out, _ = self.dry({'host_ref': {'branch': 'older'}}, '--branch', ONE)
+        self.assertEqual(rc, 0); self.assertIn('A Game (nxremaster-one).app', out); self.assertIn('games/a-game-nxremaster-one', out); self.assertIn('then point recipes/a-game/game.json at it', out)
+        rc, out, _ = self.dry({'host_ref': {'branch': ONE}}, '--branch', ONE)           # it is there already: an import like any other
         self.assertIn('games/a-game-nxnative', out); self.assertNotIn('point recipes', out)
 
     def test_refused(self):
-        rc, _, err = self.dry({'backend': 'vulkan'}, '--branch', 'nxremaster-next'); self.assertEqual(rc, 1); self.assertIn('DM_VK_RES', err)
-        rc, _, err = self.dry({}, '--branch', 'nxremaster-next', '--app-out', '/Applications/A Game.app'); self.assertEqual(rc, 1); self.assertIn('uses now', err)
+        rc, _, err = self.dry({'host_ref': {'branch': 'older'}}, '--branch', ONE, '--app-out', '/Applications/A Game.app'); self.assertEqual(rc, 1); self.assertIn('uses now', err)
+
+    def test_a_vulkan_game_moves_too(self):
+        """The one engine has DM_VK_RES, so these games are no longer kept on a branch of their own."""
+        rc, out, err = self.dry({'backend': 'vulkan', 'host_ref': {'branch': 'older'}}, '--branch', ONE)
+        self.assertEqual((rc, err), (0, '')); self.assertIn('then point recipes/a-game/game.json at it', out)
+
+    def test_a_new_game_gets_the_one_engine_without_asking(self):
+        """Also when the checkout is on an older branch."""
+        (self.tmp / 'nxn/.git').mkdir(parents=True); (self.tmp / 'nxn/.git/HEAD').write_text('ref: refs/heads/older\n')
+        rc, out, _ = self.dry(None); self.assertEqual(rc, 0); self.assertIn(f'nxnative-{ONE}/scripts/build_ipa_from_nsp.py', out)
+
+    def test_a_failed_fetch_names_the_branch(self):
+        (self.tmp / 'nxn').mkdir(); gone = nxremix.subprocess.CalledProcessError(128, 'git')
+        for cfg, want in (({}, ONE), ({'host_ref': {'branch': 'older'}}, 'older')):
+            with mock.patch.object(nxremix.setup_mac, 'host_tree', side_effect=gone): rc, _, err = self.dry(cfg)
+            self.assertEqual(rc, 1); self.assertIn(f'could not fetch the nxnative this game needs ({want})', err)
 
     def test_a_new_game_on_the_branch(self):
         (self.tmp / 'nxn').mkdir()
-        rc, out, _ = self.dry(None, '--branch', 'nxremaster-next')
-        self.assertEqual(rc, 0); self.assertIn('nxnative-nxremaster-next/scripts/build_ipa_from_nsp.py', out); self.assertNotIn('point recipes', out)
+        rc, out, _ = self.dry(None, '--branch', ONE)
+        self.assertEqual(rc, 0); self.assertIn('nxnative-nxremaster-one/scripts/build_ipa_from_nsp.py', out); self.assertNotIn('point recipes', out)
 
 
 if __name__ == '__main__':

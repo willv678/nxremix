@@ -20,6 +20,7 @@ import nxr                                                       # noqa: E402
 from core.res_scaler.asm import digest                           # noqa: E402
 from core.res_scaler import patcher as res_patcher               # noqa: E402
 from core.res_scaler.tiers import NAMED                          # noqa: E402
+from core.shader_patcher import verify_sets                       # noqa: E402
 
 GAME = 'fire-emblem-three-houses'
 RECIPE = REPO / 'recipes' / GAME
@@ -553,7 +554,8 @@ class Phase6(Case):
         g = nxremix.Game(GAME, work=self.work, app=self.app)                                     # no --host: the recipe decides
         g.patch_shaders, g.build_shader = self.game().patch_shaders, self.game().build_shader
         self.assertEqual(g.set_host('phase6'), g.host)
-        self.assertEqual(g.set_host('phase6h').name, 'dmhost-ac039319bdb1'); self.assertIn('nxremix-p6-shape', str(g.set_host('phase6h')))
+        g.cfg['shaders']['set_host'] = {'phase6h': '~/own/dmhost-special'}                        # a recipe may still name one for a set
+        self.assertEqual(g.set_host('phase6h'), Path.home() / 'own/dmhost-special'); self.assertEqual(g.set_host('phase6'), g.host)
         self.assertEqual(self.game().set_host('phase6h'), self.host)                             # --host wins
         g = self.game(); g.apply_binary('4k'); g.apply_shaders('phase6h')
         plan = g.run_plan()
@@ -586,9 +588,9 @@ class Phase6(Case):
         self.assertEqual(g.run_plan()['env']['DM_NVN_TEXPACK'], str(f))
         g.apply_shaders('stock'); self.assertNotIn('DM_NVN_TEXPACK', g.run_plan()['env'])
 
-    def test_the_fast_sets_start_the_pinned_host_with_the_camera_block_and_the_history(self):
+    def test_the_fast_sets_start_a_host_with_half_size_passes_the_camera_block_and_the_history(self):
         g = nxremix.Game(GAME, work=self.work, app=self.app)
-        for name in ('phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'): self.assertEqual(g.set_host(name).name, 'dmhost-ac039319bdb1', name)
+        for name in ('phase6_fast', 'phase6_fast_1440p', 'phase6g_fast'): self.assertTrue(verify_sets.has_half_passes(g.set_host(name)), name)
         g = self.game(); g.apply_binary('4k'); g.apply_shaders('phase6_fast')
         plan = g.run_plan(); env = plan['env']
         self.assertEqual((env['DM_HALF_RES_AO'], env['DM_CAMERA_BLOCK'], env['DM_HALF_RES_TEMPORAL'], env['DM_EXPOSE_SCENE_DEPTH'], env['DM_EXPOSE_SCENE_GBUF']), ('1',) * 5)
@@ -809,6 +811,7 @@ class CommandLine(Case):
             ran.append([str(c) for c in cmd])
             if cmd[0] == 'make' and (own := CFG.get('own_host')):
                 f = Path(cmd[2]) / 'gen' / title / own['file']; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b'host')
+            (work / 'build/tools').mkdir(parents=True, exist_ok=True); (work / 'build/tools/dmhost').write_bytes(b'host')        # nxnative leaves the host it packed there
             (work / 'build/shader/cache/b-deadbeef1234').mkdir(parents=True, exist_ok=True); (work / 'build/profile' / title).mkdir(parents=True, exist_ok=True)
             (app / 'Contents/Resources/dm').mkdir(parents=True, exist_ok=True)
             (app / 'Contents/Resources/dm/main.fixups.tsv').write_text(f'# BUILD_ID\t{build_id}\n')
@@ -830,7 +833,8 @@ class CommandLine(Case):
             rc, out, ran = self._import(CFG['title_id'], CFG['build_id'])
         self.assertEqual((rc, [c for c in ran if 'new-game' in c]), (0, []))      # nothing is scaffolded
         self.assertNotIn('--provisional', ran[0])                      # nxnative's own settings for the game, not guesses
-        self.assertEqual(ran[-1][0], 'make'); self.assertIn(CFG['own_host']['make'][0], ran[-1])      # and the player the recipe's looks need
+        if own := CFG.get('own_host'): self.assertEqual(ran[-1][0], 'make'); self.assertIn(own['make'][0], ran[-1])      # and the player the recipe's looks need
+        else: self.assertFalse([c for c in ran if c[0] == 'make'])      # the one engine needs none
         local = json.loads((self.recipes_copy() / GAME / 'local.json').read_text())
         self.assertEqual(Path(local['host']).read_bytes(), b'host')
         self.assertNotIn(Path(local['build']), Path(local['work']).parents)       # the guard refuses to write inside the build

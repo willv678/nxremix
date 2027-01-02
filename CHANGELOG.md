@@ -4,8 +4,11 @@
 
 The first version meant for someone else's Mac.
 
-- **Setup in one command.** `nxremix.py setup` says what is missing, asks, and gets it. The app shows the same list.
-- **Setup downloads a tenth of what it did.** nxnative comes without its history: about 200 MB, not 2.3 GB. Setup also finds an Xcode that is installed but not in use.
+- **One download.** The app brings everything it needs: no Xcode, no Homebrew, no Terminal. Open it, add a game file, press Play.
+  It is not notarized, so macOS blocks it the first time. Allow it in System Settings, Privacy & Security, Open Anyway.
+- **One engine for all games.** Every game runs on the same version of nxnative. Before, games needed different ones.
+- **For people who work on the project: setup in one command.** `nxremix.py setup` says what is missing, asks, and gets it. nxnative comes without its history: about 200 MB, not 2.3 GB.
+  Setup also finds an Xcode that is installed but not in use.
 - **Clear answers when a game cannot be added:** no key file, a key file that does not fit, a folder without a game, only an update, two games at once, too
   little space, or an update the remaster is not for. Most are said before anything is downloaded or built.
 - **Showcase, a bolder look for Tears of the Kingdom.** Tall clouds lit by the game's own sun, mirrored in open water, a deeper sky, stronger sunlight and

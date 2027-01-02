@@ -25,8 +25,8 @@ HDR = re.compile(r'^float3\((_\d+), (_\d+), (_\d+)\)$')
 
 
 def ssgi_bounce(msl, camera_buffer=None, half_gi_slot=None, defines=None, **_):
-    """half_gi_slot: the fragment texture slot of the host's half-size bounce (nxnative DM_HALF_RES_SSGI on the
-    nxremix-p6-host branch, slot 7). The gather then is one bilinear read of it (core/shaders/half_gi_read.metal) in
+    """half_gi_slot: the fragment texture slot of the host's half-size bounce (nxnative DM_HALF_RES_SSGI,
+    slot 7). The gather then is one bilinear read of it (core/shaders/half_gi_read.metal) in
     place of the rays, and the receiver's side (nxr_ssgi_apply) is as before. While the slot holds the host's 1x1
     stand-in there is no bounce: the composite does not fall back to its own rays, which cost a tier (docs/fx_lab_handoff.md)."""
     from .patchers import module_text

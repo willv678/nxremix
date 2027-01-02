@@ -3,7 +3,7 @@
 
   python3 tools/bundle_mac.py <folder> [--nxnative <checkout>]      makes <folder>/payload.tar.xz (needs Xcode, cmake and a network, on the Mac of whoever builds the release)
 
-`app/mac/build.sh --with-everything` puts that file in the app, which unpacks it on its first start to ~/Library/Application Support/NXRemaster:
+`app/mac/build.sh --payload <folder>` puts that file in the app, which unpacks it on its first start to ~/Library/Application Support/NXRemaster:
 
   nx-remix/   this repository at the packed commit         nxnative/   nxnative at its packed commit, without its tests and pictures
   python/     Python and nxnative's packages               prebuilt/   the programs nxnative would compile (its scripts/prebuild_mac.sh)

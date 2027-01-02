@@ -1,6 +1,9 @@
 # Contributing to NXRemaster
 
-How to share a recipe, or make one better.
+How to share a recipe, or make one better. To play, you need none of this: see the [README](README.md).
+
+You need Xcode, Homebrew and a clone of this repository: [docs/developers.md](docs/developers.md#working-on-the-project) has the steps. Do not work in the copy the
+downloaded app keeps for itself: an update of the app replaces it.
 
 ## The Golden Rule: Zero Game Files
 Every recipe in `recipes/<slug>/` must contain **only** metadata, shader keys, binary offsets/words, patch rules, and prompts:
@@ -15,7 +18,7 @@ Every recipe in `recipes/<slug>/` must contain **only** metadata, shader keys, b
    - `title_id` (16 hex digits)
    - `game_version` (e.g. `"1.2.0"`)
    - `build_id`: the build ID of the game's `main` module (`new-game` fills it in). Offsets hold for that build only
-   - `host_ref`: the nxnative repository, branch and commit the recipe needs
+   - `host_ref`: the nxnative repository and branch the recipe was made with. Use `nxremaster-one`, the engine every game runs on
    - `recommended`: the `res`, `shadows` and `shaders` to apply
    - `engine` (e.g. `"KTGL"`, `"Nintendo EPD (sead/agl)"`, `"Monolith"`, `"UE4"`, `"Unity"`)
    - `status`: `"draft"`, `"experimental"`, `"playable"`, or `"verified"`

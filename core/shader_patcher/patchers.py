@@ -87,7 +87,7 @@ def scene_ao(msl, scene, depth_slot=1, half_slot=None, half_ao_slot=None, define
     """scene: the argument-buffer member of the HDR scene colour texture.
 
     half_slot: the slot of the recipe's own half-size kernel (nxnative DM_NXR_HALF_KERNEL, Phase 5's gtao_half).
-    half_ao_slot: the slot of the host's half-size occlusion (nxnative DM_HALF_RES_AO on the nxremix-p6-host branch,
+    half_ao_slot: the slot of the host's half-size occlusion (nxnative DM_HALF_RES_AO,
     slot 5): the visibility is read from it (core/shaders/half_ao_read.metal, 9 fetches, no march) and the shader's own
     GTAO runs only while the slot holds the host's 1x1 stand-in. Radius, power and steps are then the host's
     (DM_HALF_RES_AO_TUNE); strength and bright protection stay in nxr_gtao_shade. One of the two at most."""

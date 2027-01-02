@@ -87,7 +87,7 @@ their own texture room.
 
 ## Host and memory
 
-The host is `nxremaster-next` (`host_ref` in game.json). `apply` works out the memory a resolution and shadow size need and sets
+The host is nxnative's `nxremaster-one`, as for every game. `apply` works out the memory a resolution and shadow size need and sets
 `DM_APP_POOL_MB`; no hand-made 6 GiB host is needed any more.
 
 **Correction (2026-12-29):** New Donk City aborted while loading at 4K, with any shadow size. The scene heap was too small. The recipe

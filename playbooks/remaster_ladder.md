@@ -17,8 +17,8 @@ Each recipe's `findings.json` records where that game stands on each row, by the
 
 GPU costs were measured on an M2 Pro in FE3H unless the row says otherwise. "not measured" means exactly that.
 Games on Vulkan (`"backend": "vulkan"`) cannot use the shader rows or the added passes: both are for NVN only. Their way to `native_res` is the config file or
-`res_profile.py`, with `DM_VK_RES` on nxnative's branch `nxremaster-host`.
-`DM_EXPOSE_SCENE_DEPTH`, `DM_EXPOSE_SCENE_GBUF` and `DM_TEX_OVERRIDE_DIR` exist only in Fire Emblem's own hosts. In any other game take the added pass where a row names one.
+`res_profile.py`, with the host switch `DM_VK_RES`.
+`DM_EXPOSE_SCENE_DEPTH`, `DM_EXPOSE_SCENE_GBUF` and `DM_TEX_OVERRIDE_DIR` were made for Fire Emblem and have been used only there. In any other game take the added pass where a row names one.
 
 ## A. Clean image and smooth play
 
@@ -53,7 +53,7 @@ Metal shader patches and need confirmed shader roles (`playbooks/shader_classifi
 | `shadow_res` | Sharper sun shadows | Shadow target, viewport and scissor sites | `shadow_patches.py`; `playbooks/shadow_unlock.md` | about 0.5 ms for 4096 over 2048 | Pass dump shows the size; no missing casters |
 | `shadow_soft` | Shadows soften with distance from what casts them | The shader that reads the shadow map | `pcss` (`env_pcss.metal`) | not measured | A pole: hard at its foot, soft at its tip |
 | `contact_shadows` | Small things sit on the ground | Scene depth in the composite, sun direction | `sun_post` with `post_light.metal` | not measured | Table legs, kerbs; no dark halos |
-| `ao` | Depth in corners and creases | Scene depth in the composite (`DM_EXPOSE_SCENE_DEPTH`) | `scene_ao` (`gtao.metal`), half size on the phase 6 host. For Nintendo's Zelda engine `corner_light`, inside the last light passes: no host switch, 1 ms at 1440p on an M2 Pro. **Better: `soft_light`, an added pass** (`docs/added_passes.md`): shade and bounce in one, on any game whose light pass binds distances, normals and colour | about 5 to 7 ms full size at 4K | No halos around characters; none on the sky |
+| `ao` | Depth in corners and creases | Scene depth in the composite (`DM_EXPOSE_SCENE_DEPTH`) | `scene_ao` (`gtao.metal`), half size with `DM_HALF_RES_AO`. For Nintendo's Zelda engine `corner_light`, inside the last light passes: no host switch, 1 ms at 1440p on an M2 Pro. **Better: `soft_light`, an added pass** (`docs/added_passes.md`): shade and bounce in one, on any game whose light pass binds distances, normals and colour | about 5 to 7 ms full size at 4K | No halos around characters; none on the sky |
 | `bounce` | A red carpet tints the wall beside it | G-buffer and last frame's light, a camera block | `soft_light` (added pass, with `ao`); `ssgi_bounce`, half size | not measured alone; all of phase 6 adds 2 to 4 ms at 1800p | Colour near bright surfaces; no speckle on dark pillars |
 | `god_rays` | Shafts of light through windows and trees; bloom only where it should be | The bloom chain, sun direction | **`air_light` (added pass)** when the game has a sun shadow map: see `volumetric`. Without one `sun_post`, `bloom_bright`, `post_light.metal`; `god_rays_fx` is the generic one. Shafts guessed from the bright sky on the screen (`sun_rays`) appear at night and in rain: do not use them | not measured | Shafts stay behind objects; interiors do not glow |
 | `reflections` | Marble and lakes mirror the scene | Normal and gloss in the G-buffer (`DM_EXPOSE_SCENE_GBUF`) | `post_light.metal`; `mirror_light` is the one that runs as an added pass; `ssr_fx` is an older generic one | not measured | Only glossy floors; nothing on skin or cloth |
