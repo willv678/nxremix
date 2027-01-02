@@ -1485,7 +1485,7 @@ def import_nsp(a, made: dict) -> int:
         print(f'nxremix import-nsp: nxnative is not at {nxn}. Run: python3 tools/nxremix.py setup', file=sys.stderr); return 1
     slug = a.slug or nxremix_init.slugify(a.name or src.stem)
     work_dir = Path(a.work_dir).expanduser() if a.work_dir else Path.home() / 'games' / (f'{slug}-{branch}' if move else f'{slug}-nxnative')
-    app_out = Path(a.app_out).expanduser() if a.app_out else Path('/Applications') / (Path(known_file[1]['app']).stem + f' ({branch}).app' if move else Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
+    app_out = Path(a.app_out).expanduser() if a.app_out else setup_mac.apps_folder() / (Path(known_file[1]['app']).stem + f' ({branch}).app' if move else Path(known_file[1]['app']).name if known_file else f'{a.name or src.stem}.app')
     build_dir = work_dir / 'build'                                       # beside the recipe's work folder, not around it: that one is written to
     if move:
         local = REPO / 'recipes' / known_file[0] / 'local.json'; now = {**known_file[1], **(json.loads(local.read_text()) if local.is_file() else {})}
@@ -1529,6 +1529,7 @@ def import_nsp(a, made: dict) -> int:
     if shutil.which('caffeinate'): cmd = ['caffeinate', '-i', *cmd]        # a Mac that falls asleep stops the build
     # nxnative's own app offers its pipeline lists to nxnative's author when opened directly. Off here: nothing leaves this Mac unasked
     made[app_out] = os.path.lexists(app_out)
+    app_out.parent.mkdir(parents=True, exist_ok=True)
     rc = stoppable.run(cmd, env={'DM_PREWARM_UPLOAD_URL': '', **os.environ}).returncode
     if rc != 0:
         return rc

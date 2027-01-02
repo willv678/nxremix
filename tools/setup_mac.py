@@ -81,6 +81,11 @@ def brew() -> str | None:
     return shutil.which('brew') or next((p for p in ('/opt/homebrew/bin/brew',) if Path(p).is_file()), None)
 
 
+def apps_folder(shared: Path = Path('/Applications')) -> Path:
+    """Where a new game goes. An account without administrator rights cannot write to the shared folder: then the user's own, which Launchpad shows too."""
+    return shared if os.access(shared, os.W_OK) else Path.home() / 'Applications'
+
+
 def unused_xcode(apps: Path = Path('/Applications')) -> Path | None:
     """An Xcode that is installed but not chosen: whoever had Apple's Command Line Tools (or Homebrew) first keeps those until told otherwise."""
     return next((p for p in sorted(apps.glob('Xcode*.app')) if (p / 'Contents/Developer/usr/bin/xcodebuild').is_file()), None)

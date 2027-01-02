@@ -170,5 +170,12 @@ class OldPython(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-600:])
 
 
+class WhereGamesGo(unittest.TestCase):
+    def test_an_account_without_administrator_rights(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'Applications'; p.mkdir(); self.assertEqual(setup_mac.apps_folder(p), p)
+            p.chmod(0o555); self.assertEqual(setup_mac.apps_folder(p), Path.home() / 'Applications'); p.chmod(0o755)
+
+
 if __name__ == '__main__':
     unittest.main()
