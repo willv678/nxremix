@@ -22,7 +22,7 @@ PYTHON = ('https://github.com/astral-sh/python-build-standalone/releases/downloa
 PACKAGES = ('lz4==4.4.5', 'capstone==5.0.9', 'fonttools==4.68.0', 'nsz==5.0.0', 'zbic==1.0.1.post1', 'backports.zstd==1.8.0')
 GLSLANG = ('https://github.com/KhronosGroup/glslang.git', '16.1.0')
 MACOS_MIN = '26.0'
-LEFT_OUT = ('docs/images', 'dm/gfx/tests', 'dm/host/tests', 'dm/tools/tests', 'dm/ios', 'gui')      # of nxnative: nothing a build on the Mac reads
+LEFT_OUT = ('docs/images', 'dm/gfx/tests', 'dm/host/tests', 'dm/tools/tests', 'dm/ios/tests', 'gui')      # of nxnative: nothing a build on the Mac reads
 LEFT_OUT_HERE = ('docs/showcase', 'docs/history', 'site', 'core/tests', 'tools/tests', 'app/mac')
 
 
