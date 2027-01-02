@@ -1,0 +1,7917 @@
+{
+ "title_id": "01007300020FA000",
+ "generated_by": "core/scanner/shader_classifier.py",
+ "draft": true,
+ "library": "b-1c28f9cc4899.img",
+ "note": "Draft roles from shader structure. Shader keys are nxnative dm_ctl hashes; confidence is 0..1; no shader code is stored here. Check low-confidence rows against a pass dump before patching.",
+ "roles": {
+  "GBUF_WORLD": {
+   "count": 1
+  },
+  "GBUF_CHAR": {
+   "count": 1
+  },
+  "DEFERRED_LIGHT": {
+   "count": 0
+  },
+  "CHAR_NPR": {
+   "count": 206
+  },
+  "FORWARD_LIT": {
+   "count": 24
+  },
+  "COMPOSITE_TONEMAP": {
+   "count": 7
+  },
+  "BLOOM_CHAIN": {
+   "count": 12
+  },
+  "POST_FX": {
+   "count": 122
+  },
+  "SKYBOX": {
+   "count": 0
+  },
+  "SHADOW_CAST": {
+   "count": 136
+  },
+  "UI_2D": {
+   "count": 53
+  },
+  "OTHER": {
+   "count": 786
+  }
+ },
+ "shaders": {
+  "000631974c41475a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "00ccc9f80ac04792": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "00d4aa657593d193": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "00d95261e2c8f764": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "013c0227fda37f22": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "014ec7ad9f051faf": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "01606f4bb0f91b64": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "0165d69a34f861b6": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "016934dd9b7a919c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "017d2f1033a69fca": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "01b87c06938bd4cc": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "01ef918f3f6d6c0f": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "01fd21500e253832": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "02540228ef28d290": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0268603676f09ad1": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "02dcdc1dbee872fd": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "02e8de4ca4bd2be5": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "02faa09bf303ddf8": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "032323ff2baae8e8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "03e96f545f6361f1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "03ebb5b5f32eadaf": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "040aa15a48bab391": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "040b2d8936dcab58": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625,
+   "runner_up": "CHAR_NPR"
+  },
+  "04101a0736f27502": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.356
+  },
+  "04163014872103b1": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "043eb74570539f0f": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "0442b4a70f9733ef": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "044bd105fd817291": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "047f406ad8462ce7": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "04904ae2fc3ceea0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "04b0d4852d15afff": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "CHAR_NPR"
+  },
+  "04b2afcf1c245861": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "0517399afdf4fa08": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787,
+   "runner_up": "CHAR_NPR"
+  },
+  "051b53dcf37bdbf8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "0548ce6d6d7f4773": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "059623be5e32afcf": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.276
+  },
+  "05bd56739e8c4607": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "05bdeccd792978eb": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "05ece72f95b60f99": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "060744b7f9a9dab2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "0617cf39f136dc70": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "0631eb1d2e791ae0": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "06d66de551f4ce98": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "06d9da37cb68698c": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "0737c27b1d818852": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "0756fa84e9cd865a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "078dc68c7e110c4f": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "07d05a724186a003": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.711
+  },
+  "087b7f8e9e4513c8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "08ca6c35620bca11": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "08eb6344df362db4": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "08ef760c4fe28b18": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "092be7de84195a42": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "093052758dae4b65": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "093c6f012b0b614f": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "095dfdd9422d6fd8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "098502953ab19d50": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "098ea637166be12f": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.711
+  },
+  "09cda77562921b0e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "09ee79702a2b23c1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "09f256423f857f09": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "0a2d163d67138a9f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.25,
+   "runner_up": "POST_FX"
+  },
+  "0a625912a853bb3b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0a899243ead3d262": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.354,
+   "runner_up": "SHADOW_CAST"
+  },
+  "0aa747e7153925f9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0aa980781fa37d57": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "0b09b97151faf3b5": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0b1770fb0b5caeb7": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "0b36f5c0bf133d2a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0b4f65bceb2fb0aa": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "0b551a9bfa2cabe7": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "0bb80b7624635b80": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "0bca430651682c65": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "0be454823f224ab5": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0c1917864f01a10f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0c928f6a2a0be08c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "0ca6c9ee24cc1dd8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "0cd24b871be22fe5": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "0cf6c7accb939cf7": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.625,
+   "runner_up": "SHADOW_CAST"
+  },
+  "0cfbc72e049a6774": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0d2364dbd5ddd160": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "0d648b54fc86bfdd": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "0d773e8666cf3992": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "0d83687bd86b18d1": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "0dd7f5fada22dcb3": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0ddf0b130af2c50d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0e5ef3503933058f": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.412,
+   "runner_up": "CHAR_NPR"
+  },
+  "0e6a28733251388f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "0ed24730a835d432": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "0ed6906d6bad1c4e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0ee8c55746d551b9": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "0ef1ac54e23c04c9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0f25c93f63bd0d39": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "0f511471c741c982": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "0f6011956ba2b4fb": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "0f875a644b746174": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "0f927783ce644f6b": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "0fa3a86518208a97": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "0ffa9ca6fa0d97c9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "10f2a51b06db6022": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "114f22b137663290": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "11619fa242cebc05": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "117306224fe266bb": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "117b134107fb85d2": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "117f0089d8f848d3": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1192b85d15a2799d": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "11a604000cdc6878": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.188,
+   "runner_up": "BLOOM_CHAIN"
+  },
+  "11a656798d3fa511": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "11b752779c797fad": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "11bdca54b1507364": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "11d58774fbb8dd18": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "11dffa5b20ae560d": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "11e773beaf46028e": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "11f428a257a57096": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "127455143b130a50": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "129d4beb0869de43": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "12a03d2b9c2f52c1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "12e30b3896ba9d48": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "12f1d72c1ab842b8": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "12f3b2e577ad344b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "12f89cf13718dab9": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "1329f3d3eb7db2d9": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "134bb74e59bcb4f1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1395496aabccad64": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "13af5fe65a7e85b3": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "13ccf2e9a344edbc": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "140bdf67368e0d0e": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "1418af026891dc9a": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "14203cfdb44c0a88": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1443fbcdf8ac36e2": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "144b2ba750f9c7ac": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "14766ffba68396c1": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "14802b9d68dd6741": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.354
+  },
+  "14a1e453c886582b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "14c076bc5f7e74d7": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "14c11360aad57718": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "14dd8f4ad134c507": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "150de8d600db08f4": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "15410f942e3abf24": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "157eeb5a6d5fecc1": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.906,
+   "runner_up": "SHADOW_CAST"
+  },
+  "158668a7b5ae18a1": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "15ad6aebc7f3c33e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "16221c832a649c4a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1677d47e1d5c2cc1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "16fd0f15c29c0673": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.467
+  },
+  "170eafd106875345": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "1749f7aa7322cf32": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "174df113ab40dc3f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "17664502c8488168": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "17dac1fd1fc3f22b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "17eab86179770d48": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "17f8cf022d992433": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "1849d1a300517724": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "189a3927c153a674": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "18b273dfb3214489": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "18b8eb606fe263a4": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "18bf740fa6bbd8a9": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.963,
+   "runner_up": "CHAR_NPR"
+  },
+  "192bda6e5b1375aa": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.613,
+   "runner_up": "CHAR_NPR"
+  },
+  "193486122a7a5bb7": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "194d1b7894ef5a1c": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "198923750b4c021b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "199450324219835a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "199c3297cdbcd15f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "19de3478abfd2098": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "19e12ece7b77b65d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "19fcf5e8168e86d1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1a0a8c3fccfa0065": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1a37fec65c6cd762": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "1a4a73700fc3425b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "1a557f7b53e00a06": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1a5598c116159121": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1a6b203510d1c045": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "1a700b4733bcecbb": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1a94819d5c5ec82c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1a9597db13901d38": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1aca305ab1469beb": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "1ad1015722af1d83": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "1af1c4b87537e113": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1b002b4f575a191c": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "1b2d2727a0dc0aaf": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1b44454c0e4b0f71": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1b7fdb1d8ea5af21": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "1bb454acd402f8e6": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "1be28a06b0d40095": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "1c179adf9ec51729": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1c6f331af2c42912": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "1c90fd4ed38ae993": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1c924966e7c8e809": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1c9c0cb4c64cb299": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "1ce3f6462c0d820d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.25,
+   "runner_up": "POST_FX"
+  },
+  "1ce9f0bfa7b7a54a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1cfc013016225bcd": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "1d1641fc3be4c71b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1d18316e7cae1f1a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "1dce29db4d1c5add": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1de42d652f5c99a5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "1e1612bc4573e856": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "1e27caac96f2b0ba": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "1e93d2a46d2b28da": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "1ea6f99d9f9b968c": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "1ee03182b6726587": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "1f3313ff9fa2df4f": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "1f36c96e6a4f003a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1f40b3e088ff963d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1fcdd5c888c81017": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "1ff1c2675d4b87b1": {
+   "stage": "ps",
+   "role": "COMPOSITE_TONEMAP",
+   "confidence": 1.0,
+   "runner_up": "POST_FX"
+  },
+  "202e3908a30c3d61": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "203709aaab369d58": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "2037b74052987022": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "208196c8cb8ef026": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "20a9bcbbe0040d91": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "210917b414a69a17": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.467
+  },
+  "21746961f680ffc3": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "21853a297e66b240": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "21ad16f58159d1a4": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "21c3a5e22d34b15b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.75
+  },
+  "222b3255fca393c2": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "224463bde489280a": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.228
+  },
+  "225d1525814a2844": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "22640da7aa8352e2": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "2291068dd1ebe4c8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "22c20aa43b730ae1": {
+   "stage": "ps",
+   "role": "COMPOSITE_TONEMAP",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "22d6dc24badf3be6": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "22e4eb2991fdd927": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.276,
+   "runner_up": "SHADOW_CAST"
+  },
+  "230b8ceb6ca6a335": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "23142869ee1b6c70": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "233f797f2a53efa0": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "234ebfd0bef6f83c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "2390d4eb176d7ef1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "23945301348b4c90": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "23a24a74c8331603": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "23b9d0f46a5884d8": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "23dcbcea6d34fbd8": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "24001a6e642d86c5": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "241825a0ba545a31": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.521
+  },
+  "247975bbdc0e88da": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "247b9acb796b9b86": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "24885e347a293b0e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "2488fb78db5576df": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "249a2cb56a0614cf": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "24b5c348bd5228c4": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "24beed2c74999de6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "24ca008992c413a1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "250627a6f0c1e058": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "250631ee03c509fb": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "250a593be84f35c1": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "25231be3f13d4ed2": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "252b4800d5d0d5c7": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "25575ea35e5b76e1": {
+   "stage": "ps",
+   "role": "COMPOSITE_TONEMAP",
+   "confidence": 0.742,
+   "runner_up": "POST_FX"
+  },
+  "255aacf5054e1eb6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "255fec784c7bccf2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "25b0011e0bcef624": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "25d94ec0e0ac7d77": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "260610a532a753d1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "2647bd7a18bdfd1b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "2672e5d332b34430": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "269347ec267571f8": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "26937995a692d63b": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "269404945b0bd0b8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "26bcf22d6f968ede": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "26cc69c5ac18f495": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.276
+  },
+  "2717ec7a2ce1be1f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "276b1f47a5da7659": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "27ec260d484ea2b3": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "2802218d640a5283": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.625,
+   "runner_up": "SHADOW_CAST"
+  },
+  "284605fb5e261a21": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "285adfd24b01e90e": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "287d10f6191ec298": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "28d33e6fe984948c": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8
+  },
+  "28fcea8e236fb794": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "295614c75316a707": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "29ec3d44cc0ec92c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "2a37b18ed288fa18": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "2a85bb48b767a110": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "2a86fa60ce7e19f9": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "2a910d3f10557e67": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "2aef7d7a9b235993": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938
+  },
+  "2af22581ed8b2f60": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "2b20613f606c95bc": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "2bd92d9e13527d8f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "2c8184dd8ac535e6": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "2c94d047831dedca": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "2cd23c43480d739c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "2d6e80434d2c8ff2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "2daa544fae0cf270": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "2dad04ed120beb5b": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "2e8292e2206db824": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.613,
+   "runner_up": "CHAR_NPR"
+  },
+  "2e95ee0a2675adde": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "2ec2e1ec4959aa83": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "2f1769e932edc739": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "2f4a67a68d5308bd": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "2f530efa030114ce": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "2fde974abf5e4085": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "2fe106dc72abae0e": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "301f7631222f427f": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "3079c01a39e97fec": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "307c664ebb306b0e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "30bf5574009b4785": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "30c68efc2bd10f41": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787,
+   "runner_up": "CHAR_NPR"
+  },
+  "30feae7ed7dabc98": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "311a17d2e333bc82": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "31aaea7bf0daa112": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "31ca35517c363ac7": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "31e4b36e3e0041d7": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "31e83d808165a818": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "320dc8dbac20bea0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.963
+  },
+  "32842a8875e83fb1": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "32b9ecda2283f5e5": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "333285823a14f35a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "333e1cbd6c474252": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "335b40491c3a1b82": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "33797967dc060a4e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "337f536ca1aaf380": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "338e5fa4be298270": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "33c9d528c6c88052": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "33eeb9610f078a86": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "33f5730ec3a29120": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "3407a909cd3ff0ca": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "340974d4fec498a8": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "3411675dbd7674ac": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.228
+  },
+  "34127d7ea36f2f90": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "344554f168935488": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "349c4f2e4a2f31a9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "34b6f7d748f48fc4": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "34eec7e475c62720": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "350df3da3a994663": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.354
+  },
+  "3546548fc607bd8a": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "35d806ac1e8b4ca9": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "364297f682212142": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "36cdf4fe0b59bf1f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "36d631804b636bb1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "36d8286f1a77d8cb": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "36fe82746d7b73d3": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "371ea69e88de88ef": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "375f74f3b7a26ce4": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "376925b7de52d40b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "3790a48511df4084": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "37fdf93a5930be9f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "3806e22251e6e0eb": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "380aa0fe7a2beb60": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "381821d049187472": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "381b6c08962aeb29": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.5,
+   "runner_up": "POST_FX"
+  },
+  "381e69ebf0fcdd82": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "383fd167bbad9066": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "387a00b686c57d6b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3882ef151f9876ad": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3898a175d3ed8ee2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3913c17aa71fd232": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "3916afb5bb739787": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "3976c28a479f3bbb": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.75
+  },
+  "398544b9d10436e3": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "399de4cc148747ee": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "39ad3681deaceebf": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.188,
+   "runner_up": "UI_2D"
+  },
+  "39d6544bd342c083": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "39e48506b44d2567": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938
+  },
+  "3a0db112a6e1530c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3a4734af1478bfcb": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "3a8be218fdb7e07b": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "3a9fcced071c2e61": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3af37c0ed671280a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3b64caf586a22ecf": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "3befbc1e9adc79e0": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "3c1693b272b3d6fe": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "3c1be814ed504b6c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "3ca4e5e397fc6410": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "3ccdd1e122ca3f0c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3dbb6d849ea0d18c": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "3deceac0640eb776": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "3df88ae65d157292": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3e03392626a8960f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "3e13412f1c65cc43": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "3ec6b11df6b6d3e2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3ed8ee6ed236267b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "3edc69195ca93cb1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3ef811bcdc209002": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "3f357915e4637a2e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3f59916914be5dac": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "3fa8810da7395dea": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3fadfa178b377eec": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "3fc04ff467996714": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "3fcf27598949025c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3fd13c447334d337": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "3fdc90b3c507f470": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "40269bd98a7f5bae": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "40a688281c4c0171": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "40aa1fde4e4d9134": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "40c06783b6e47640": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.33,
+   "runner_up": "UI_2D"
+  },
+  "40c3e794d82d8f0c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "40f4823474942802": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "40f9c916ccee668a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "40fb4cd6165d9b29": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "41118df80777db5a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4152cc18ce82b941": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "415cf8c3de1fabc0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "41821e5ae4e7b0df": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "421db7f3225cf401": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "422b7db07d3a0f93": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "422ee07001675216": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "423ca610395f68b6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.196,
+   "runner_up": "UI_2D"
+  },
+  "4264b767ee4309e4": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "428e3cdd1947c2e2": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "429178d0ca416133": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "42e9e70410dcb7fb": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.613,
+   "runner_up": "CHAR_NPR"
+  },
+  "430ebf5a85cdc91b": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "43877d7df4408ca0": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "43a5aa82189cd05f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "43d993761ed3dabd": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "43e890bdd1ef464b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.963
+  },
+  "440c604f98f012b1": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "44c3b69d6ab51699": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "44d1cf20fae064fb": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "44f0439e2f4e9145": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "45b5e8456b298242": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "45f216834fe7c332": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "463fec75383fcbce": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "46764e5671687c6f": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "46be653fa44e517d": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "46d26260e8e9b8f0": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "46db3df5d567eea5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "46e1360aa9b07d6a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "471fbf1d7b6f5786": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "472aef26b4dcc3fe": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "476402263d982fcb": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "476e904bc1d56ecc": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "478b565821852f05": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "47eb46af2033e07f": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "47ee066dc2c8b344": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "48387ca1d2ed3fcb": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "4895aa04fd301f85": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "48d4f26322fd74df": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "48faa16ae172ed93": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "49428e6600286948": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "496b79701859408b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4984c988da395a6e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "49c8577ef9d94b7d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "49f80ae96baaabe8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "4a2467ee83b95f06": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "4a24d31ee7a2873d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "4a9bafebb216f810": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "4ad588db5fd18d61": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "4ad84c8a113d7c28": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "4aecc11ae9588f96": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4b39577af2b1ac32": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "4b61273e79cc5677": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4b769a8d81c195e7": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "4ba584ef5bc41930": {
+   "stage": "ps",
+   "role": "COMPOSITE_TONEMAP",
+   "confidence": 0.647
+  },
+  "4bf7f201de074bee": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4c0086718837ccff": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4c051d623d919f2c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4c528b751002797a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "4c8a8610266b0dfc": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4cc2f033de268430": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "4d0d0221a24a8dd2": {
+   "stage": "ps",
+   "role": "COMPOSITE_TONEMAP",
+   "confidence": 0.708,
+   "runner_up": "POST_FX"
+  },
+  "4d2f68d2e82294f1": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "4d9e5d2607318e28": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "4dd453970448209e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "4df400708abcb791": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "4df840a7ee36df1c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4f3f8b8e5e9012fd": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4f53a136bafd0e1b": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8
+  },
+  "4f986af854d27d96": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "4fbb8e39496ee623": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "4fdc69ced3d87cd2": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "50442c4c63302e61": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "CHAR_NPR"
+  },
+  "508494dd6086dcd4": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "50b0985f201af5cd": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "50e904003f9d356d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "514170a39160ef41": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "516d82d1a3dc0405": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "51a090d48ab6b3f2": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "51bbafe6ea2e1521": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "51c901a1e0e9f899": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.228
+  },
+  "51eb3d09dae17e7c": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "520ba8e081ba9828": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "52285c52d1894f78": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "522cc8ed786bfd37": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5263328d22a0f9ae": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "526fffcc71d42b66": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "529257d1da4e6c35": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "52e143cbdcad11fb": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "52e7139a3c58ec7a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "53150855ade621a3": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "531ceec1702fecc5": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "534133ca7e0f49cf": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "534862543b795a24": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "534d5ca7aaf14243": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "53660f67d8fde445": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "537bc384f4813efa": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "5392a871f5ba4748": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "539aff18acee7e9c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "54265a7977cf9ee8": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "5460e19786cf7f3d": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "5463357b225a221b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "54a25cfd91dd96b6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "54b821c0af8b046c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "54c126d0206c019a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "54e1d2fd2fbbee9b": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "55027eb090652113": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "550c388a1ad04c98": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.354,
+   "runner_up": "SHADOW_CAST"
+  },
+  "5517f2af5bfeb7ba": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5526f029aebad2ef": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "55385821d3afc9a0": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "55963445c3fd1b75": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "55cee19263e18e43": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "55e1884f3c02aa63": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "55f6c09431b5e6ee": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5609de3080bf7b7c": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "56210edaddc89a1d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "56667356bc92fc98": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "5675f04b29b4635a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "56a12dbee20277d5": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "56bb6fddd5e3d8cf": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.188,
+   "runner_up": "SHADOW_CAST"
+  },
+  "56c5e7771ba9438d": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8
+  },
+  "56d7c4ddda9339ca": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "56e978d08c20abe7": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "57460cd7c654815b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5767bddef17b7d00": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "5771d654f1be2ca8": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "57c519fe3308e8f7": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "5816e004c111e29f": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "585340730e6892c8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "5867ecafbaa6452b": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "592f4852964ef270": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "59330fc30247596d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5965bc1b09950f86": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "59c6aa49a5437404": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.521
+  },
+  "5a02bc270515a6b0": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "5a456687349027a0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5a6383d4e4239a8e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5a814407aab5be2d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "5ad5edc3c15c794d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "5b5acc3d443487fc": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5b68da67d1f1966d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "5ba8424309d88913": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "5bd648b9beec90f2": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "5be2fa685b98959c": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.276
+  },
+  "5be8b632d8c7e3fa": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5bfcb7fe37aa5b0e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5c0227ce3d766a27": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5c0a103f7d539661": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.25,
+   "runner_up": "POST_FX"
+  },
+  "5c1ec7a242935ad6": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "5c6b3888eb91d022": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "5cdcbb4c93fc3a3a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5cdd3c9687692984": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "5d10da705c37a909": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5d60c69c42fea9d0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "5d67ae13ba7ba5ac": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.412,
+   "runner_up": "CHAR_NPR"
+  },
+  "5d9f9c3d7902c6fd": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "5dd2491a38f9c82d": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "5de09fbc4b599f08": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "5dee260f9464c932": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "5dee6fa9b4634700": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "5e21346a7cd8319f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5e5c18f8b8c6b4c8": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "5e60a44701232195": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "5e6a0e1001e62a20": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "5e6d2e7989699b6e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.75
+  },
+  "5e7eb50602ecb02d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "5ea33f36c01101e4": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "5ea5af7ef4e20319": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.906,
+   "runner_up": "SHADOW_CAST"
+  },
+  "5eda142f56aba71c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "5f3547f934a899a5": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "5f48ee493cd04f17": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "5f8875d86140bc32": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.812,
+   "runner_up": "CHAR_NPR"
+  },
+  "5fc19f5c4d53f4bb": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "5fc279679cd0b4c5": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "5ff8e6c008c1b652": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "602caf8e4f0336e3": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6034801484cb3393": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6039f0e10c575e60": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "608f54aed6dc2eb5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "60af1fa73e1a6ad0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "60bfca44b55d5105": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "60f7b73a96a2e97c": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "60fc8d9969eb85f7": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "613993ce8c8986e1": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "618561361298d8f4": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.228
+  },
+  "619eb109d40ad23f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "6202e91109180961": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "62283943be06613b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "622a6243d74f90a7": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "62927bedd876cbe4": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "62ef64033a23e02d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "6358372295143d15": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "6366abe3976508c7": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "6368675e0f7d148a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "636a4d96bdecfab7": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "6392072006fe10bc": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "63fff49860e80f39": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "64006356a2b8a49f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "64b7571d7e0a83b1": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "64d3d23b92c57cc2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "655917d41ee9de50": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.613,
+   "runner_up": "CHAR_NPR"
+  },
+  "65a3bea2c609d02a": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "65b209825c81da3a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "6603848f9f312bc4": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "66dfb8fbaf43e066": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "66fbc8853ed71aec": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "670f7895de7196dd": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "6722ff3fa194af73": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.188,
+   "runner_up": "BLOOM_CHAIN"
+  },
+  "674fec540c0b0409": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "6761ce1253e7144f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "67ea77a4b5c26b0d": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "684f65dfb4e50995": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "68652ecfda7cd52e": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "68675fcfbc78c91e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "686ac56402c5cab1": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "6891584f3ada8b48": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "68cc554426520ddb": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "68e21be21e6db413": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.354,
+   "runner_up": "SHADOW_CAST"
+  },
+  "690013362b9ea82c": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "6908fcf949cd6a81": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "CHAR_NPR"
+  },
+  "69359e0a5b8d7bef": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "696f8e48689b1857": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "69814bbfdb079a9e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "69d9de3183f84c18": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6a47e2294d6e61a7": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "6a63c0dc1ae2baf2": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "6a8e2af1ffdd403b": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "6a997cb79d19fe46": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6ae0c6a560df3722": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6b33428db80a6c39": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "6b4f7e73d828de12": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "6b71b1045bd09bf3": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "6b72e553c326d003": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "6b76711df3468b3f": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "6ba285edbc863501": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6bf02e0a5fc0d750": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6bfe8bedd8257e0e": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "6c4d69e16307ff4c": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "6ce77c9f6d67bee6": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6ceae2da7fc2313d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "6d187c42a6e7470f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6d28581981fdc860": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "6d3698e826efa2a5": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "6d38994f98cf7bc6": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "6d9aac75921a89dd": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "6da874ca37ca53b7": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "6de2446824bcebc5": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "6e131a9834a18dda": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6e722c89aad711b2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6efcd492cfe11905": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6f47eb4220ef4e58": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6f5b42c0b34ad6bd": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "6f608121dc6559c6": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "6f72e284cef72b72": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "6f96c4be51986f8b": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "6fafd64eac8c74d4": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "6ff351ebec62ebbf": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.75
+  },
+  "6ff356f33bee5fae": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "70018974c730991a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "70297abcae71cd9b": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "7046415660d93f94": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.356
+  },
+  "706210260cae9074": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "70a60b3a9427fb91": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.798,
+   "runner_up": "UI_2D"
+  },
+  "71aa9cf0125f1a76": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "71c3e78727f30d27": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "71f646c3f65960fd": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "7275bb132b00ba53": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "7294aef97f914acf": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "72d1b5919abe01a9": {
+   "stage": "ps",
+   "role": "COMPOSITE_TONEMAP",
+   "confidence": 0.59,
+   "runner_up": "SHADOW_CAST"
+  },
+  "72ff60bcc1e137c2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "736ae7498f5ec30c": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "736f4bad2a3676c0": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.356
+  },
+  "73a63282acfc253a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "73ad534574ff0086": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "73bb6da9b5136277": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "73c3433695ce7fec": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "74946534e10b018c": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "74e4c35b65032147": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "7539006b2b9f64a2": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "75b3abf4ceb34e9c": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "75b9ff54b46f8128": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "75c2ed6ea6661fa6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "760cfeb44f586f58": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "7657f3ace07034e5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "7666e671724b3508": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "7672f3933595a51d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "76d12cb21a9206b4": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938
+  },
+  "77425badd4594989": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "77538f0d3cc852b5": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "77a08a84e3825394": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "77c51cb48b267a7c": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "77cdeab1e9ad38ef": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "782eff25d083b8bd": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "785617b80471dcf1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7859957c78f7cc62": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "78668e9e62390e1c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "78b19ed56bd8f9b0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "78b2d53e3c6982bc": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "78b3862e3a491b89": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "78d96ab22f4e07d8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "CHAR_NPR"
+  },
+  "78ef53870414f907": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "79a6aec58a434777": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "79c3668f5bb51b85": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "79cc128026090bcf": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "79e7c6d9c1c3ad4e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7a0d984b57bd5629": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7a3824bbcd9cb25e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "7a622ece2c5bf2fe": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "7a67754f7b433996": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "7a8db9b390c371f2": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "7aa0573f647b6910": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "7ac6f8cf4f5d6c56": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "7ad3bff14749da3d": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "7ad7cb2f9f091643": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "7b01d62340b2e37b": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "7b74e4b50e4d3a9e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7c5cf0a70695ccbc": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "7c7caf7b36e47ec2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7c843f67e85c7495": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7ca1c314be901035": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.613,
+   "runner_up": "CHAR_NPR"
+  },
+  "7cb377d17d3e318f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7cd936ea900f748e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7cf507668ee369f8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7d77dd30eea0e1b2": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "7d87fa1fd1c9fa7e": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "7dcb6dade849a44b": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "7dd970f10b091185": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "7e367b8063a52c29": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "7e7297a635e9fa5d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "7e7e75c89ec1c02b": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "7e9783342c745d0f": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "7f6d1f7bfd500e79": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "7f72481f4bf5d610": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "7fa02ac729288d5d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "8030e0a98d79f5d9": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "8068ec6183d6b621": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "807d593983defdc8": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "80b7506117636f49": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "80b8a148dc159362": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "812cad2399be30b8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "819682f5a89d7a4b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "81f3d1e0e08ebf6a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "820cbcfe0de4b473": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "826190e620edb95d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "828f92b7c9d6e69f": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "82a2c33343ab4375": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "83231abfce0a8071": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "833a37ab9e1eeb8b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637,
+   "runner_up": "CHAR_NPR"
+  },
+  "83a72b759d9238ba": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "8483c9340c1553b8": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "84c55818bcc28e8d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8576593a34b457dc": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "858630226407b034": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "85b8e47f9c57eedd": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "8627db2ca3a50e9c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "863a90fc197b4a0a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8697f6d5fbdb06e6": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "86a6c45c04919455": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.354,
+   "runner_up": "CHAR_NPR"
+  },
+  "86d40386598d9ef6": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "86e23ff70fbc3fbd": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "86f80250c81e03bc": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.625,
+   "runner_up": "SHADOW_CAST"
+  },
+  "8700fbe43de1f252": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "870e85b095fbe5a1": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "8759ac4e91c0f4cd": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "8759ceee97dfb149": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "875d0c79f121f134": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8773cb908fac1905": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "87ac7b501210ff44": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8833b74dd5c93ebb": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "885fb5309f1f473d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "889df762762f194e": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "89064a9cc3ec3da9": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "891ccca0d0281a55": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "897d69367ee0e37d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "8b32ba8a80df2af1": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "8be52b89129103f8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8bfe8b5bd6e2f471": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "8c159f5937f2ac87": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8c986913acf5083d": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "8ced2bb6a00699ad": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8d22fa41bd30c26f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "8d7c664bb174a05f": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "8de5ad990d0dd947": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "8dfe83f79141c058": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "8e3df0d91291f12c": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "8ea0e83a1409cc2c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8eab9a44e2a16732": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "UI_2D"
+  },
+  "8eeadd11face4d45": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "8f2638c01784c61b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "CHAR_NPR"
+  },
+  "8f7e38b119f86d76": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "8fb173a665f0044e": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "8fd4b01ec22d41ed": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "90211afbf5529f2e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "90380595fc270b36": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "90a9619b0a765645": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "90b2ac70ec4269fc": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.5,
+   "runner_up": "POST_FX"
+  },
+  "90c2a2e43d9345a6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "90dc9e546cd67682": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.894
+  },
+  "90dfb338c7c77d0a": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "9114513d30499637": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "91231352bf73e857": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "912bed69ef9d06cf": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "916fb1314b446a62": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "9174b6517166f67c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "91833950132efbe6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "91920c56f8b7ad40": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "91abcfa9ed4a3705": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "91be8d3492d96964": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "91d4afcb7758a2ba": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "91f1bbf8264f86bb": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "9217e44a61e500d0": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "926c20296492ab48": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "928267b82be26a7f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "92b01d1ab49bb961": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "930157fb2b827d38": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "93429ec06b2fb533": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "9348a338cf25d163": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "935386e2aca31375": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "935c705370af7c96": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "937b00ba97467b7e": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "937ef1509c0c52bc": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "93862e5e00c00b1b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "939e7cffe8799ec1": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "93a6f85c4fb32de0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "93fb6768fc27f628": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "940606383ad74d09": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9408e7b274e23e37": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "941bde52b33e4ba0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "945881cfce10e1cf": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "94798eaf29b1d32a": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "948a2a830921197f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "94a0a57f565dbe18": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "94b7b2802a401989": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9590e1c37448149e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "95a09fabe24b2f5a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "95bcba7c64a270ce": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "96ab78ccae13c6a2": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "96d50e933a384ec2": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.812
+  },
+  "9715a8cf6f909519": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "976c72b55d850064": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "9786e5479f305424": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "978ec436724d2eb2": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "97d271bb776896a7": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "97d68dd158920d9e": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "981c9c503a655e77": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.75
+  },
+  "983926e6991cda59": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "987a0a2066d91139": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "987a38e8acd72597": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "989f208ddb82b4b4": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.188,
+   "runner_up": "SHADOW_CAST"
+  },
+  "98a6b210f4aa58fe": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.356
+  },
+  "98bdf3f43c46e637": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "98d532f61fe90dee": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "98e7cc4dd7f72d3e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9908dc934c45486f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "99278e65a2872e84": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "99e7bf40d11d4186": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "99f07666d9030db9": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "9a2c64bfa3d08e92": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "9a3a65e0082ea7a8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "9a3f19adfcf8f12b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9a81c41cb60e63f0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "9aac078c9c82dd04": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9aca7e61df8e20c8": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "9b46168fe51b2be0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "9b7163201dbba1d4": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "9b86bb3b3e93b81f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9bcea2e702d01cdb": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "9bf13086667ff45c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "9bfde25b5bb96787": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "9c4dcfb757e2616e": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.354
+  },
+  "9c5cf9e877a79bea": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "9ce2b30b6633682d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9d00c0bca7a7b893": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9d3f5d8454f21ef9": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "9dbc479188c59df7": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9df08704aea9454c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9dffddca7aeb954b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "9e111b51d7986506": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "9e2cfe80f3aad949": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "9e5dabdf981f8cc1": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "9e8c873b68881b45": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.963
+  },
+  "9f41e82de2bb0be9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9f59dc4e11e30dd1": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.711
+  },
+  "9f5c31b0df61f6d8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "9f7a7daf25732f24": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "9f85de063e909b6d": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "9f87270dcd9005c2": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.548
+  },
+  "9fad76a9e7611238": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "9fb533c5b662f337": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.354
+  },
+  "a054ccf60752d2a8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "a0804329f9805e13": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "a08e57f408d65b38": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "a0cb8260a8020050": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787,
+   "runner_up": "CHAR_NPR"
+  },
+  "a0de07d6563449c5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "a14ff0fac39ce3f9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "a17fcb7cabb04209": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "a1aa515701c9d5b9": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "a1cdfaaa6971c63f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "a2122bca107b4ffd": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "a24f5f59abbe73f5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "a298b9c29ed9549e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "a298d655f8bf4cff": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "a2a884410c758c64": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "a2ab22d871d60348": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "a2fe9cc96a078373": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "a31796b908fc4524": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "a346d93c961925dc": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "a36fcd0065f0e468": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "a3744dc907096031": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "a37b3d5a05c0a7a0": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "a3b9faf283d73086": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "a3e4734dbd1d6a75": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.354,
+   "runner_up": "SHADOW_CAST"
+  },
+  "a408d8d1e190baff": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "a4f0630cb7598cc6": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8
+  },
+  "a526b69ebb619135": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "a5549d7321e05f31": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "a581517dea33f2d3": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "a598f64f4565e459": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "a616e272df2bb68c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "a68cc5133b9b3953": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "a6d149e974dfaecf": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "a71d9f14641afc0a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "a7ad0aba0331988e": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "a7af1005d8583f84": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "a82bd2c3cc82800f": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "a83b00ed0687ba1e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "a84c6042f4c6b3c9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "a8a97ccc50e1dac4": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "a9b5af24e7f4b304": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "a9bb3f87dc08f780": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "a9f1655414d90d18": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "aa21ebe9bf125635": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "aa294c3686defa6e": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "aa2ce6acd130095d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "aa2ff89a961fbad7": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "aa633eeb4cb4a76a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "aa8849bf2b014712": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "aaafc1f5071f3b01": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "aabcc2672d37eafd": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "aae974a66f00147a": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.354,
+   "runner_up": "SHADOW_CAST"
+  },
+  "abbccb9619b6484d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "abef9236cac84993": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "ac27d28e863aaec2": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "acafb721c822de84": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "acd61cbfe34ae185": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "ad17ed66574c5c5a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ad28131314704538": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "ad3baf913206d472": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ad5979628a1f1364": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ad75c490e63bb727": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "ada66e5a0c9f054f": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "ade24980198a96c2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "ae27c0484ab51ed5": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "aebca31a19b69eea": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "aef5fb3e5a0f946a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "af0a06a9059c334d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "af0d7e2cf35b78da": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "af93cd4b7a5ead1d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625,
+   "runner_up": "COMPOSITE_TONEMAP"
+  },
+  "afd94f80b4685436": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "afe8a41cb3610a8c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "aff3af97fafc5e2c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "b00b8ccf30bde899": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.188,
+   "runner_up": "SHADOW_CAST"
+  },
+  "b011acc3f425de0f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b06d132406abec1b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "b07919749c4328f2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938
+  },
+  "b0e755e9aa7bda74": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b0f6604a15ac2e62": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "b111010ce566ebe5": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "b186852585635193": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b1b0abc2d01741d5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "b2191f57a4772389": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b222dfc5b21e2fe7": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "b23f65c0716c304d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b2c976057c78c824": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b2fe91547141e099": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b307263dee083e0d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b35e523d5c0928da": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "b3b2a35f42c48231": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "b3daf82241d5fd79": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b51f6693cbd2d36b": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "b56e3fc19366bac9": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8
+  },
+  "b59c0f58e476da24": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b5c732e01e971879": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "b60a59bbbc7b9b18": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "b6113a6a5ed7c51d": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "b7005bfaea902458": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b7343b7b31443c0a": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "b74395feb0d347be": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.613,
+   "runner_up": "CHAR_NPR"
+  },
+  "b778a6113b429a2f": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b7a1b3e9f6cca352": {
+   "stage": "ps",
+   "role": "COMPOSITE_TONEMAP",
+   "confidence": 1.0
+  },
+  "b7a6a6abebda9dee": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b7b1a2c7472e87db": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b7b7d64b5c3b8421": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b8061417406db3ef": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "b80950bc791aae09": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b81aee4c7e9725ca": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "b83ce61f6c6353c4": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "b83e3dd95a3a3a2a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "b88bc184b92e5062": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b8be6fb145bd7fc2": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "b8c8a1439e146341": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637,
+   "runner_up": "CHAR_NPR"
+  },
+  "b8cf2f0f17cbb85a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b8f4d6b358c33409": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "b8fb15d58b99d823": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "b8fdeeda83c93cce": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "b9303068ab5e91f0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "b93fa34262db871e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "b94871d05247251f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "b964cd7283998ff5": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "b99918d91ed61f4e": {
+   "stage": "ps",
+   "role": "GBUF_WORLD",
+   "confidence": 0.356
+  },
+  "b9a72456b6c6b3a5": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ba1663c20710d06d": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "ba32c7c19e44207b": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ba5e57547b8ca1ae": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "bad34841c877f0f8": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "baeb556d05d3b308": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8
+  },
+  "baf3f0c61132f6ba": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "bafea67ca052b2b8": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "bb11bb5502b8516b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "bb17280f64376ec0": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "bb2363bceb71565d": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "bb941d362b2bf027": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "bc0fcd8a0219ab41": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "bc3d1abd519b1278": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "bc9a5aa0aacc13c9": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "bcdbfa53b28fde07": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "bcdf3e88991e5dd7": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "bd56df7ced6caf93": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "bd69c682ef12f707": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "bd8a4ce6112c387b": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "bdd2d469036cb12a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "bddfd8127c3d215e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "bdfb0fe517539d38": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "be06a0825f645dac": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "be3b4ff5867bedd0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "be50326051564391": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "be541cacf2887e21": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "be805f0c7e6a6e7b": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "beb737731fc80443": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "bf13e0ea4d7441b3": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "bf47a7ca57480734": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "bf4bd2696cb1c3a1": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "bf695f762373ac6d": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.625,
+   "runner_up": "SHADOW_CAST"
+  },
+  "bfa0df8a461d2909": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "bfc4b50f047a2454": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "bfda1fec7602a2b2": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "bfdbfd29896c90eb": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "bff2f6cd900536f7": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "c005000c03ee8dce": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "c03c5fb1c8509c13": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "c04fa3f91bd12ce8": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "c07d3131b459d676": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "c0cc3631c8f77c47": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "c1046ce2de24be5e": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "c15b4a04b9c42f08": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "c2497bba169180b0": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "c29a5c4fa50f0a1e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.656
+  },
+  "c3150fcd713d1809": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "c31899ac8a4c4bfe": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "c33f36b93dea5bc5": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "c37cd745773623ae": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "c3b46a1c6cce9269": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "c3c20898405ac1da": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "c44521705a28398f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "c4623cc88fb5f7df": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "c47cb3a02aca7e1b": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.798,
+   "runner_up": "UI_2D"
+  },
+  "c4f3e243f3f0ef9a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "c52783ba6c2549cd": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.228
+  },
+  "c57cc15103253753": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "c5801d7cc71e47f8": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "c60047b7f7e61f1b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "c609e27b87329a89": {
+   "stage": "ps",
+   "role": "GBUF_CHAR",
+   "confidence": 0.566,
+   "runner_up": "GBUF_WORLD"
+  },
+  "c67ff4b645155724": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.188,
+   "runner_up": "SHADOW_CAST"
+  },
+  "c6d3ae94c564041a": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "c6d97e1eda5b9e2e": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787
+  },
+  "c7116c17a067902d": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.354,
+   "runner_up": "SHADOW_CAST"
+  },
+  "c72844c91bbe2c59": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "c72a0ae4acd5b8a5": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "c78211e2c2941652": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "c7a49cf35c90c4b1": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "c7e1211bfc558ce4": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "c88c7bf8ecc64807": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "c8c7460e09a92b15": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637,
+   "runner_up": "CHAR_NPR"
+  },
+  "c9285ee9c7de5aec": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "c93fbadaf5927553": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "c99ef64b11256fa4": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "c9c9c8ae4f58bf0a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "c9eb7140d5ff1797": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "ca09c53e16ab4ed8": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "ca8f629c40333e3d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ca94b538e950319e": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "ca9edf303a87fe65": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "cae4a5941da3f59e": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "cb10f315d9001979": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "cb10fc68e278a922": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "cb31153aa02d7e4a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "cb53ff119bd18648": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "cbc063d4428dbce4": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "cbe2d14dafdd04ff": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "cc02f5f8a5d4dd7d": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "cc5c9fb13cc5ce65": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "cca4e439346584d3": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ccb79564ee6179bd": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "ccea5a8988a66998": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "ccef938ebad5ac7d": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "ccff1f9f2eeae2d1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "cd625e0ca5c0b7a7": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ce3cb6beeedac105": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "ce6bfbf872141f82": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "ce8ad2997c55e7c5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.75
+  },
+  "ceb6786bf8b5b8f8": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "cf81319f6a2fed94": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "cfd7f0d6475068d7": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "d070501eefe87347": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "d09b51d7943e60dc": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d0a14af7b514c594": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "d1551eebdb40888e": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "d15d394abecfbeba": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "d19db3660c2b9c48": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d27cf2674a3f41ed": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d2ffef89a3b9e86b": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "d36425a2c4f4c7e1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d3e0944b48e8c77c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d3f4e5a84ece3940": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "d450ece714439f84": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "d47cb425d865ed3a": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "d48a48f9efab1f65": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "d519034f0ef25de0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "d534373976f92107": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "d53febbba5cea9ce": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "d57edb815a95c94b": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "d5d09e9aa2e799ef": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "d5e1a3471c78e2af": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "d6114166d4897522": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "d633f4fd80175151": {
+   "stage": "ps",
+   "role": "FORWARD_LIT",
+   "confidence": 0.787,
+   "runner_up": "CHAR_NPR"
+  },
+  "d647b130e06654bb": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d665a94553e43b02": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d68674c303236a7d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "d693b423c31efe80": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.844
+  },
+  "d6b10f21902e3c61": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "d6bed816d046d824": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "d6edf2a85769dcc7": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "d70d2a5620018d5e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d737d7444188fb19": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d739c78a3ccb3239": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "d75a2096c9d2f907": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "d7d6b3296260d00c": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.711
+  },
+  "d83ba76a7022c1d0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "d86f31be2a0fc693": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "d8999591ec1d29d4": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d8d4f3db12ffd2a1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "d8eb799404c2db32": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "d922e0090e4eb4ba": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "d94da1287931e589": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "d95630bb6b52583b": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "d9e6a0fd8c92726f": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "da03d0619fab4485": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "da1c5bebde4fc1d0": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "da664273d9b03f0d": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "dac75bd6eb445d9b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "db2712c95f60a1f5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "db329bdfe1a7c8d7": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "db8a29984a78bace": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "dbaec004f94e6ee5": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.196,
+   "runner_up": "UI_2D"
+  },
+  "dc1b63517e8dc919": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "dc34ada48279c97c": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "dc4237e40f0f7baa": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "dcab964ea18737b3": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "dd20cbc3660dd2d9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "dd221b96cca38281": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "dd612a426939e2e0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "dd66d92981f75ccd": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "dd7d434ee4142314": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "dd7dc743200c97d0": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "dda19e48ae323ba2": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ddc358c48a3c0949": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "dde30be3d26c5451": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "de1eb266127cfe72": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "de33e859c08a67ce": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "de9bbc6c39ff9406": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.963
+  },
+  "deec60fde0a8b3fb": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "df53a28d4f191114": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "df7102e27acd9e7f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "df8ab81241070757": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "dfc9d1746f510a3f": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "dfd19d7270e514f1": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "dfd713d051882c74": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "dfff933739cbda3b": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "e01b9e4e7e7ce7c4": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "e02391b5e453d2a5": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "e02bf6919d309e10": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "e06079f2afbd41a2": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.276,
+   "runner_up": "SHADOW_CAST"
+  },
+  "e0940fe3b6cf71ac": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e0accc6885339f5f": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "e0ad9163364a9480": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e0c550c042260eb3": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e101638e25a5ad1c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e140a8445dd59ab6": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e197c0fd6bd3933c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e1b2cd36e387dd3d": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.521
+  },
+  "e1bce3bf8180f78a": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "e1e4f5d730ce7163": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "e212ddfd772b3fac": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e218a8f41fb40129": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e2aec80ed72b6c06": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e31d7819efe6bb2a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "e35e1db552ce5071": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "e36dea3e7fb3fd9c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e38058b82f8642c9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e3807796989fc619": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e38631e9ff289c02": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e3a0a48a6ad2604d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e3dbeabc8d677c73": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.425,
+   "runner_up": "UI_2D"
+  },
+  "e3dc4ff26d9e8bc9": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "e3fe8a900ad5878b": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e42e5b58ef2bfa87": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "e42f80f0f0d563af": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "e45ca32bb2ce7c87": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e502774da8c9d1f6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "e59b55238241f863": {
+   "stage": "ps",
+   "role": "SHADOW_CAST",
+   "confidence": 0.354
+  },
+  "e5cfd2686e11899f": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "e5d186babe3de89d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e6037346469d11d2": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e60cf332717c35fa": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e65d9ef2c0025ccb": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e6a015b8aad4b16b": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e6b979a6f10611fe": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e6ed86ee6c7c1a86": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e6f940bed87a4020": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "e725d97ecc763ef2": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "e7298ebda9f33a48": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938,
+   "runner_up": "UI_2D"
+  },
+  "e74221b58e5a310a": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "e74a8bf37d33965d": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e7d3494dad041dfd": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e83a0bc281e905e4": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e849e83e2f3d0cb6": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e84b6ce8035274cd": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e889d041da3285fd": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "e88bcd817a0ce7d6": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e8c3fa8c43accb02": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "e8eab0bbf35a4206": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e91a6caf58dccda0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "e922f8d2fc2c8f0d": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "e93f1feaef4104c8": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "e946ee3ca6ec9c2c": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "e96bd4acf4fd1429": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "e99d57da89ede895": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "e9f050f4c7e2118f": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "ea0ec00d0d66cb98": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "ea557abc57a8255f": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ea5e11c9557c0375": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "ea6ff6c77d3fd898": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "ea8a2c0a3ca68429": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "eaac9fc80aee733c": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "eb1da9b892a07e24": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "eb319912218cd38e": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "eb4f2a0037e5d62f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "eb94099825c357b6": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "ebb8e432bb2ff1af": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "ebddef851a27aa07": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "ec4f05c53046a40a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "ecdee546ad8a81a7": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.798,
+   "runner_up": "UI_2D"
+  },
+  "ed0e388694a6de05": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "ed87aa9b96cbef78": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "edf42568d9d75306": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "ee34ae36fec426bc": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ee61caf732fec5a7": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ee6def4f75b4cd58": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "eee079a7e0a1ff60": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "eee178b1492508d0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "eee8d59dc951d34e": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "ef4e1178745fb212": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "ef6622aaf39133da": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "ef6b96fc09c3c114": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "efa13f53702e3583": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "effeb57ddeef35a9": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.688
+  },
+  "f0086fa6844cdf4a": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "f018fa04f40d3e76": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "f03573a20e4d75eb": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "f063db8d0f26b9d9": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "f0a0dc426f1b82d7": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f0d7426f106a5a46": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f0fa9015ccfc9cb7": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f11f5c04cdd62181": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "f1241f0eac5fac2d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "f13576b13dd76a5e": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "f1b1b46054875ee7": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.454
+  },
+  "f1c2d1562efb5612": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887,
+   "runner_up": "SHADOW_CAST"
+  },
+  "f1c9e9a12dc0b5a9": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "f1ee89a51419f31e": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f2028f380e2a9db4": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "f22e1f305df06b6f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f247064b699b06ac": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "f25cb4a4dcb67049": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713,
+   "runner_up": "CHAR_NPR"
+  },
+  "f2a0bd06393319ce": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "f2e2a0b4b44540d4": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "f2facda04f7f6211": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "f34f80b6154ef4dd": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "f3657e811a879981": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "f39cd0c947d15cbf": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f3b6543c64c15057": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "f3f21419c36e5310": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "f4057f3960d1d66a": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "f44072ca16550f61": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "f4534fd7edb5bec0": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "f45da3ed183e0135": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "f45ea4808289afdf": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "f49106f93bdea1e6": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "f4ee43edca2c7a05": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "f4fa8032e37806a3": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "f515a2d6123c8893": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "f56e332431326b24": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "f5a86a3ca9a4531f": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "f5b0eb0f814f1664": {
+   "stage": "ps",
+   "role": "UI_2D",
+   "confidence": 0.6
+  },
+  "f5d8ba9f25887779": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f67ab42f09594839": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.887
+  },
+  "f67b1de9173d3c47": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f680181d868d0c21": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f6d5f92137af691f": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f73ab2ec063086c5": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "f776a64d1736bb59": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8
+  },
+  "f7cc912dcb022e88": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "f836ff1e348ecea0": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "f89d967b501a6b95": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "f8c2341be8a8fb53": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8,
+   "runner_up": "COMPOSITE_TONEMAP"
+  },
+  "f8e4cef064cade7b": {
+   "stage": "vs",
+   "role": "SHADOW_CAST",
+   "confidence": 0.454
+  },
+  "f8ec48796cd9979b": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "screen_quad_vs",
+   "confidence": 0.938
+  },
+  "f8f23d40904ea392": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "f906f9a220f0ce87": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "f9226cd45971e26e": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "fa977b61d4e33f16": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.467
+  },
+  "faa52249db335d7c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "fab351496d989f78": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "fb640a52bdd1ff62": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "fb6e5d649e4b5ad1": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "fb88d82585f64bfb": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "fbbbc7e7436e0402": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "fc31865da004490c": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "fc4a3ff9a7831ade": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "fc50cb5ba775d92c": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.938,
+   "runner_up": "FORWARD_LIT"
+  },
+  "fc52b49c28224eda": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.713
+  },
+  "fcc5799d6f1b2d04": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "fd27b01c957d66c1": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.75
+  },
+  "fd4f94842c539307": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "fd56e6fd7cc0a696": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.388,
+   "runner_up": "UI_2D"
+  },
+  "fd85ae7fbdf4693a": {
+   "stage": "ps",
+   "role": "POST_FX",
+   "confidence": 0.8
+  },
+  "fdaddf327061c1bd": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "fdef24840a818f1d": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "fe2ed2e618f35bb4": {
+   "stage": "vs",
+   "role": "OTHER",
+   "sub": "geometry_vs",
+   "confidence": 0.637
+  },
+  "fe5346130ae9003a": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "fe93dd1846e1b1bb": {
+   "stage": "cs",
+   "role": "OTHER",
+   "sub": "compute",
+   "confidence": 0.875
+  },
+  "feb9ffba93119fe0": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  },
+  "ff4cdb262899c186": {
+   "stage": "vs",
+   "role": "UI_2D",
+   "confidence": 0.188,
+   "runner_up": "SHADOW_CAST"
+  },
+  "ff512677cc370a57": {
+   "stage": "ps",
+   "role": "BLOOM_CHAIN",
+   "confidence": 0.362,
+   "runner_up": "POST_FX"
+  },
+  "ff57042992b62e44": {
+   "stage": "ps",
+   "role": "CHAR_NPR",
+   "confidence": 0.875,
+   "runner_up": "FORWARD_LIT"
+  },
+  "ffe4fa9833999dc6": {
+   "stage": "ps",
+   "role": "OTHER",
+   "sub": "unlit_or_utility",
+   "confidence": 0.625
+  }
+ }
+}

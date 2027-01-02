@@ -74,7 +74,7 @@ def main():
     if a.reflection: refl = json.loads(Path(a.reflection).read_text())
     elif a.stock: refl = json.loads((shader_lib.view(a.stock) / f'{a.key}_b.json').read_bytes())
     else: sys.exit('need --reflection or --stock')
-    if refl.get('stage') != 'ps': sys.exit(f'{a.key} is a {refl.get("stage")} shader; only pixel shaders are handled')
+    if refl.get('stage') not in ('ps', 'cs'): sys.exit(f'{a.key} is a {refl.get("stage")} shader; only pixel and compute shaders are handled')
     with tempfile.TemporaryDirectory() as w:
         names = build(a.key, Path(a.msl).read_text(), refl['bindings'], out, Path(w))
     print(f'built {", ".join(a.key + n for n in names)} → {out}')

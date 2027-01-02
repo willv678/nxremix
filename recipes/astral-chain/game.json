@@ -1,0 +1,57 @@
+{
+ "how_to_read": "Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.",
+ "draft": true,
+ "status": "draft",
+ "engine": "PlatinumGames' engine",
+ "game_version": "1.0.1",
+ "features": [],
+ "name": "ASTRAL CHAIN",
+ "title_id": "01007300020FA000",
+ "build_id": "4b159f0f7a360669738390ee8657b4f0",
+ "app": "/Users/willvarner/games/AstralChain-nxnative/AstralChain.app",
+ "work": "/Users/willvarner/games/AstralChain-nxnative/work",
+ "build": "/Users/willvarner/games/AstralChain-nxnative/build",
+ "extract": "extract",
+ "chain": "1c28f9cc4899",
+ "nxnative": "/Users/willvarner/dev/blind/nxnative",
+ "host": "/Users/willvarner/games/AstralChain-nxnative/build/tools/dmhost",
+ "host_ref": {
+  "repo": "willv678/nxnative",
+  "branch": "nxremaster-one"
+ },
+ "binary": "main.patched.bin",
+ "res_profile": "res_profile.py",
+ "shadows": {
+  "module": "shadow_patches.py",
+  "group": "shadow",
+  "stock": 1024,
+  "sizes": [
+   1024
+  ]
+ },
+ "shaders": {
+  "roles": "shader_roles.json",
+  "patches": "shader_patches.json",
+  "sets": {
+   "stock": [],
+   "remastered": [
+    "ac_pixels"
+   ]
+  }
+ },
+ "env": {
+  "DM_NVN_ANISO": "16"
+ },
+ "pbr_cache": "pbr-cache",
+ "target_scale": {
+  "900p": 1,
+  "1080p": 1.2,
+  "1440p": 1.6,
+  "4k": 2.4
+ },
+ "launcher": {
+  "recommended": {
+   "res": "1.5x"
+  }
+ }
+}

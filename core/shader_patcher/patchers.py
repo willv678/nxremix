@@ -16,7 +16,7 @@ import inspect
 import re
 from pathlib import Path
 
-from .msl import Msl, PatchError, SET, call_args, split_args
+from .msl import Kernel, Msl, PatchError, SET, call_args, split_args
 
 SHADERS = Path(__file__).resolve().parent.parent / 'shaders'
 _C = re.compile  # noqa: N816
@@ -574,6 +574,10 @@ from . import corner_light as _corner_light  # noqa: E402,F401  (registers corne
 from . import sun_rays as _sun_rays  # noqa: E402,F401  (registers sun_rays)
 from . import clear_tone as _clear_tone  # noqa: E402,F401  (registers clear_tone)
 from . import showcase as _showcase  # noqa: E402,F401  (registers showcase_light, showcase_leaf, showcase_cloth)
+from . import pixel_scale as _pixel_scale  # noqa: E402,F401  (registers pixel_scale)
+
+
+KERNEL_PATCHERS = {'pixel_scale'}      # those that also take a compute shader (msl.Kernel)
 
 
 def takes(patcher, name):
@@ -583,7 +587,9 @@ def takes(patcher, name):
 
 def apply(text, patch_id, patcher, **params):
     """Patch one shader's MSL → (new text, report). Raises PatchError when the hook is missing or the patch is already in."""
-    msl = Msl(text)
+    kernel = '\nkernel void main0(' in text
+    if kernel and patcher not in KERNEL_PATCHERS: raise PatchError('a compute shader, which this patcher does not take')
+    msl = Kernel(text) if kernel else Msl(text)
     if patch_id in msl.patched: raise PatchError(f'already patched with `{patch_id}`')
     report = PATCHERS[patcher](msl, **params)
     msl.mark(patch_id)

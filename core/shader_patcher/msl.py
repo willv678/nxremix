@@ -264,3 +264,19 @@ class Msl:
             out.append(l)
             out += self._inserts.get(i, [])
         return '\n'.join(out)
+
+
+class Kernel:
+    """A compute shader's MSL for the few patchers that take one: its lines, and the same marks as a pixel shader's."""
+    kernel = True
+
+    def __init__(self, text):
+        self.lines = text.split('\n')
+        at = [i for i, l in enumerate(self.lines) if l.startswith('kernel void main0(')]
+        if len(at) != 1: raise PatchError('no single `kernel void main0`')
+        self.sig_line = at[0]
+        self.patched = sorted({l.split(MARK + 'patched ')[1].strip() for l in self.lines if MARK + 'patched ' in l})
+        self._marks = []
+
+    def mark(self, patch_id): self._marks.append(f'{MARK}patched {patch_id}')
+    def text(self): return '\n'.join(self._marks + self.lines)

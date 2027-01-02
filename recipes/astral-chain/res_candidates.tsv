@@ -1,0 +1,80 @@
+# DRAFT candidate sites from core/scanner/binary_probe.py. Not a patch: confirm each site before use.
+offset	kind	was	group	score	note
+0x40e098	pair_lo	0xd280a008	res	0.95	1280x720 packed in x8: low half
+0x40e09c	pair_hi	0xf2c05a08	res	0.95	1280x720 packed in x8: movk #H, lsl #32
+0x3a2390	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x3a2394	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x40e25c	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x40e260	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x40e884	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x40e888	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x40eec4	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x40eec8	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x40eee8	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x40eeec	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x40ef0c	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x40ef10	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x40ef30	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x40ef34	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x40f070	mov32	0x5280a002	res	0.85	1280x720: mov w2,#1280; height 1 instruction(s) away
+0x40f074	mov32	0x52805a03	res	0.85	1280x720: mov w3,#720
+0x40f098	mov32	0x5280a002	res	0.85	1280x720: mov w2,#1280; height 1 instruction(s) away
+0x40f09c	mov32	0x52805a03	res	0.85	1280x720: mov w3,#720
+0x540da8	mov32	0x5280a016	res	0.85	1280x720: mov w22,#1280; height 1 instruction(s) away
+0x540dac	mov32	0x52805a17	res	0.85	1280x720: mov w23,#720
+0x541350	mov32	0x5280a008	res	0.85	1280x720: mov w8,#1280; height 1 instruction(s) away
+0x541354	mov32	0x52805a09	res	0.85	1280x720: mov w9,#720
+0x9045c8	mov32	0x5280a001	res	0.85	1280x720: mov w1,#1280; height 1 instruction(s) away
+0x9045cc	mov32	0x52805a02	res	0.85	1280x720: mov w2,#720
+0x40f038	mov32	0x5280a002	res	0.65	1280x720: mov w2,#1280; height 3 instruction(s) away
+0x40f044	mov32	0x52805a03	res	0.65	1280x720: mov w3,#720
+0x40f12c	mov32	0x5280a013	res	0.65	1280x720: mov w19,#1280; height 3 instruction(s) away
+0x40f138	mov32	0x52805a14	res	0.65	1280x720: mov w20,#720
+0x40f1a8	mov32	0x5280b409	res	0.65	1440x810: mov w9,#1440; height 3 instruction(s) away
+0x40f1b4	mov32	0x52806556	res	0.65	1440x810: mov w22,#810
+0x575c94	size32	0x52a11e01	pools	0.9	143 MB; 2 more size literal(s) within 64 instructions; near 'GRAPHIC BUFFER'
+0x1b6a20	size32	0x52b3400a	pools	0.8	2464 MB; 6 more size literal(s) within 64 instructions
+0x1b6a64	size32	0x52b3400a	pools	0.8	2464 MB; 6 more size literal(s) within 64 instructions
+0x1b6a6c	size32	0x52a5200a	pools	0.8	656 MB; 6 more size literal(s) within 64 instructions
+0x1b6ab0	size32	0x52b3400a	pools	0.8	2464 MB; 6 more size literal(s) within 64 instructions
+0x1b6ab8	size32	0x52a5200a	pools	0.8	656 MB; 6 more size literal(s) within 64 instructions
+0x1b6afc	size32	0x52b3400a	pools	0.8	2464 MB; 6 more size literal(s) within 64 instructions
+0x1b6b04	size32	0x52a5200a	pools	0.8	656 MB; 6 more size literal(s) within 64 instructions
+0x1b6cb4	size32	0x52b3400a	pools	0.8	2464 MB; 6 more size literal(s) within 64 instructions
+0x1b6cf8	size32	0x52b3400a	pools	0.8	2464 MB; 6 more size literal(s) within 64 instructions
+0x1b6d00	size32	0x52a5200a	pools	0.8	656 MB; 6 more size literal(s) within 64 instructions
+0x1b6d44	size32	0x52b3400a	pools	0.8	2464 MB; 6 more size literal(s) within 64 instructions
+0x1b6d4c	size32	0x52a5200a	pools	0.8	656 MB; 6 more size literal(s) within 64 instructions
+0x1b6d90	size32	0x52b3400a	pools	0.8	2464 MB; 6 more size literal(s) within 64 instructions
+0x1b6d98	size32	0x52a5200a	pools	0.8	656 MB; 6 more size literal(s) within 64 instructions
+0x40e0b0	size32	0x52a26c08	pools	0.7	310 MB; 0x14 bytes from a render-size site
+0x575d50	size32	0x52a15601	pools	0.7	171 MB; 2 more size literal(s) within 64 instructions; near 'PL FILE'
+0x575d74	size32	0x52a1ea01	pools	0.7	245 MB; 2 more size literal(s) within 64 instructions; near 'EM+BG FILE'
+0x175b1c	size32	0x52b20008	pools	0.6	2304 MB; 1 more size literal(s) within 64 instructions
+0x175b20	size32	0x52aa0009	pools	0.6	1280 MB; 1 more size literal(s) within 64 instructions
+0x1789d4	size32	0x52b20008	pools	0.6	2304 MB; 1 more size literal(s) within 64 instructions
+0x1789d8	size32	0x52aa0009	pools	0.6	1280 MB; 1 more size literal(s) within 64 instructions
+0x287b6c	size32	0x52b00209	pools	0.6	2049 MB; 1 more size literal(s) within 64 instructions
+0x287c2c	size32	0x52b00209	pools	0.6	2049 MB; 1 more size literal(s) within 64 instructions
+0x288794	size32	0x52b08009	pools	0.6	2112 MB; 1 more size literal(s) within 64 instructions
+0x288824	size32	0x52b0020a	pools	0.6	2049 MB; 1 more size literal(s) within 64 instructions
+0x2a387c	size32	0x52b00209	pools	0.6	2049 MB; 1 more size literal(s) within 64 instructions
+0x2a396c	size32	0x52b00209	pools	0.6	2049 MB; 1 more size literal(s) within 64 instructions
+0x330468	size32	0x52b0020b	pools	0.6	2049 MB; 1 more size literal(s) within 64 instructions
+0x3304ac	size32	0x52b00209	pools	0.6	2049 MB; 1 more size literal(s) within 64 instructions
+0x6fde18	size32	0x52b20009	pools	0.6	2304 MB; 1 more size literal(s) within 64 instructions
+0x6fde94	size32	0x52b2001a	pools	0.6	2304 MB; 1 more size literal(s) within 64 instructions
+0x6fe1f8	size32	0x52b2001a	pools	0.6	2304 MB; 1 more size literal(s) within 64 instructions
+0x6fe2dc	size32	0x52b2001a	pools	0.6	2304 MB; 1 more size literal(s) within 64 instructions
+0x9913d8	size32	0x52b20c17	pools	0.6	2310 MB; 1 more size literal(s) within 64 instructions
+0x991460	size32	0x52b20c17	pools	0.6	2310 MB; 1 more size literal(s) within 64 instructions
+0x40e9f0	mov32	0x321703e1	shadow	0.66	mov w1,#512; the same size goes into another register beside it (512x512); other sizes within 24 instructions: [128, 512]; 0x168 bytes from a render-size site
+0x40e9f4	mov32	0x321703e2	shadow	0.66	mov w2,#512; the same size goes into another register beside it (512x512); other sizes within 24 instructions: [128, 512]; 0x16c bytes from a render-size site
+0x40eb78	mov32	0x321603e8	shadow	0.66	mov w8,#1024; other sizes within 24 instructions: [16, 64]; 0x2f0 bytes from a render-size site
+0x40eea4	mov32	0x321603e1	shadow	0.66	mov w1,#1024; other sizes within 24 instructions: [256, 1024]; 0x20 bytes from a render-size site
+0x40eeb0	mov32	0x321603e2	shadow	0.66	mov w2,#1024; other sizes within 24 instructions: [256, 1024]; 0x14 bytes from a render-size site
+0x3e7204	param	0x9120b529	cull	0.65	loads the name "m_RimLightDistFadeStart"
+0x3e729c	param	0x910f1129	cull	0.65	loads the name "m_RimLightDistFadeEnd"
+0x3f0724	param	0x9120b529	cull	0.65	loads the name "m_RimLightDistFadeStart"
+0x3f07a4	param	0x910f1129	cull	0.65	loads the name "m_RimLightDistFadeEnd"
+0xb5d38c	f32_aspect	0x3fe38e39	aspect	0.75	aspect constant 16:9 (1.7778f)

@@ -1,0 +1,13 @@
+# Generic art-direction rubric for rubric_mlx.py.
+# Lines starting with "-" are scored criteria (0-10 each). Other lines are context for the model.
+# Lines starting with "#" are ignored. Copy this into recipes/<game>/ and tune it per game.
+
+The candidate is a remaster of the stock frame. It should look like the same game on better
+hardware: same scene, same art style, same characters, cleaner and richer image.
+
+- Faces and characters keep their exact likeness: no warped features, glowing skin, smeared eyes or new artifacts.
+- Contrast and depth improve without crushing shadows to flat black or blowing highlights to flat white.
+- Colors keep the original palette and mood: no strong hue shift, no oversaturation, no neon tints.
+- UI, text and icons are unchanged and fully legible.
+- No shader glitches: no black or magenta patches, missing geometry, banding, flicker-like noise, broken shadows or halos.
+- Surfaces read as more detailed or cleaner, not noisier or oversharpened.
