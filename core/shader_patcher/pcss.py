@@ -106,16 +106,18 @@ def _viewz(msl, depth, uniforms, buf):
 
 def find_sun(msl, *shadows):
     """The world light's `min(shadow, max(baked, 0.01))` → (line, result, shadow, baked), or None. The translator writes the min behind a
-    both-are-zero test: `float X = precise::min(as_type<float>(S), as_type<float>(B));` then `float V = c ? as_type<float>(d) : X;`."""
+    both-are-zero test: `float X = precise::min(as_type<float>(S), as_type<float>(B));` then `float V = c ? as_type<float>(d) : X;`. A newer one
+    leaves out an as_type that changes nothing, so either side may be the plain float. S and B are returned as they stand in the min."""
     floor = {m[1] for _, l in msl.body() if (m := re.match(r'^    float (_\d+) = precise::max\(_\d+, 0\.01000\d*\);$', l))}
     shadows = [s for s in shadows if s and s in msl.members]
     if not floor or not shadows: return None
     body = list(msl.body()); deps = msl.deps()
     for _, l in body:
-        m = re.match(r'^    float (_\d+) = precise::min\(as_type<float>\((_\d+)\), as_type<float>\((_\d+)\)\);$', l)
+        m = re.match(r'^    float (_\d+) = precise::min\((as_type<float>\(_\d+\)|_\d+), (as_type<float>\(_\d+\)|_\d+)\);$', l)
         if not m: continue
         for s, b in ((m[2], m[3]), (m[3], m[2])):
-            if not floor & set(deps.get(b, ())) or not any(_reaches(msl, s, t) for t in shadows): continue
+            sv, bv = (re.search(r'_\d+', x)[0] for x in (s, b))
+            if not (bv in floor or floor & set(deps.get(bv, ()))) or not any(_reaches(msl, sv, t) for t in shadows): continue
             for i, k in body:
                 if v := re.match(rf'^    float (_\d+) = _\d+ \? as_type<float>\(_\d+\) : {m[1]};$', k): return i, v[1], s, b
     return None
@@ -184,7 +186,7 @@ def pcss(msl, shadow_map=None, shadow=None, depth=None, uniforms=None, defines=N
             msl.insert_after(s.line, [f'{s.ind}{s.var} = nxr_pcss_filter({tex}, {s.coord}, {s.var});'])
             report['filter_hooks'] += 1
     if sun and (h := find_sun(msl, shadow, shadow_map)):
-        msl.insert_after(h[0], [f'    {h[1]} = nxr_pcss_sun(as_type<float>({h[2]}), as_type<float>({h[3]}));']); report['sun'] = True
+        msl.insert_after(h[0], [f'    {h[1]} = nxr_pcss_sun({h[2]}, {h[3]});']); report['sun'] = True
     if sun and (h := find_dark(msl, shadow)):
         msl.insert_after(h[0], [f'    {h[1]} = true;'])
         for line, var, colour, k in h[3]: msl.insert_after(line, [f'        {var} = nxr_pcss_dark({colour}, {k}, {h[2]});'])

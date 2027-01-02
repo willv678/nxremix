@@ -293,7 +293,7 @@ class Bringup:
         self.cfg = cfg = json.loads((RECIPE / 'game.json').read_text())
         self.work = Path(a.work or os.environ.get('NXREMIX_WORK') or cfg['work']).expanduser()
         self.host = Path(cfg['host']).expanduser()
-        self.pinned = Path(a.pinned_host or cfg['shaders']['set_host']['phase6_fast']).expanduser()
+        self.pinned = Path(a.pinned_host or cfg['shaders'].get('set_host', {}).get('phase6_fast', cfg['host'])).expanduser()
         self.out = guard_out(a.out or self.work / 'report/p6_bringup')
         self.vpy = self.work / 'venv/bin/python'
         self.mask = RECIPE / 'ui_masks.json'

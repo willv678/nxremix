@@ -84,6 +84,10 @@ class Msl:
         except StopIteration: raise PatchError('body does not end')
         self.return_line = self.body_last - 1
         if self.lines[self.return_line].strip() != 'return out;': raise PatchError('body does not end in `return out;`')
+        # A shader that cuts pixels out ends in `discard_fragment(); return out;` for the cut ones, and writes its colour inside `if (!dm_disc)`:
+        # the end a patcher means is that one's
+        if self.lines[self.return_line - 1].strip() == 'discard_fragment();':
+            self.return_line = next((i for i in range(self.return_line - 1, self.body_first, -1) if self.lines[i].strip() == 'return out;'), self.return_line)
         self.body_params = split_args(b['params'])
         self.has_fragcoord = any(p.endswith(' gl_FragCoord') for p in self.body_params)
         self.patched = sorted({l.split(MARK + 'patched ')[1].strip() for l in self.lines if MARK + 'patched ' in l})

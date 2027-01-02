@@ -93,7 +93,7 @@ SITES += (
 
 PROFILE = Profile(
     name='FE3H 1.2.0 main.patched.bin',
-    file_size=35778496,
+    file_size=35778656,
     memory=MEMORY,
     sites=SITES,
     groups=GROUPS,

@@ -171,6 +171,8 @@ class BufferFilter(unittest.TestCase):
         at = next(i for i, l in enumerate(L) if l.startswith('    float _1380 = ')); self.assertEqual(L[at + 1], '    _1380 = nxr_pcss_sun(as_type<float>(_1370), as_type<float>(_1320));')
         at = next(i for i, l in enumerate(L) if l.startswith('    bool _2772 = ')); self.assertEqual(L[at + 1], '    _2772 = true;')
         self.assertEqual([l.strip().split(',')[0] for l in L if ' = nxr_pcss_dark(' in l], [f'_{3000 + i} = nxr_pcss_dark({x}' for i, x in enumerate(('_1246', '_1248', '_1252'))])
+        newer = self.shade_pass().replace('precise::min(as_type<float>(_1370), as_type<float>(_1320))', 'precise::min(as_type<float>(_1370), _1318)')   # the baked side as a plain float
+        t, r = pcss.apply(newer, shadow=self.LIGHT['shadow']); self.assertTrue(r['sun']); self.assertIn('    _1380 = nxr_pcss_sun(as_type<float>(_1370), _1318);', t)
         t, r = pcss.apply(self.shade_pass(), shadow=self.LIGHT['shadow'], sun=False); self.assertNotIn('sun', r); self.assertNotIn('_2772 = true', t)
 
     def test_shade_rules_meet_the_games_own_where_the_sun_reaches(self):

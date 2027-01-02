@@ -26,7 +26,7 @@ Groups
 import argparse, sys
 from pathlib import Path
 
-SIZE = 35778496   # main.patched.bin of the 1.2.0 build this was written against
+SIZE = 35778656   # main.patched.bin of the 1.2.0 build this was written against
 
 # offset: (what, stock word, {choice: word}); words are the file's bytes in order, as hex
 RES4K = {
