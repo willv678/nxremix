@@ -254,7 +254,7 @@ def prepare(work: Path, old: Path, res: str) -> None:
         shutil.copytree(old / 'seed', work / 'seed', symlinks=True)
     if not (work / 'pipelines').is_dir() and (old / 'pipelines').is_dir(): shutil.copytree(old / 'pipelines', work / 'pipelines', symlinks=True)
     if (work / 'cli/state.json').is_file(): tool('revert', '--game', 'bayonetta', '--work', work, '--binary')     # an earlier version of the patch
-    p = tool('apply', '--game', 'bayonetta', '--work', work, '--res', res, '--fps', '120', '--shaders', 'remastered')
+    p = tool('apply', '--game', 'bayonetta', '--work', work, '--fps', '120', '--shaders', 'remastered')
     if p.returncode: raise Stop('the patches do not apply: ' + (p.stderr or p.stdout).strip()[-400:])
 
 

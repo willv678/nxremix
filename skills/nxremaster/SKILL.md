@@ -15,6 +15,19 @@ improve a recipe there.
 You change what a game draws, look at it running, and keep only what is better. Every game
 that is finished leaves a recipe, so the next one starts further along.
 
+## When it is done
+
+Stop when these are true. They are the whole job, and more is not better:
+
+1. Sharper than on the Switch, at a steady frame rate and the right game speed.
+2. Up to 120 frames a second, if the game allows it. This comes before 4K.
+3. Sharper shadows and less pop-in, where they are numbers you can find.
+4. No errors in three different scenes, one of them a fight or a crowd.
+5. It works for someone else: add the game file in the app, press Play, change each setting once and see that the game really changed.
+
+**Each of 1 to 3 gets at most an hour of work.** When the time is up, write down what you tried and why it stopped (`findings.json`), and go on.
+New light, new colours and new textures (steps 4 to 6 of the ladder below) are extras: only when the player asks, and they stay only when the player likes them better side by side.
+
 ## Rules
 
 - **The player's saves and installed game are never written to.** `run`, `check`, `compare` and `dump` use copies. Never save in a game yourself: when there is no save to test with, ask the player to make one (`seed` says how).
@@ -50,7 +63,7 @@ dump --game <game> --keys '20:A*6/4' --at 60 --name noon      # NVN only
 ```
 
 Find a way to a wide outdoor view with a character in it, and keep the buttons for every later test. `20:A*6/4` presses A six times from second 20, four seconds apart; `43:RRight~0.7` holds the right stick for 0.7 seconds.
-`check` says whether the game stays up, how fast it runs and what went wrong. Open its screenshot. For a game that runs at 30, add `--target 30`.
+`check` says whether the game stays up, how fast it runs and what went wrong. Open its screenshot: a menu or an empty room also runs at 60. Measure a fight or a crowd before you believe a speed. For a game that runs at 30, add `--target 30`.
 
 `dump` writes down one frame: the real size of the 3D picture, the light and tone map shaders, and where the camera, sun and shadow map are kept. Steps 3 and 4 start from it. Take a second one in another place (`--name cave`).
 
@@ -59,7 +72,7 @@ Find a way to a wide outdoor view with a character in it, and keep the buttons f
 `playbooks/remaster_ladder.md` lists every improvement we know, with what it needs and costs. This order has paid off most:
 
 1. **The real size of the picture.** Read it in the dump, not in the setting: one game drew at 80 percent of what we had set for days. NVN: `check --env DM_TARGET_SCALE=2` draws larger
-   without a patch, and the app offers it. Only if that looks wrong: `playbooks/viewport_2d_scaling.md`.
+   without a patch, and the app offers it. If the graphics chip hangs, some shaders count in screen pixels: copy `ac_pixels` (patcher `pixel_scale`) from `recipes/astral-chain`. Only if that looks wrong: `playbooks/viewport_2d_scaling.md`.
 2. **Speed.** Before making anything cheaper, check that the graphics chip is not waiting for the game. Fixing that took one game from 64 to 81 frames a second. More than the game's own rate: `playbooks/fps120.md`.
 3. **Sun shadows and how far things are drawn.** Mostly numbers in tables: `playbooks/shadow_unlock.md`.
 4. **Haze and contrast.** Look for fog and colour settings in the game's own files before writing a shader. Then `auto --passdump <work>/dumps/noon/log.txt` for a first grade, or `clear_tone` in the tone map. Do not pick the

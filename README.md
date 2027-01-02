@@ -37,6 +37,7 @@ NXRemaster is for a few games, done properly:
 | **Xenoblade Chronicles** (2.0.0, Switch 2 Edition) | 3D up to 720p | 3D up to 1080p at 60 fps, finer shadows, grass and creatures from much further away. A finished app of its own, made when you add the game |
 | **Pikmin 1** (1.0.0) | 30 fps | 1440p or 4K, still 30 fps. Real sun shadows and corner shading, which the game never had |
 | **Bayonetta** (1.0, early) | 720p, 60 fps | 1440p, 60 fps with smooth edges and sharper floors and walls. 120 fps at the right speed is there to test |
+| **ASTRAL CHAIN** (needs update 1.0.1, new) | 900p, 30 fps | 1440p, 60 fps, or 1080p at up to 120. Smoother edges. Tested in the first level only. |
 
 A remaster fits only the version in brackets. NXRemaster does not start another version of these games.
 

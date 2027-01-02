@@ -757,6 +757,13 @@ class CommandLine(Case):
         self.assertEqual(plist['LSApplicationCategoryType'], 'public.app-category.games')
         self.assertIs(plist['LSSupportsGameMode'], True)
 
+    def test_a_size_the_game_code_does_not_hold_is_refused_with_the_way_to_get_it(self):
+        g = self.game(); g.cfg['target_scale'] = {'900p': 1, '1440p': 1.6}
+        args = argparse.Namespace(res='1440p', shadows=None, shaders=None, patches=None, dry_run=False)
+        with self.assertRaisesRegex(nxremix.RemixError, r'DM_TARGET_SCALE=1\.6'): nxremix.cmd_apply(g, args)
+        args.res = '4k'
+        with self.assertRaisesRegex(nxremix.RemixError, '900p, 1440p'): nxremix.cmd_apply(g, args)
+
     def test_refusals(self):
         self.assertIn('nothing to apply', self.cli('apply', expect=1))
         self.assertIn('no shader set `fancy`', self.cli('apply', '--shaders', 'fancy', expect=1))

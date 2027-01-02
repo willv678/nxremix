@@ -336,7 +336,8 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] Breath of the Wild as a new user, by the app's own buttons: added in 8 minutes, the look made in 21 seconds, the very first start about 4 minutes behind a bar, later ones 12 seconds. 4K at 60 in the opening
 - [x] The downloadable app unpacks itself in an empty home folder; key file, adding, Play and Close work through the calls its buttons make
 - [ ] The same in its window by hand, and on a second Mac
-- [ ] One new game Will supplies
+- [x] One new game Will supplied: Astral Chain. An agent that knew nothing made the first recipe in 80 minutes (60 fps, 1440p). Then 120 fps, and the whole way as a new user: one file picked, added in 2 min 51 s, 60 and 120 both reach the game. First level only
+- [x] When a remaster is done is written down (`skills/nxremaster/SKILL.md`): five points, an hour each at most
 - [x] Xenoblade with and without its texture pack (7.1 GB), two views at 1440p: the field, and Shulk in the equipment view. No difference seen in either, same GPU time. Not worth it in those views; cutscene close-ups not compared. Will decides about his own copy
 - [x] The other three from their game files as a new user, no errors: Tears of the Kingdom added in 14 minutes, first start almost 9 minutes behind a bar, then 4K at 60 in the opening cave; Bayonetta in 4 minutes and Three Houses in 3, both seen only as far as their menus
 - [x] The first Play is quick: adding a game also makes its look and pipelines. Tears of the Kingdom 18 seconds to the first frames instead of almost 9 minutes (added in 23 minutes instead of 14), Breath of the Wild 19 seconds instead of about 4 minutes (13 instead of 8). Xenoblade's own app does not do this yet

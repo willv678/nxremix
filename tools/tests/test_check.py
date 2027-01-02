@@ -64,6 +64,8 @@ class TestCheck(unittest.TestCase):
         self.assertIn('bad', self.words(speed=None).values())
         self.assertIn('bad', self.words(save_same=False).values())
         self.assertIn('bad', self.words(blank=True).values())
+        self.assertIn('look', self.words(draws=90).values()); self.assertNotIn('look', self.words(draws=1400).values())      # a menu also runs at 60
+        self.assertIn(check.HANG, self.words(hang=True))
         self.assertIn('look', self.words(red=[(3, '[RED] x')]).values())
         self.assertIn('look', self.words(speed={'fps': 45.0, 'seconds': [45] * 20, 'gpu_ms': 20.0}).values())
 

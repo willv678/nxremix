@@ -498,7 +498,7 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
     look_env = game_settings.light_env(g)
     if look_env and not want.get('lighting', True):
         extra_env.append(f'{look_env}=0')
-    if game_settings.has_30(g): extra_env.append(f"DM_FPS_TARGET={30 if want.get('cap30') else 120 if fg == 'native120' and fps120_live(g) else 60}")
+    if game_settings.has_30(g) or fps120_live(g): extra_env.append(f"DM_FPS_TARGET={30 if want.get('cap30') else 120 if fg == 'native120' and fps120_live(g) else 60}")
     if game_settings.has_hdr(g):
         # the picture as it is, with only its bright parts brighter; nxnative's own curve lifts everything, menus included.
         # Also with HDR off: control-command-H turns it on while the game runs

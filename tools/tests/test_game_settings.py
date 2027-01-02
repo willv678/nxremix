@@ -31,6 +31,14 @@ class GameSettings(Case):
             if (cfg.get('launcher') or {}).get('fps120') == 'free':
                 self.assertEqual((cfg.get('profile_set') or {}).get('fps_max'), '120', f.parent.name)
 
+    def test_up_to_120_reaches_the_game_without_a_30_choice(self):
+        """Astral Chain offers 60 and 120 but not 30: 120 was saved and shown, and the game ran at 60."""
+        g = self.game(); g.cfg['launcher'] = {'fps120': 'free'}; rec = launcher.recommended_profile(g)
+        with mock.patch.object(launcher, 'fps120_ready', return_value='yes'):
+            want = launcher.normalize_prefs(g, game_settings.prefs(g, {'frame_rate': '120'}, rec, launcher), rec)
+            self.assertIn('DM_FPS_TARGET=120', launcher.build_run_kwargs(g, want)['extra_env'])
+            self.assertIn('DM_FPS_TARGET=60', launcher.build_run_kwargs(g, rec)['extra_env'])
+
     def test_what_is_not_offered_is_ignored(self):
         g = self.game()
         rec = launcher.recommended_profile(g)

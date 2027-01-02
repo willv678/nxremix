@@ -75,6 +75,11 @@ def blank(png: Path) -> bool | None:
     return len(b) * 400 < int.from_bytes(b[16:20], 'big') * int.from_bytes(b[20:24], 'big')
 
 
+QUIET = 200          # draws a frame; a 3D scene has several hundred
+HANG = ('The graphics chip hung. With DM_TARGET_SCALE above 1 the usual reason is a shader that counts in screen pixels (lamp lists per screen tile): '
+        'see `pixel_scale` in recipes/astral-chain. Without DM_TARGET_SCALE it is another fault')
+
+
 def verdict(r: dict, target: float) -> list[tuple[str, str]]:
     """[(ok / look / bad, sentence)] from what the run left"""
     out = []
@@ -86,6 +91,9 @@ def verdict(r: dict, target: float) -> list[tuple[str, str]]:
         slow = sum(1 for x in s['seconds'] if x < 0.9 * target); n = len(s['seconds'])
         gpu = f', GPU {s["gpu_ms"]} ms a frame' if s['gpu_ms'] is not None else ''
         out.append(('ok' if slow <= n * 0.05 else 'look', f'{s["fps"]:g} frames a second over the last {n} s{gpu}' + (f'; {slow} of them under {0.9 * target:.0f}' if slow else '')))
+    if r.get('draws') is not None and r['draws'] < QUIET:
+        out.append(('look', f'Only {r["draws"]:.0f} things drawn a frame: this is a menu, a movie or an empty place, so the speed says nothing yet. Press on into the game with DM_KEYS, then measure a fight or a crowd too'))
+    if r.get('hang'): out.append(('bad', HANG))
     if r['red']: out.append(('look', f'{sum(c for c, _ in r["red"])} red line(s) in the log, {len(r["red"])} kind(s)'))
     else: out.append(('ok', 'No red lines'))
     if not r['shot']: out.append(('look' if s else 'bad', 'No screenshot came back'))
@@ -119,5 +127,8 @@ def run(g, real_save: Path, alive, secs=60, over=20, target=60.0, name='check', 
     r = {'ran_s': ran, 'stayed_up': up, 'speed': speed(rows, over) or speed_from_log(so_far, over), 'red': red_lines(log), 'shot': str(shot) if shot.is_file() else None,
          'blank': blank(shot) if shot.is_file() else None, 'save_same': folder_mark(real_save) == before,
          'tail': ' / '.join(log.strip().splitlines()[-2:])[-400:], 'log': str(d / 'log.txt')}
+    t = rows.get('@t_s') or {}; draws = [v for f, v in (rows.get('@draws') or {}).items() if f in t and t[f] > max(t.values()) - over]
+    r['draws'] = statistics.median(draws) if draws else None
+    r['hang'] = 'GPU Hang' in log
     r['verdict'] = verdict(r, target)
     return r

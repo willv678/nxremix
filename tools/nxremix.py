@@ -1072,6 +1072,10 @@ def cmd_apply(g, a) -> int:
     draw_dist = getattr(a, 'draw_dist', None); fps = getattr(a, 'fps', None); shape = {'16:10': True, '16:9': False}.get(getattr(a, 'shape', None))
     if a.res is None and a.shadows is None and a.shaders is None and clouds is None and grass_dist is None and draw_dist is None and fps is None and shape is None:
         raise RemixError('nothing to apply: give --res, --shape, --shadows, --draw-dist, --fps, --clouds, --grass-dist and / or --shaders')
+    if a.res is not None and g.cfg.get('target_scale'):
+        scale = g.cfg['target_scale'].get(a.res)
+        raise RemixError(f'--res changes nothing in {g.name}: the host makes its picture larger while it runs. '
+                         + (f'Use: run --game {g.name} --env DM_TARGET_SCALE={scale:g}' if scale else f'Its sizes: {", ".join(g.cfg["target_scale"])}') + ', or choose the size in the app')
     verb = 'would write' if a.dry_run else 'wrote'
     if a.res is not None or a.shadows is not None or clouds is not None or grass_dist is not None or draw_dist is not None or fps is not None or shape is not None:
         made = g.binary.is_file()

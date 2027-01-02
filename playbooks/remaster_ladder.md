@@ -20,13 +20,15 @@ Games on Vulkan (`"backend": "vulkan"`) cannot use the shader rows or the added 
 `res_profile.py`, with the host switch `DM_VK_RES`.
 `DM_EXPOSE_SCENE_DEPTH`, `DM_EXPOSE_SCENE_GBUF` and `DM_TEX_OVERRIDE_DIR` were made for Fire Emblem and have been used only there. In any other game take the added pass where a row names one.
 
+When to stop: `skills/nxremaster/SKILL.md`, "When it is done". Sections A and the distance rows of C are the job; the rest is for a player who asks.
+
 ## A. Clean image and smooth play
 
 Try these first. They need the least per-game work and every later row looks better on top of them.
 
 | id | what the player notices | what the game must give us | what does it | GPU cost | how to check |
 |---|---|---|---|---|---|
-| `native_res` | Crisp edges everywhere (1440p, 4K) | First try the host switch `DM_TARGET_SCALE=2` (`game.json` `target_scale`): no patch, HUD stays right (Bayonetta). Only if that looks wrong: render size, clamp, crop and memory pool sites | `res_profile.py` with `core/res_scaler`; `playbooks/viewport_2d_scaling.md` | Follows pixel count | Pass dump: the G-buffer has the new size. The picture fills the frame, HUD included |
+| `native_res` | Crisp edges everywhere (1440p, 4K) | First try the host switch `DM_TARGET_SCALE=2` (`game.json` `target_scale`): no patch, HUD stays right (Bayonetta). If the GPU hangs, shaders count in pixels: patcher `pixel_scale` (Astral Chain). Only if that looks wrong: render size, clamp, crop and memory pool sites | `res_profile.py` with `core/res_scaler`; `playbooks/viewport_2d_scaling.md` | Follows pixel count | Pass dump: the G-buffer has the new size. The picture fills the frame, HUD included |
 | `aniso` | Sharp floors and walls at a low angle | Nothing | Host switch `DM_NVN_ANISO=16` | not measured | Compare a floor seen at a low angle |
 | `shaders_ahead` | No hitches in new areas | Nothing | nxnative builds every shader before the first start | none | No missing keys in `shader_missing.txt` |
 | `edge_aa` | Less shimmer on ropes, hair and railings | The composite shader before the UI | `finish` as an added pass (every scene at once; `NXR_FN_CONTRAST` and `NXR_FN_COLOUR` 0 leave the colours alone); else the `aa_cas` patcher (`cas.metal`, `edge_aa.metal`). Also where the game smooths edges itself: old console filters look at four pixels, and long edges stay stairs at 4K. Then `finish` goes `after` the game's own filter with `NXR_FN_LONG`. Judge it by switching it on and off within one run: two runs never show the same picture | not measured | Thin lines in motion, not only in stills |

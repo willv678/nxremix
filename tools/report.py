@@ -186,7 +186,7 @@ def nxnative_game(title: str, nxnative) -> dict | None:
     for line in f.read_text(errors='replace').splitlines():
         c = [x.strip() for x in line.strip().strip('|').split('|')]
         if line.startswith('|') and len(c) >= 6 and c[1].strip('`').upper() == title.upper():
-            return {'name': re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', c[0]), 'engine': c[4], 'graphics': c[5]}
+            return {'name': re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', c[0]), 'engine': c[4], 'graphics': c[5], 'rate': re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', re.sub(r'<!--.*?-->\s*', '', c[6])) if len(c) > 6 else ''}
     return None
 
 
@@ -226,7 +226,8 @@ def print_lookup(query: str, recipes: Path | None = None, nxnative='~/dev/nxnati
     root = Path(recipes or REPO / 'recipes')
     r = lookup(query, root, nxnative)
     for s in r['exact']: print('RECIPE  ' + '\n'.join(brief(root / s)))
-    if r['known_as']: print(f'No recipe yet. nxnative knows this title: {r["known_as"]["name"]}, engine {r["known_as"]["engine"]}, {r["known_as"]["graphics"]}.')
+    if r['known_as']: print(f'No recipe yet. nxnative knows this title: {r["known_as"]["name"]}, engine {r["known_as"]["engine"]}, {r["known_as"]["graphics"]}.'
+                           + (f' It already does: {r["known_as"]["rate"]}.' if r['known_as'].get('rate') else '') + f' Read first: dm/games/{query.strip().upper()}/README.md in nxnative.')
     elif not r['exact']: print(f'No recipe matches `{query}`.')
     if r['engine']:
         print(f'\nSame engine ({", ".join(r["words"])}). Offsets do not carry over; the methods and shader hooks may:')
