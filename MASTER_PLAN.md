@@ -337,4 +337,5 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] The downloadable app unpacks itself in an empty home folder; key file, adding, Play and Close work through the calls its buttons make
 - [ ] The same in its window by hand, and on a second Mac
 - [ ] One new game Will supplies
-- [ ] Xenoblade with and without its texture pack: pictures and a verdict
+- [x] Xenoblade with and without its texture pack (7.1 GB), two views at 1440p: the field, and Shulk in the equipment view. No difference seen in either, same GPU time. Not worth it in those views; cutscene close-ups not compared. Will decides about his own copy
+- [ ] Tears of the Kingdom, Bayonetta and Three Houses added from their game files as a new user: not tried yet
