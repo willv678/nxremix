@@ -3,7 +3,7 @@
 A shader patch changes one pass of a game and sees only what that pass has bound. Some effects need more: the finished sky, the distances and the
 sun's shadow map at once, a blur of their own, half the picture's size, or the frame before. For those, a recipe can add passes of its own.
 
-The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc` on the branches `nxremaster-next` and `xc1-steps`, the second without `most`; `nxremaster-host` does not have it; for Vulkan games its branch `vk-steps`) watches the shaders a recipe names, remembers what they have bound in this frame,
+The host (`DM_NVN_STEPS`, nxnative `dm/gfx/nvn/nvn_steps.inc` on `nxremaster-one`) watches the shaders a recipe names, remembers what they have bound in this frame,
 and runs our steps right before a draw the recipe names. Nothing in the game's code changes. When a scene does not draw one of the watched passes
 (a menu, a cave without sun), the steps that need it are left out and the game's own picture stays.
 
@@ -97,7 +97,7 @@ An early return in the last fragment still costs a pass over every pixel, and at
 
 ## Finding the inputs in a new game
 
-NVN games only, and the recipe's `host_ref` must be `nxremaster-next` (see "Moving a game to `nxremaster-next`" below).
+NVN games only.
 
 **1. Take a dump** in a wide outdoor view with the sun out and a character in it, then read it:
 
@@ -220,21 +220,6 @@ Before calling it done, measure each effect alone and all together at every reso
   fills the frame, and the same GPU time shows with and without the effect.
 - A game that picks its own 3D size hides the cost: it draws smaller and the time stays. Read the size in the log's `DLSS input` line (Xenoblade: 1680x948 without soft light, 1536x864 with it) and judge both pictures.
 - To expect on an M2 Pro at 1440p: `soft_light` with `air_light` 2.0 ms, `far_light` 0.1 to 0.2, `mirror_light` 0.25 dry and 0.8 in rain. At 4K `soft_light` alone took 2.8 in Breath of the Wild before it was made cheaper.
-
-## Moving a game to `nxremaster-next`
-
-A new NVN game: `import-nsp <file> --branch nxremaster-next` from the start. A recipe that uses `nxremaster-host`:
-
-```zsh
-python3 tools/nxremix.py import-nsp <the same file> --branch nxremaster-next --dry-run      # then without --dry-run
-```
-
-Another branch has another shader chain, and a host ignores the libraries of a chain that is not its own, so the whole game is built again: into `~/games/<game>-nxremaster-next` and an app of its own. The build used until
-now stays. Then `game.json` gets the new `chain`, `app`, `build`, `work`, `host`, `nxnative` and `host_ref`, the two tables also accept the longer game code (68 bytes in Mario), and the test save is copied. `status` must
-show no PROBLEM; then apply the size and look again, run `check` on the old route and compare the pictures. Shader keys and addresses stayed the same in the games moved so far. A finished app (`player`) or a recipe with
-its `own_host` is moved by hand. To go back, copy `<new work>/game.before.json` over `game.json`. A Vulkan game stays on `nxremaster-host`: only that has `DM_VK_RES`.
-
-The games on this branch were moved by hand in these steps; the command that does them has run in tests only.
 
 ## soft_light: how strong
 

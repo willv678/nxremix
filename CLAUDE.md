@@ -48,9 +48,9 @@ The full workflow for a new game is `skills/nxremaster/SKILL.md`.
 | Recipe | Works | Open |
 |---|---|---|
 | `fire-emblem-three-houses` | The full stack. Applied: 1152p + MetalFX, 2048 shadows, `phase6_fast_1440p` | 33 to 45 fps at 1800p; battle-map grass; five generated materials nobody has judged |
-| `super-mario-odyssey` | 1440p and 4K at 60, 4096 shadows, soft shade and a finish pass in every kingdom. New nxnative (`nxremaster-next`) | Rare crash in Cap Kingdom; sun beams gain nothing so far; textures, pop-in |
-| `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | Look `light_trial` (added passes, host `nxremaster-next`) waits for a live judgement; that host lacks the sun shadows (`DM_VK_LIGHT`). The shader patchers do not read Vulkan shaders |
-| `breath-of-the-wild` | 4K at 60, 1440p at about 100 fps, both changed while playing, 16:10, longer view. New nxnative (`nxremaster-next`) | Shrines, cutscenes and physics above 60; a look at it in a real window |
+| `super-mario-odyssey` | 1440p and 4K at 60, 4096 shadows, soft shade and a finish pass in every kingdom. | Rare crash in Cap Kingdom; sun beams gain nothing so far; textures, pop-in |
+| `pikmin-1` | Real 4K, world included, and replaceable world textures (Vulkan) | Look `light_trial` (added passes) waits for a live judgement. The shader patchers do not read Vulkan shaders |
+| `breath-of-the-wild` | 4K at 60, 1440p at about 100 fps, both changed while playing, 16:10, longer view. | Shrines, cutscenes and physics above 60; a look at it in a real window |
 | `tears-of-the-kingdom` | 1800p at 60, up to 120 fps lower, both changed while playing; day tone, light shafts, ground, grass, longer view. The one Will plays | A stutter after a tower launch, a look in a real window above 60 |
 | `bayonetta` | 1440p and 4K at 60, 1440p at 120 as a testing option | Nobody has played it through at 120 |
 | `xenoblade-chronicles-de` | Switch 2 Edition at 1440p60, 16:9 and 16:10, with bigger shadow maps and longer grass and plant range. One finished app that NXRemaster opens with the player's own save (`player` in `game.json`, `tools/player_app.py`); shape and resolution are settings | Textures, pop-in of props, HDR. The colour grade only fits the older app |
@@ -66,19 +66,14 @@ Details are in each `REPORT.md`. How FE3H got here is in `docs/phase0.md` to `do
 The paths below are Will's Mac. On another Mac `nxremix.py setup` puts nxnative beside this folder, `import-nsp` puts another branch
 in `nxnative-<branch>` next to it, and `recipes/<game>/local.json` (not in git) holds that Mac's paths in place of those in `game.json`.
 
-`host_ref` in each `game.json` names the branch and commit. They are branches of `willv678/nxnative`; none is upstream.
+Every game runs on one engine: the branch `nxremaster-one` of `willv678/nxnative` (not upstream), checked out in
+`~/dev/nxnative/.claude/worktrees/nxr-one`. Its host, `dm/host/gen/dmhost`, is the same program for every game and reads the game's numbers,
+with the recipe's own in them, at each start. A change there reaches every game: run two of them before pushing it. Shader libraries belong to one
+chain version (`chain` in `game.json`); a host with another chain ignores them, so a change to the chain means building every game again.
 
-| Host | Branch | For |
-|---|---|---|
-| `~/dev/nxnative` | `nxremaster-host` | Pikmin, Bayonetta (`DM_APP_POOL_MB`, `DM_VK_RES`) |
-| `~/dev/nxnative/.claude/worktrees/nxremix-gbuf` | `nxremix-gbuf` | FE3H up to phase 5 |
-| `~/dev/nxnative/.claude/worktrees/nxremix-p6-shape` | `nxremix-p6-shape` | FE3H phase 6 `fast` sets and `phase7_showcase` (in use), 16:10 |
-| `~/dev/nxnative/.claude/worktrees/nxremix-p6-host` | `worktree-nxremix-p6-host` | The same before 16:10; what the line above grew from |
-| `~/dev/nxnative/.claude/worktrees/nxr-next` | `nxremaster-next` | Both Zeldas, Mario (added passes, the panel, up to 120 fps) |
-| `~/dev/nxnative/.claude/worktrees/xc1-steps` | `xc1-steps` | Xenoblade (`make_app.py --host`): `xc1-next` with added passes |
-
-`~/dev/nxnative` must stay on `nxremaster-host` when those hosts are rebuilt. Its `main` is clean upstream and lacks the
-switches. Shader libraries belong to one chain version (`chain` in `game.json`); a host with another chain ignores them.
+The download brings that engine ready made, with its own Python and Apple's shader compiler called through macOS, so a player needs no Xcode,
+Homebrew or git: `python3 tools/bundle_mac.py <folder>`, then `app/mac/build.sh --payload <folder>`. It lives in
+`~/Library/Application Support/NXRemaster` on their Mac. The older branches (`nxremaster-host`, `nxremaster-next`, `nxremix-*`, `xc1-steps`) are history.
 
 ## Rules
 

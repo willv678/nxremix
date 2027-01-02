@@ -796,7 +796,7 @@ class Game:
         hk = self.set_dir(shaders) / 'half_kernel.metal' if self.sets.get(shaders) else None
         if hk and hk.is_file():
             env['DM_NXR_HALF_KERNEL'] = hk                                      # the set's half-size pass (gtao_half), slot 5
-            notes.append(f'half-size pass: {hk} (nxnative DM_NXR_HALF_KERNEL, needs the nxremix-gbuf host)')
+            notes.append(f'half-size pass: {hk} (nxnative DM_NXR_HALF_KERNEL)')
         if window: env.update(DM_WINDOW='1', DM_FOCUS_KEEP='1')
         if detclock: env.update(DM_DETCLOCK='16666667', DM_DETCLOCK_PACE='1')
         if mute: env['DM_AUDIO'] = '0'
@@ -1327,7 +1327,6 @@ def _checklist(slug: str, backend: str = 'nvn', branch: str = '') -> str:
         steps.append(f'{n} dump --game {slug} --keys "..." --at <seconds> --name noon      where the game keeps its light')
         steps.append(f'{n} draft-light --game {slug} --name noon      a first passes.json for added light, and how to prove it')
         steps.append(f'{n} auto --game {slug} --passdump <work>/dumps/noon/log.txt      a first colour grade')
-        if branch != 'nxremaster-next': steps.append(f'{n} import-nsp <the same file> --branch nxremaster-next      only for added passes: a second build beside this one')
     else: steps.append(f'this game draws with {backend}: no dump, no shader patches, no added passes. Size, distances, shadows and textures are open')
     steps += ['work down playbooks/remaster_ladder.md, one row at a time', f'write findings.json as you go, dead ends too, then: python3 tools/report.py --game {slug}']
     return f'\nNext, for recipes/{slug}/ (the whole way: skills/nxremaster/SKILL.md):\n' + '\n'.join(f'  {i}. {t}' for i, t in enumerate(steps, 1))
@@ -1356,6 +1355,8 @@ def finish_host(cfg: dict, build: Path, nxn: Path) -> None:
         return
     host = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
     if not cfg.get('profile') or not tsv.is_file(): return
+    used = host if host.is_file() else build / 'tools/dmhost'
+    if used.is_file() and host_profile.reads_profile(used): return            # it reads the recipe's values at every start
     # the profile can hold the values already while the host does not: something else built it in between
     if not set_profile(tsv, cfg['profile']) and host.is_file() and not host_profile.differences(cfg, host): return
     print('building the player with this recipe\'s settings…')
@@ -1460,7 +1461,6 @@ def import_nsp(a, made: dict) -> int:
     if branch and known_file:                                             # a recipe that is there, on another nxnative: a second build beside the first
         c = known_file[1]; move = branch != ((c.get('host_ref') or {}).get('branch') or setup_mac.NXN_BRANCH)
         if move and (finished or c.get('own_host')): print(f'nxremix import-nsp: {c["name"]} names its own player, so its branch is changed by hand', file=sys.stderr); return 1
-        if move and c.get('backend', 'nvn') != 'nvn' and branch == 'nxremaster-next': print(f'nxremix import-nsp: this game draws with {c["backend"]}. nxremaster-next has no DM_VK_RES and its added passes are for NVN games: stay on {setup_mac.NXN_BRANCH}', file=sys.stderr); return 1
         if move: known_file = (known_file[0], {**c, 'host_ref': {'branch': branch}})
     if known_file:
         a.slug = a.slug or known_file[0]
@@ -1468,9 +1468,9 @@ def import_nsp(a, made: dict) -> int:
         if nxn.is_dir():
             try: nxn = setup_mac.host_tree(known_file[1], nxn, make=not a.dry_run)
             except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative this game needs ({known_file[1]["host_ref"]["branch"]})', file=sys.stderr); return 1
-    elif branch and nxn.is_dir():
-        try: nxn = setup_mac.host_tree({'host_ref': {'branch': branch}}, nxn, make=not a.dry_run)
-        except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative branch {branch}', file=sys.stderr); return 1
+    elif nxn.is_dir() and (branch or setup_mac.branch_of(nxn)):
+        try: nxn = setup_mac.host_tree({'host_ref': {'branch': branch or setup_mac.NXN_BRANCH}}, nxn, make=not a.dry_run)
+        except subprocess.CalledProcessError: print(f'nxremix import-nsp: could not fetch the nxnative branch {branch or setup_mac.NXN_BRANCH}', file=sys.stderr); return 1
     script = nxn / 'scripts/build_ipa_from_nsp.py'
     venv_py = setup_mac.venv_python(main_nxn)
     py = str(venv_py) if venv_py.is_file() else sys.executable
@@ -1643,7 +1643,7 @@ def main(argv=None) -> int:
     imp.add_argument('--keys', help='path to prod.keys (not needed for .nup or dump folder)')
     imp.add_argument('--work-dir', help='nxnative build directory (default ~/games/<slug>-nxnative)')
     imp.add_argument('--app-out', help='installed .app output path (default /Applications/<name>.app)')
-    imp.add_argument('--branch', help='build with this branch of nxnative: nxremaster-next for added passes (NVN games). With a recipe that uses another one, a second build beside the first')
+    imp.add_argument('--branch', help='build with this branch of nxnative instead of the usual one. With a recipe that uses another one, a second build beside the first')
     imp.add_argument('--nxnative', default=str(setup_mac.nxnative_dir()))
     imp.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(argv)

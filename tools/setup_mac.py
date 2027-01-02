@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stoppable  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-NXN_REPO, NXN_BRANCH = 'https://github.com/willv678/nxnative.git', 'nxremaster-host'
+NXN_REPO, NXN_BRANCH = 'https://github.com/willv678/nxnative.git', 'nxremaster-one'
 BREW = ('xcodegen', 'zstd', 'glslang')
 PACKAGES = ('lz4', 'capstone>=5,<6', 'fonttools', 'nsz', 'zbic', "backports.zstd; python_version < '3.14'")
 FREE_GB = 60
@@ -53,7 +53,7 @@ def keys_file() -> Path: return Path.home() / '.switch/prod.keys'
 def add_brew_to_path() -> None:
     """An app opened from Finder does not have Homebrew's tools in its PATH. One that brought its own tools uses those and nothing else."""
     if bundle():
-        top = REPO.parent; os.environ.update(PATH=f'{top / "bin"}:{top / "python/bin"}:/usr/bin:/bin:/usr/sbin:/sbin', DM_PREBUILT=str(top / 'prebuilt'), DMSH_PCH='0'); return
+        top = REPO.parent; os.environ.update(PATH=f'{top / "bin"}:{top / "python/bin"}:/usr/bin:/bin:/usr/sbin:/sbin', DM_PREBUILT=str(top / 'prebuilt'), DMSH_PCH='0', DM_METAL_SERVE='1'); return
     path = os.environ.get('PATH', '/usr/bin:/bin:/usr/sbin:/sbin')
     if '/opt/homebrew/bin' not in path.split(':'): os.environ['PATH'] = '/opt/homebrew/bin:' + path
 
@@ -144,6 +144,15 @@ def branch_of(tree: Path) -> str:
     return head.removeprefix('ref: refs/heads/') if head.startswith('ref: ') else ''
 
 
+def worktrees(nxn: Path) -> list[Path]:
+    """The other folders this checkout has a branch out in."""
+    out = []
+    for f in sorted((nxn / '.git/worktrees').glob('*/gitdir')) if (nxn / '.git').is_dir() else []:
+        try: out.append(Path(f.read_text().strip()).parent)
+        except OSError: pass
+    return out
+
+
 # ---- a recipe's own nxnative ------------------------------------------------------------------
 def host_tree(cfg: dict, nxn: Path, make: bool = True, branch: str | None = None) -> Path:
     """The nxnative checkout a recipe's games are built with. Most use the main one; a recipe that names another branch gets
@@ -151,7 +160,7 @@ def host_tree(cfg: dict, nxn: Path, make: bool = True, branch: str | None = None
     if bundle(): return nxn                                                 # one for every game, and no git to fetch another
     branch = branch or (NXN_BRANCH if cfg.get('own_host') else (cfg.get('host_ref') or {}).get('branch')) or NXN_BRANCH      # `own_host`: built with the main one, run on another (nxremix.finish_host)
     own = Path(cfg.get('nxnative') or nxn).expanduser()
-    for tree in (nxn, own, nxn.with_name(f'nxnative-{branch}')):
+    for tree in (nxn, own, nxn.with_name(f'nxnative-{branch}'), *worktrees(nxn)):
         if (tree / 'scripts').is_dir() and branch_of(tree) == branch: return tree
     tree = nxn.with_name(f'nxnative-{branch}')
     if not make: return tree

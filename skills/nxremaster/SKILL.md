@@ -23,14 +23,14 @@ All commands start with `python3 tools/nxremix.py`.
 ```zsh
 setup                          # what this Mac still needs; asks before it installs
 lookup <title ID or name>      # what is known: a recipe, dead ends, games on the same engine, and NVN or Vulkan
-import-nsp <file or folder>    # a game with a recipe. A new NVN game: add --branch nxremaster-next
+import-nsp <file or folder>    # a game with a recipe, or a new one
 ```
 
 If `lookup` finds a recipe, use it. If its build ID differs from yours, its addresses do not fit: use it as a guide. Without a recipe `import-nsp` writes a draft in `recipes/<game>/` and prints the next steps.
 Its `game.json` says how the game draws:
 
-- **No `backend`: NVN.** Everything below is open. Added light needs `host_ref` to say `nxremaster-next`; a draft on another branch is moved as `docs/added_passes.md` says.
-- **`"backend": "vulkan"`** (or `gl`): no `dump`, `auto`, shader patches, added passes or `DM_TARGET_SCALE`. Stay on `nxremaster-host`. Open are the size of the picture (its config files first, then `res_profile.py`), distances,
+- **No `backend`: NVN.** Everything below is open.
+- **`"backend": "vulkan"`** (or `gl`): no `dump`, `auto`, shader patches, added passes or `DM_TARGET_SCALE`. Open are the size of the picture (its config files first, then `res_profile.py`), distances,
   frame rate and textures. `recipes/pikmin-1/REPORT.md` is the example. Skip step 4 and the shader rows of the ladder.
 
 ## 2. A save, a route, a dump

@@ -4,6 +4,7 @@
 // library it compiled can be written to a file. This program answers under the name `xcrun`, `metal` or `metallib`, in a folder that is put first in PATH when Xcode is not there (setup_mac.py).
 //   metal [flags] file.metal -o out.air      compile. The .air is a whole library here, which `metallib` takes as it is
 //   metallib a.air [b.air …] -o out          one: copied; several: put together into one library
+//   metal --serve            stay, and do one command after another from standard input (serve below): a new compiler for every shader took four times as long as Xcode
 //   xcrun -f <tool> | --show-sdk-path | --show-sdk-version | --show-sdk-build-version
 // Checked against Xcode 27.2's compiler on 51 of Tears of the Kingdom's shaders: the same instructions in the same order in every one.
 // The files have the layout Xcode's have: what macOS adds behind the code (reflection) is left out, because nxnative's dmsh_side.py cuts libraries and wants the code to be last.
@@ -15,7 +16,10 @@
 @property(copy) NSString *additionalCompilerArguments;   // not in Apple's headers; asked for before it is used
 @end
 
-static int fail(NSString *s) { fprintf(stderr, "%s\n", s.UTF8String); return 1; }
+static NSMutableString *g_said;   // --serve: what a command says goes into its answer
+static NSData *g_source;          // --serve: the command's standard input
+static void say(NSString *s) { if (g_said) [g_said appendFormat:@"%@\n", s]; else fprintf(stderr, "%s\n", s.UTF8String); }
+static int fail(NSString *s) { say(s); return 1; }
 static NSString *sys(const char *k) { char b[64] = ""; size_t n = sizeof b - 1; sysctlbyname(k, b, &n, NULL, 0); return @(b); }
 static uint64_t u64(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
 static uint32_t u32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
@@ -52,12 +56,31 @@ static NSData *join(NSArray<NSData *> *libs, NSString **why) {
     return out;
 }
 
-static id<MTLDevice> device(void) { id<MTLDevice> d = MTLCreateSystemDefaultDevice(); return d ?: MTLCopyAllDevices().firstObject; }
+static id<MTLDevice> device(void) { static id<MTLDevice> d; if (!d) d = MTLCreateSystemDefaultDevice() ?: MTLCopyAllDevices().firstObject; return d; }
 
 static NSData *serialized(id<MTLLibrary> l, NSString *tmp, NSError **e) {
     if (![l respondsToSelector:@selector(serializeToURL:error:)]) return nil;
     BOOL wrote = [(id<MTLDynamicLibrary>)l serializeToURL:[NSURL fileURLWithPath:tmp] error:e]; NSData *d = wrote ? [NSData dataWithContentsOfFile:tmp] : nil; unlink(tmp.fileSystemRepresentation);
     return d;
+}
+
+// Metal's texture classes are templates, and making one takes the compiler 60 to 110 ms, in every shader again: most of a compile. A module holds them ready made; macOS's compiler builds it once
+// and keeps it. It adds no code: a shader compiled with it is the same file (tools/tests/test_toolbox.py). nil: compile without.
+// In this program's own folder: the compiler is a program of its own that may read only there, and it crashes, without a word, on a module anywhere else (macOS 27.3)
+static NSString *here(void) { char b[4096]; uint32_t n = sizeof b; return _NSGetExecutablePath(b, &n) ? nil : [@(b) stringByResolvingSymlinksInPath].stringByDeletingLastPathComponent; }
+static NSString *classes(void) {
+    static NSString *map; static BOOL asked; if (asked) return map; asked = YES;
+    if (getenv("NXR_METAL_PLAIN") || !here()) return nil;
+    NSMutableString *h = [@"#include <metal_stdlib>\n#include <simd/simd.h>\n" mutableCopy];
+    for (NSString *k in [@"texture2d texture2d_array texture3d texturecube texturecube_array depth2d depth2d_array depthcube depthcube_array" componentsSeparatedByString:@" "])
+        for (NSString *c in @[@"threadgroup", @"device"]) [h appendFormat:@"static_assert(sizeof(metal::%@<float, metal::access::sample, metal::memory_coherence_%@>) > 0);\n", k, c];
+    for (NSString *k in @[@"texture2d", @"texture2d_array", @"texture3d"]) [h appendFormat:@"static_assert(sizeof(metal::%@<float, metal::access::write, metal::memory_coherence_threadgroup>) > 0);\n", k];
+    NSString *dir = [here() stringByAppendingPathComponent:@"metal-classes"]; NSFileManager *fm = NSFileManager.defaultManager;
+    [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSDictionary *files = @{@"nxr.h": h, @"module.modulemap": @"module nxr { header \"nxr.h\" export * }\n"};
+    for (NSString *f in files) { NSString *at = [dir stringByAppendingPathComponent:f];   // left alone when it is right: the compiler goes by its date
+        if (![[NSString stringWithContentsOfFile:at encoding:NSUTF8StringEncoding error:NULL] isEqual:files[f]] && ![files[f] writeToFile:at atomically:YES encoding:NSUTF8StringEncoding error:NULL]) return nil; }
+    return map = [[dir stringByAppendingPathComponent:@"module.modulemap"] stringByReplacingOccurrencesOfString:@" " withString:@"\\ "];   // the arguments are one string
 }
 
 static NSString *version(void) {   // the compiler writes its name into every library: "Apple metal version 32023.925 (metalfe-32023.925.8)"
@@ -88,14 +111,20 @@ static int metal(NSArray<NSString *> *a) {
         else [extra addObject:x];   // -O1, -fwrapv, -std=…: macOS's compiler takes them
     }
     if (!src || !out) return fail(@"metal: a source and -o <file> are needed");
-    NSData *d = [src isEqual:@"-"] ? [NSFileHandle.fileHandleWithStandardInput readDataToEndOfFile] : [NSData dataWithContentsOfFile:src];
+    NSData *d = [src isEqual:@"-"] ? g_source ?: [NSFileHandle.fileHandleWithStandardInput readDataToEndOfFile] : [NSData dataWithContentsOfFile:src];
     NSString *text = d ? [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] : nil; if (!text) return fail([src stringByAppendingString:@": cannot be read"]);
     if (macros.count) o.preprocessorMacros = macros;
     if (extra.count) { if (![o respondsToSelector:@selector(setAdditionalCompilerArguments:)]) return fail([@"this macOS does not take " stringByAppendingString:[extra componentsJoinedByString:@" "]]);
         o.additionalCompilerArguments = [extra componentsJoinedByString:@" "]; }
     id<MTLDevice> dev = device(); if (!dev) return fail(@"no GPU");
-    NSError *e = nil; id<MTLLibrary> l = [dev newLibraryWithSource:text options:o error:&e];
-    if (e) fprintf(stderr, "%s\n", e.localizedDescription.UTF8String);   // warnings too
+    NSError *e = nil; id<MTLLibrary> l = nil; NSString *map = [text containsString:@"#include <metal_stdlib>"] && [o respondsToSelector:@selector(setAdditionalCompilerArguments:)] ? classes() : nil;
+    if (map) {
+        MTLCompileOptions *with = [o copy]; with.additionalCompilerArguments = [[extra arrayByAddingObject:[@"-fmodule-map-file=" stringByAppendingString:map]] componentsJoinedByString:@" "];
+        l = [dev newLibraryWithSource:[@"#pragma clang module import nxr\n" stringByAppendingString:text] options:with error:&e];
+        if (!l && getenv("NXR_METAL_TELL")) say(@"compiled again without the ready-made classes");
+    }
+    if (!l) { e = nil; l = [dev newLibraryWithSource:text options:o error:&e]; }   // what is said about a shader that does not compile names the lines of the shader itself
+    if (e) say(e.localizedDescription);   // warnings too
     if (!l || (werror && e)) return 1;
     e = nil; NSData *raw = serialized(l, [out stringByAppendingFormat:@".%d.part", getpid()], &e);
     if (!raw && !e) return fail(@"this macOS does not write compiled shaders to a file: update macOS, or install Xcode");
@@ -118,10 +147,25 @@ static int metallib(NSArray<NSString *> *a) {
     return 0;
 }
 
+// One request: a line "<number of arguments> <bytes of source>", each argument as "<bytes>\n<bytes>", the source. The answer: "<exit code> <bytes said>\n" and what was said. Ends with its input
+static NSData *take(size_t n) { NSMutableData *d = [NSMutableData dataWithLength:n]; return fread(d.mutableBytes, 1, n, stdin) == n ? d : nil; }
+static int serve(void) {
+    size_t n, bytes;
+    while (scanf("%zu %zu", &n, &bytes) == 2 && getchar() == '\n') @autoreleasepool {
+        NSMutableArray<NSString *> *a = [NSMutableArray new];
+        for (size_t i = 0; i < n; i++) { size_t k; NSData *d; if (scanf("%zu", &k) != 1 || getchar() != '\n' || !(d = take(k))) return 1; [a addObject:[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: @""]; }
+        if (!(g_source = take(bytes))) return 1;
+        g_said = [NSMutableString new]; NSString *tool = a.firstObject ?: @""; if (a.count) [a removeObjectAtIndex:0];
+        int rc = [tool isEqual:@"metal"] ? metal(a) : [tool isEqual:@"metallib"] ? metallib(a) : fail([tool stringByAppendingString:@": not done here"]);
+        NSData *d = [g_said dataUsingEncoding:NSUTF8StringEncoding]; printf("%d %lu\n", rc, (unsigned long)d.length); fwrite(d.bytes, 1, d.length, stdout); if (fflush(stdout)) return 1;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     NSMutableArray<NSString *> *a = [NSMutableArray new]; for (int i = 1; i < argc; i++) [a addObject:@(argv[i])];
     NSString *me = @(argv[0]).lastPathComponent;
-    if ([me isEqual:@"metal"]) return metal(a);
+    if ([me isEqual:@"metal"]) return [a.firstObject isEqual:@"--serve"] ? serve() : metal(a);
     if ([me isEqual:@"metallib"]) return metallib(a);
     char buf[4096]; uint32_t n = sizeof buf; _NSGetExecutablePath(buf, &n); NSString *here = @(buf).stringByStandardizingPath.stringByDeletingLastPathComponent;
     while (a.count) {
