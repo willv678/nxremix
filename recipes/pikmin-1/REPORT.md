@@ -16,7 +16,7 @@ Real 4K, real sun shadows and corner shading. The game is Nintendo's GameCube em
 
 Recommended: `python3 tools/nxremix.py apply --game pikmin-1 --res 4k`
 
-- Host: `nxremaster-host` at `8e89f8c4` in https://github.com/willv678/nxnative. Needed for `DM_VK_RES`, which `nxremix.py run` sets from the patched render size, and for `DM_VK_LIGHT` (sun shadows, corner shading).
+- Host: the newest `nxremaster-one` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

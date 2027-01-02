@@ -24,22 +24,14 @@
  },
  "app": "/Applications/Fire Emblem Three Houses.app",
  "work": "~/games/FE3H-nxnative/010055D009F78000-work/nxremix",
- "own_host": {
-  "branch": "nxremix-p6-shape",
-  "make": [
-   "CHAIN_PIN=ac039319bdb1:2"
-  ],
-  "file": "dmhost-ac039319bdb1"
- },
  "build": "~/games/FE3H-nxnative/010055D009F78000_build",
  "extract": "extract/v327680",
- "chain": "ac039319bdb1",
- "nxnative": "~/dev/nxnative/.claude/worktrees/nxremix-gbuf",
- "host": "~/dev/nxnative/.claude/worktrees/nxremix-gbuf/dm/host/gen/010055D009F78000/dmhost",
+ "chain": "1c28f9cc4899",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-one",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-one/dm/host/gen/dmhost",
  "host_ref": {
   "repo": "https://github.com/willv678/nxnative",
-  "branch": "nxremix-gbuf",
-  "commit": "a675ffeb"
+  "branch": "nxremaster-one"
  },
  "binary": "main.patched.bin",
  "res_profile": "fe3h_120.py",
@@ -462,17 +454,6 @@
     "scene_aa"
    ]
   },
-  "set_host": {
-   "stock": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6h": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6_fast": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6_fast_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6g_fast": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6_live": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase6_fast_water": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase7_1440p": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1",
-   "phase7_showcase": "~/dev/nxnative/.claude/worktrees/nxremix-p6-shape/dm/host/gen/010055D009F78000/dmhost-ac039319bdb1"
-  },
   "set_env": {
    "phase6h": {
     "DM_HALF_RES_AO": "1",
@@ -558,23 +539,6 @@
     "DM_PRESENT_UPSCALE": "metalfx"
    }
   },
-  "host_refs": [
-   {
-    "repo": "https://github.com/willv678/nxnative",
-    "branch": "nxremix-p6-shape",
-    "commit": "99955218",
-    "sets": [
-     "phase6h",
-     "phase6_fast",
-     "phase6_fast_1440p",
-     "phase6g_fast",
-     "phase6_live",
-     "phase6_fast_water",
-     "phase7_1440p",
-     "phase7_showcase"
-    ]
-   }
-  ],
   "labels": {
    "phase6_fast_1440p": "Remastered (Recommended)",
    "phase7_showcase": "Showcase",

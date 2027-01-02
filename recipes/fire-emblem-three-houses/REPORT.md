@@ -16,8 +16,7 @@ The most complete recipe, and the one to copy methods from. The applied setup is
 
 Recommended: `python3 tools/nxremix.py apply --game fire-emblem-three-houses --res 1152p --shadows 2048 --shaders phase6_fast_1440p`
 
-- Host: `nxremix-gbuf` at `a675ffeb` in https://github.com/willv678/nxnative
-- Host for sets `phase6h`, `phase6_fast`, `phase6_fast_1440p`, `phase6g_fast`, `phase6_live`, `phase6_fast_water`, `phase7_1440p`, `phase7_showcase`: `nxremix-p6-shape` at `99955218` in https://github.com/willv678/nxnative
+- Host: the newest `nxremaster-one` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

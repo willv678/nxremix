@@ -21,13 +21,12 @@
  "work": "~/games/SMO-nxnative/0100000000010000-work/nxremix",
  "build": "~/games/SMO-nxnative/0100000000010000_build",
  "extract": "extract",
- "chain": "e467dfaeb0f3",
- "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-next",
- "host": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/0100000000010000/dmhost",
+ "chain": "1c28f9cc4899",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-one",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-one/dm/host/gen/dmhost",
  "host_ref": {
-  "repo": "willv678/nxnative",
-  "branch": "nxremaster-next",
-  "note": "Draws our added passes in this game, and has the shader chain this game was built with. `DM_APP_POOL_MB` gives it the memory for 1440p and 4K."
+  "repo": "https://github.com/willv678/nxnative",
+  "branch": "nxremaster-one"
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",

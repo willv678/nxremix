@@ -16,9 +16,9 @@
  "provisional": true,
  "build": "~/games/BOTW-nxnative/01007EF00011E000_build",
  "extract": "extract",
- "chain": "e467dfaeb0f3",
- "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-next",
- "host": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/01007EF00011E000/dmhost",
+ "chain": "1c28f9cc4899",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-one",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-one/dm/host/gen/dmhost",
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {
@@ -81,9 +81,8 @@
  },
  "pbr_cache": "pbr-cache",
  "host_ref": {
-  "repo": "willv678/nxnative",
-  "branch": "nxremaster-next",
-  "note": "Newer than the other recipes' host: up to 120 fps, the panel in the game, DM_SCREEN_WIDTH for 16:10, and the shader chain this game was built with."
+  "repo": "https://github.com/willv678/nxnative",
+  "branch": "nxremaster-one"
  },
  "launcher": {
   "fps30": true,

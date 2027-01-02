@@ -14,7 +14,7 @@
 
 1440p at 60 fps with the light of Tears of the Kingdom: sun beams, soft shade and a clear distance. 4K at 30, or up to 120 fps, changed while you play. 4096 sun shadows.
 
-- Host: the newest `nxremaster-next` in https://github.com/willv678/nxnative. Newer than the other recipes' host: up to 120 fps, the panel in the game, DM_SCREEN_WIDTH for 16:10, and the shader chain this game was built with.
+- Host: the newest `nxremaster-one` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

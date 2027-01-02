@@ -14,9 +14,9 @@
  "work": "~/games/TOTK-nxnative/work",
  "build": "~/games/TOTK-nxnative/0100F2C0115B6000_build",
  "extract": "extract",
- "chain": "e467dfaeb0f3",
- "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-next",
- "host": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/0100F2C0115B6000/dmhost",
+ "chain": "1c28f9cc4899",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-one",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-one/dm/host/gen/dmhost",
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {
@@ -294,11 +294,7 @@
    }
   }
  ],
- "host_ref": {
-  "repo": "willv678/nxnative",
-  "branch": "nxremaster-next",
-  "note": "Newer than the other recipes' host: DM_APP_POOL_MB, DM_HDR_GLOW, texture packs, and the shader chain this game was built with."
- },
+ "host_ref": {"repo": "https://github.com/willv678/nxnative", "branch": "nxremaster-one"},
  "needs_cut": "screen shape: display textures, the height the host sets [function match]",
  "profile_set": {
   "fps_max": "120"

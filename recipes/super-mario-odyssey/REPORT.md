@@ -16,7 +16,7 @@
 
 Recommended: `python3 tools/nxremix.py apply --game super-mario-odyssey --res 4k --shadows 4096 --shaders remastered`
 
-- Host: the newest `nxremaster-next` in https://github.com/willv678/nxnative. Draws our added passes in this game, and has the shader chain this game was built with. `DM_APP_POOL_MB` gives it the memory for 1440p and 4K.
+- Host: the newest `nxremaster-one` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

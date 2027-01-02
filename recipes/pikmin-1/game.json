@@ -19,13 +19,11 @@
  "build": "~/games/Pikmin1-nxnative/0100AA80194B0000_build",
  "extract": "extract",
  "chain": "vulkan",
- "nxnative": "~/dev/nxnative",
- "host": "~/dev/nxnative/dm/host/gen/0100AA80194B0000/dmhost",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-one",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-one/dm/host/gen/dmhost",
  "host_ref": {
   "repo": "https://github.com/willv678/nxnative",
-  "branch": "nxremaster-host",
-  "commit": "8e89f8c4",
-  "note": "Needed for `DM_VK_RES`, which `nxremix.py run` sets from the patched render size, and for `DM_VK_LIGHT` (sun shadows, corner shading)."
+  "branch": "nxremaster-one"
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
@@ -54,9 +52,6 @@
     "soft_light",
     "finish"
    ]
-  },
-  "set_host": {
-   "light_trial": "~/dev/nxnative/.claude/worktrees/nxr-next/dm/host/gen/0100AA80194B0000/dmhost"
   },
   "set_env": {
    "light_trial": {

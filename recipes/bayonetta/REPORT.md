@@ -14,7 +14,7 @@
 
 1440p with smooth edges and the HUD at its right size, at 60 fps, or at 120 fps as a testing option. Colours, shadows and textures are still the original ones.
 
-- Host: the newest `nxremaster-host` in https://github.com/willv678/nxnative. 120 fps and the larger picture need this branch. nxnative's own profile is for update 1.1: for the 1.0 this recipe is made on, import-nsp has it derive one and adds the values under `profile` here.
+- Host: the newest `nxremaster-one` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 

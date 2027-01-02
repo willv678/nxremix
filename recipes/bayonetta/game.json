@@ -11,16 +11,13 @@
  "app": "/Applications/Bayonetta.app",
  "work": "~/games/010076F0049A2000-work/nxremix",
  "provisional": true,
- "build": "~/games/bayonetta-nxnative",
+ "build": "~/games/bayonetta-nxnative/010076F0049A2000_build",
  "extract": "extract",
- "chain": "ac039319bdb1",
- "nxnative": "~/dev/nxnative",
- "host": "~/dev/nxnative/dm/host/gen/010076F0049A2000/dmhost",
+ "chain": "1c28f9cc4899",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-one",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-one/dm/host/gen/dmhost",
  "profile": {"fps_max": "120", "fps_target": "60"},
- "host_ref": {
-  "branch": "nxremaster-host",
-  "note": "120 fps and the larger picture need this branch. nxnative's own profile is for update 1.1: for the 1.0 this recipe is made on, import-nsp has it derive one and adds the values under `profile` here."
- },
+ "host_ref": {"repo": "https://github.com/willv678/nxnative", "branch": "nxremaster-one"},
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
  "shadows": {
