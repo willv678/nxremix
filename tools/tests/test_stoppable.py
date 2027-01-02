@@ -1,6 +1,7 @@
 """Cancel while a game is added: launcher.py, nxremix.py import-nsp and a stand-in for nxnative's build script, as real programs with children."""
 import json, os, shutil, signal, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -108,7 +109,7 @@ class MadeReady(unittest.TestCase):
               mock.patch.object(launcher.nxremix, 'Game', return_value=g), mock.patch.object(launcher.player_app, 'target', return_value=None), mock.patch.object(launcher, 'running_pid', return_value=None),
               mock.patch.object(launcher, '_import_with_progress', return_value=None), mock.patch.object(launcher, 'load_profiles', return_value=('Recommended', {'Recommended': {}})),
               mock.patch.object(launcher, '_apply_and_maybe_launch') as apply):
-            g.name = 'a-game'; said = []; out = launcher.run_cli_action({'op': 'import_game', 'source': src.name}, lambda *a: said.append(a))
+            g.name = 'a-game'; said = []; out = launcher.run_cli_action({'op': 'import_game', 'source': src.name}, lambda text, done=None: said.append((text, done)))
         self.assertFalse(apply.call_args.kwargs['launch_after']); return out, said
 
     def test_ready_cancelled_or_failed(self):
