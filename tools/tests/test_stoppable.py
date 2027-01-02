@@ -112,8 +112,8 @@ class MadeReady(unittest.TestCase):
         self.assertFalse(apply.call_args.kwargs['launch_after']); return out, said
 
     def test_ready_cancelled_or_failed(self):
-        import stoppable
-        out, said = self.act(lambda say: say(0.5)); self.assertEqual(out, {'ok': True, 'message': 'Game added.'}); self.assertEqual(said[-1][1], 0.5)
+        out, said = self.act(lambda say: say(0.5)); import stoppable       # its folder is on the path now
+        self.assertEqual(out, {'ok': True, 'message': 'Game added.'}); self.assertEqual(said[-1][1], 0.5)
         for wrong in (stoppable.Stopped, OSError('no')): self.assertEqual(self.act(wrong)[0], {'ok': True, 'message': 'Game added.'})
 
 
