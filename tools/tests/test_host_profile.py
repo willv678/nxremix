@@ -83,7 +83,7 @@ class Building(Trees):
         return ran, mock.patch.object(nxremix.stoppable, 'run', side_effect=run)
 
     def test_rebuild(self):
-        h = self.tree(60); g = self.recipe(h); ran, fake = self.rebuild(g); own = h.parents[4] / 'dm/games' / TITLE / 'game.tsv'; before = own.read_text()
+        h = self.tree(60); g = self.recipe(h); g.build = self.tmp / 'no build'; ran, fake = self.rebuild(g); own = h.parents[4] / 'dm/games' / TITLE / 'game.tsv'; before = own.read_text()
         with fake, contextlib.redirect_stdout(io.StringIO()): self.assertEqual(nxremix.rebuild_host(g), 0)
         self.assertIn('fps_max\t120\n', ran[0][2]); self.assertIn('name\tx\n', ran[0][2]); self.assertEqual(own.read_text(), before)
         self.assertTrue((self.work / 'host/profile-recipe' / TITLE / 'patches.py').is_file()); self.assertEqual(g.status()['host_wrong'], [])

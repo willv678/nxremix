@@ -327,3 +327,13 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [x] The pale ghost around Link on wet floors (our rain's own fault)
 - Stone, walls and metal: stopped at Will's word, 1 Jan 2027: the gain is too small. So is rounded light on people: the two tones are the art style
 - [x] The ground (121 layers in one texture) looked at: photographs already, not worth repainting
+
+## 1 January 2027: one engine, one download
+- [x] Mario, both Zeldas, Bayonetta, Pikmin and Three Houses are installed on one engine (`nxremaster-one`), with their saves and settings. Each started from its installed place without errors. The apps and builds from before are in `<games folder>/before-one` until Will has played
+- [ ] Xenoblade on that engine (Will's own finished app stays until he says otherwise)
+- [x] The download brings everything: 134 MB, no Xcode, Homebrew or git (`tools/bundle_mac.py`). Seen as a new user with an empty home folder: Pikmin in 70 seconds, Mario in 10 minutes, both from the game file, at 1440p without errors
+- [x] Mario's 27,212 shaders without Xcode: 40 minutes at first, now 8. Xcode took 9 and a half
+- [ ] A game whose look compiles shaders (Zelda, Three Houses) as a new user
+- [ ] The app itself, window and all, as a new user
+- [ ] One new game Will supplies
+- [ ] Xenoblade with and without its texture pack: pictures and a verdict
