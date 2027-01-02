@@ -1,6 +1,7 @@
 """The stand-in for Xcode's shader compiler (tools/toolbox/xcrun.m). Needs clang, so it runs where the app is built."""
 import os
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -35,6 +36,16 @@ class Toolbox(unittest.TestCase):
         for i, k in enumerate(('1.0', '0.5')):
             r = self.one(SHADER % k, 'a', NXR_METAL_TELL='1'); self.assertEqual(r.returncode, 0); self.assertNotIn(b'compiled again', r.stderr); self.assertEqual(self.one(SHADER % k, 'b', NXR_METAL_PLAIN='1').returncode, 0)
             self.assertEqual((self.t / 'a').read_bytes(), (self.t / 'b').read_bytes())
+
+    def test_sizes_as_xcode_writes_them(self):
+        """nxnative's dmsh_side.py cuts a library by its functions, and reads each one's metadata by its size, which does not count the size field."""
+        two = SHADER.replace('fragment float4 main0', 'constant bool k [[function_constant(0)]];\nfragment float4 other(float4 p [[position]]) { return k ? p : p * 2; }\nfragment float4 main0') % '1.0'
+        self.assertEqual(self.one(two, 'm').returncode, 0); self.assertEqual(subprocess.run([self.t / 'metal', *FLAGS, '-o', self.t / 'n', '/dev/null'], capture_output=True).returncode, 1)
+        b = (self.t / 'm').read_bytes(); sec = struct.unpack_from('<8Q', b, 0x18)
+        for at, size in (sec[2:4], sec[4:6]):
+            p = at
+            for _ in range(2): n = struct.unpack_from('<I', b, p)[0]; self.assertEqual(b[p + n:p + 4 + n], b'ENDT'); p += 4 + n
+            self.assertLessEqual(p, at + size)
 
     def test_one_that_stays(self):
         p = subprocess.Popen([self.t / 'metal', '--serve'], stdin=subprocess.PIPE, stdout=subprocess.PIPE); self.addCleanup(p.stdout.close)

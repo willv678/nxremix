@@ -47,7 +47,18 @@ static NSData *join(NSArray<NSData *> *libs, NSString **why) {
             }
             [e appendBytes:"ENDT" length:4]; uint32_t size = (uint32_t)e.length + 4; [list appendBytes:&size length:4]; [list appendData:e]; p = end;
         }
-        count += fns; for (int i = 0; i < 3; i++) [part[i] appendBytes:b + s[2 + 2 * i] length:s[3 + 2 * i]];
+        count += fns;
+        for (int i = 0; i < 2; i++) {   // public and private metadata: one entry for each function. macOS counts an entry's size field in its size, Xcode does not
+            const uint8_t *m = b + s[2 + 2 * i]; size_t len = s[3 + 2 * i], at = 0; NSMutableData *d = [NSMutableData dataWithBytes:m length:len];
+            for (uint32_t f = 0; f < fns; f++) {
+                if (at + 8 > len) { *why = @"damaged metadata"; return nil; }
+                uint32_t v = u32(m + at); BOOL counted = v >= 8 && v <= len - at && !memcmp(m + at + v - 4, "ENDT", 4);
+                if (!counted && (v > len - at - 4 || v < 4 || memcmp(m + at + v, "ENDT", 4))) { *why = @"damaged metadata"; return nil; }
+                if (counted) { uint32_t w = v - 4; [d replaceBytesInRange:NSMakeRange(at, 4) withBytes:&w]; at += v; } else at += v + 4;
+            }
+            [part[i] appendData:d];
+        }
+        [part[2] appendBytes:b + s[6] length:s[7]];
     }
     const uint8_t *first = libs[0].bytes; NSMutableData *out = [NSMutableData dataWithBytes:first length:0x58];
     uint64_t h[8] = {0x58, list.length, 0x58 + 4 + list.length + 4}; h[3] = part[0].length; h[4] = h[2] + h[3]; h[5] = part[1].length; h[6] = h[4] + h[5]; h[7] = part[2].length;
