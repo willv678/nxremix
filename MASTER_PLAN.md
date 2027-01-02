@@ -339,4 +339,4 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [ ] One new game Will supplies
 - [x] Xenoblade with and without its texture pack (7.1 GB), two views at 1440p: the field, and Shulk in the equipment view. No difference seen in either, same GPU time. Not worth it in those views; cutscene close-ups not compared. Will decides about his own copy
 - [x] The other three from their game files as a new user, no errors: Tears of the Kingdom added in 14 minutes, first start almost 9 minutes behind a bar, then 4K at 60 in the opening cave; Bayonetta in 4 minutes and Three Houses in 3, both seen only as far as their menus
-- [ ] The first start of Tears of the Kingdom is long: make its pipelines while the game is being added
+- [x] The first Play is quick: adding a game also makes its look and pipelines. Tears of the Kingdom 18 seconds to the first frames instead of almost 9 minutes (added in 23 minutes instead of 14), Breath of the Wild 19 seconds instead of about 4 minutes (13 instead of 8). Xenoblade's own app does not do this yet
