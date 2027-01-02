@@ -593,13 +593,14 @@ def _apply_and_maybe_launch(
 
     if launch_after:
         _notify_progress(progress_cb, f'Starting {display_title(g)}…')
+        first = not (g.pipelines(clean_want['shaders']) / 'pso_archive').is_dir()   # this look has never run: the game prepares its graphics behind a bar
         pid = g.run(name='nxremix', keep_save=True, **build_run_kwargs(g, clean_want))
         mark_played(g)
         if panel.offered(g): panel.start_watch(g, pid)
         return {
             'ok': True,
             'pid': pid,
-            'message': f'{display_title(g)} is starting.',
+            'message': f'{display_title(g)} is starting.' + (' The first time takes a few minutes.' if first else ''),
             'profiles': updated_profiles,
         }
     return {

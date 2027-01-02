@@ -34,8 +34,9 @@ class Cancel(unittest.TestCase):
         t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); self.tmp = Path(t.name).resolve()
         self.repo = self.tmp / 'nx-remix'                                    # a copy: /Applications in it is a folder of this test
         shutil.copytree(REPO, self.repo, ignore=shutil.ignore_patterns('.git', 'build', 'app', '__pycache__', 'local.json', 'docs'))
-        f = self.repo / 'tools/nxremix.py'; self.apps = self.tmp / 'Apps'; self.apps.mkdir()
-        f.write_text(f.read_text().replace("Path('/Applications')", f'Path({str(self.apps)!r})'))
+        f = self.repo / 'tools/setup_mac.py'; self.apps = self.tmp / 'Apps'; self.apps.mkdir(); place = "def apps_folder(shared: Path = Path('/Applications'))"
+        self.assertIn(place, f.read_text())                                  # else the test would write to the real one
+        f.write_text(f.read_text().replace(place, f'def apps_folder(shared: Path = Path({str(self.apps)!r}))'))
         (self.tmp / 'nxnative/scripts').mkdir(parents=True); (self.tmp / 'nxnative/scripts/build_ipa_from_nsp.py').write_text(BUILD)
         self.src = self.tmp / 'Some Game.nup'; self.src.write_bytes(b'nup')
         self.build = self.tmp / 'home/games/some-game-nxnative/build'; self.build.mkdir(parents=True)
