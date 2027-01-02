@@ -925,6 +925,20 @@ def _import_with_progress(cmd: list[str], progress_cb=None) -> str | None:
     return next((l[len(player_app.KEPT):].strip() for l in tail if l.startswith(player_app.KEPT)), None)
 
 
+def _make_ready(slug: str, progress_cb=None) -> None:
+    """After a game was added: its picture, its look and its graphics for this Mac, so that the first Play starts like every other.
+    The game is there already: what fails here, or is cancelled, the first Play makes up for."""
+    with stoppable.catching():
+        try:
+            g = nxremix.Game(slug)
+            active, have = load_profiles(g)
+            _apply_and_maybe_launch(g, have[active], None, launch_after=False, progress_cb=progress_cb)
+            say = lambda done: _notify_progress(progress_cb, 'Last step: getting the graphics ready for your Mac…', done)
+            say(0.0); g.prepare_pipelines(say)
+        except stoppable.Stopped: pass
+        except Exception as e: print(f'not made ready: {e}', file=sys.stderr)
+
+
 def run_cli_action(payload: dict, progress_cb=None) -> dict:
     """Execute a launcher JSON action against a game recipe and return a JSON result dict."""
     if not isinstance(payload, dict):
@@ -955,6 +969,7 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
         if payload.get('dry_run'):
             cmd.append('--dry-run')
         kept = _import_with_progress(cmd, progress_cb)
+        if known and not kept and not payload.get('dry_run') and not player_app.target(known[1]): _make_ready(known[0], progress_cb)
         return {'ok': True, 'message': kept or 'Game added.'}
 
     if op == 'open_setup':                                              # in Terminal: it asks before it installs, and Homebrew may want a password

@@ -99,4 +99,22 @@ class Tidy(unittest.TestCase):
             nxremix.tidy(app, True); self.assertEqual([p.name for p in Path(t).rglob('*')], ['X.app', 'mine'])
 
 
+class MadeReady(unittest.TestCase):
+    """After a game was added, what the first Play would prepare is made at once. Whatever happens there, the game stays added."""
+    def act(self, ready):
+        sys.path.insert(0, str(REPO / 'tools')); import launcher
+        src = tempfile.NamedTemporaryFile(suffix='.nsp'); self.addCleanup(src.close); g = mock.Mock(); g.prepare_pipelines.side_effect = ready
+        with (mock.patch.object(launcher.setup_mac, 'recipe_for', return_value=('a-game', {'title_id': 'x'})), mock.patch.object(launcher.setup_mac, 'without_update', return_value=False),
+              mock.patch.object(launcher.nxremix, 'Game', return_value=g), mock.patch.object(launcher.player_app, 'target', return_value=None), mock.patch.object(launcher, 'running_pid', return_value=None),
+              mock.patch.object(launcher, '_import_with_progress', return_value=None), mock.patch.object(launcher, 'load_profiles', return_value=('Recommended', {'Recommended': {}})),
+              mock.patch.object(launcher, '_apply_and_maybe_launch') as apply):
+            g.name = 'a-game'; said = []; out = launcher.run_cli_action({'op': 'import_game', 'source': src.name}, lambda *a: said.append(a))
+        self.assertFalse(apply.call_args.kwargs['launch_after']); return out, said
+
+    def test_ready_cancelled_or_failed(self):
+        import stoppable
+        out, said = self.act(lambda say: say(0.5)); self.assertEqual(out, {'ok': True, 'message': 'Game added.'}); self.assertEqual(said[-1][1], 0.5)
+        for wrong in (stoppable.Stopped, OSError('no')): self.assertEqual(self.act(wrong)[0], {'ok': True, 'message': 'Game added.'})
+
+
 if __name__ == '__main__': unittest.main()

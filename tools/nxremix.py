@@ -989,6 +989,30 @@ class Game:
         (d / 'pid').write_text(str(p.pid))
         return p.pid
 
+    def prepare_pipelines(self, progress=None) -> bool:
+        """Build now what the first start of the look in use would build before its first frame (nxnative's DM_PSO_PREBUILD=tool: the host makes it and ends, no game runs).
+        It goes where that start looks for it. progress(fraction). → whether it is all there"""
+        plan = self.run_plan('prepare', window=False)
+        if plan['problems']: return False
+        d = self.guard(self.run_dir('prepare')); shutil.rmtree(d, ignore_errors=True)
+        for sub in ('temp', 'album', 'system', 'save'): (d / sub).mkdir(parents=True)
+        if plan['profile']: (d / 'game_profile.tsv').write_text(plan['profile'])
+        self.guard(self.pipelines(plan['shaders'])).mkdir(parents=True, exist_ok=True); self.learn_pipelines(plan['shaders'])
+        env = dict(os.environ, **{**plan['env'], 'DM_PSO_PREBUILD': 'tool'}); env.pop('DM_SAVE_SYNC_CHOICE', None)
+        if re.search(r'^depth_mode\tzero', plan['profile'] or '', re.M): env['DM_PSO_PREBUILD_DEPTH'] = 'zero'
+        mine: list[subprocess.Popen] = []
+        try:
+            with open(d / 'log.txt', 'w') as log:
+                p = stoppable.start(list(plan['cmd']), mine, cwd=d, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', start_new_session=True)
+                for line in p.stdout:
+                    log.write(line)
+                    if progress and (m := re.search(r'pipeline prebuild: (\d+) of (\d+) (pairs|prewarm lines)', line)):   # the shader pairs, then the lists: about even on the games seen
+                        progress((int(m[1]) / max(1, int(m[2])) + (m[3] != 'pairs')) / 2)
+            return p.wait() == 0
+        except BaseException:
+            if mine: stoppable.stop(mine[0])
+            raise
+
     def stop(self, name='nxremix') -> bool:
         pid = run_pid(self.run_dir(name))
         if not pid: return False
