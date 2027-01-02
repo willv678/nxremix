@@ -6,7 +6,8 @@ tools/psrebuild.py does it.
 import json, os, sys
 from pathlib import Path
 
-NXN = Path(os.environ.get('NXNATIVE', Path.home() / 'dev/nxnative'))
+_BESIDE = Path(__file__).resolve().parents[2] / 'nxnative'                       # where setup puts it, and where the app that brings its own has it
+NXN = Path(os.environ.get('NXNATIVE') or (_BESIDE if (_BESIDE / 'scripts').is_dir() else Path.home() / 'dev/nxnative'))
 
 
 def nxn_import(name):

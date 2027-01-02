@@ -859,11 +859,14 @@ def import_progress(line: str) -> tuple[str, float] | None:
     return f'Step {step} of {steps}: {words}…', min(done, 0.99)
 
 
+NO_METAL = 'This macOS cannot prepare the game\'s graphics.\n\nUpdate macOS in System Settings, then try again.'      # the app that brought its own tools: macOS is the compiler
+
+
 def start_problem(title: str, error: Exception) -> str:
     """Why a game did not start: what to do where that is known, else the reason as the tools gave it, under a plain first line."""
     text = str(error)
-    if 'metal toolchain' in text.lower() or 'MetalToolchain' in text:
-        return 'A part of Xcode is missing.\n\nChoose Set Up This Mac in the NXRemaster menu, then try again.'
+    if 'metal toolchain' in text.lower() or 'MetalToolchain' in text or 'this macOS does not' in text:
+        return NO_METAL if setup_mac.bundle() else 'A part of Xcode is missing.\n\nChoose Set Up This Mac in the NXRemaster menu, then try again.'
     if text.startswith('The game is') and '\n' not in text: return text
     return f'{title} could not start.\n\n{text or type(error).__name__}'
 
@@ -892,8 +895,8 @@ def import_problem(lines: list[str]) -> str:
         return 'This game file is locked. It needs the key file (prod.keys) from your own Switch. Choose it in Add Game.'
     if 'no space left' in low or 'not enough space' in low or 'free space' in low:
         return 'Your Mac does not have enough free space for this game. Free some space and try again.'
-    if 'metal toolchain' in low or 'metaltoolchain' in low:
-        return 'Xcode\'s Metal Toolchain is missing. In Terminal, run: xcodebuild -downloadComponent MetalToolchain'
+    if 'metal toolchain' in low or 'metaltoolchain' in low or 'this macos does not' in low:
+        return NO_METAL if setup_mac.bundle() else 'Xcode\'s Metal Toolchain is missing. In Terminal, run: xcodebuild -downloadComponent MetalToolchain'
     last = [l.strip() for l in lines if l.strip()][-3:]
     return 'The game could not be added.\n\n' + '\n'.join(last)
 
@@ -1494,6 +1497,7 @@ def main(argv=None) -> int:
     ap.add_argument('--dump-state', action='store_true', help='print JSON launcher state and exit')
     ap.add_argument('--cli-action', help='execute JSON launcher action and print JSON response')
     a = ap.parse_args(argv)
+    setup_mac.add_brew_to_path()                                        # Play compiles shaders: with the tools the app brought, never macOS's own stand-ins for Xcode's
     if a.dump_state:
         print(json.dumps(dump_state_json()))
         return 0

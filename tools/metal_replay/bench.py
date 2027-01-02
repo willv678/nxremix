@@ -71,6 +71,8 @@ def binary(build_dir=None, rebuild=False) -> Path:
     exe, src = d / 'metal_replay', HERE / 'replay.m'
     if rebuild or not exe.is_file() or exe.stat().st_mtime < src.stat().st_mtime:
         if sys.platform != 'darwin': raise BenchError('metal_replay needs macOS (Metal)')
+        if (REPO.parent / 'bundle.json').is_file() or subprocess.run(['/usr/bin/xcode-select', '-p'], capture_output=True).returncode:      # asking for a compiler that is not there opens macOS's install window
+            raise BenchError('metal_replay is built with Xcode, which is not on this Mac')
         r = subprocess.run(['/bin/sh', str(HERE / 'build.sh'), str(d)], capture_output=True, text=True)
         if r.returncode != 0 or not exe.is_file(): raise BenchError('metal_replay did not build:\n' + (r.stderr or r.stdout)[-2000:])
     return exe

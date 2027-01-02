@@ -93,14 +93,20 @@ def python_for_venv() -> str | None:
     return next((p for p in names if p and ok([p, '-c', test])), None)
 
 
+def min_macos(nxn: Path) -> str:
+    """The oldest macOS the programs that run the games start on (nxnative builds them for it)."""
+    try: return re.search(r'^MACOS_MIN\s*:=\s*(\d+(?:\.\d+)?)', (nxn / 'dm/mac/min_os.mk').read_text(), re.M)[1]
+    except (OSError, TypeError): return '26'
+
+
 def checks(nxn: Path | None = None) -> list[dict]:
     """[{id, name, ok, why, by_hand, fix}]: in the order to fix them. `fix` is a list of commands; `by_hand` says what only the player can do."""
     nxn = nxn or nxnative_dir()
     rows = []
     def row(id, name, good, why='', by_hand='', fix=()): rows.append({'id': id, 'name': name, 'ok': bool(good), 'why': '' if good else why, 'by_hand': '' if good else by_hand, 'fix': [] if good else list(fix)})
     row('mac', 'Apple silicon Mac', platform.machine() == 'arm64' or out(['sysctl', '-n', 'hw.optional.arm64']) == '1', 'The games run on the Mac\'s own chip, so an Intel Mac cannot run them.', 'There is no way around this one.')
-    major = int((platform.mac_ver()[0] or '0').split('.')[0])
-    row('macos', 'macOS 26 or later', major >= 26, f'This Mac has macOS {platform.mac_ver()[0]}.', 'Update macOS in System Settings.')
+    need = min_macos(nxn); have = tuple(int(p) for p in re.findall(r'\d+', platform.mac_ver()[0] or '0')[:2])
+    row('macos', f'macOS {need} or later', have >= tuple(map(int, need.split('.'))), f'This Mac has macOS {platform.mac_ver()[0]}.', 'Update macOS in System Settings.')
     if bundle(): return rows                                                # the rest came with the app
     xcode = 'Xcode.app' in out(['xcode-select', '-p']) or ok(['xcodebuild', '-version'])
     unused = None if xcode else unused_xcode()
@@ -273,7 +279,7 @@ def main(a) -> int:
         if a.check or not bad:
             for r in rows: print(f'{"ok     " if r["ok"] else "MISSING"} {r["name"]}' + (f'  {r["why"]} {r["by_hand"]}'.rstrip() if not r['ok'] else ''))
             for n in notes(nxn): print(f'note    {n}')
-            if not bad: print('\nReady. Build the app:  bash app/mac/build.sh')
+            if not bad: print('\nReady. There is nothing to install.' if bundle() else '\nReady. Build the app:  bash app/mac/build.sh')
             return 1 if bad else 0
         print(f'\n{bad["name"]}: {bad["why"]}')
         if bad['by_hand'] or not bad['fix']: print(f'  {bad["by_hand"]}'); return 1

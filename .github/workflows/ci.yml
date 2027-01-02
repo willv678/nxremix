@@ -38,6 +38,7 @@ jobs:
           python -m unittest discover -s tools/tests -p "test_unpack.py"
           python -m unittest discover -s tools/tests -p "test_toolbox.py"
           python -m unittest core.tests.test_shader_end
+          python -m unittest discover -s tools/tests -p "test_player_mac.py"
           python -m unittest discover -s tools/tests -p "test_auto_remaster.py"
           python -m unittest discover -s tools/tests -p "test_nxremix_init.py"
           python -m unittest discover -s tools/tests -p "test_texture_pack.py"

@@ -7,7 +7,7 @@
 
   nx-remix/   this repository at the packed commit         nxnative/   nxnative at its packed commit, without its tests and pictures
   python/     Python and nxnative's packages               prebuilt/   the programs nxnative would compile (its scripts/prebuild_mac.sh)
-  bin/        xcrun, metal, metallib (tools/toolbox/xcrun.m: shaders are compiled by macOS itself) and glslangValidator
+  bin/        xcrun, metal, metallib (tools/toolbox/xcrun.m: shaders are compiled by macOS itself) zstd and glslangValidator
   bundle.json what is in it. setup_mac.py sees this file and then asks for nothing
 
 Only committed files are packed, so a game's files, paths of this Mac (local.json) and keys cannot get in.
@@ -47,10 +47,12 @@ def python(out: Path, cache: Path) -> None:
     run('tar', '-xzf', f, '-C', out.parent)                                 # a folder called python
     py = out / 'bin/python3'
     run(py, '-m', 'pip', 'install', '-q', '--no-warn-script-location', *PACKAGES)
-    run(py, '-c', 'import lz4.block, capstone, fontTools, nsz, zbic, backports.zstd, sqlite3, ssl')
+    run(py, '-c', 'import lz4.block, capstone, fontTools, nsz, zbic, backports.zstd, zstandard, sqlite3, ssl')      # zstandard comes with nsz; core/assets/byml.py needs it
     lib = next(out.glob('lib/python3.*'))
     for d in ('test', 'idlelib', 'tkinter', 'turtledemo', 'ensurepip'): shutil.rmtree(lib / d, ignore_errors=True)
     for d in (*lib.glob('config-*'), out / 'include', out / 'share', *out.glob('lib/tcl*'), *out.glob('lib/tk*'), *out.glob('lib/itcl*'), *out.glob('lib/thread*')): shutil.rmtree(d, ignore_errors=True)
+    for f in list((out / 'bin').iterdir()):                                     # pip, nsz and such: they start the Python of this folder, which is gone afterwards
+        if f.is_file() and not f.is_symlink() and f.open('rb').read(2) == b'#!': f.unlink()
     for d in list(out.rglob('__pycache__')): shutil.rmtree(d, ignore_errors=True)
 
 
@@ -58,6 +60,7 @@ def toolbox(out: Path, cache: Path) -> None:
     out.mkdir()
     run('xcrun', 'clang', '-fobjc-arc', '-O2', '-Wall', f'-mmacosx-version-min={MACOS_MIN}', '-framework', 'Metal', '-framework', 'Foundation', '-o', out / 'xcrun', REPO / 'tools/toolbox/xcrun.m')
     for n in ('metal', 'metallib'): (out / n).symlink_to('xcrun')
+    shutil.copy2(REPO / 'tools/toolbox/zstd', out / 'zstd')
     src, built = cache / f'glslang-{GLSLANG[1]}', cache / f'glslang-{GLSLANG[1]}-build/StandAlone/glslang'
     if not built.is_file():
         if not src.is_dir(): run('git', 'clone', '-q', '--depth', '1', '--branch', GLSLANG[1], GLSLANG[0], src)

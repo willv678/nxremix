@@ -1,0 +1,9 @@
+#!/bin/sh
+# `zstd -d -c -q`: the one way a game's setup asks for it (nxnative dm/gfx/tools/split/containers.py), done by the Python that came with the app
+here=$(cd "$(dirname "$0")" && pwd)
+exec "$here/../python/bin/python3" -I -c '
+import sys, zstandard
+if "-d" not in sys.argv: sys.exit("zstd: only -d is done here")
+with zstandard.ZstdDecompressor().stream_reader(sys.stdin.buffer, read_across_frames=True) as r:
+    while d := r.read(1 << 20): sys.stdout.buffer.write(d)
+' "$@"

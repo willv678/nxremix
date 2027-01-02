@@ -137,6 +137,7 @@ class Game:
             over = json.loads(local.read_text())
             c.update({k: over[k] for k in LOCAL_KEYS if k in over})
             if 'host' in over: c['shaders'].pop('set_host', None)       # those paths are the author's too
+        if setup_mac.bundle(): c['nxnative'] = str(setup_mac.nxnative_dir())       # the app brought one for every game; the recipe names its author's
         self.title, self.chain = c['title_id'], c['chain']
         self.app = Path(app or c['app']).expanduser()
         self.res = self.app / 'Contents/Resources'
@@ -283,7 +284,7 @@ class Game:
         if not src: return False
         self.ensure_clone()
         nxn, stem = Path(self.cfg['nxnative']).expanduser(), src.name
-        py = next((p for p in (nxn / '.venv/bin/python', Path('~/dev/nxnative/.venv/bin/python').expanduser()) if p.is_file()), Path(sys.executable))
+        py = next((p for p in (setup_mac.venv_python(nxn), setup_mac.venv_python(setup_mac.nxnative_dir())) if p.is_file()), Path(sys.executable))
         out = self.guard(self.cli / 'rewrite'); shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
         r = subprocess.run([str(py), 'dm/tools/patch_nso.py', str(src), str(out), stem], cwd=nxn, env={**os.environ, 'DM_GAME': f'dm/games/{self.title}'},
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -1231,11 +1232,15 @@ def _rewrite_tsv_pool(text: str, app_pool_mb: int, mem_reserve_mb: int) -> str:
     return '\n'.join(out) + '\n'
 
 
+NO_BUILD = 'the program that runs the games is built with Xcode, from a checkout of NXRemaster. The one the app brought needs no building: add the game again to use it'
+
+
 def rebuild_host(g: Game, shaders: str | None = None, dry_run: bool = False) -> int:
     """Build the host this game starts on again, with the recipe's own numbers in its profile."""
     host = g.set_host(shaders or g.state()['shaders']); want = host_profile.wanted(g.cfg)
     if not want: print('this recipe sets no numbers of its own: nothing to build'); return 0
     if host.is_file() and host_profile.reads_profile(host): print('this host reads the recipe\'s numbers at every start: nothing to build'); return 0
+    if setup_mac.bundle(): raise RemixError(NO_BUILD)
     tree = host_profile.tree_of(host, g.title)
     source = tree and host_profile.source_of(g.cfg, g.build, tree)
     if not source: raise RemixError(f'{host} cannot be built again from here. Add the game again (import-nsp)')
@@ -1251,6 +1256,7 @@ def rebuild_host(g: Game, shaders: str | None = None, dry_run: bool = False) -> 
 
 def cmd_build_host(g: Game, a) -> int:
     if a.recipe_profile: return rebuild_host(g, dry_run=a.dry_run)
+    if setup_mac.bundle(): raise RemixError(NO_BUILD)
     plan = plan_build_host(g, app_pool_mb=a.app_pool_mb, mem_reserve_mb=a.mem_reserve_mb)
     if a.dry_run:
         print(f'dry run: would copy {plan["src_profile"]} -> {plan["override_dir"]}')
@@ -1343,6 +1349,7 @@ def set_profile(game_tsv: Path, values: dict) -> bool:
 def finish_host(cfg: dict, build: Path, nxn: Path) -> None:
     """Build the game's host again when its recipe sets profile values (game.json `profile`, such as the highest frame rate) or
     runs on another branch's host (game.json `own_host`: branch, make arguments, the file it makes), kept as build/tools/dmhost-player."""
+    if setup_mac.bundle(): return                                            # the player the app brought reads the recipe's values at every start, and there is no compiler
     root = build / 'profile'; tsv = root / cfg['title_id'] / 'game.tsv'
     if player := cfg.get('own_host'):
         print('building this game\'s own player…', flush=True)
@@ -1370,7 +1377,7 @@ def use_existing(slug: str, app: Path, build: Path, work: Path, nxn: Path, build
     cfg, _ = report.load(folder)
     print(f'\nA recipe for this game exists: no new one is made.\n' + '\n'.join(report.brief(folder)))
     std = nxn / 'dm/host/gen' / cfg['title_id'] / 'dmhost'
-    host = build / 'tools/dmhost-player' if cfg.get('own_host') else std if std.is_file() else build / 'tools/dmhost'
+    host = build / 'tools/dmhost-player' if cfg.get('own_host') and not setup_mac.bundle() else std if std.is_file() else build / 'tools/dmhost'
     if not (Path(cfg['app']).expanduser() / 'Contents/Resources/dm').is_dir() or not (Path(cfg['build']).expanduser() / 'shader').is_dir():
         write_atomic(folder / 'local.json', (json.dumps({'app': str(app), 'build': str(build), 'work': str(work), 'host': str(host), 'nxnative': str(nxn)}, indent=1) + '\n').encode())
         print(f'  paths     this machine\'s, in {folder / "local.json"} (git ignores it)')
