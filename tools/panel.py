@@ -7,18 +7,19 @@ launcher's settings show the same. It does not need the NXRemaster window.
 from __future__ import annotations
 
 import os
+import re
 import select
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-KEYS = {'frame_rate': ('30', '60', '120'), 'fps': ('0', '1')}
+KEYS = {'frame_rate': ('30', '60', '120'), 'fps': ('0', '1', '2'), 'auto_res': ('0', '1')}
 
 
 def offered(g) -> bool:
-    """The recipe's host has the panel (game.json `launcher.panel`)."""
-    return bool((g.cfg.get('launcher') or {}).get('panel'))
+    """Every game on the shared engine has the panel; a recipe with a host of its own says `"panel": false` (game.json `launcher`)."""
+    return bool((g.cfg.get('launcher') or {}).get('panel', True))
 
 
 def out_path(g) -> Path: return g.run_dir('nxremix') / 'panel.txt'
@@ -26,7 +27,7 @@ def out_path(g) -> Path: return g.run_dir('nxremix') / 'panel.txt'
 
 def stops(g, launcher) -> list[tuple[str, str, float]]:
     """(choice, label, share of the start size) of the sizes the panel offers; none when the game cannot change size while it runs."""
-    if not launcher.live_res(g): return []
+    if not launcher.live_res(g) and not launcher.live_scale(g): return []
     have = launcher._game_res_choices(g)
     return sorted(((r, '4K' if r == '4k' else r, s) for r, s in launcher.LIVE_SCALE.items() if r in have), key=lambda x: x[2])
 
@@ -34,10 +35,17 @@ def stops(g, launcher) -> list[tuple[str, str, float]]:
 def env(g, want: dict, launcher) -> list[str]:
     """What the host needs to show the panel for these preferences."""
     out = ['DM_PANEL=1', f'DM_PANEL_OUT={out_path(g)}', f"DM_FPS_COUNTER={int(bool(want.get('fps')))}"]
-    sizes = stops(g, launcher)
+    sizes = stops(g, launcher) if launcher.live_res(g) or want.get('res') in launcher.LIVE_SCALE else []
+    height = 2160 if sizes else nxremix_height(want.get('res'))
+    if height: out.append(f'DM_PANEL_HEIGHT={height}')
+    if sizes: out.append('DM_RENDER_SCALE_MIN=' + ('0.5' if want.get('auto_res', True) else '1'))       # the size gives way to the frame rate
     if sizes: out += ['DM_PANEL_RES=' + '|'.join(f'{label}:{share:.4f}' for _, label, share in sizes),
                       'DM_PANEL_RES_NOW=' + next((label for r, label, _ in sizes if r == want.get('res')), '')]
     return out
+
+
+def nxremix_height(res) -> int:
+    return 2160 if res == '4k' else int(res[:-1]) if re.fullmatch(r'\d+p', str(res)) else 0
 
 
 def read(text: str) -> dict[str, str]:
@@ -51,7 +59,8 @@ def choices(g, found: dict[str, str], launcher) -> dict[str, str]:
     out = {k: found[k] for k in ('frame_rate',) if k in found}
     size = next((r for r, label, _ in stops(g, launcher) if label == found.get('res')), None)
     if size: out['res'] = size
-    if 'fps' in found: out['fps'] = 'on' if found['fps'] == '1' else 'off'
+    if 'fps' in found: out['fps'] = 'off' if found['fps'] == '0' else 'on'
+    if 'auto_res' in found: out['auto_res'] = 'on' if found['auto_res'] == '1' else 'off'
     return out
 
 

@@ -49,7 +49,7 @@ class LauncherTests(Case):
         f.write_text('[2048, 1152]'); self.assertTrue(launcher.needs_apply(g.status(), want, g)['shaders'])
 
     def test_build_run_kwargs_and_plan(self):
-        g = self.game()
+        g = self.game(); g.cfg['launcher'] = {**(g.cfg.get('launcher') or {}), 'panel': False}      # the panel's part: test_panel.py
         g.apply_binary('1440p', 4096)
         g.apply_shaders('phase6_fast_1440p')
         kw = launcher.build_run_kwargs(g, {'shaders': 'phase6_fast_1440p', 'upscale': True, 'fps': True, 'audio': True, 'grass': True})

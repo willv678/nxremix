@@ -92,6 +92,14 @@
    "title": "Up to 120 fps at the game's own speed",
    "how": "nxnative's clock stub at main+0x91dc10 takes the host's free rate (state page +0x44): step = 30 / rate, whole ticks carried for the game's integer timers. Two host rules went with it: a free rate ignores the present interval of 2 the game asks for, and lets go while the game fixes its own step (cutscenes).",
    "evidence": "M2 Pro, no window. Same presses at 60 and 120: a walk of 2.5 s ends beside the same truck, a cutscene shows the same pictures 2 s apart because 120 loads sooner; game time 60.85 s in 60.84 s; no red lines. By eye, first level only; Legion fights, movies and rumble not checked above 60."
+  },
+  {
+   "id": "live-size",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "The size changes while the game runs, by hand or by itself",
+   "how": "The host makes the game's targets again at the new factor when a pass next draws into them, with their picture (nxnative, nvn_upload.inc ts_refit).",
+   "evidence": "On foot, 4K to 1440p to 1080p to 4K: right pictures, no frame over 18 ms at a change. Motorcycle fight, target 120 from 4K: it settled at 1080p, 94 to 106 fps with 19 to 46 frames over 20 ms in 6 s, so no better than a fixed 1080p (98 to 118)."
   }
  ]
 }

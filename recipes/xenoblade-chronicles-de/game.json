@@ -64,6 +64,7 @@
  },
  "pbr_cache": "pbr-cache",
  "launcher": {
-  "tagline": "A sharper picture, clearer shadows, and grass and creatures seen from much further away."
+  "tagline": "A sharper picture, clearer shadows, and grass and creatures seen from much further away.",
+  "panel": false
  }
 }

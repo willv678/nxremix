@@ -79,7 +79,7 @@ python3 tools/validate_recipes.py --strict
 
 These need support in nxnative. In `launcher`:
 
-- `"panel": true`: the settings panel in the game (Command-comma, or both sticks pressed). Needs nxnative's `DM_PANEL`.
+- `"panel"`: on for every game unless `false` (a host of its own): the settings panel in the game (Command-comma, or both sticks pressed). Needs nxnative's `DM_PANEL`.
 - `"live_res": true`: the game starts with room for 4K and draws its 3D views at a share of it, so the resolution changes while it runs.
   Needs the render-scale stub (nxnative's log says `render scale`). Check 1080p and 4K in one run with `DM_CTL` `scale 0.5` and `scale 1`.
 - `"fps120": "free"`: up to 120 fps where nxnative steps the game by real time.

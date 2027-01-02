@@ -66,7 +66,7 @@
     "frame_rate": "60"
    },
    "performance": {
-    "res": "1080p",
+    "res": "1440p",
     "frame_rate": "120"
    }
   },
@@ -74,7 +74,8 @@
   "recommended": {
    "res": "1440p",
    "shaders": "remastered"
-  }
+  },
+  "live_scale": true
  },
  "profile_set": {
   "fps_max": "120"

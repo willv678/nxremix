@@ -82,6 +82,7 @@ def options(g, launcher) -> list[dict]:
     later = ', needs a rebuild' if launcher.has_fps120(g) and launcher.fps120_ready(g) == 'build' else ''     # choosing it builds the host again
     if has_30(g): out.append(_option('frame_rate', 'Frame rate', (('30', '30 fps'), ('60', '60 fps')) + ((('120', 'Up to 120 fps' + later),) if launcher.fps120_live(g) and launcher.has_fps120(g) else ())))
     elif launcher.has_fps120(g): out.append(_option('frame_rate', 'Frame rate', (('60', '60 fps'), ('120', ('120 fps (testing)' if launcher.fps120_testing(g) else '120 fps') + later))))
+    if launcher.panel.stops(g, launcher): out.append(_switch('auto_res', 'Lower resolution when busy'))
     shadows = shadow_labels(launcher._game_shadow_choices(g), g.cfg['shadows']['stock'])
     if len(shadows) > 1: out.append(_option('shadows', 'Shadows', shadows))
     if has_far(g): out.append(_option('far', 'People and creatures', (('off', 'Original'), ('on', 'Far (slower)'))))
@@ -101,7 +102,7 @@ def values(g, prefs: dict, launcher) -> dict[str, str]:
     onoff = lambda k: 'on' if prefs.get(k) else 'off'
     have = {'look': (f"light:{'on' if prefs.get('lighting', True) else 'off'}" if light_env(g) else prefs.get('shaders')), 'res': prefs.get('res'),
             'frame_rate': '30' if prefs.get('cap30') else '120' if prefs.get('frame_gen') == 'native120' else '60', 'shadows': str(prefs.get('shadows')),
-            'tall': onoff('tall'), 'hdr': onoff('hdr'), 'far': onoff('far'), 'grass_dist': onoff('grass_dist'), 'clouds': onoff('clouds'), 'upscale': onoff('upscale'), 'fps': onoff('fps'), 'audio': onoff('audio')}
+            'tall': onoff('tall'), 'hdr': onoff('hdr'), 'far': onoff('far'), 'grass_dist': onoff('grass_dist'), 'clouds': onoff('clouds'), 'upscale': onoff('upscale'), 'fps': onoff('fps'), 'audio': onoff('audio'), 'auto_res': 'on' if prefs.get('auto_res', True) else 'off'}
     out = {}
     for o in options(g, launcher):
         ids = [c['id'] for c in o['choices']]

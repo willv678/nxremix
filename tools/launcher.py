@@ -54,7 +54,7 @@ CURATED_PROFILES: tuple[tuple[str, str], ...] = (
     ('stock', 'Original (Stock)'),
 )
 SHADOW_CHOICES = ('4096', '2048', '1024')
-_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting', 'tall', 'far', 'hdr', 'cap30')
+_BOOL_PREF_KEYS = ('clouds', 'grass_dist', 'upscale', 'fps', 'audio', 'grass', 'lighting', 'tall', 'far', 'hdr', 'cap30', 'auto_res')
 _UNBUILT_SUFFIX = ' [unbuilt — needs Metal Toolchain]'
 _TRAILING_VERSION_RE = re.compile(r'\s+\d+(?:\.\d+)+$')
 
@@ -113,6 +113,11 @@ def live_res(g: nxremix.Game) -> bool:
     """The resolution changes while the game runs (game.json `launcher.live_res`): it starts with room for 4K and draws its 3D views at a share of it.
     That room takes about 1.5 GB more, so a Mac with 16 GB or less keeps the old way: one size per start."""
     return bool((g.cfg.get('launcher') or {}).get('live_res')) and _memory() >= LIVE_MIN_MEMORY
+
+
+def live_scale(g: nxremix.Game) -> float | None:
+    """The factor at which the host's larger targets reach 4K, for a game that is started there and drawn at a share of it, changed while it runs (`target_scale`, and `launcher.live_scale` once it was seen to work in the game)."""
+    return target_scales(g).get('4k') if (g.cfg.get('launcher') or {}).get('live_scale') and panel.offered(g) and _memory() >= LIVE_MIN_MEMORY else None
 
 
 def room_res(g: nxremix.Game, res: str) -> str:
@@ -494,7 +499,8 @@ def build_run_kwargs(g: nxremix.Game, want: dict) -> dict:
         # with its own patch the host picks 120 or 60 as the scene allows, and the game's speed with it
         extra_env.extend(['DM_FPS_TARGET=120', 'DM_PRESENT_LINK=2'] if 'fps' in g.shadow_mod.GROUPS else ['DM_PRESENT_INTERVAL=display', 'DM_PRESENT_HZ=120', 'DM_PRESENT_LINK=2'])
     if target_scales(g):
-        extra_env.append(f'DM_TARGET_SCALE={target_scales(g).get(want.get("res"), 1):g}')
+        live = live_scale(g) if want.get('res') in LIVE_SCALE else None
+        extra_env.append(f'DM_TARGET_SCALE={live or target_scales(g).get(want.get("res"), 1):g}')
     look_env = game_settings.light_env(g)
     if look_env and not want.get('lighting', True):
         extra_env.append(f'{look_env}=0')
