@@ -32,7 +32,7 @@ class Showcase(unittest.TestCase):
 
     def test_remastered_knows_nothing_of_it(self):
         self.assertFalse([i for i in self.looks['remastered'] if i.startswith('show_')])
-        self.assertEqual(self.game['launcher']['recommended']['shaders'], 'showcase')      # since 30 Dec, by Will's wish: this game is for looking at
+        self.assertEqual(self.game['launcher']['recommended']['shaders'], 'stock')         # since 2 Jan 2027, by Will's eye: the original looks better. Showcase (30 Dec) stays a choice
         self.assertNotIn('show', ap.steps_file(self.doc, self.looks['remastered'], self.patches)[0])
         self.assertNotIn('totk_tone', self.game['shaders']['sets']['showcase'])      # it has a curve of its own: two make shade black
 
