@@ -4,7 +4,8 @@
   python3 tools/nxremix.py setup            check, then ask before each thing it installs
   python3 tools/nxremix.py setup --check    only say what is missing (exit 1 when something is)
 
-It needs Xcode and Homebrew (you install those), and fetches the rest: Xcode's Metal Toolchain, three small tools from
+An app that was downloaded brings all of it along (tools/bundle_mac.py) and needs none of this. Working from a checkout
+needs Xcode and Homebrew (you install those), and fetches the rest: Xcode's Metal Toolchain, three small tools from
 Homebrew, nxnative (the part that runs Switch games) beside this folder, and nxnative's Python packages in a folder of
 their own inside it. Nothing is installed for the whole system except the Homebrew tools and the Metal Toolchain.
 """
@@ -32,19 +33,27 @@ PACKAGES = ('lz4', 'capstone>=5,<6', 'fonttools', 'nsz', 'zbic', "backports.zstd
 FREE_GB = 60
 
 
+def bundle() -> dict | None:
+    """What was unpacked beside this repository, when the app brought everything it needs (tools/bundle_mac.py); None for a checkout."""
+    try: return json.loads((REPO.parent / 'bundle.json').read_text())
+    except (OSError, ValueError): return None
+
+
 def nxnative_dir() -> Path:
     """$NXNATIVE, or nxnative beside this repository."""
     return Path(os.environ.get('NXNATIVE') or REPO.parent / 'nxnative').expanduser()
 
 
-def venv_python(nxn: Path) -> Path: return nxn / '.venv/bin/python'
+def venv_python(nxn: Path) -> Path: return REPO.parent / 'python/bin/python3' if bundle() else nxn / '.venv/bin/python'
 
 
 def keys_file() -> Path: return Path.home() / '.switch/prod.keys'
 
 
 def add_brew_to_path() -> None:
-    """An app opened from Finder does not have Homebrew's tools in its PATH."""
+    """An app opened from Finder does not have Homebrew's tools in its PATH. One that brought its own tools uses those and nothing else."""
+    if bundle():
+        top = REPO.parent; os.environ.update(PATH=f'{top / "bin"}:{top / "python/bin"}:/usr/bin:/bin:/usr/sbin:/sbin', DM_PREBUILT=str(top / 'prebuilt'), DMSH_PCH='0'); return
     path = os.environ.get('PATH', '/usr/bin:/bin:/usr/sbin:/sbin')
     if '/opt/homebrew/bin' not in path.split(':'): os.environ['PATH'] = '/opt/homebrew/bin:' + path
 
@@ -92,6 +101,7 @@ def checks(nxn: Path | None = None) -> list[dict]:
     row('mac', 'Apple silicon Mac', platform.machine() == 'arm64' or out(['sysctl', '-n', 'hw.optional.arm64']) == '1', 'The games run on the Mac\'s own chip, so an Intel Mac cannot run them.', 'There is no way around this one.')
     major = int((platform.mac_ver()[0] or '0').split('.')[0])
     row('macos', 'macOS 26 or later', major >= 26, f'This Mac has macOS {platform.mac_ver()[0]}.', 'Update macOS in System Settings.')
+    if bundle(): return rows                                                # the rest came with the app
     xcode = 'Xcode.app' in out(['xcode-select', '-p']) or ok(['xcodebuild', '-version'])
     unused = None if xcode else unused_xcode()
     if unused: row('xcode', 'Xcode', False, 'Xcode is installed, but this Mac still uses the smaller Command Line Tools. Switching asks for your password.', '', [['sudo', 'xcode-select', '-s', str(unused / 'Contents/Developer')]])
@@ -138,6 +148,7 @@ def branch_of(tree: Path) -> str:
 def host_tree(cfg: dict, nxn: Path, make: bool = True, branch: str | None = None) -> Path:
     """The nxnative checkout a recipe's games are built with. Most use the main one; a recipe that names another branch gets
     that branch in a folder beside it, sharing the main one's Python packages."""
+    if bundle(): return nxn                                                 # one for every game, and no git to fetch another
     branch = branch or (NXN_BRANCH if cfg.get('own_host') else (cfg.get('host_ref') or {}).get('branch')) or NXN_BRANCH      # `own_host`: built with the main one, run on another (nxremix.finish_host)
     own = Path(cfg.get('nxnative') or nxn).expanduser()
     for tree in (nxn, own, nxn.with_name(f'nxnative-{branch}')):

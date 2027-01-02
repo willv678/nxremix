@@ -328,7 +328,11 @@ struct HomeView: View {
   /// No games yet: the same screen with empty places, the first of which adds one.
   @ViewBuilder private func emptyState(_ size: CGSize) -> some View {
     if !model.hasLoadedOnce || !model.setupChecked {
-      ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
+      VStack(spacing: 16) {
+        ProgressView().controlSize(.large)
+        if model.preparing { Text("Getting ready. This takes a few seconds, once.").foregroundStyle(.secondary) }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if let setup = model.setup, !setup.ready {
       VStack(spacing: 14) {
         Text("Welcome to NXRemaster").font(.system(size: 32, weight: .bold))

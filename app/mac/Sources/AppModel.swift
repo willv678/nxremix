@@ -104,6 +104,9 @@ final class AppModel: ObservableObject {
   @Published private(set) var busyProgress: Double?
   @Published private(set) var hasLoadedOnce = false
 
+  /// The first start, or the first after an update: what the app brought is being unpacked.
+  @Published private(set) var preparing = false
+
   /// nil until it was checked.
   @Published private(set) var setup: SetupState?
   /// The first look at what this Mac needs is over, also when it failed.
@@ -138,6 +141,7 @@ final class AppModel: ObservableObject {
   // MARK: - Path & Toolchain Discovery
 
   nonisolated static func resolveRepoPath() -> String {
+    if Brought.archive != nil { return Brought.repo }
     let fm = FileManager.default
     var candidates: [String] = []
 
@@ -172,6 +176,7 @@ final class AppModel: ObservableObject {
   }
 
   nonisolated static func resolvePythonPath() -> String? {
+    if Brought.archive != nil { return Brought.python }
     let fm = FileManager.default
     let candidates = [
       "/opt/homebrew/bin/python3",
@@ -185,8 +190,14 @@ final class AppModel: ObservableObject {
 
   func start() {
     guard pollTask == nil, !dry else { return }
-    Task { await checkSetup() }
     pollTask = Task { [weak self] in
+      if Brought.isStale {
+        self?.preparing = true
+        let problem = await Brought.unpack()
+        self?.preparing = false
+        if let problem { self?.errorMessage = "NXRemaster could not be set up.\n\n\(problem)" }
+      }
+      Task { await self?.checkSetup() }
       while !Task.isCancelled {
         guard let self else { break }
         if !self.isBusy { await self.refresh() }
@@ -198,7 +209,7 @@ final class AppModel: ObservableObject {
 
   /// Coming back to the app: show at once what changed meanwhile.
   func becameActive() {
-    guard pollTask != nil else { return }
+    guard pollTask != nil, !preparing else { return }
     if !isBusy { Task { await refresh() } }
     if setup?.ready == false || setup?.keys == false { Task { await checkSetup() } }   // setup runs in Terminal
   }

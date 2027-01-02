@@ -1,7 +1,10 @@
 #!/bin/bash
 # Build NXRemaster.app (native SwiftUI macOS 14+ app).
 # Usage:
-#   bash app/mac/build.sh [--no-install] [--app-dir DIR]
+#   bash app/mac/build.sh [--no-install] [--app-dir DIR] [--payload DIR]
+#
+#   --payload DIR   the app to give to others: DIR is what tools/bundle_mac.py made, and the app then needs nothing else on
+#                   the Mac it runs on. Without it the app uses this checkout.
 #
 # Output:
 #   app/mac/build/NXRemaster.app
@@ -17,6 +20,7 @@ ICON_SRC="$ROOT/docs/img/icon.png"
 
 INSTALL=true
 APP_DIR="/Applications"
+PAYLOAD=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -26,6 +30,10 @@ while [ $# -gt 0 ]; do
       ;;
     --app-dir)
       APP_DIR="$2"
+      shift 2
+      ;;
+    --payload)
+      PAYLOAD="$2"
       shift 2
       ;;
     *)
@@ -40,7 +48,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # Copy Info.plist and stamp the repo path so the app finds tools/launcher.py reliably.
 cp "$MAC/Support/Info.plist" "$APP/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :NXRemixRepoPath $ROOT" "$APP/Contents/Info.plist"
+if [ -n "$PAYLOAD" ]; then
+  cp "$PAYLOAD/payload.tar.xz" "$PAYLOAD/payload.id" "$APP/Contents/Resources/"
+  /usr/libexec/PlistBuddy -c "Set :NXRemixRepoPath ''" "$APP/Contents/Info.plist"
+else
+  /usr/libexec/PlistBuddy -c "Set :NXRemixRepoPath $ROOT" "$APP/Contents/Info.plist"
+fi
 
 # Build AppIcon.icns from docs/img/icon.png across all standard iconset sizes.
 if [ ! -f "$ICON_SRC" ]; then
