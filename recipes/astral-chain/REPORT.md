@@ -9,12 +9,12 @@
 | Build ID (`main`) | `4b159f0f7a360669738390ee8657b4f0` |
 | Engine | PlatinumGames' engine |
 | Graphics | NVN |
-| Status | `draft` |
+| Status | `playable` |
 | Shader sets | `stock`, `remastered` |
 
-1440p instead of 900p with smooth edges, at a steady 60 fps, and the HUD at its right size. The 60 fps comes from nxnative's own profile for this game. Seen in the first level only.
+1440p instead of 900p with smooth edges at 60 fps, or 1080p at up to 120 at the game's own speed. Seen in the first level only: the motorcycle mission and the first steps on foot.
 
-- Host: the newest `nxremaster-one` in https://github.com/willv678/nxnative. Needs one more change than that branch has: `gfx/nvn: give pixel shaders the pass's DM_TARGET_SCALE factor`. With a host that lacks it, any size above 900p hangs the GPU when a level starts.
+- Host: the newest `nxremaster-one` in https://github.com/willv678/nxnative
 
 Offsets hold only for the build ID above. On any other build, check the stock bytes first.
 
@@ -24,14 +24,15 @@ Rows are explained in [remaster_ladder.md](../../playbooks/remaster_ladder.md).
 
 | row | state | note |
 |---|---|---|
-| `native_res` | **done** | The host draws the game's 1600x900 picture larger (target_scale). Needs the shader patch ac_pixels and a host that hands shaders the factor: without them the GPU hangs. |
+| `native_res` | **done** | The host draws the game's 1600x900 picture larger (target_scale). Needs the shader patch ac_pixels and a host that hands shaders the factor (nxremaster-one has it). |
 | `aniso` | **done** | Switched on (DM_NVN_ANISO=16). Not compared with off. |
 | `shaders_ahead` | **done** | No hitches in new areas |
 | `edge_aa` | **done** | `finish` with colour and contrast off, after the game's own short filter. |
 | `fps60` | **done** | nxnative's profile for build 4b159f0f (1.0.1) does it; fixed-step cutscenes stay at 30. Walking and the camera compared with the original 30 fps code by eye; fights were not compared. |
+| `fps120` | **done** | A free rate: the clock steps by the time that passed. On foot 118 fps at 1440p; motorcycle fight 98 to 118 at 1080p, 77 to 96 at 1440p. Cutscenes the game steps itself stay at 30. See `free-rate`. |
 | `ao` | **blocked** | `soft_light` runs and its check pictures are right, but it does not show: the game lights while it draws. |
 
-Not tried: `mip_bias`, `present_upscale`, `fps120`, `input_lag`, `ultrawide`, `tall`, `temporal`, `tonemap`, `shadow_res`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
+Not tried: `mip_bias`, `present_upscale`, `input_lag`, `ultrawide`, `tall`, `temporal`, `tonemap`, `shadow_res`, `shadow_soft`, `contact_shadows`, `bounce`, `god_rays`, `reflections`, `hdr_out`, `volumetric`, `far_view`, `shadow_lights`, `raytrace`, `draw_dist`, `shadow_dist`, `textures`, `detail`, `relief`, `grass`, `water_sky`, `weather`, `models`, `char_light`, `char_materials`, `effects`, `dof`, `portraits_ui`, `movies`.
 
 ## Dead ends (do not repeat these)
 
@@ -40,10 +41,11 @@ Not tried: `mip_bias`, `present_upscale`, `fps120`, `input_lag`, `ultrawide`, `t
 
 ## Confirmed
 
-- **ac_pixels: shaders get the pixel position the game counts in, and the larger picture works** (resolution). 1440p and 4K run from the title through the motorcycle mission's start and on foot with no red lines. Crops at the same place show screws and single strands of hair that 900p does not. Found by: The host puts 1 / factor in the third word of the fragment block at buffer 28 (nxnative, nvn_descriptors.inc; local change, not upstream). The patcher pixel_scale multiplies gl_FragCoord.xy by it in 586 shaders. A general fix would sit in nxnative's translator, so that every look and every game has it.
+- **ac_pixels: shaders get the pixel position the game counts in, and the larger picture works** (resolution). 1440p and 4K run from the title through the motorcycle mission's start and on foot with no red lines. Crops at the same place show screws and single strands of hair that 900p does not. Found by: The host puts 1 / factor in the third word of the fragment block at buffer 28 (nxnative, nvn_descriptors.inc). The patcher pixel_scale multiplies gl_FragCoord.xy by it in 586 shaders. A general fix would sit in nxnative's translator, so that every look and every game has it.
 - **The compute shaders that fill the lamp lists read distances by pixel too** (resolution). Before: blocky steps in the light on the road, bottom right, motorcycle at 1440p. After: gone, same moment. Found by: cae4a5941da3f59e and 5460e19786cf7f3d run once per pixel of 1600x900. Reading a larger depth buffer by the same numbers sees its top left corner only. ac_pixels makes them read at the matching place, from threads_per_grid and the texture's size.
 - **1440p holds 60 in fights, 4K does not** (fps). M2 Pro, no window. Motorcycle fight, 30 s: 1440p 60.0 fps, no frame over 20 ms, GPU 11.5 ms (95 %: 13.6). 4K 55.3 fps, 498 frames over 20 ms, GPU 16.1 ms (95 %: 18.7). First fight on foot at 1440p: 60.0 fps, GPU 8.9 ms. With the finished look (edges smoothed) the motorcycle fight at 1440p: 60.0 fps over 28 s, longest frame 20 ms, GPU 11.4 ms (95 %: 13.0).
 - **Smooth edges after the last full-screen draw** (shaders). Crops at 1440p with and without: coat outlines, hair and lamp edges lose their steps, HUD letters are the same. +0.8 ms, less than two runs of one look differ (1.6). Found by: 858630226407b034 writes the picture to the screen's target; the HUD is drawn after it.
+- **Up to 120 fps at the game's own speed** (fps). M2 Pro, no window. Same presses at 60 and 120: a walk of 2.5 s ends beside the same truck, a cutscene shows the same pictures 2 s apart because 120 loads sooner; game time 60.85 s in 60.84 s; no red lines. By eye, first level only; Legion fights, movies and rumble not checked above 60. Found by: nxnative's clock stub at main+0x91dc10 takes the host's free rate (state page +0x44): step = 30 / rate, whole ticks carried for the game's integer timers. Two host rules went with it: a free rate ignores the present interval of 2 the game asks for, and lets go while the game fixes its own step (cutscenes).
 
 ## Candidates (not proven)
 

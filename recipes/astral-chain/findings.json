@@ -1,9 +1,9 @@
 {
- "summary": "1440p instead of 900p with smooth edges, at a steady 60 fps, and the HUD at its right size. The 60 fps comes from nxnative's own profile for this game. Seen in the first level only.",
+ "summary": "1440p instead of 900p with smooth edges at 60 fps, or 1080p at up to 120 at the game's own speed. Seen in the first level only: the motorcycle mission and the first steps on foot.",
  "ladder": {
   "native_res": {
    "state": "done",
-   "note": "The host draws the game's 1600x900 picture larger (target_scale). Needs the shader patch ac_pixels and a host that hands shaders the factor: without them the GPU hangs."
+   "note": "The host draws the game's 1600x900 picture larger (target_scale). Needs the shader patch ac_pixels and a host that hands shaders the factor (nxremaster-one has it)."
   },
   "aniso": {
    "state": "done",
@@ -23,6 +23,10 @@
   "ao": {
    "state": "blocked",
    "note": "`soft_light` runs and its check pictures are right, but it does not show: the game lights while it draws."
+  },
+  "fps120": {
+   "state": "done",
+   "note": "A free rate: the clock steps by the time that passed. On foot 118 fps at 1440p; motorcycle fight 98 to 118 at 1080p, 77 to 96 at 1440p. Cutscenes the game steps itself stay at 30. See `free-rate`."
   }
  },
  "findings": [
@@ -39,7 +43,7 @@
    "area": "resolution",
    "status": "confirmed",
    "title": "ac_pixels: shaders get the pixel position the game counts in, and the larger picture works",
-   "how": "The host puts 1 / factor in the third word of the fragment block at buffer 28 (nxnative, nvn_descriptors.inc; local change, not upstream). The patcher pixel_scale multiplies gl_FragCoord.xy by it in 586 shaders. A general fix would sit in nxnative's translator, so that every look and every game has it.",
+   "how": "The host puts 1 / factor in the third word of the fragment block at buffer 28 (nxnative, nvn_descriptors.inc). The patcher pixel_scale multiplies gl_FragCoord.xy by it in 586 shaders. A general fix would sit in nxnative's translator, so that every look and every game has it.",
    "evidence": "1440p and 4K run from the title through the motorcycle mission's start and on foot with no red lines. Crops at the same place show screws and single strands of hair that 900p does not."
   },
   {
@@ -80,6 +84,14 @@
    "title": "Smooth edges after the last full-screen draw",
    "how": "858630226407b034 writes the picture to the screen's target; the HUD is drawn after it.",
    "evidence": "Crops at 1440p with and without: coat outlines, hair and lamp edges lose their steps, HUD letters are the same. +0.8 ms, less than two runs of one look differ (1.6)."
+  },
+  {
+   "id": "free-rate",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "Up to 120 fps at the game's own speed",
+   "how": "nxnative's clock stub at main+0x91dc10 takes the host's free rate (state page +0x44): step = 30 / rate, whole ticks carried for the game's integer timers. Two host rules went with it: a free rate ignores the present interval of 2 the game asks for, and lets go while the game fixes its own step (cutscenes).",
+   "evidence": "M2 Pro, no window. Same presses at 60 and 120: a walk of 2.5 s ends beside the same truck, a cutscene shows the same pictures 2 s apart because 120 loads sooner; game time 60.85 s in 60.84 s; no red lines. By eye, first level only; Legion fights, movies and rumble not checked above 60."
   }
  ]
 }

@@ -6,7 +6,7 @@ tools/nxremix.py calls. Fill SHADOW from the `shadow` rows of res_candidates.tsv
 and add the sizes to game.json `shadows.sizes`. A shadow map is rarely one word: FE3H needed the target
 size, a second fixed object and the caster's scissor rectangle (docs/phase1.md).
 """
-SIZE = (14678724,)       # another nxnative makes a file of another size: add it here
+SIZE = (14678748,)       # another nxnative makes a file of another size: add it here
 
 SHADOW = {}
 GROUPS = {'shadow': SHADOW}

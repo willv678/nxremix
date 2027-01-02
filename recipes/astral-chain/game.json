@@ -1,10 +1,11 @@
 {
  "how_to_read": "Written by tools/nxremix_init.py new-game. What tools/nxremix.py needs to know about this game: where its app, build and work folder are, which files in this recipe folder patch the binary and the shaders, and what the host is started with. Check every path. Nothing here is game data.",
- "draft": true,
- "status": "draft",
+ "status": "playable",
  "engine": "PlatinumGames' engine",
  "game_version": "1.0.1",
- "features": [],
+ "features": [
+  "res_unlock"
+ ],
  "name": "ASTRAL CHAIN",
  "title_id": "01007300020FA000",
  "build_id": "4b159f0f7a360669738390ee8657b4f0",
@@ -13,12 +14,11 @@
  "build": "~/games/AstralChain-nxnative/build",
  "extract": "extract",
  "chain": "1c28f9cc4899",
- "nxnative": "~/dev/nxnative",
- "host": "~/dev/nxnative/dm/host/gen/dmhost",
+ "nxnative": "~/dev/nxnative/.claude/worktrees/nxr-one",
+ "host": "~/dev/nxnative/.claude/worktrees/nxr-one/dm/host/gen/dmhost",
  "host_ref": {
   "repo": "https://github.com/willv678/nxnative",
-  "branch": "nxremaster-one",
-  "note": "Needs one more change than that branch has: `gfx/nvn: give pixel shaders the pass's DM_TARGET_SCALE factor`. With a host that lacks it, any size above 900p hangs the GPU when a level starts."
+  "branch": "nxremaster-one"
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
@@ -59,10 +59,24 @@
   "4k": 2.4
  },
  "launcher": {
-  "tagline": "1440p instead of 900p, with smooth edges, at 60 fps.",
+  "fps120": "free",
+  "modes": {
+   "quality": {
+    "res": "1440p",
+    "frame_rate": "60"
+   },
+   "performance": {
+    "res": "1080p",
+    "frame_rate": "120"
+   }
+  },
+  "tagline": "1440p at 60, or 1080p at up to 120 fps. The Switch draws it at 900p and 30.",
   "recommended": {
    "res": "1440p",
    "shaders": "remastered"
   }
+ },
+ "profile_set": {
+  "fps_max": "120"
  }
 }

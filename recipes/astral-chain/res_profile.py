@@ -33,7 +33,7 @@ SITES = ()
 
 PROFILE = Profile(
     name='ASTRAL CHAIN main.patched.bin',
-    file_size=14678724,
+    file_size=14678748,
     memory=MEMORY,
     sites=SITES,
     groups=GROUPS,

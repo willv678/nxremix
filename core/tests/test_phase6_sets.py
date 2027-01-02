@@ -29,7 +29,7 @@ class Wiring(unittest.TestCase):
                 'ssgi_bounce', 'sky_clouds', 'char_npr_p6', 'backlit_wrap', 'adaptive_grade', 'grade_key', 'env_pbr_hex', 'env_pbr_foliage',
                 'char_tag', 'char_nextgen', 'water_surface', 'water_light', 'pcss', 'universal_post', 'cas_sharpen', 'epd_agx', 'epd_bloom', 'detail_layers',
                 'clear_tone', 'corner_light', 'ssr_fx', 'god_rays_fx', 'sun_rays', 'aa_cas', 'edge_aa',
-                'showcase_light', 'showcase_leaf', 'showcase_cloth'}
+                'showcase_light', 'showcase_leaf', 'showcase_cloth', 'pixel_scale'}
         self.assertEqual(set(patchers.PATCHERS), want)
 
     def test_the_recipe_names_only_registered_patchers_and_known_patches(self):

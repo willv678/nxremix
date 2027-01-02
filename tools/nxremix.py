@@ -366,8 +366,14 @@ class Game:
                 'app_pool_mb': pool, 'problems': problems}
 
     def ensure_clone(self):
-        """Copy the app's dm folder into the work folder (once) and keep the stock binary beside it (once)."""
-        src = self.res / 'dm'
+        """Copy the app's dm folder into the work folder (once) and keep the stock binary beside it (once).
+        When the game was added again and its app holds other code than the one the copy was made from, the copy is made again, from stock."""
+        src = self.res / 'dm'; own = src / self.cfg['binary']; now = sha256(own) if own.is_file() else None
+        if now and self.binary.is_file() and self.backup.is_file():
+            was = self.state().get('app_sha256')
+            # a copy from before this was written down: another code in the app, and newer than the kept one
+            if now != was if was else now != sha256(self.backup) and own.stat().st_mtime > self.backup.stat().st_mtime:
+                shutil.rmtree(self.guard(self.clone)); self.guard(self.backup).unlink()
         if not self.binary.is_file():
             if not (src / self.cfg['binary']).is_file(): raise RemixError(f'no {self.cfg["binary"]} in {src}: is the app installed?')
             self.guard(self.clone)
@@ -380,6 +386,7 @@ class Game:
             # The stock file is the app's own. A copy that was patched before this tool kept a backup is never used as one.
             shutil.copyfile(src / self.cfg['binary'], self.backup)
             self.save_state(stock_sha256=sha256(self.backup))
+        if now and self.state().get('app_sha256') != now: self.save_state(app_sha256=now)
 
     def plan_binary(self, data, res=None, shadows=None, clouds=None, grass_dist=None, draw_dist=None, fps=None, tall=None):
         """→ (res writes, shadow/binary writes, problems) for a bytearray; nothing is written.

@@ -127,6 +127,17 @@ class Binary(Case):
         self.assertEqual((self.app / 'Contents/Resources/dm' / CFG['binary']).read_bytes(), self.stock)   # the app is only read
         self.assertEqual(g.state()['stock_sha256'], nxremix.sha256(g.backup))
 
+    def test_a_game_added_again_replaces_the_copy_of_its_code(self):
+        app = make_app(self.tmp); own = app / 'Contents/Resources/dm' / CFG['binary']
+        g = self.game(app=app); g.apply_binary('4k', 2048); first = g.binary.read_bytes()
+        g.apply_binary('4k', 2048); self.assertEqual(g.binary.read_bytes(), first)                  # the same app: the copy stays
+        for known in (True, False):                                                                 # also for a copy from before the app's code was written down
+            new = bytearray(own.read_bytes()); new[-1] ^= 1; own.write_bytes(new)
+            if not known: g.save_state(app_sha256=None); os.utime(own, (own.stat().st_atime, g.backup.stat().st_mtime + 5))
+            g.apply_binary('4k', 2048)
+            self.assertEqual(g.backup.read_bytes(), bytes(new)); self.assertEqual(g.binary.read_bytes()[-1], new[-1])
+            self.assertEqual(g.binary.read_bytes()[:-1], first[:-1])                                # and the settings are in the new one
+
     def test_a_copy_an_older_recipe_made_is_made_again(self):
         g = self.game(); g.apply_binary('4k', 2048); want = g.binary.read_bytes()
         self.assertFalse(g.outdated()['binary'])
