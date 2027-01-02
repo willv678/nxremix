@@ -8,16 +8,17 @@
  "name": "ASTRAL CHAIN",
  "title_id": "01007300020FA000",
  "build_id": "4b159f0f7a360669738390ee8657b4f0",
- "app": "/Users/willvarner/games/AstralChain-nxnative/AstralChain.app",
- "work": "/Users/willvarner/games/AstralChain-nxnative/work",
- "build": "/Users/willvarner/games/AstralChain-nxnative/build",
+ "app": "~/games/AstralChain-nxnative/AstralChain.app",
+ "work": "~/games/AstralChain-nxnative/work",
+ "build": "~/games/AstralChain-nxnative/build",
  "extract": "extract",
  "chain": "1c28f9cc4899",
- "nxnative": "/Users/willvarner/dev/blind/nxnative",
- "host": "/Users/willvarner/games/AstralChain-nxnative/build/tools/dmhost",
+ "nxnative": "~/dev/nxnative",
+ "host": "~/dev/nxnative/dm/host/gen/dmhost",
  "host_ref": {
-  "repo": "willv678/nxnative",
-  "branch": "nxremaster-one"
+  "repo": "https://github.com/willv678/nxnative",
+  "branch": "nxremaster-one",
+  "note": "Needs one more change than that branch has: `gfx/nvn: give pixel shaders the pass's DM_TARGET_SCALE factor`. With a host that lacks it, any size above 900p hangs the GPU when a level starts."
  },
  "binary": "main.patched.bin",
  "res_profile": "res_profile.py",
@@ -33,9 +34,17 @@
   "roles": "shader_roles.json",
   "patches": "shader_patches.json",
   "sets": {
-   "stock": [],
+   "stock": [
+    "ac_pixels"
+   ],
    "remastered": [
     "ac_pixels"
+   ]
+  },
+  "passes": "passes.json",
+  "set_passes": {
+   "remastered": [
+    "finish"
    ]
   }
  },
@@ -50,8 +59,10 @@
   "4k": 2.4
  },
  "launcher": {
+  "tagline": "1440p instead of 900p, with smooth edges, at 60 fps.",
   "recommended": {
-   "res": "1.5x"
+   "res": "1440p",
+   "shaders": "remastered"
   }
  }
 }

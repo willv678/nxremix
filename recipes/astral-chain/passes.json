@@ -1,0 +1,127 @@
+{
+ "how_to_read": "finish: smooths edges only (colour and contrast off), after 858630226407b034, the last draw over the whole picture before the HUD; the game's own filter 8d7c664bb174a05f runs earlier and is short, hence NXR_FN_LONG. soft_light: drafted by draft-light, its three check pictures are right, but the result cannot be told from the game's own picture, so no look uses it.",
+ "watch": {
+  "scene": {
+   "texture": 0,
+   "keys": [
+    "224463bde489280a"
+   ]
+  },
+  "distance": {
+   "depth": true,
+   "keys": [
+    "3790a48511df4084"
+   ]
+  },
+  "camera": {
+   "block": 0,
+   "offset": 64,
+   "bytes": 64,
+   "keys": [
+    "3790a48511df4084"
+   ],
+   "stage": "vertex"
+  }
+ },
+ "passes": [
+  {
+   "id": "soft_light",
+   "module": "soft_light.metal",
+   "before": "224463bde489280a",
+   "defines": {
+    "NXR_CAM_PROJ": 0,
+    "NXR_NORMALS": 2,
+    "NXR_SL_GAMMA": 1,
+    "NXR_SL_REACH": 2.0,
+    "NXR_SL_WIDE": 0.2,
+    "NXR_SL_THICK": 0.8,
+    "NXR_SL_TAPS": 5,
+    "NXR_SL_PALE": 0.25,
+    "NXR_SL_MOST": 0.35
+   },
+   "steps": [
+    {
+     "name": "soft_small",
+     "kernel": "sl_small",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "distance",
+      "distance",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_gather",
+     "kernel": "sl_gather",
+     "size": 2,
+     "most": 900,
+     "in": [
+      "scene",
+      "soft_small",
+      "camera"
+     ]
+    },
+    {
+     "name": "soft_smooth",
+     "kernel": "sl_smooth",
+     "in": [
+      "soft_gather",
+      "soft_small"
+     ]
+    },
+    {
+     "name": "soft_level",
+     "kernel": "sl_level",
+     "size": 8,
+     "format": "r16f",
+     "in": [
+      "scene"
+     ]
+    },
+    {
+     "name": "soft_add",
+     "fragment": "sl_add",
+     "onto": "scene",
+     "in": [
+      "soft_smooth",
+      "soft_small",
+      "distance",
+      "soft_level",
+      "camera"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "finish",
+   "module": "finish.metal",
+   "after": "858630226407b034",
+   "defines": {
+    "NXR_FN_CONTRAST": 0,
+    "NXR_FN_COLOUR": 0,
+    "NXR_FN_SHARP": 0.15,
+    "NXR_FN_EDGE": 0.075,
+    "NXR_FN_THIN": 0.5,
+    "NXR_FN_LONG": 1
+   },
+   "steps": [
+    {
+     "name": "finish_make",
+     "kernel": "fn_make",
+     "in": [
+      "target"
+     ]
+    },
+    {
+     "name": "finish_put",
+     "fragment": "fn_put",
+     "onto": "target",
+     "in": [
+      "finish_make"
+     ]
+    }
+   ]
+  }
+ ]
+}

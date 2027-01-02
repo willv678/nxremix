@@ -1,5 +1,85 @@
 {
- "summary": "",
- "ladder": {},
- "findings": []
+ "summary": "1440p instead of 900p with smooth edges, at a steady 60 fps, and the HUD at its right size. The 60 fps comes from nxnative's own profile for this game. Seen in the first level only.",
+ "ladder": {
+  "native_res": {
+   "state": "done",
+   "note": "The host draws the game's 1600x900 picture larger (target_scale). Needs the shader patch ac_pixels and a host that hands shaders the factor: without them the GPU hangs."
+  },
+  "aniso": {
+   "state": "done",
+   "note": "Switched on (DM_NVN_ANISO=16). Not compared with off."
+  },
+  "shaders_ahead": {
+   "state": "done"
+  },
+  "fps60": {
+   "state": "done",
+   "note": "nxnative's profile for build 4b159f0f (1.0.1) does it; fixed-step cutscenes stay at 30. Walking and the camera compared with the original 30 fps code by eye; fights were not compared."
+  },
+  "edge_aa": {
+   "state": "done",
+   "note": "`finish` with colour and contrast off, after the game's own short filter."
+  },
+  "ao": {
+   "state": "blocked",
+   "note": "`soft_light` runs and its check pictures are right, but it does not show: the game lights while it draws."
+  }
+ },
+ "findings": [
+  {
+   "id": "target-scale-hang",
+   "area": "resolution",
+   "status": "dead_end",
+   "title": "DM_TARGET_SCALE above 1 with the game's own shaders hangs the GPU when the first level starts",
+   "how": "The game cuts its 1600x900 picture into tiles and keeps a list of lamps for each. A pixel shader finds its tile from gl_FragCoord. In a larger picture that runs past the lists, the end mark 65535 is never read, and the loop does not end.",
+   "evidence": "DM_TARGET_SCALE=2 with unpatched shaders: 'Caused GPU Hang Error' at frame 3168 and the host aborts. The app lets the player combine the original look with any size, so the set `stock` has ac_pixels too: it changes nothing at 900p. After `revert` the shaders are unpatched until the next apply: do not raise the size then."
+  },
+  {
+   "id": "pixel-scale",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "ac_pixels: shaders get the pixel position the game counts in, and the larger picture works",
+   "how": "The host puts 1 / factor in the third word of the fragment block at buffer 28 (nxnative, nvn_descriptors.inc; local change, not upstream). The patcher pixel_scale multiplies gl_FragCoord.xy by it in 586 shaders. A general fix would sit in nxnative's translator, so that every look and every game has it.",
+   "evidence": "1440p and 4K run from the title through the motorcycle mission's start and on foot with no red lines. Crops at the same place show screws and single strands of hair that 900p does not."
+  },
+  {
+   "id": "lamp-lists",
+   "area": "resolution",
+   "status": "confirmed",
+   "title": "The compute shaders that fill the lamp lists read distances by pixel too",
+   "how": "cae4a5941da3f59e and 5460e19786cf7f3d run once per pixel of 1600x900. Reading a larger depth buffer by the same numbers sees its top left corner only. ac_pixels makes them read at the matching place, from threads_per_grid and the texture's size.",
+   "evidence": "Before: blocky steps in the light on the road, bottom right, motorcycle at 1440p. After: gone, same moment."
+  },
+  {
+   "id": "speed-by-size",
+   "area": "fps",
+   "status": "confirmed",
+   "title": "1440p holds 60 in fights, 4K does not",
+   "evidence": "M2 Pro, no window. Motorcycle fight, 30 s: 1440p 60.0 fps, no frame over 20 ms, GPU 11.5 ms (95 %: 13.6). 4K 55.3 fps, 498 frames over 20 ms, GPU 16.1 ms (95 %: 18.7). First fight on foot at 1440p: 60.0 fps, GPU 8.9 ms. With the finished look (edges smoothed) the motorcycle fight at 1440p: 60.0 fps over 28 s, longest frame 20 ms, GPU 11.4 ms (95 %: 13.0)."
+  },
+  {
+   "id": "fixed-compute",
+   "area": "resolution",
+   "status": "candidate",
+   "title": "Compute shaders that read by pixel in another form are not covered",
+   "how": "7a8db9b390c371f2, 5dee260f9464c932 and 5e5c18f8b8c6b4c8 read and write by pixel; the patch does not touch them. 613993ce8c8986e1 (brightness of the picture) is safe: it reads a 100x56 picture, and the host enlarges nothing under 640 wide.",
+   "evidence": "The three were not drawn in the frame that was dumped (on foot). Where the game uses them, and how large their pictures are, is not known. A picture that covers only its top left corner would be the sign."
+  },
+  {
+   "id": "soft-light-invisible",
+   "area": "shaders",
+   "status": "dead_end",
+   "title": "soft_light works and does not show",
+   "how": "The draft of draft-light, unchanged, at 1440p.",
+   "evidence": "Distances, directions and shade are right in their check pictures. Two rounds of compare: +1.0 ms, and no difference a player would name in the two places looked at, full size or in a crop."
+  },
+  {
+   "id": "finish-edges",
+   "area": "shaders",
+   "status": "confirmed",
+   "title": "Smooth edges after the last full-screen draw",
+   "how": "858630226407b034 writes the picture to the screen's target; the HUD is drawn after it.",
+   "evidence": "Crops at 1440p with and without: coat outlines, hair and lamp edges lose their steps, HUD letters are the same. +0.8 ms, less than two runs of one look differ (1.6)."
+  }
+ ]
 }
