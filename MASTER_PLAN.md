@@ -338,4 +338,5 @@ Direction: a calm game shelf, like a console home screen. Big art, one Play butt
 - [ ] The same in its window by hand, and on a second Mac
 - [ ] One new game Will supplies
 - [x] Xenoblade with and without its texture pack (7.1 GB), two views at 1440p: the field, and Shulk in the equipment view. No difference seen in either, same GPU time. Not worth it in those views; cutscene close-ups not compared. Will decides about his own copy
-- [ ] Tears of the Kingdom, Bayonetta and Three Houses added from their game files as a new user: not tried yet
+- [x] The other three from their game files as a new user, no errors: Tears of the Kingdom added in 14 minutes, first start almost 9 minutes behind a bar, then 4K at 60 in the opening cave; Bayonetta in 4 minutes and Three Houses in 3, both seen only as far as their menus
+- [ ] The first start of Tears of the Kingdom is long: make its pipelines while the game is being added

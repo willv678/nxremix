@@ -600,7 +600,7 @@ def _apply_and_maybe_launch(
         return {
             'ok': True,
             'pid': pid,
-            'message': f'{display_title(g)} is starting.' + (' The first time takes a few minutes.' if first else ''),
+            'message': f'{display_title(g)} is starting.' + (' The first time can take up to ten minutes.' if first else ''),
             'profiles': updated_profiles,
         }
     return {
