@@ -1534,7 +1534,10 @@ def import_nsp(a, made: dict) -> int:
     if src.is_file() and src.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz'):
         nsp_dir = work_dir / 'nsp'
         nsp_arg = nsp_dir
-        if not a.dry_run: link_packages(nsp_dir, {f'base{src.suffix.lower()}': src})
+        files = {f'base{src.suffix.lower()}': src}
+        if known_file and not setup_mac.without_update(known_file[1].get('game_version')):      # the recipe is for an updated game: its update, when it lies beside the file
+            files.update({f'update{i}{f.suffix.lower()}': f for i, f in enumerate(setup_mac.updates_beside(src, known_file[1]['title_id']))})
+        if not a.dry_run: link_packages(nsp_dir, files)
     elif src.is_dir():
         files = setup_mac.packages_in(src, known_file[1]['title_id'] if known_file else None)
         if any(f.parent != src for f in files):                            # sorted into base / update / dlc folders: nxnative reads one flat folder

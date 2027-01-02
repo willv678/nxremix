@@ -246,6 +246,21 @@ def has_update(path: Path, title: str) -> bool:
     return any(t.endswith('800') and base_title(t) == title.upper() for t in titles_in(path))
 
 
+def updates_beside(src: Path, title: str) -> list[Path]:
+    """The updates of this game in the folder a game file lies in, as far as their names show. Only that folder is looked at."""
+    return [f for f in sorted(src.parent.iterdir()) if f != src and f.suffix.lower() in GAME_FILES and not f.name.startswith('.') and f.is_file() and has_update(f, title)]
+
+
+def lacks_update(src: Path, recipe: dict) -> bool:
+    """The recipe is for an updated game and there is no update, neither in what was chosen nor beside it. Only said when it is certain:
+    a cartridge dump (.xci) can hold its update, and so can a file whose name and tickets say nothing."""
+    title = recipe['title_id'].upper()
+    if not recipe.get('game_version') or without_update(recipe['game_version']) or base_title(title) != title: return False
+    files = [src] if src.is_file() else packages_in(src, title)
+    if not files or any(f.suffix.lower() not in ('.nsp', '.nsz') or title not in {t.upper() for t in titles_in(f)} or has_update(f, title) for f in files): return False
+    return src.is_dir() or not updates_beside(src, title)
+
+
 def titles_in(path: Path) -> list[str]:
     """Title IDs a file (or the files of a folder) shows without keys: in its name, or in an NSP's ticket names."""
     files = [path] if path.is_file() else [f for f in sorted(path.rglob('*')) if f.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz', '.nup')][:200]

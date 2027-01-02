@@ -959,6 +959,8 @@ def run_cli_action(payload: dict, progress_cb=None) -> dict:
             print('NXR_STATUS: ' + json.dumps({'message': 'Checking the files…', 'game': g.name}), file=sys.stderr, flush=True)
         if known and setup_mac.without_update(known[1].get('game_version')) and setup_mac.has_update(src_path, known[1]['title_id']):
             raise nxremix.RemixError(f"This remaster is for {known[1]['game_version']}, the game without its update.\n\nAdd only the file of the game itself.")
+        if known and setup_mac.lacks_update(src_path, known[1]):
+            raise nxremix.RemixError(f"This remaster needs the game's {known[1]['game_version']} update.\n\nPut the update in the same folder as the game, then add the game again.")
         cmd = ['/usr/bin/nice', '-n', '10', sys.executable, str(REPO / 'tools/nxremix.py'), 'import-nsp', str(src_path)]
         name = payload.get('name')
         if isinstance(name, str) and name.strip():

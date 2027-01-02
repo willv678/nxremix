@@ -476,6 +476,20 @@ class LauncherTests(Case):
             with self.assertRaisesRegex(nxremix.RemixError, 'without its update'): add()
             build.assert_not_called()
 
+    def test_an_update_the_remaster_needs_is_asked_for_before_the_build(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch('launcher.running_pid', return_value=None), mock.patch('launcher._import_with_progress', return_value=None) as build, \
+             mock.patch('launcher._make_ready'):
+            game = Path(td) / 'Chain [01007300020FA000][v0].nsp'; game.write_bytes(b'x'); add = lambda f: launcher.run_cli_action({'op': 'import_game', 'source': str(f)})
+            for f in (game, td):
+                with self.assertRaisesRegex(nxremix.RemixError, '1.0.1 update'): add(f)
+            build.assert_not_called()
+            (Path(td) / 'Mario [0100000000010800].nsp').write_bytes(b'x')                     # another game's update is none
+            with self.assertRaisesRegex(nxremix.RemixError, '1.0.1 update'): add(game)
+            up = Path(td) / 'Chain [01007300020FA800][v65536].nsp'; up.write_bytes(b'x')
+            for f in (game, td): self.assertTrue(add(f)['ok'])
+            self.assertEqual(launcher.setup_mac.updates_beside(game, '01007300020FA000'), [up])
+            self.assertFalse(launcher.setup_mac.lacks_update(Path(td) / 'x.xci', {'title_id': '01007300020FA000', 'game_version': '1.0.1'}))   # a cartridge may hold it
+
 
 if __name__ == '__main__':
     unittest.main()
