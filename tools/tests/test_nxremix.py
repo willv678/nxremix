@@ -39,6 +39,7 @@ nxremix.load_module = _load_for_zeros
 PROFILE = nxremix.load_module(RECIPE / CFG['res_profile']).PROFILE
 SHADOW = nxremix.load_module(RECIPE / CFG['shadows']['module'])
 REAL_USE = nxremix.use_existing
+REAL_POPEN = nxremix.subprocess.Popen                                   # the tests below forbid it
 POOL_MB = {'1080p': None, '1152p': 3840, '1440p': 4096, '1800p': 6144, '4k': 6144}     # python3 -m core.res_scaler --tiers
 
 
@@ -62,6 +63,7 @@ def make_app(root: Path) -> Path:
 
 
 def res_sizes(size): return size if isinstance(size, tuple) else (size,)
+
 
 
 class Case(unittest.TestCase):
@@ -580,6 +582,16 @@ class Phase6(Case):
         self.assertEqual((pfps['env']['DM_METAL_HUD'], pfps['env']['MTL_HUD_ENABLED']), ('1', '1'))
         out = self.cli('run', '--dry-run', '--fps')
         self.assertIn('DM_AUDIO=1', out); self.assertIn('DM_METAL_HUD=1', out); self.assertIn('MTL_HUD_ENABLED=1', out)
+
+    def test_the_first_start_is_prepared_with_the_games_own_depth(self):
+        """The host's tool starts no game, so it cannot see which depth the game uses: the wrong one is made for nothing."""
+        g = self.game(); g.apply_binary('4k'); said = []
+        plan = {'problems': [], 'profile': None, 'shaders': 'stock', 'env': {}, 'cmd': ['/bin/sh', '-c', 'echo "depth ${DM_PSO_PREBUILD_DEPTH:-gl} $DM_PSO_PREBUILD"; echo "pipeline prebuild: 50 of 100 pairs, x"']}
+        log = self.work / 'runs/prepare/log.txt'
+        with mock.patch.object(g, 'run_plan', return_value=plan), mock.patch.object(nxremix.subprocess, 'Popen', REAL_POPEN):
+            self.assertTrue(g.prepare_pipelines(said.append)); self.assertIn('depth gl tool', log.read_text()); self.assertEqual(said, [0.25])
+            (g.res / 'game_profile.tsv').write_text('name\tx\ndepth_mode\tzero\n')
+            self.assertTrue(g.prepare_pipelines()); self.assertIn('depth zero tool', log.read_text())
 
     def test_a_texture_pack_is_used_once_it_is_made_and_not_for_the_original_look(self):
         g = self.game(); g.cfg['texture_pack'] = 'textures/people.nxtp'; g.apply_binary('4k'); g.apply_shaders('phase6_fast')

@@ -998,8 +998,9 @@ class Game:
         for sub in ('temp', 'album', 'system', 'save'): (d / sub).mkdir(parents=True)
         if plan['profile']: (d / 'game_profile.tsv').write_text(plan['profile'])
         self.guard(self.pipelines(plan['shaders'])).mkdir(parents=True, exist_ok=True); self.learn_pipelines(plan['shaders'])
+        f = self.res / 'game_profile.tsv'; own = f.read_text() if f.is_file() else ''        # the game's own, when the recipe adds nothing to it
         env = dict(os.environ, **{**plan['env'], 'DM_PSO_PREBUILD': 'tool'}); env.pop('DM_SAVE_SYNC_CHOICE', None)
-        if re.search(r'^depth_mode\tzero', plan['profile'] or '', re.M): env['DM_PSO_PREBUILD_DEPTH'] = 'zero'
+        if re.search(r'^depth_mode\tzero', plan['profile'] or own, re.M): env['DM_PSO_PREBUILD_DEPTH'] = 'zero'
         mine: list[subprocess.Popen] = []
         try:
             with open(d / 'log.txt', 'w') as log:
